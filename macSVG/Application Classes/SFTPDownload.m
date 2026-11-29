@@ -254,7 +254,8 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     fprintf(stderr, "libssh2_sftp_open()!\n");
     /* Request a file via SFTP */
     do {
-        sftp_handle = libssh2_sftp_open(sftp_session, sftppath, LIBSSH2_FXF_READ, 0);
+        sftp_handle = libssh2_sftp_open_ex(sftp_session, sftppath, (unsigned int)strlen(sftppath),
+                LIBSSH2_FXF_READ, 0, LIBSSH2_SFTP_OPENFILE);
 
         if (!sftp_handle) {
             if (libssh2_session_last_errno(session) != LIBSSH2_ERROR_EAGAIN)

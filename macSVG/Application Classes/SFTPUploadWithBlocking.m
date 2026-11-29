@@ -226,10 +226,11 @@
     fprintf(stderr, "libssh2_sftp_open()!\n");
     /* Request a file via SFTP */
     sftp_handle =
-        libssh2_sftp_open(sftp_session, sftppath,
+        libssh2_sftp_open_ex(sftp_session, sftppath, (unsigned int)strlen(sftppath),
                       LIBSSH2_FXF_WRITE|LIBSSH2_FXF_CREAT|LIBSSH2_FXF_TRUNC,
                       LIBSSH2_SFTP_S_IRUSR|LIBSSH2_SFTP_S_IWUSR|
-                      LIBSSH2_SFTP_S_IRGRP|LIBSSH2_SFTP_S_IROTH);
+                      LIBSSH2_SFTP_S_IRGRP|LIBSSH2_SFTP_S_IROTH,
+                      LIBSSH2_SFTP_OPENFILE);
 
     if (!sftp_handle) {
             //fprintf(stderr, "Unable to open file with SFTP\n");

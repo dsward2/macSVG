@@ -103,7 +103,7 @@ Notes from the SVG spec -
         
         if (bundle != NULL)
         {
-            BOOL loadResult = [bundle loadNibNamed:@"AnimationKeysView" owner:self topLevelObjects:&topLevelObjects];
+            [bundle loadNibNamed:@"AnimationKeysView" owner:self topLevelObjects:&topLevelObjects];
             
             for (id nibObject in topLevelObjects)
             {

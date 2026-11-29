@@ -20,12 +20,15 @@
 
 - (NSBackgroundStyle)interiorBackgroundStyle
 {
-    return NSBackgroundStyleLight;
+    return NSBackgroundStyleNormal;
 }
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 - (NSTableViewSelectionHighlightStyle)selectionHighlightStyle
 {
     return NSTableViewSelectionHighlightStyleSourceList;
 }
+#pragma clang diagnostic pop
 
 @end

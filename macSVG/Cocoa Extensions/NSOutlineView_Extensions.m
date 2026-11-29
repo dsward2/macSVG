@@ -234,10 +234,10 @@
 
 - (void)mouseDown:(NSEvent *)theEvent
 {
-    NSEventModifierFlags modifiers = theEvent.modifierFlags;
-    CGEventFlags flags = (NSEventModifierFlagShift | NSEventModifierFlagCommand);
+    NSUInteger modifiers = (NSUInteger)theEvent.modifierFlags;
+    NSUInteger flags = (NSUInteger)(NSEventModifierFlagShift | NSEventModifierFlagCommand);
 
-    if ((modifiers & NSEventModifierFlagOption) != 0)
+    if ((modifiers & (NSUInteger)NSEventModifierFlagOption) != 0)
     {
         // option key is pressed - useful for drag-and-drop multiple items
         [super mouseDown:theEvent];

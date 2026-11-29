@@ -22,6 +22,7 @@
 #import "SFTPMkdir.h"
 
 #import <zlib.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 
 @implementation NetworkConnectionManager
@@ -124,13 +125,38 @@
 
             NSImage * iconImage = NULL;
 
-            if (fileTypeChar == 'd')
+            if (@available(macOS 12.0, *))
             {
-                iconImage = [[NSWorkspace sharedWorkspace] iconForFileType:NSFileTypeForHFSTypeCode(kGenericFolderIcon)];
+                UTType * contentType = UTTypeData;
+                
+                if (fileTypeChar == 'd')
+                {
+                    contentType = UTTypeFolder;
+                }
+                else
+                {
+                    UTType * extensionType = [UTType typeWithFilenameExtension:fileNameExtension];
+                    if (extensionType != NULL)
+                    {
+                        contentType = extensionType;
+                    }
+                }
+                
+                iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:contentType];
             }
             else
             {
-                iconImage = [[NSWorkspace sharedWorkspace] iconForFileType:fileNameExtension];
+                #pragma clang diagnostic push
+                #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+                if (fileTypeChar == 'd')
+                {
+                    iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
+                }
+                else
+                {
+                    iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:([UTType typeWithFilenameExtension:fileNameExtension] ?: UTTypeData)];
+                }
+                #pragma clang diagnostic pop
             }
             
             cellView.textField.stringValue = fileName;
@@ -619,7 +645,7 @@
 
     NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
 
-    NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForFileType:NSFileTypeForHFSTypeCode(kGenericFolderIcon)];
+    NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
     
     [networkFileBrowserDirectoryPopUpButton removeAllItems];
@@ -844,7 +870,7 @@
 
     NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
 
-    NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForFileType:NSFileTypeForHFSTypeCode(kGenericFolderIcon)];
+    NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
     
     [networkFileBrowserDirectoryPopUpButton removeAllItems];
@@ -1998,7 +2024,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
 
     NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
 
-    NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForFileType:NSFileTypeForHFSTypeCode(kGenericFolderIcon)];
+    NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
     
     [saveNetworkDirectoryBrowserDirectoryPopUpButton removeAllItems];
@@ -2254,7 +2280,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
 
     NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
 
-    NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForFileType:NSFileTypeForHFSTypeCode(kGenericFolderIcon)];
+    NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
     
     [saveNetworkDirectoryBrowserDirectoryPopUpButton removeAllItems];
@@ -2878,12 +2904,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
 
             if (fileTypeChar == 'd')
             {
-                iconImage = [[NSWorkspace sharedWorkspace] iconForFileType:NSFileTypeForHFSTypeCode(kGenericFolderIcon)];
+                iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
                 (cellView.textField).textColor = [NSColor blackColor];
             }
             else
             {
-                iconImage = [[NSWorkspace sharedWorkspace] iconForFileType:fileNameExtension];
+                iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:([UTType typeWithFilenameExtension:fileNameExtension] ?: UTTypeData)];
                 (cellView.textField).textColor = [NSColor grayColor];
             }
             

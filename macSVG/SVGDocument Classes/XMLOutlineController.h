@@ -21,7 +21,7 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 
-@interface XMLOutlineController : NSObject <NSOutlineViewDelegate, NSOutlineViewDataSource, NSMenuDelegate>
+@interface XMLOutlineController : NSObject <NSOutlineViewDelegate, NSOutlineViewDataSource, NSMenuDelegate, NSMenuItemValidation>
 {
     IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
     IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;

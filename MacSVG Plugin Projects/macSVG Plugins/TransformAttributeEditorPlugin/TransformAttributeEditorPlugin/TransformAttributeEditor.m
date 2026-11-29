@@ -639,6 +639,8 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
 //	tableView:writeRowsWithIndexes:toPasteboard
 //==================================================================================
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
 - (BOOL)tableView:(NSTableView *)tableView writeRowsWithIndexes:(NSIndexSet *)rowIndexes toPasteboard:(NSPasteboard*)pboard
 {
     // Copy the row numbers to the pasteboard.
@@ -654,6 +656,7 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
     
     return YES;
 }
+#pragma clang diagnostic pop
 
 //==================================================================================
 //	tableView:acceptDrop:row:dropOperation

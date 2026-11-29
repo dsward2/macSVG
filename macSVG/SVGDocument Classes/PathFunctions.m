@@ -2715,12 +2715,12 @@
         
             float oldAbsoluteX1Float = pathSegment.absoluteX1Float;
             float oldX1Float = pathSegment.x1Float;
-            float oldY1Float = pathSegment.y1Float;
+            //float oldY1Float = pathSegment.y1Float;
             NSString * oldY1String = pathSegment.y1String;
         
             float oldAbsoluteX2Float = pathSegment.absoluteX2Float;
             float oldX2Float = pathSegment.x2Float;
-            float oldY2Float = pathSegment.y2Float;
+            //float oldY2Float = pathSegment.y2Float;
             NSString * oldY2String = pathSegment.y2String;
                     
             if (currentIndex == 0)
@@ -2958,17 +2958,17 @@
         for (PathSegment * pathSegment in pathSegmentsArray)
         {
             float oldAbsoluteYFloat = pathSegment.absoluteYFloat;
-            float oldXFloat = pathSegment.xFloat;
+            //float oldXFloat = pathSegment.xFloat;
             float oldYFloat = pathSegment.yFloat;
             NSString * oldXString = pathSegment.xString;
         
             float oldAbsoluteY1Float = pathSegment.absoluteY1Float;
-            float oldX1Float = pathSegment.x1Float;
+            //float oldX1Float = pathSegment.x1Float;
             float oldY1Float = pathSegment.y1Float;
             NSString * oldX1String = pathSegment.x1String;
         
             float oldAbsoluteY2Float = pathSegment.absoluteY2Float;
-            float oldX2Float = pathSegment.x2Float;
+            //float oldX2Float = pathSegment.x2Float;
             float oldY2Float = pathSegment.y2Float;
             NSString * oldX2String = pathSegment.x2String;
             

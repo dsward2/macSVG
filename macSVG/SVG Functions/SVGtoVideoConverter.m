@@ -13,6 +13,9 @@
 //#import "CoreGraphics/CoreGraphics.h"
 #import <VideoToolbox/VTCompressionProperties.h>
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 @implementation SVGtoVideoConverter
 
 - (void)dealloc
@@ -490,7 +493,7 @@
             4 * frameSize.width,
             genericRGBColorSpace,
             //kCGImageAlphaNoneSkipFirst);
-            kCGImageAlphaPremultipliedFirst);
+            (CGBitmapInfo)kCGImageAlphaPremultipliedFirst);
     
     NSParameterAssert(context);
     
@@ -555,3 +558,5 @@
 
 
 @end
+
+#pragma clang diagnostic pop

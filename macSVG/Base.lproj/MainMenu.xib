@@ -1943,7 +1943,7 @@ Gw
             <point key="canvasLocation" x="746" y="950"/>
         </window>
         <window title="Browse SVG Examples" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="Mvp-HZ-1Bf">
-            <windowStyleMask key="styleMask" titled="YES" texturedBackground="YES"/>
+            <windowStyleMask key="styleMask" titled="YES"/>
             <rect key="contentRect" x="136" y="189" width="798" height="537"/>
             <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1057"/>
             <view key="contentView" id="Ldg-wT-4cZ">

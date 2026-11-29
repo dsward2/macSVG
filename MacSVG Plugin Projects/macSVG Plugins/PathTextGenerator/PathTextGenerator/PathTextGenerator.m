@@ -92,24 +92,30 @@
             [outStr appendString:@" "];
         }
         switch ([bezierPath elementAtIndex:i associatedPoints:points]) {
-            case NSMoveToBezierPathElement:
+            case NSBezierPathElementMoveTo:
                 // MoveTo
                 if (i < elements-1) {
                     [outStr appendFormat:@"M %.1f %.1f", points[0].x, points[0].y];
                 }
                 break;
-            case NSLineToBezierPathElement:
+            case NSBezierPathElementLineTo:
                 // LineTo
                 [outStr appendFormat:@"L %.1f %.1f", points[0].x, points[0].y];
                 break;
-            case NSCurveToBezierPathElement:
+            case NSBezierPathElementCubicCurveTo:
                 // CurveTo
                 [outStr appendFormat:@"C %.1f %.1f %.1f %.1f %.1f %.1f",
                     points[0].x, points[0].y,
                     points[1].x, points[1].y,
                     points[2].x, points[2].y];
                 break;
-            case NSClosePathBezierPathElement:
+            case NSBezierPathElementQuadraticCurveTo:
+                // Quadratic CurveTo
+                [outStr appendFormat:@"Q %.1f %.1f %.1f %.1f",
+                    points[0].x, points[0].y,
+                    points[1].x, points[1].y];
+                break;
+            case NSBezierPathElementClosePath:
                 // ClosePath
                 [outStr appendString:@"Z"];
                 break;
@@ -241,24 +247,30 @@
                 [outStr appendString:@" "];
             }
             switch ([bezierPath elementAtIndex:i associatedPoints:points]) {
-                case NSMoveToBezierPathElement:
+                case NSBezierPathElementMoveTo:
                     // MoveTo
                     if (i < elements-1) {
                         [outStr appendFormat:@"M %.1f %.1f", points[0].x, points[0].y];
                     }
                     break;
-                case NSLineToBezierPathElement:
+                case NSBezierPathElementLineTo:
                     // LineTo
                     [outStr appendFormat:@"L %.1f %.1f", points[0].x, points[0].y];
                     break;
-                case NSCurveToBezierPathElement:
+                case NSBezierPathElementCubicCurveTo:
                     // CurveTo
                     [outStr appendFormat:@"C %.1f %.1f %.1f %.1f %.1f %.1f",
                         points[0].x, points[0].y,
                         points[1].x, points[1].y,
                         points[2].x, points[2].y];
                     break;
-                case NSClosePathBezierPathElement:
+                case NSBezierPathElementQuadraticCurveTo:
+                    // Quadratic CurveTo
+                    [outStr appendFormat:@"Q %.1f %.1f %.1f %.1f",
+                        points[0].x, points[0].y,
+                        points[1].x, points[1].y];
+                    break;
+                case NSBezierPathElementClosePath:
                     // ClosePath
                     [outStr appendString:@"Z"];
                     break;

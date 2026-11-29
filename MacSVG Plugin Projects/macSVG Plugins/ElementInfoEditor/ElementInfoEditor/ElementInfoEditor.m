@@ -169,7 +169,10 @@
 //	updateElementInfoForXMLElement:domElement:
 //==================================================================================
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 -(void) updateElementInfoForXMLElement:(NSXMLElement *)xmlElement domElement:(DOMElement *)domElement
+#pragma clang diagnostic pop
 {
     // Our callback from WebKit
     if (xmlElement != NULL)
