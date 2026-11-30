@@ -232,12 +232,97 @@
 
 
 
+//==================================================================================
+//	menuForEvent:
+//==================================================================================
+
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+    // contextual menu for right-click or control-click in the Elements outline
+    XMLOutlineController * xmlOutlineController = (XMLOutlineController *)self.delegate;
+    MacSVGDocumentWindowController * windowController = xmlOutlineController.macSVGDocumentWindowController;
+
+    // cut:, copy: and paste: act only on the first responder of the key window
+    [self.window makeKeyWindow];
+    [self.window makeFirstResponder:self];
+
+    NSPoint localPoint = [self convertPoint:event.locationInWindow fromView:nil];
+    NSInteger clickedRow = [self rowAtPoint:localPoint];
+
+    if (clickedRow == -1)
+    {
+        [self deselectAll:self];
+    }
+    else if ([self.selectedRowIndexes containsIndex:clickedRow] == NO)
+    {
+        NSIndexSet * rowIndexes = [NSIndexSet indexSetWithIndex:clickedRow];
+
+        // select child rows along with their parent, as a left-click does, except
+        // for the root element, where selecting every row leaves nothing selected
+        if ([self parentForItem:[self itemAtRow:clickedRow]] != NULL)
+        {
+            rowIndexes = [xmlOutlineController outlineView:self
+                    selectionIndexesForProposedSelection:rowIndexes];
+        }
+
+        [self selectRowIndexes:rowIndexes byExtendingSelection:NO];
+    }
+
+    NSArray * selectedNodes = xmlOutlineController.selectedNodes;
+    NSXMLNode * firstNode = selectedNodes.firstObject;
+    BOOL hasSelection = (selectedNodes.count > 0);
+    BOOL firstIsElement = (firstNode.kind == NSXMLElementKind);
+
+    // the root element cannot be cut, deleted, duplicated or grouped
+    NSXMLElement * rootElement = ((NSXMLDocument *)firstNode.rootDocument).rootElement;
+    BOOL includesRoot = (rootElement != NULL) && ([selectedNodes containsObject:rootElement] == YES);
+
+    // duplicate acts on one element, which may have its descendants selected too
+    BOOL isSingleSubtree = firstIsElement;
+    for (NSXMLNode * aNode in selectedNodes)
+    {
+        NSXMLNode * ancestor = aNode;
+        while ((ancestor != NULL) && (ancestor != firstNode))
+        {
+            ancestor = ancestor.parent;
+        }
+        if (ancestor == NULL)
+        {
+            isSingleSubtree = NO;
+        }
+    }
+
+    BOOL canPaste = [[NSPasteboard generalPasteboard] canReadObjectForClasses:@[[NSString class]] options:@{}];
+
+    NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Element"];
+    menu.autoenablesItems = NO;
+
+    void (^addItem)(NSString *, SEL, id, BOOL) = ^(NSString * title, SEL action, id target, BOOL enabled)
+    {
+        NSMenuItem * menuItem = [menu addItemWithTitle:title action:action keyEquivalent:@""];
+        menuItem.target = target;
+        menuItem.enabled = enabled;
+    };
+
+    addItem(@"Cut", @selector(cut:), windowController, hasSelection && !includesRoot);
+    addItem(@"Copy", @selector(copy:), windowController, hasSelection);
+    addItem(@"Paste", @selector(paste:), windowController, canPaste);
+    [menu addItem:[NSMenuItem separatorItem]];
+    addItem(@"Duplicate", @selector(duplicateElementAction:), xmlOutlineController, isSingleSubtree && !includesRoot);
+    addItem(@"Group", @selector(addGroupElementAction:), xmlOutlineController, firstIsElement && !includesRoot);
+    addItem(@"Delete", @selector(deleteElementAction:), xmlOutlineController, hasSelection && !includesRoot);
+    [menu addItem:[NSMenuItem separatorItem]];
+    addItem(@"Element Documentation", @selector(showElementDocumentation:), windowController, firstIsElement);
+
+    return menu;
+}
+
 - (void)mouseDown:(NSEvent *)theEvent
 {
-    NSEventModifierFlags modifiers = theEvent.modifierFlags;
-    CGEventFlags flags = (NSEventModifierFlagShift | NSEventModifierFlagCommand);
+    NSUInteger modifiers = (NSUInteger)theEvent.modifierFlags;
+    NSUInteger flags = (NSUInteger)(NSEventModifierFlagShift | NSEventModifierFlagCommand);
 
-    if ((modifiers & NSEventModifierFlagOption) != 0)
+    if ((modifiers & (NSUInteger)NSEventModifierFlagOption) != 0)
     {
         // option key is pressed - useful for drag-and-drop multiple items
         [super mouseDown:theEvent];

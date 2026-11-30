@@ -208,7 +208,9 @@
     fprintf(stderr, "libssh2_sftp_mkdirnb()!\n");
     /* Make a directory via SFTP */
         
-    while (libssh2_sftp_mkdir(sftp_session, newDirectoryPathCString,
+    unsigned int newDirectoryPathLength = (unsigned int)strlen(newDirectoryPathCString);
+
+    while (libssh2_sftp_mkdir_ex(sftp_session, newDirectoryPathCString, newDirectoryPathLength,
           LIBSSH2_SFTP_S_IRWXU|
           LIBSSH2_SFTP_S_IRGRP|LIBSSH2_SFTP_S_IXGRP|
           LIBSSH2_SFTP_S_IROTH|LIBSSH2_SFTP_S_IXOTH)

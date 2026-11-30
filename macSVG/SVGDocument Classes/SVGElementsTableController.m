@@ -279,28 +279,24 @@
 }
 
 //==================================================================================
-//	tableView:writeRowsWithIndexes:toPasteboard
+//	tableView:pasteboardWriterForRow:
 //==================================================================================
 
-- (BOOL)tableView:(NSTableView *)tv writeRowsWithIndexes:(NSIndexSet *)rowIndexes toPasteboard:(NSPasteboard*)pboard
+- (id <NSPasteboardWriting>)tableView:(NSTableView *)tableView pasteboardWriterForRow:(NSInteger)row
 {
-    // Copy the row numbers to the pasteboard.
-    NSUInteger rowIndex = rowIndexes.firstIndex;
+    NSString * elementTag = (self.svgElementsArray)[row];
 
-    // Provide data for our custom type, and simple NSStrings.
-    [pboard declareTypes:@[NSPasteboardTypeString] owner:self];
-    
-    NSString * elementTag = (self.svgElementsArray)[rowIndex];
-    
     NSDictionary * elementDictionary = (self.svgElementsDictionary)[elementTag];
 
     NSString * prototypeElement = elementDictionary[@"prototype"];
-    
-    NSMutableString * elementXML = [NSMutableString stringWithFormat:@"<%@ />", prototypeElement];
-    
-    [pboard setString:elementXML forType:NSPasteboardTypeString];
-    
-    return YES;
+
+    NSString * elementXML = [NSString stringWithFormat:@"<%@ />", prototypeElement];
+
+    // Provide the element XML as a simple NSString.
+    NSPasteboardItem * pasteboardItem = [[NSPasteboardItem alloc] init];
+    [pasteboardItem setString:elementXML forType:NSPasteboardTypeString];
+
+    return pasteboardItem;
 }
 
 //==================================================================================

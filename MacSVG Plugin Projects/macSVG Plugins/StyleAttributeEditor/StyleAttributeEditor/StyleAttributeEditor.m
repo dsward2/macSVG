@@ -471,6 +471,8 @@
 //    tableView:writeRowsWithIndexes:toPasteboard
 //==================================================================================
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
 - (BOOL)tableView:(NSTableView *)tableView writeRowsWithIndexes:(NSIndexSet *)rowIndexes toPasteboard:(NSPasteboard*)pboard
 {
     // Copy the row numbers to the pasteboard.
@@ -486,6 +488,7 @@
     
     return YES;
 }
+#pragma clang diagnostic pop
 
 //==================================================================================
 //    tableView:acceptDrop:row:dropOperation

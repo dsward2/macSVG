@@ -90,9 +90,6 @@
                                                             <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
                                                             <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
                                                         </textFieldCell>
-                                                        <connections>
-                                                            <outlet property="delegate" destination="-2" id="NrT-gR-h34"/>
-                                                        </connections>
                                                     </textField>
                                                 </subviews>
                                                 <connections>
@@ -132,16 +129,10 @@
                                                                 <string>Ease-In (0 0 1 0)</string>
                                                             </objectValues>
                                                         </comboBoxCell>
-                                                        <connections>
-                                                            <outlet property="delegate" destination="-2" id="2VL-2Q-VRt"/>
-                                                        </connections>
                                                     </comboBox>
                                                     <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Gwd-GO-USr" customClass="KeySplinesView">
                                                         <rect key="frame" x="154" y="3" width="60" height="60"/>
                                                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
-                                                        <connections>
-                                                            <outlet property="keyValuesPopoverViewController" destination="-2" id="Zym-yd-Wqf"/>
-                                                        </connections>
                                                     </customView>
                                                 </subviews>
                                             </customView>
@@ -171,9 +162,6 @@
                                                             <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
                                                             <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
                                                         </textFieldCell>
-                                                        <connections>
-                                                            <outlet property="delegate" destination="-2" id="lMx-Hn-0Dj"/>
-                                                        </connections>
                                                     </textField>
                                                 </subviews>
                                                 <connections>

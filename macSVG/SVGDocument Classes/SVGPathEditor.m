@@ -5171,8 +5171,8 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
 
         unichar nextPathSegmentCommandCharacter = nextPathSegment.pathCommand;
 
-        float nextPathSegmentAbsoluteX = nextPathSegment.absoluteXFloat;
-        float nextPathSegmentAbsoluteY = nextPathSegment.absoluteYFloat;
+        //float nextPathSegmentAbsoluteX = nextPathSegment.absoluteXFloat;
+        //float nextPathSegmentAbsoluteY = nextPathSegment.absoluteYFloat;
 
         float nextPathSegmentX = nextPathSegment.xFloat;
         float nextPathSegmentY = nextPathSegment.yFloat;

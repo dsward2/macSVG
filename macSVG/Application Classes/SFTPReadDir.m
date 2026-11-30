@@ -407,7 +407,9 @@
     fprintf(stderr, "libssh2_sftp_opendir()!\n");
     /* Request a dir listing via SFTP */
     do {
-        sftp_handle = libssh2_sftp_opendir(sftp_session, sftppath);
+        // Expanded from the libssh2_sftp_opendir macro, with an explicit cast of strlen() to unsigned int
+        sftp_handle = libssh2_sftp_open_ex(sftp_session, sftppath, (unsigned int)strlen(sftppath),
+                                           0, 0, LIBSSH2_SFTP_OPENDIR);
 
         if ((!sftp_handle) && (libssh2_session_last_errno(session) !=
                                LIBSSH2_ERROR_EAGAIN)) {

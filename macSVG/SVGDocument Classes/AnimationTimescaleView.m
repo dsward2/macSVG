@@ -244,7 +244,7 @@
     [super mouseDown:theEvent];
 
     NSEventModifierFlags modifiers = theEvent.modifierFlags;
-    CGEventFlags flags = (NSEventModifierFlagShift | NSEventModifierFlagCommand);
+    NSEventModifierFlags flags = (NSEventModifierFlagShift | NSEventModifierFlagCommand);
 
     if ((modifiers & NSEventModifierFlagOption) != 0)
     {

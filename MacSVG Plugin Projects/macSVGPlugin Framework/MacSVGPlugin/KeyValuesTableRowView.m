@@ -25,7 +25,7 @@
 
 - (NSBackgroundStyle)interiorBackgroundStyle
 {
-    return NSBackgroundStyleLight;
+    return NSBackgroundStyleNormal;
 }
 
 - (NSTableViewSelectionHighlightStyle)selectionHighlightStyle

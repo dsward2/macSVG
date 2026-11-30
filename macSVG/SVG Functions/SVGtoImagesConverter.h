@@ -9,6 +9,9 @@
 #import <Foundation/Foundation.h>
 #import "WebKit/WebKit.h"
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 @class MacSVGDocumentWindowController;
 
 @interface SVGtoImagesConverter : NSObject
@@ -56,3 +59,5 @@
         hostWindow:(NSWindow *)hostWindow;
 
 @end
+
+#pragma clang diagnostic pop

@@ -15,13 +15,14 @@
 @class ToolSettingsPopoverViewController;
 @class SelectedElementsInfoPopoverViewController;
 
-#define XML_OUTLINE_PBOARD_TYPE      @"XMLOutlineViewPboardType"
+// must be a valid UTI, NSPasteboardItem rejects other type strings
+#define XML_OUTLINE_PBOARD_TYPE      @"com.arkphone.macsvg.xml-outline-node"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 
-@interface XMLOutlineController : NSObject <NSOutlineViewDelegate, NSOutlineViewDataSource, NSMenuDelegate>
+@interface XMLOutlineController : NSObject <NSOutlineViewDelegate, NSOutlineViewDataSource, NSMenuDelegate, NSMenuItemValidation>
 {
     IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
     IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;

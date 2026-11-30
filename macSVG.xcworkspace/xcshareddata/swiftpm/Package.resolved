@@ -1,4 +1,5 @@
 {
+  "originHash" : "c3b24208408310d5f51d1f322cf2883c0bddb835b71fdccdffec276c615b32cb",
   "pins" : [
     {
       "identity" : "libssh2prebuild",
@@ -6,9 +7,9 @@
       "location" : "https://github.com/DimaRU/Libssh2Prebuild",
       "state" : {
         "branch" : "master",
-        "revision" : "a91bcf205a6cbc84144f840c44145656abbd266a"
+        "revision" : "56e4285f64a34f543cba5d40805537ac927f9723"
       }
     }
   ],
-  "version" : 2
+  "version" : 3
 }

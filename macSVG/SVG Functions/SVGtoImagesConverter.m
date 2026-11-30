@@ -9,6 +9,9 @@
 #import "SVGtoImagesConverter.h"
 #import "MacSVGDocumentWindowController.h"
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 @implementation SVGtoImagesConverter
 
 //==================================================================================
@@ -465,3 +468,5 @@
 
 
 @end
+
+#pragma clang diagnostic pop

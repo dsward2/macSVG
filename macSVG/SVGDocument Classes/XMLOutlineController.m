@@ -2233,7 +2233,7 @@
         for (PathSegment * pathSegment in pathSegmentsArray)
         {
             unichar commandCharacter = pathSegment.pathCommand;
-            NSString * commandString = [NSString stringWithFormat:@"%C", commandCharacter];
+            //NSString * commandString = [NSString stringWithFormat:@"%C", commandCharacter];
 
             switch (commandCharacter)
             {
@@ -2994,94 +2994,45 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
 
 
 //==================================================================================
-//	outlineView:writeItems:toPasteboard:
+//	outlineView:pasteboardWriterForItem:
 //==================================================================================
 
-- (BOOL)outlineView:(NSOutlineView *)outlineView writeItems:(NSArray *)items toPasteboard:(NSPasteboard *)pboard 
+- (id <NSPasteboardWriting>)outlineView:(NSOutlineView *)outlineView pasteboardWriterForItem:(id)item
 {
-    //NSLog(@"outlineView:writeItems:toPasteboard: items %@", items);
-
-    //self.draggedNodes = items;
-    
-    NSMutableArray * newDraggedNodes = [NSMutableArray array];
-    for (NSXMLNode * aNode in items)
+    if ([item isKindOfClass:[NSXMLNode class]] == NO)
     {
-        if (aNode.kind == NSXMLElementKind)
-        {
-            NSXMLNode * parentNode = aNode.parent;
-            
-            BOOL parentFound = NO;
-            BOOL continueSearch = YES;
-            
-            while (continueSearch == YES)
-            {
-                if (parentNode == NULL)
-                {
-                    continueSearch = NO;
-                }
-                else
-                {
-                    NSInteger parentIndex = [newDraggedNodes indexOfObject:parentNode];
-                    
-                    if (parentIndex != NSNotFound)
-                    {
-                        parentFound = YES;
-                        continueSearch = NO;
-                    }
-                }
-                
-                parentNode = parentNode.parent;
-            }
-            
-            if (parentFound == NO)
-            {
-                [newDraggedNodes addObject:aNode];
-            }
-        }
+        return nil;
     }
-    
-    self.draggedNodes = newDraggedNodes;
-    
-    /*
-    if (self.holdSelectedItems != NULL)
-    {
-        // workaround NSOutlineView issue where selecting an item within an active selection path delayed for a few seconds
-        //self.draggedNodes = self.holdSelectedItems;
-        //[outlineView setSelectedItems:self.draggedNodes];
-        
-        NSMutableArray * restoreDraggedNodes = [NSMutableArray array];
-        for (NSXMLElement * aDraggedElement in self.draggedNodes)
-        {
-            [self selectItemsForCurrentElement:aDraggedElement restoreDraggedNodes:restoreDraggedNodes];
-        }
-        self.draggedNodes = restoreDraggedNodes;
-        [outlineView setSelectedItems:self.holdSelectedItems];
-        
-        self.holdSelectedItems = NULL;
-    }
-    */
 
-    // Provide data for our custom type, and simple NSStrings.
-    [pboard declareTypes:@[XML_OUTLINE_PBOARD_TYPE, NSPasteboardTypeString, (__bridge_transfer NSString *)kPasteboardTypeFileURLPromise] owner:self];
+    NSXMLNode * aNode = (NSXMLNode *)item;
+
+    if (aNode.kind != NSXMLElementKind)
+    {
+        return nil;
+    }
+
+    // Skip nodes that have an ancestor in the selection, since the ancestor is dragged with its children
+    NSIndexSet * selectedRowIndexes = [outlineView selectedRowIndexes];
+    NSXMLNode * parentNode = aNode.parent;
+    while (parentNode != nil)
+    {
+        NSInteger parentRow = [outlineView rowForItem:parentNode];
+        if ((parentRow >= 0) && [selectedRowIndexes containsIndex:parentRow])
+        {
+            return nil;
+        }
+        parentNode = parentNode.parent;
+    }
+
+    NSPasteboardItem * pasteboardItem = [[NSPasteboardItem alloc] init];
 
     // the actual data doesn't matter since XML_OUTLINE_PBOARD_TYPE drags aren't recognized by anyone but us!.
-    [pboard setData:[NSData data] forType:XML_OUTLINE_PBOARD_TYPE]; 
-    
-    NSMutableString * nodesString = [NSMutableString string];
-    
-    //for (NSXMLNode * aNode in items)
-    for (NSXMLNode * aNode in self.draggedNodes)
-    {
-        NSString * nodeXml = [aNode XMLStringWithOptions:NSXMLNodePreserveCDATA];
-        [nodesString appendString:nodeXml];
-    }
-    
-    [pboard setString:nodesString forType:NSPasteboardTypeString];
-            
-    // Put the promised type we handle on the pasteboard.
-    [pboard setPropertyList:@[@"txt"] forType:(__bridge_transfer NSString *)kPasteboardTypeFileURLPromise];
+    [pasteboardItem setData:[NSData data] forType:XML_OUTLINE_PBOARD_TYPE];
 
-    return YES;
+    NSString * nodeXml = [aNode XMLStringWithOptions:NSXMLNodePreserveCDATA];
+    [pasteboardItem setString:nodeXml forType:NSPasteboardTypeString];
+
+    return pasteboardItem;
 }
 
 //==================================================================================
@@ -3708,6 +3659,9 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
    NSLog(@"outlineView:draggingSession:willBeginAtPoint:forItems: - draggedItems %@", draggedItems);
 
    draggingOutlineItems = YES;
+
+    // draggedItems excludes nodes for which outlineView:pasteboardWriterForItem: returned nil
+    self.draggedNodes = [draggedItems copy];
 
     if (self.holdSelectedItems != NULL)
     {
