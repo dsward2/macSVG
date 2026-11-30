@@ -2449,9 +2449,16 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     
     NSXMLNode * destinationNode = NULL;
 
-    if (childIndex < targetChildCount)
+    // insert before the first node at or after childIndex which is not being moved
+    for (NSInteger i = childIndex; i < targetChildCount; i++)
     {
-        destinationNode = [targetElement childAtIndex:childIndex];
+        NSXMLNode * childNode = [targetElement childAtIndex:i];
+        
+        if ([sourceNodes indexOfObjectIdenticalTo:childNode] == NSNotFound)
+        {
+            destinationNode = childNode;
+            break;
+        }
     }
 
     // remove nodes from DOM, unless it is a child of another moved node
