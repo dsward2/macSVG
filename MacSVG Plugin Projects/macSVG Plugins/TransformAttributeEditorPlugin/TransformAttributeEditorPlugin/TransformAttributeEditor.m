@@ -14,6 +14,7 @@
 //#define MAC TRUE
 
 #import "TransformAttributeEditor.h"
+#import "TransformDragMath.h"
 #import <WebKit/WebKit.h>
 #import "MacSVGDocumentWindowController.h"
 #import "MacSVGDocument.h"
@@ -48,26 +49,6 @@ enum {
 };
 */
 
-float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
-{
-    NSPoint a1 = a;
-    NSPoint c1 = c;
-    
-    a1.x -= b.x;
-    c1.x -= b.x;
-    
-    a1.y -= b.y;
-    c1.y -= b.y;
-
-    float angba = atan2(a1.y, a1.x);
-    float angbc = atan2(c1.y, c1.x);
-    float rslt = angba - angbc;
-    float rs = (rslt * 180.0f) / PI;
-    rs = -rs; 
-
-    return rs;
-}
-
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
@@ -95,8 +76,6 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
         mouseMoveCount = 0;
         selectionHandleClicked = NO;
         handle_orientation = NULL;
-        beginHandleDegrees = 0.0f;
-        elementRectAtMouseDown = NSZeroRect;
         settingToolButton = NO;
 
         self.transformsArray = [[NSMutableArray alloc] init];
@@ -941,80 +920,6 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
 }
 
 //==================================================================================
-//	handleMouseMoveEventForTranslate:
-//==================================================================================
-
--(void) handleMouseMoveEventForTranslate:(DOMEvent *)event
-{
-    //NSLog(@"handleMouseMoveEventForTranslate");
-    
-    DOMElement * eventTarget = event.target;
-    
-    NSString * eventTargetClassString = [eventTarget getAttribute:@"class"];
-    
-    if ([eventTargetClassString isEqualToString:@"_macsvg_selectionHandle"] == NO)
-    {
-        NSInteger selectedRow = transformsTableView.selectedRow;
-        
-        if (selectedRow != -1)
-        {
-            NSMutableDictionary * translateDictionary = (self.transformsArray)[selectedRow];
-                
-            NSString * previousTranslateXString = translateDictionary[@"x"];
-            NSString * previousTranslateYString = translateDictionary[@"y"];
-            
-            float previousTranslateX = previousTranslateXString.floatValue;
-            float previousTranslateY = previousTranslateYString.floatValue;
-
-            MacSVGDocumentWindowController * macSVGDocumentWindowController =
-                    [self.macSVGDocument macSVGDocumentWindowController];
-            id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
-            id domMouseEventsController = [svgWebKitController domMouseEventsController];
-            NSPoint transformedCurrentMousePagePoint = [domMouseEventsController transformedCurrentMousePagePoint];
-            NSPoint transformedClickMousePagePoint = [domMouseEventsController transformedClickMousePagePoint];
-            
-            float deltaX = transformedCurrentMousePagePoint.x - transformedClickMousePagePoint.x;
-            float deltaY = transformedCurrentMousePagePoint.y - transformedClickMousePagePoint.y;
-
-            NSPoint deltaPoint = NSMakePoint(deltaX, deltaY);
-            
-            //NSLog(@"%@", NSStringFromPoint(deltaPoint));
-
-            // update the positions of the selected SVG elements
-            DOMElement * aSvgElement = self.pluginTargetDOMElement;
-
-            if (mouseMoveCount == 1)
-            {
-                [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-            }
-            
-            NSString * elementName = aSvgElement.nodeName;
-            if ((self.validElementsForTransformDictionary)[elementName] != NULL)
-            {
-                NSString * transformAttributeString = [aSvgElement getAttribute:@"transform"];
-                
-                if ((transformAttributeString != NULL))
-                {
-                    float newX = previousTranslateX + deltaPoint.x;
-                    float newY = previousTranslateY + deltaPoint.y;
-                
-                    NSString * newXString = [self allocFloatString:newX];
-                    NSString * newYString = [self allocFloatString:newY];
-                    
-                    translateDictionary[@"x"] = newXString;
-                    translateDictionary[@"y"] = newYString;
-                    
-                    value1TextField.stringValue = newXString;
-                    value2TextField.stringValue = newYString;
-                }
-                
-                [self setTransformAttribute];
-            }
-        }
-    }
-}
-
-//==================================================================================
 //	beginScaleTransform
 //==================================================================================
 
@@ -1161,198 +1066,12 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
 
     [self setTransformAttribute];
     
-    beginHandleScaleX = xString.floatValue;
-    beginHandleScaleY = yString.floatValue;
-
     if (makeNewScaleItem == YES)
     {
         NSIndexSet * rowIndex = [[NSIndexSet alloc] initWithIndex:selectedRow];
         [transformsTableView selectRowIndexes:rowIndex byExtendingSelection:NO];
     }
 }
-
-//==================================================================================
-//	handleMouseMoveEventForScale:
-//==================================================================================
-
--(void) handleMouseMoveEventForScale:(DOMEvent *)event
-{
-    //NSLog(@"handleMouseMoveEventForScale");
-
-    NSString * elementTagName = (self.pluginTargetDOMElement).tagName;
-    if ((self.validElementsForTransformDictionary)[elementTagName] != NULL)
-    {
-        NSInteger selectedRow = transformsTableView.selectedRow;
-        
-        if (selectedRow != -1)
-        {
-            NSMutableDictionary * scaleDictionary = (self.transformsArray)[selectedRow];
-
-            NSString * scaleXString = scaleDictionary[@"x"];
-            NSString * scaleYString = scaleDictionary[@"y"];
-
-            float scaleX = scaleXString.floatValue;
-            float scaleY = scaleYString.floatValue;
-
-            BOOL useXY = NO;
-            BOOL useCxCyR = NO;
-            BOOL useCxCyRxRy = NO;
-            BOOL useBoundingBox = NO;
-            
-            // elements that compute bounds from attribute
-            if ([elementTagName isEqualToString:@"rect"] == YES) useXY = YES;
-            if ([elementTagName isEqualToString:@"image"] == YES) useXY = YES;
-            if ([elementTagName isEqualToString:@"circle"] == YES) useCxCyR = YES;
-            if ([elementTagName isEqualToString:@"ellipse"] == YES) useCxCyRxRy = YES;
-            
-            // elements that get bounds from JavaScript call to getBBox()
-            if ([elementTagName isEqualToString:@"line"] == YES) useBoundingBox = YES;
-            if ([elementTagName isEqualToString:@"polyline"] == YES) useBoundingBox = YES;
-            if ([elementTagName isEqualToString:@"polygon"] == YES) useBoundingBox = YES;
-            if ([elementTagName isEqualToString:@"path"] == YES) useBoundingBox = YES;
-            if ([elementTagName isEqualToString:@"text"] == YES) useBoundingBox = YES;
-            if ([elementTagName isEqualToString:@"g"] == YES) useBoundingBox = YES;
-            if ([elementTagName isEqualToString:@"foreignObject"] == YES) useBoundingBox = YES;
-            if ([elementTagName isEqualToString:@"use"] == YES) useBoundingBox = YES;
-            
-            NSRect elementBBoxRect = NSZeroRect;
-            
-            if (useBoundingBox == YES)
-            {
-                elementBBoxRect = [self.webKitInterface bBoxForDOMElement:self.pluginTargetDOMElement]; // untransformed bounds
-            }
-            else
-            {
-                if (useXY == YES)
-                {
-                    NSString * xAttributeString = [self.pluginTargetDOMElement getAttribute:@"x"];
-                    NSString * yAttributeString = [self.pluginTargetDOMElement getAttribute:@"y"];
-                    NSString * widthAttributeString = [self.pluginTargetDOMElement getAttribute:@"width"];
-                    NSString * heightAttributeString = [self.pluginTargetDOMElement getAttribute:@"height"];
-                    if ((xAttributeString.length > 0) && (yAttributeString.length > 0) &&
-                            (widthAttributeString.length > 0) && (heightAttributeString.length > 0))
-                    {
-                        float xAttribute = xAttributeString.floatValue;
-                        float yAttribute = yAttributeString.floatValue;
-                        float widthAttribute = widthAttributeString.floatValue;
-                        float heightAttribute = heightAttributeString.floatValue;
-                        
-                        elementBBoxRect = NSMakeRect(xAttribute, yAttribute, widthAttribute, heightAttribute);
-                    }
-                }
-                else if (useCxCyR == YES)
-                {
-                    NSString * cxAttributeString = [self.pluginTargetDOMElement getAttribute:@"cx"];
-                    NSString * cyAttributeString = [self.pluginTargetDOMElement getAttribute:@"cy"];
-                    NSString * rAttributeString = [self.pluginTargetDOMElement getAttribute:@"r"];
-                    if ((cxAttributeString.length > 0) && (cyAttributeString.length > 0) &&
-                            (rAttributeString.length > 0))
-                    {
-                        float cxAttribute = cxAttributeString.floatValue;
-                        float cyAttribute = cyAttributeString.floatValue;
-                        float rAttribute = rAttributeString.floatValue;
-                        
-                        elementBBoxRect = NSMakeRect(cxAttribute - rAttribute, cyAttribute - rAttribute, rAttribute * 2.0f, rAttribute * 2.0f);
-                    }
-                }
-                else if (useCxCyRxRy == YES)
-                {
-                    NSString * cxAttributeString = [self.pluginTargetDOMElement getAttribute:@"cx"];
-                    NSString * cyAttributeString = [self.pluginTargetDOMElement getAttribute:@"cy"];
-                    NSString * rxAttributeString = [self.pluginTargetDOMElement getAttribute:@"rx"];
-                    NSString * ryAttributeString = [self.pluginTargetDOMElement getAttribute:@"ry"];
-                    if ((cxAttributeString.length > 0) && (cyAttributeString.length > 0) &&
-                            (rxAttributeString.length > 0) && (ryAttributeString.length > 0))
-                    {
-                        float cxAttribute = cxAttributeString.floatValue;
-                        float cyAttribute = cyAttributeString.floatValue;
-                        float rxAttribute = rxAttributeString.floatValue;
-                        float ryAttribute = ryAttributeString.floatValue;
-                        
-                        elementBBoxRect = NSMakeRect(cxAttribute - rxAttribute, cyAttribute - ryAttribute, rxAttribute * 2.0f, ryAttribute * 2.0f);
-                    }
-                }
-            }
-
-            MacSVGDocumentWindowController * macSVGDocumentWindowController =
-                    [self.macSVGDocument macSVGDocumentWindowController];
-            id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
-            id domMouseEventsController = [svgWebKitController domMouseEventsController];
-            NSPoint currentMousePagePoint = [domMouseEventsController currentMousePagePoint];
-            NSPoint transformedCurrentMousePagePoint = [domMouseEventsController transformedCurrentMousePagePoint];
-            
-            CGFloat elementBBoxMaxX = elementBBoxRect.origin.x + elementBBoxRect.size.width;
-            CGFloat elementBBoxMaxY = elementBBoxRect.origin.y + elementBBoxRect.size.height;
-            
-            NSPoint parentPoint = transformedCurrentMousePagePoint;
-            DOMElement * parentElement = self.pluginTargetDOMElement.parentElement;
-            if (parentElement != NULL)
-            {
-                parentPoint = [domMouseEventsController transformPoint:currentMousePagePoint targetElement:parentElement];
-            }
-            
-            if ([handle_orientation isEqualToString:@"top"] == YES)
-            {
-                scaleY = parentPoint.y / elementBBoxRect.origin.y;
-            }
-            else if ([handle_orientation isEqualToString:@"left"] == YES)
-            {
-                scaleX = parentPoint.x / elementBBoxRect.origin.x;
-            }
-            else if ([handle_orientation isEqualToString:@"bottom"] == YES)
-            {
-                scaleY = parentPoint.y / elementBBoxMaxY;
-            }
-            else if ([handle_orientation isEqualToString:@"right"] == YES)
-            {
-                scaleX = parentPoint.x / elementBBoxMaxX;
-            }
-            else if ([handle_orientation isEqualToString:@"topLeft"] == YES)
-            {
-                scaleX = parentPoint.x / elementBBoxRect.origin.x;
-                scaleY = parentPoint.y / elementBBoxRect.origin.y;
-            }
-            else if ([handle_orientation isEqualToString:@"topRight"] == YES)
-            {
-                scaleX = parentPoint.x / elementBBoxMaxX;
-                scaleY = parentPoint.y / elementBBoxRect.origin.y;
-            }
-            else if ([handle_orientation isEqualToString:@"bottomLeft"] == YES)
-            {
-                scaleX = parentPoint.x / elementBBoxRect.origin.x;
-                scaleY = parentPoint.y / elementBBoxMaxY;
-            }
-            else if ([handle_orientation isEqualToString:@"bottomRight"] == YES)
-            {
-                scaleX = parentPoint.x / elementBBoxMaxX;
-                scaleY = parentPoint.y / elementBBoxMaxY;
-            }
-            
-
-            // update the positions of the selected SVG elements
-            if (mouseMoveCount == 1)
-            {
-                [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-            }
-
-            NSString * transformAttributeString = [self.pluginTargetDOMElement getAttribute:@"transform"];
-            
-            if ((transformAttributeString != NULL))
-            {
-                NSString * newXString = [self allocFloatString:scaleX];
-                NSString * newYString = [self allocFloatString:scaleY];
-                
-                scaleDictionary[@"x"] = newXString;
-                scaleDictionary[@"y"] = newYString;
-                
-                value1TextField.stringValue = newXString;
-                value2TextField.stringValue = newYString;
-            }
-            
-            [self setTransformAttribute];
-        }
-    }
-}    
 
 //==================================================================================
 //	addRotationSelectionHandlesWithDOMElement:handlesGroup:
@@ -1387,8 +1106,22 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
                 yString = @"0";
             }
     
-            float x = xString.floatValue;
-            float y = yString.floatValue;
+            // this rotation does not move its center, but the handle is drawn with the
+            // element's whole transform list, so undo the operations which follow
+            CGAffineTransform followingMatrix = TransformDragMatrixForRange(self.transformsArray,
+                    selectedRow + 1, self.transformsArray.count);
+            
+            if (TransformDragCanInvert(followingMatrix) == NO)
+            {
+                return;
+            }
+            
+            CGPoint handlePoint = CGPointApplyAffineTransform(
+                    CGPointMake(xString.floatValue, yString.floatValue),
+                    TransformDragInvert(followingMatrix));
+            
+            float x = handlePoint.x;
+            float y = handlePoint.y;
             
             NSString * handleName = @"_macsvg_center_of_rotation";
 
@@ -1455,21 +1188,12 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
         // no row selected, create a new item for the command
         rotateTransformDictionary =   [[NSMutableDictionary alloc] init];
         
-        NSRect boundingBox = [self.webKitInterface bBoxForDOMElement:self.pluginTargetDOMElement];
-        float bboxX = boundingBox.origin.x;
-        float bboxY = boundingBox.origin.y;
-        float bboxWidth = boundingBox.size.width;
-        float bboxHeight = boundingBox.size.height;
+        // the new operation is not in the array yet, so the operations which will
+        // follow it are those after the selected row
+        NSPoint center = [self rotationCenterForRow:selectedRow];
         
-        
-        float bboxXMax = bboxX + bboxWidth;
-        float bboxYMax = bboxY + bboxHeight;
-        
-        float bboxXCenter = (bboxX + bboxXMax) * 0.5f;
-        float bboxYCenter = (bboxY + bboxYMax) * 0.5f;
-        
-        NSString * centerXString = [self allocFloatString:bboxXCenter];
-        NSString * centerYString = [self allocFloatString:bboxYCenter];
+        NSString * centerXString = [self allocFloatString:center.x];
+        NSString * centerYString = [self allocFloatString:center.y];
         
         rotateTransformDictionary[@"function"] = @"rotate";
         rotateTransformDictionary[@"degrees"] = degreesString;
@@ -1548,26 +1272,6 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
 
     [self setTransformAttribute];
 
-    MacSVGDocumentWindowController * macSVGDocumentWindowController =
-            [self.macSVGDocument macSVGDocumentWindowController];
-    id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
-    id domMouseEventsController = [svgWebKitController domMouseEventsController];
-    NSPoint transformedCurrentMousePagePoint = [domMouseEventsController transformedCurrentMousePagePoint];
-
-    NSPoint pointA = NSMakePoint(xString.floatValue, yString.floatValue - 1000);
-
-    NSPoint pointB = NSMakePoint(xString.floatValue, yString.floatValue);
-    
-    NSPoint pointC = transformedCurrentMousePagePoint;
-    
-    //NSLog(@"rotate a=%f,%f b=%f,%f c=%f,%f", pointA.x, pointA.y, pointB.x, pointB.y, pointC.x, pointC.y);
-
-    float angleDegrees = getAngleABC(pointA, pointB, pointC);
-    
-    beginHandleDegrees = angleDegrees - degreesString.floatValue;    // starting angle relative to "top"
-    
-    //NSLog(@"beginHandleDegrees = %f", beginHandleDegrees);
-
     if (makeNewRotateItem == YES)
     {
         NSIndexSet * rowIndex = [[NSIndexSet alloc] initWithIndex:selectedRow];
@@ -1575,222 +1279,6 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
     }
 }
 
-
-//==================================================================================
-//	handleMouseMoveEventForRotate:
-//==================================================================================
-
--(void) handleMouseMoveEventForRotate:(DOMEvent *)event
-{
-    //NSLog(@"handleMouseMoveEventForRotate");
-
-    NSInteger selectedRow = transformsTableView.selectedRow;
-    
-    if (selectedRow != -1)
-    {
-        NSMutableDictionary * rotateDictionary = (self.transformsArray)[selectedRow];
-        
-        MacSVGDocumentWindowController * macSVGDocumentWindowController =
-                [self.macSVGDocument macSVGDocumentWindowController];
-        MacSVGDocument * macSVGDocument = [macSVGDocumentWindowController document];
-        id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
-        id domMouseEventsController = [svgWebKitController domMouseEventsController];
-        NSPoint transformedCurrentMousePagePoint = [domMouseEventsController transformedCurrentMousePagePoint];
-        DOMElement * clickTarget = (DOMElement *)[domMouseEventsController clickTarget];
-
-        NSString * realMacsvgid = [clickTarget getAttribute:@"_macsvg_master_Macsvgid"];
-        DOMElement * realClickDOMTarget = [svgWebKitController domElementForMacsvgid:realMacsvgid];
-        NSXMLElement * realClickXMLTarget = [macSVGDocument xmlElementForMacsvgid:realMacsvgid];
-
-        
-        NSString * handleOrientation = [clickTarget getAttribute:@"_macsvg_handle_orientation"];    // use target from mousedown event
-        
-        if ([handleOrientation isEqualToString:@"plugin"] == YES)
-        {
-            NSString * handleName = [clickTarget getAttribute:@"_macsvg_handle_name"];    // using target from mousedown event
-            if ([handleName isEqualToString:@"_macsvg_center_of_rotation"] == YES)
-            {
-                // mouse is dragging the center-of-rotation handle for the transform rotate editing mode
-
-                NSPoint currentMousePagePoint = [domMouseEventsController currentMousePagePoint];
-
-                DOMElement * clickTargetParent = clickTarget.parentElement;
-                
-                NSPoint centerOfRotationPoint = [self transformPoint:currentMousePagePoint targetElement:clickTargetParent];
-               
-                NSString * xString = [self allocFloatString:centerOfRotationPoint.x];
-                NSString * yString = [self allocFloatString:centerOfRotationPoint.y];
-
-                NSString * oldCenterOfRotationXString = rotateDictionary[@"x"];
-                NSString * oldCenterOfRotationYString = rotateDictionary[@"y"];
-                
-                float oldCenterOfRotationX = oldCenterOfRotationXString.floatValue;
-                float oldCenterOfRotationY = oldCenterOfRotationYString.floatValue;
-                
-                rotateDictionary[@"x"] = xString;
-                rotateDictionary[@"y"] = yString;
-
-                value2TextField.stringValue = xString;
-                value3TextField.stringValue = yString;
-
-                [self setTransformAttribute];
-                
-                // If the selected element (rect, circle, etc.) contains a animateTransform child with type=rotate and matching center-of-rotation,
-                // update the animateTransform values to use the new center-of-rotation.
-
-                NSArray * clickTargetXMLChildElements = realClickXMLTarget.children;
-                for (NSXMLNode * aChildNode in clickTargetXMLChildElements)
-                {
-                    if (aChildNode.kind == NSXMLElementKind)
-                    {
-                        NSXMLElement * aChildElement = (NSXMLElement *)aChildNode;
-                        NSString * elementName = aChildElement.name;
-                        if ([elementName isEqualToString:@"animateTransform"] == YES)
-                        {
-                            NSXMLElement * animateTransformElement = aChildElement;
-                            NSXMLNode * typeAttributeNode = [animateTransformElement attributeForName:@"type"];
-                            if (typeAttributeNode != NULL)
-                            {
-                                NSString * typeAttributeString = typeAttributeNode.stringValue;
-                                if ([typeAttributeString isEqualToString:@"rotate"] == YES)
-                                {
-                                    NSXMLNode * valuesAttributeNode = [animateTransformElement attributeForName:@"values"];
-                                    if (valuesAttributeNode != NULL)
-                                    {
-                                        NSString * valuesAttributeString = valuesAttributeNode.stringValue;
-
-                                        NSMutableArray * valueRowsArray = [[valuesAttributeString componentsSeparatedByString:@";"] mutableCopy];
-                                        
-                                        NSMutableString * newValuesString = [NSMutableString string];
-                                        
-                                        for (NSString * aValuesRowString in valueRowsArray)
-                                        {
-                                            NSString * aValuesString = aValuesRowString;
-                                        
-                                            NSCharacterSet * whitespaceSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-                                            NSString * trimmedValuesString = [aValuesString stringByTrimmingCharactersInSet:whitespaceSet];
-
-                                            NSInteger aValuesStringLength = trimmedValuesString.length;
-                                        
-                                            if (aValuesStringLength > 0)
-                                            {
-                                                NSMutableString * filteredValuesString = [NSMutableString string];
-                                                
-                                                unichar prevChar = ' ';
-                                                
-                                                for (NSInteger i = 0; i < aValuesStringLength; i++)
-                                                {
-                                                    unichar aChar = [trimmedValuesString characterAtIndex:i];
-                                                    NSString * aCharString = [NSString stringWithFormat:@"%C", aChar];
-                                                    
-                                                    if (aChar == ' ')
-                                                    {
-                                                        if (prevChar != ' ')
-                                                        {
-                                                            [filteredValuesString appendString:aCharString];
-                                                        }
-                                                    }
-                                                    else
-                                                    {
-                                                        [filteredValuesString appendString:aCharString];
-                                                    }
-                                                    
-                                                    prevChar = aChar;
-                                                }
-                                            
-                                                NSArray * valueItemsArray = [filteredValuesString componentsSeparatedByString:@" "];
-                                                
-                                                if (valueItemsArray.count == 3)
-                                                {
-                                                    NSString * degreesString = [valueItemsArray objectAtIndex:0];
-                                                    NSString * centerOfRotationXString = [valueItemsArray objectAtIndex:1];
-                                                    NSString * centerOfRotationYString = [valueItemsArray objectAtIndex:2];
-                                                    
-                                                    float centerOfRotationX = centerOfRotationXString.floatValue;
-                                                    float centerOfRotationY = centerOfRotationYString.floatValue;
-                                                    
-                                                    if (centerOfRotationX == oldCenterOfRotationX)
-                                                    {
-                                                        if (centerOfRotationY == oldCenterOfRotationY)
-                                                        {
-                                                            aValuesString = [NSString stringWithFormat:@"%@ %@ %@", degreesString, xString, yString];
-                                                        }
-                                                    }
-                                                }
-                                                
-                                                if (newValuesString.length > 0)
-                                                {
-                                                    [newValuesString appendString:@" "];
-                                                }
-                                                
-                                                [newValuesString appendString:aValuesString];
-                                                [newValuesString appendString:@";"];
-                                            }
-                                        }
-                                        
-                                        [realClickDOMTarget setAttribute:@"values" value:newValuesString];
-                                        
-                                        NSXMLNode * xmlValuesAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                                        xmlValuesAttributeNode.name = @"values";
-                                        xmlValuesAttributeNode.stringValue = newValuesString;
-                                        [animateTransformElement addAttribute:xmlValuesAttributeNode];
-                                        
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        else
-        {
-            NSString * xString = [rotateDictionary objectForKey:@"x"];  // center of rotation
-            NSString * yString = [rotateDictionary objectForKey:@"y"];
-            
-            NSPoint pointA = NSMakePoint(xString.floatValue, yString.floatValue - 1000);
-
-            NSPoint pointB = NSMakePoint(xString.floatValue, yString.floatValue);
-            
-            NSPoint pointC = transformedCurrentMousePagePoint;
-            
-            float newHandleDegrees = getAngleABC(pointA, pointB, pointC);
-            
-            float rotateDegrees = newHandleDegrees - beginHandleDegrees;
-
-            //NSLog(@"rotate a=%f,%f b=%f,%f c=%f,%f", pointA.x, pointA.y, pointB.x, pointB.y, pointC.x, pointC.y);
-            //NSLog(@"transformedCurrentMousePagePoint = %f, %f", transformedCurrentMousePagePoint.x, transformedCurrentMousePagePoint.y);
-            //NSLog(@"newHandleDegrees = %f", newHandleDegrees);
-            //NSLog(@"rotateDegrees = %f", rotateDegrees);
-
-            if (mouseMoveCount == 1)
-            {
-                [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-            }
-
-            // update the positions of the selected SVG elements
-            DOMElement * aSvgElement = self.pluginTargetDOMElement;
-
-            NSString * elementName = aSvgElement.nodeName;
-            if ((self.validElementsForTransformDictionary)[elementName] != NULL)
-            {
-                NSString * transformAttributeString = [aSvgElement getAttribute:@"transform"];
-                
-                if ((transformAttributeString != NULL))
-                {
-                    NSString * newDegreeString = [self allocFloatString:rotateDegrees];
-                    
-                    rotateDictionary[@"degrees"] = newDegreeString;
-                    
-                    value1TextField.stringValue = newDegreeString;
-                }
-                
-                [self setTransformAttribute];
-            }
-        }
-    }
-}    
 
 //==================================================================================
 //	beginSkewXTransform
@@ -1904,156 +1392,12 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
 
     [self setTransformAttribute];
 
-    float currentDegrees = 0.0f;
-    NSString * degreesAttribute = skewXTransformDictionary[@"degrees"];
-    if (degreesAttribute != NULL)
-    {
-        if (degreesAttribute.length > 0)
-        {
-            currentDegrees = degreesAttribute.floatValue;
-        }
-    }
-
-    beginHandleDegrees = currentDegrees;
-
     if (makeNewSkewXItem == YES)
     {
         NSIndexSet * rowIndex = [[NSIndexSet alloc] initWithIndex:selectedRow];
         [transformsTableView selectRowIndexes:rowIndex byExtendingSelection:NO];
     }
 }
-
-//==================================================================================
-//	handleMouseMoveEventForSkewX:
-//==================================================================================
-
--(void) handleMouseMoveEventForSkewX:(DOMEvent *)event
-{
-    //NSLog(@"handleMouseMoveEventForSkewX");
-    
-    NSInteger selectedRow = transformsTableView.selectedRow;
-    
-    if (selectedRow != -1)
-    {
-        NSMutableDictionary * skewXDictionary = (self.transformsArray)[selectedRow];
-
-        NSRect boundingBox = [self.webKitInterface bBoxForDOMElement:self.pluginTargetDOMElement];
-
-        float bboxX = boundingBox.origin.x;
-        float bboxY = boundingBox.origin.y;
-        
-        float bboxWidth = boundingBox.size.width;
-        float bboxHeight = boundingBox.size.height;
-        
-        float bboxXMax = bboxX + bboxWidth;
-        float bboxYMax = bboxY + bboxHeight;
-        
-        float bboxXMid = (bboxX + bboxXMax) / 2.0f;
-        float bboxYMid = (bboxY + bboxYMax) / 2.0f;
-
-        float skewDegrees = 0;
-        
-        NSPoint pointA = NSZeroPoint;
-        NSPoint pointB = NSZeroPoint;
-        NSPoint pointC = NSZeroPoint;
-
-        MacSVGDocumentWindowController * macSVGDocumentWindowController =
-                [self.macSVGDocument macSVGDocumentWindowController];
-        id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
-        id domMouseEventsController = [svgWebKitController domMouseEventsController];
-        NSPoint transformedCurrentMousePagePoint = [domMouseEventsController transformedCurrentMousePagePoint];
-
-        if ([handle_orientation isEqualToString:@"top"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMid, bboxY);
-            pointB = NSMakePoint(bboxXMid, 0);
-            pointC = NSMakePoint(transformedCurrentMousePagePoint.x, bboxY);
-            
-            skewDegrees = -getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"left"] == YES)
-        {
-            pointA = NSMakePoint(bboxX, bboxYMid);
-            pointB = NSMakePoint(bboxX, 0);
-            pointC = NSMakePoint(transformedCurrentMousePagePoint.x, bboxYMid);
-            
-            skewDegrees = -getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"bottom"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMid, bboxYMax);
-            pointB = NSMakePoint(bboxXMid, 0);
-            pointC = NSMakePoint(transformedCurrentMousePagePoint.x, bboxYMax);
-
-            skewDegrees = -getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"right"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMax, bboxYMid);
-            pointB = NSMakePoint(bboxXMax, 0);
-            pointC = NSMakePoint(transformedCurrentMousePagePoint.x, bboxYMid);
-            
-            skewDegrees = -getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"topLeft"] == YES)
-        {
-            pointA = NSMakePoint(bboxX, bboxY);
-            pointB = NSMakePoint(bboxX, 0);
-            pointC = NSMakePoint(transformedCurrentMousePagePoint.x, bboxY);
-
-            skewDegrees = -getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"topRight"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMax, bboxY);
-            pointB = NSMakePoint(bboxXMax, 0);
-            pointC = NSMakePoint(transformedCurrentMousePagePoint.x, bboxY);
-
-            skewDegrees = -getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"bottomLeft"] == YES)
-        {
-            pointA = NSMakePoint(bboxX, bboxYMax);
-            pointB = NSMakePoint(bboxX, 0);
-            pointC = NSMakePoint(transformedCurrentMousePagePoint.x, bboxYMax);
-
-            skewDegrees = -getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"bottomRight"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMax, bboxYMax);
-            pointB = NSMakePoint(bboxXMax, 0);
-            pointC = NSMakePoint(transformedCurrentMousePagePoint.x, bboxYMax);
-            
-            skewDegrees = -getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-
-        if (mouseMoveCount == 1)
-        {
-            [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-        }
-        
-        // update the positions of the selected SVG elements
-        DOMElement * aSvgElement = self.pluginTargetDOMElement;
-
-        NSString * elementName = aSvgElement.nodeName;
-        if ((self.validElementsForTransformDictionary)[elementName] != NULL)
-        {
-            NSString * transformAttributeString = [aSvgElement getAttribute:@"transform"];
-            
-            if ((transformAttributeString != NULL))
-            {
-                NSString * newDegreesString = [self allocFloatString:skewDegrees];
-                
-                skewXDictionary[@"degrees"] = newDegreesString;
-                
-                value1TextField.stringValue = newDegreesString;
-            }
-            
-            [self setTransformAttribute];
-        }
-    }
-}    
 
 //==================================================================================
 //	beginSkewYTransform
@@ -2164,18 +1508,6 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
 
     [self setTransformAttribute];
 
-    float currentDegrees = 0.0f;
-    NSString * degreesAttribute = skewYTransformDictionary[@"degrees"];
-    if (degreesAttribute != NULL)
-    {
-        if (degreesAttribute.length > 0)
-        {
-            currentDegrees = degreesAttribute.floatValue;
-        }
-    }
-    
-    beginHandleDegrees = currentDegrees;
-
     if (makeNewSkewYItem == YES)
     {
         NSIndexSet * rowIndex = [[NSIndexSet alloc] initWithIndex:selectedRow];
@@ -2183,138 +1515,6 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
     }
 }
 
-
-//==================================================================================
-//	handleMouseMoveEventForSkewY:
-//==================================================================================
-
--(void) handleMouseMoveEventForSkewY:(DOMEvent *)event
-{
-    //NSLog(@"handleMouseMoveEventForSkewY");
-    
-    NSInteger selectedRow = transformsTableView.selectedRow;
-    
-    if (selectedRow != -1)
-    {
-        NSMutableDictionary * skewXDictionary = (self.transformsArray)[selectedRow];
-
-        NSRect boundingBox = [self.webKitInterface bBoxForDOMElement:self.pluginTargetDOMElement];
-
-        float bboxX = boundingBox.origin.x;
-        float bboxY = boundingBox.origin.y;
-        
-        float bboxWidth = boundingBox.size.width;
-        float bboxHeight = boundingBox.size.height;
-        
-        float bboxXMax = bboxX + bboxWidth;
-        float bboxYMax = bboxY + bboxHeight;
-        
-        float bboxXMid = (bboxX + bboxXMax) / 2.0f;
-        float bboxYMid = (bboxY + bboxYMax) / 2.0f;
-
-        float skewDegrees = 0;
-        
-        NSPoint pointA = NSZeroPoint;
-        NSPoint pointB = NSZeroPoint;
-        NSPoint pointC = NSZeroPoint;
-
-        MacSVGDocumentWindowController * macSVGDocumentWindowController =
-                [self.macSVGDocument macSVGDocumentWindowController];
-        id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
-        id domMouseEventsController = [svgWebKitController domMouseEventsController];
-        NSPoint transformedCurrentMousePagePoint = [domMouseEventsController transformedCurrentMousePagePoint];
-
-        if ([handle_orientation isEqualToString:@"top"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMid, bboxY);
-            pointB = NSMakePoint(0, bboxY);
-            pointC = NSMakePoint(bboxXMid, transformedCurrentMousePagePoint.y);
-            
-            skewDegrees = getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"left"] == YES)
-        {
-            pointA = NSMakePoint(bboxX, bboxYMid);
-            pointB = NSMakePoint(0, bboxYMid);
-            pointC = NSMakePoint(bboxX, transformedCurrentMousePagePoint.y);
-            
-            skewDegrees = getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"bottom"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMid, bboxYMax);
-            pointB = NSMakePoint(0, bboxYMax);
-            pointC = NSMakePoint(bboxXMid, transformedCurrentMousePagePoint.y);
-
-            skewDegrees = getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"right"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMax, bboxYMid);
-            pointB = NSMakePoint(0, bboxYMid);
-            pointC = NSMakePoint(bboxXMax, transformedCurrentMousePagePoint.y);
-            
-            skewDegrees = getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"topLeft"] == YES)
-        {
-            pointA = NSMakePoint(bboxX, bboxY);
-            pointB = NSMakePoint(0, bboxY);
-            pointC = NSMakePoint(bboxX, transformedCurrentMousePagePoint.y);
-
-            skewDegrees = getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"topRight"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMax, bboxY);
-            pointB = NSMakePoint(0, bboxY);
-            pointC = NSMakePoint(bboxXMax, transformedCurrentMousePagePoint.y);
-
-            skewDegrees = getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"bottomLeft"] == YES)
-        {
-            pointA = NSMakePoint(bboxX, bboxYMax);
-            pointB = NSMakePoint(0, bboxYMax);
-            pointC = NSMakePoint(bboxX, transformedCurrentMousePagePoint.y);
-
-            skewDegrees = getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-        else if ([handle_orientation isEqualToString:@"bottomRight"] == YES)
-        {
-            pointA = NSMakePoint(bboxXMax, bboxYMax);
-            pointB = NSMakePoint(0, bboxYMax);
-            pointC = NSMakePoint(bboxXMax, transformedCurrentMousePagePoint.y);
-            
-            skewDegrees = getAngleABC(pointA, pointB, pointC) + beginHandleDegrees;
-        }
-
-        if (mouseMoveCount == 1)
-        {
-            [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-        }
-        
-        // update the positions of the selected SVG elements
-        DOMElement * aSvgElement = self.pluginTargetDOMElement;
-
-        NSString * elementName = aSvgElement.nodeName;
-        if ((self.validElementsForTransformDictionary)[elementName] != NULL)
-        {
-            NSString * transformAttributeString = [aSvgElement getAttribute:@"transform"];
-            
-            if ((transformAttributeString != NULL))
-            {
-                NSString * newDegreesString = [self allocFloatString:skewDegrees];
-                
-                skewXDictionary[@"degrees"] = newDegreesString;
-                
-                value1TextField.stringValue = newDegreesString;
-            }
-            
-            [self setTransformAttribute];
-        }
-    }
-}
 
 //==================================================================================
 //	beginMatrixTransform
@@ -2428,6 +1628,366 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
     functionButton.hidden = YES;
     
     [self setTransformAttribute];
+}
+
+//==================================================================================
+//	parentMatrixForDOMElement:
+//==================================================================================
+
+// transform from the coordinates of the element's parent to page coordinates
+- (CGAffineTransform)parentMatrixForDOMElement:(DOMElement *)domElement
+{
+    CGAffineTransform matrix = TransformDragIdentity();
+
+    id ctm = [domElement.parentElement callWebScriptMethod:@"getCTM" withArguments:NULL];
+
+    if ([ctm isKindOfClass:NSClassFromString(@"WebScriptObject")] == YES)
+    {
+        matrix = CGAffineTransformMake(
+                [[ctm valueForKey:@"a"] doubleValue], [[ctm valueForKey:@"b"] doubleValue],
+                [[ctm valueForKey:@"c"] doubleValue], [[ctm valueForKey:@"d"] doubleValue],
+                [[ctm valueForKey:@"e"] doubleValue], [[ctm valueForKey:@"f"] doubleValue]);
+    }
+
+    return matrix;
+}
+
+//==================================================================================
+//	selectionBoundsForTargetElement
+//==================================================================================
+
+// the rectangle on which the selection handles are drawn, in the element's coordinates
+- (NSRect)selectionBoundsForTargetElement
+{
+    DOMElement * element = self.pluginTargetDOMElement;
+
+    NSRect bounds = [self.webKitInterface bBoxForDOMElement:element];
+
+    if ([element.nodeName isEqualToString:@"use"] == YES)
+    {
+        bounds.origin.x += [element getAttribute:@"x"].floatValue;
+        bounds.origin.y += [element getAttribute:@"y"].floatValue;
+    }
+    else if ([element.nodeName isEqualToString:@"foreignObject"] == YES)
+    {
+        bounds = NSMakeRect([element getAttribute:@"x"].floatValue, [element getAttribute:@"y"].floatValue,
+                [element getAttribute:@"width"].floatValue, [element getAttribute:@"height"].floatValue);
+    }
+
+    return bounds;
+}
+
+//==================================================================================
+//	rotationCenterForRow:
+//==================================================================================
+
+// center of the element, in the coordinates used by the rotate operation at this row
+- (NSPoint)rotationCenterForRow:(NSInteger)row
+{
+    NSRect bounds = [self selectionBoundsForTargetElement];
+
+    CGAffineTransform followingMatrix = TransformDragMatrixForRange(self.transformsArray,
+            row + 1, self.transformsArray.count);
+
+    return CGPointApplyAffineTransform(CGPointMake(NSMidX(bounds), NSMidY(bounds)), followingMatrix);
+}
+
+//==================================================================================
+//	beginTransformDrag
+//==================================================================================
+
+// record the state at mouse down, which stays fixed during the drag
+- (void)beginTransformDrag
+{
+    transformDragActive = NO;
+    draggingRotationCenter = NO;
+
+    NSInteger row = transformsTableView.selectedRow;
+
+    if ((row < 0) || (row >= self.transformsArray.count))
+    {
+        return;
+    }
+
+    NSDictionary * transformDictionary = (self.transformsArray)[row];
+    NSString * function = transformDictionary[@"function"];
+
+    NSDictionary * modeFunctions = @{@(transformToolModeTranslate): @"translate",
+            @(transformToolModeScale): @"scale", @(transformToolModeRotate): @"rotate",
+            @(transformToolModeSkewX): @"skewX", @(transformToolModeSkewY): @"skewY"};
+
+    if ([function isEqualToString:modeFunctions[@(currentTransformToolMode)]] == NO)
+    {
+        return;
+    }
+
+    // only translate can be dragged without a selection handle
+    if ((selectionHandleClicked == NO) && (currentTransformToolMode != transformToolModeTranslate))
+    {
+        return;
+    }
+
+    CGAffineTransform precedingMatrix = TransformDragMatrixForRange(self.transformsArray, 0, row);
+    CGAffineTransform operationToPage = TransformDragConcat(precedingMatrix,
+            [self parentMatrixForDOMElement:self.pluginTargetDOMElement]);
+
+    if (TransformDragCanInvert(operationToPage) == NO)
+    {
+        return;
+    }
+
+    MacSVGDocumentWindowController * macSVGDocumentWindowController =
+            [self.macSVGDocument macSVGDocumentWindowController];
+    id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
+    id domMouseEventsController = [svgWebKitController domMouseEventsController];
+
+    dragRow = row;
+    dragStartDictionary = [transformDictionary copy];
+    dragPageToOperation = TransformDragInvert(operationToPage);
+    dragStartPoint = CGPointApplyAffineTransform([domMouseEventsController clickMousePagePoint],
+            dragPageToOperation);
+
+    NSRect bounds = [self selectionBoundsForTargetElement];
+    CGPoint handlePoint = CGPointMake(NSMidX(bounds), NSMidY(bounds));
+
+    NSString * orientation = handle_orientation.lowercaseString;
+
+    if ([orientation hasSuffix:@"left"] == YES) handlePoint.x = NSMinX(bounds);
+    if ([orientation hasSuffix:@"right"] == YES) handlePoint.x = NSMaxX(bounds);
+    if ([orientation hasPrefix:@"top"] == YES) handlePoint.y = NSMinY(bounds);
+    if ([orientation hasPrefix:@"bottom"] == YES) handlePoint.y = NSMaxY(bounds);
+
+    CGAffineTransform followingMatrix = TransformDragMatrixForRange(self.transformsArray,
+            row + 1, self.transformsArray.count);
+    dragHandlePoint = CGPointApplyAffineTransform(handlePoint, followingMatrix);
+
+    // the top and bottom handles change only the y scale, left and right only the x scale
+    dragChangesX = !([orientation isEqualToString:@"top"] || [orientation isEqualToString:@"bottom"]);
+    dragChangesY = !([orientation isEqualToString:@"left"] || [orientation isEqualToString:@"right"]);
+
+    DOMElement * clickTarget = (DOMElement *)[domMouseEventsController clickTarget];
+
+    if ([[clickTarget getAttribute:@"_macsvg_handle_name"] isEqualToString:@"_macsvg_center_of_rotation"] == YES)
+    {
+        draggingRotationCenter = YES;
+    }
+    else if (selectionHandleClicked == YES)
+    {
+        // other plug-in handles are not draggable
+        if ([[clickTarget getAttribute:@"_macsvg_handle_orientation"] isEqualToString:@"plugin"] == YES)
+        {
+            return;
+        }
+    }
+
+    transformDragActive = YES;
+}
+
+//==================================================================================
+//	handleTransformDrag
+//==================================================================================
+
+- (void)handleTransformDrag
+{
+    if ((transformDragActive == NO) || (dragRow != transformsTableView.selectedRow))
+    {
+        return;
+    }
+
+    if ((self.validElementsForTransformDictionary)[self.pluginTargetDOMElement.nodeName] == NULL)
+    {
+        return;
+    }
+
+    MacSVGDocumentWindowController * macSVGDocumentWindowController =
+            [self.macSVGDocument macSVGDocumentWindowController];
+    id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
+    id domMouseEventsController = [svgWebKitController domMouseEventsController];
+
+    CGPoint point = CGPointApplyAffineTransform([domMouseEventsController currentMousePagePoint],
+            dragPageToOperation);
+
+    if (mouseMoveCount == 1)
+    {
+        [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
+    }
+
+    NSMutableDictionary * transformDictionary = (self.transformsArray)[dragRow];
+
+    if (draggingRotationCenter == YES)
+    {
+        NSString * oldCenterOfRotationXString = transformDictionary[@"x"];
+        NSString * oldCenterOfRotationYString = transformDictionary[@"y"];
+
+        float centerX = TransformDragValue(dragStartDictionary, @"x", 0) + point.x - dragStartPoint.x;
+        float centerY = TransformDragValue(dragStartDictionary, @"y", 0) + point.y - dragStartPoint.y;
+
+        NSString * xString = [self allocFloatString:centerX];
+        NSString * yString = [self allocFloatString:centerY];
+
+        transformDictionary[@"x"] = xString;
+        transformDictionary[@"y"] = yString;
+
+        value2TextField.stringValue = xString;
+        value3TextField.stringValue = yString;
+
+        [self setTransformAttribute];
+
+        [self updateAnimateTransformCenterFromX:oldCenterOfRotationXString.floatValue
+                y:oldCenterOfRotationYString.floatValue toXString:xString yString:yString];
+    }
+    else
+    {
+        NSDictionary * newValues = TransformDragSolve(dragStartDictionary, dragHandlePoint,
+                dragChangesX, dragChangesY, dragStartPoint, point);
+
+        if (newValues.count > 0)
+        {
+            for (NSString * key in newValues)
+            {
+                transformDictionary[key] = [self allocFloatString:[newValues[key] floatValue]];
+            }
+
+            if (newValues[@"degrees"] != NULL)
+            {
+                value1TextField.stringValue = transformDictionary[@"degrees"];
+            }
+            else
+            {
+                if (newValues[@"x"] != NULL) value1TextField.stringValue = transformDictionary[@"x"];
+                if (newValues[@"y"] != NULL) value2TextField.stringValue = transformDictionary[@"y"];
+            }
+
+            [self setTransformAttribute];
+        }
+    }
+}
+
+//==================================================================================
+//	updateAnimateTransformCenterFromX:y:toXString:yString:
+//==================================================================================
+
+- (void)updateAnimateTransformCenterFromX:(float)oldCenterOfRotationX y:(float)oldCenterOfRotationY
+        toXString:(NSString *)xString yString:(NSString *)yString
+{
+    MacSVGDocumentWindowController * macSVGDocumentWindowController =
+            [self.macSVGDocument macSVGDocumentWindowController];
+    MacSVGDocument * macSVGDocument = [macSVGDocumentWindowController document];
+    id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
+    id domMouseEventsController = [svgWebKitController domMouseEventsController];
+    DOMElement * clickTarget = (DOMElement *)[domMouseEventsController clickTarget];
+
+    NSString * realMacsvgid = [clickTarget getAttribute:@"_macsvg_master_Macsvgid"];
+    DOMElement * realClickDOMTarget = [svgWebKitController domElementForMacsvgid:realMacsvgid];
+    NSXMLElement * realClickXMLTarget = [macSVGDocument xmlElementForMacsvgid:realMacsvgid];
+
+        // If the selected element (rect, circle, etc.) contains a animateTransform child with type=rotate and matching center-of-rotation,
+        // update the animateTransform values to use the new center-of-rotation.
+
+        NSArray * clickTargetXMLChildElements = realClickXMLTarget.children;
+        for (NSXMLNode * aChildNode in clickTargetXMLChildElements)
+        {
+            if (aChildNode.kind == NSXMLElementKind)
+            {
+                NSXMLElement * aChildElement = (NSXMLElement *)aChildNode;
+                NSString * elementName = aChildElement.name;
+                if ([elementName isEqualToString:@"animateTransform"] == YES)
+                {
+                    NSXMLElement * animateTransformElement = aChildElement;
+                    NSXMLNode * typeAttributeNode = [animateTransformElement attributeForName:@"type"];
+                    if (typeAttributeNode != NULL)
+                    {
+                        NSString * typeAttributeString = typeAttributeNode.stringValue;
+                        if ([typeAttributeString isEqualToString:@"rotate"] == YES)
+                        {
+                            NSXMLNode * valuesAttributeNode = [animateTransformElement attributeForName:@"values"];
+                            if (valuesAttributeNode != NULL)
+                            {
+                                NSString * valuesAttributeString = valuesAttributeNode.stringValue;
+
+                                NSMutableArray * valueRowsArray = [[valuesAttributeString componentsSeparatedByString:@";"] mutableCopy];
+                                
+                                NSMutableString * newValuesString = [NSMutableString string];
+                                
+                                for (NSString * aValuesRowString in valueRowsArray)
+                                {
+                                    NSString * aValuesString = aValuesRowString;
+                                
+                                    NSCharacterSet * whitespaceSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+                                    NSString * trimmedValuesString = [aValuesString stringByTrimmingCharactersInSet:whitespaceSet];
+
+                                    NSInteger aValuesStringLength = trimmedValuesString.length;
+                                
+                                    if (aValuesStringLength > 0)
+                                    {
+                                        NSMutableString * filteredValuesString = [NSMutableString string];
+                                        
+                                        unichar prevChar = ' ';
+                                        
+                                        for (NSInteger i = 0; i < aValuesStringLength; i++)
+                                        {
+                                            unichar aChar = [trimmedValuesString characterAtIndex:i];
+                                            NSString * aCharString = [NSString stringWithFormat:@"%C", aChar];
+                                            
+                                            if (aChar == ' ')
+                                            {
+                                                if (prevChar != ' ')
+                                                {
+                                                    [filteredValuesString appendString:aCharString];
+                                                }
+                                            }
+                                            else
+                                            {
+                                                [filteredValuesString appendString:aCharString];
+                                            }
+                                            
+                                            prevChar = aChar;
+                                        }
+                                    
+                                        NSArray * valueItemsArray = [filteredValuesString componentsSeparatedByString:@" "];
+                                        
+                                        if (valueItemsArray.count == 3)
+                                        {
+                                            NSString * degreesString = [valueItemsArray objectAtIndex:0];
+                                            NSString * centerOfRotationXString = [valueItemsArray objectAtIndex:1];
+                                            NSString * centerOfRotationYString = [valueItemsArray objectAtIndex:2];
+                                            
+                                            float centerOfRotationX = centerOfRotationXString.floatValue;
+                                            float centerOfRotationY = centerOfRotationYString.floatValue;
+                                            
+                                            if (centerOfRotationX == oldCenterOfRotationX)
+                                            {
+                                                if (centerOfRotationY == oldCenterOfRotationY)
+                                                {
+                                                    aValuesString = [NSString stringWithFormat:@"%@ %@ %@", degreesString, xString, yString];
+                                                }
+                                            }
+                                        }
+                                        
+                                        if (newValuesString.length > 0)
+                                        {
+                                            [newValuesString appendString:@" "];
+                                        }
+                                        
+                                        [newValuesString appendString:aValuesString];
+                                        [newValuesString appendString:@";"];
+                                    }
+                                }
+                                
+                                [realClickDOMTarget setAttribute:@"values" value:newValuesString];
+                                
+                                NSXMLNode * xmlValuesAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
+                                xmlValuesAttributeNode.name = @"values";
+                                xmlValuesAttributeNode.stringValue = newValuesString;
+                                [animateTransformElement addAttribute:xmlValuesAttributeNode];
+                                
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
 }
 
 //==================================================================================
@@ -2573,19 +2133,7 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
         //NSLog(@"handleMouseDownEvent - handle_orientation=%@", handle_orientation);
     }
     
-    elementRectAtMouseDown = NSZeroRect;
-    DOMDocument * domDocument = (self.svgWebView).mainFrame.DOMDocument;
-    DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
-    DOMElement * svgRootElement = NULL;
-    if (svgElementsList.length > 0)
-    {
-        DOMNode * svgElementNode = [svgElementsList item:0];
-        svgRootElement = (DOMElement *)svgElementNode;
-        elementRectAtMouseDown = [self.webKitInterface pageRectForElement:self.pluginTargetDOMElement svgRootElement:svgRootElement];
-    }
-    
     mouseMoveCount = 0;
-    beginHandleDegrees = 0.0f;
 
     switch (currentTransformToolMode) 
     {
@@ -2593,10 +2141,7 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
             break;
         case transformToolModeTranslate:
         {
-            if (selectionHandleClicked == NO)
-            {
-                [self beginTranslateTransform];
-            }
+            [self beginTranslateTransform];
             break;
         }
         case transformToolModeScale:
@@ -2635,12 +2180,9 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
         break;
     }
 
-    [self.macSVGPluginCallbacks updateDOMSelectionRectsAndHandles];
+    [self beginTransformDrag];
 
-    if (selectionHandleClicked == YES)
-    {
-        // user clicked on a selection handle
-    }
+    [self.macSVGPluginCallbacks updateDOMSelectionRectsAndHandles];
 }
 
 //==================================================================================
@@ -2651,83 +2193,12 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
 {
     // handle dragging events
 
-    DOMNode * targetNode = self.pluginTargetDOMElement;
-    DOMElement * targetElement = (DOMElement *)targetNode;
-
     [event preventDefault];
     [event stopPropagation];
 
     mouseMoveCount++;
-    
-    NSString * idAttribute = [targetElement getAttribute:@"id"];
-    #pragma unused(idAttribute)
 
-    if (selectionHandleClicked == YES)
-    {
-        switch (currentTransformToolMode) 
-        {
-            case transformToolModeNone:
-                break;
-            case transformToolModeTranslate:
-            {
-                [self handleMouseMoveEventForTranslate:event];
-                break;
-            }
-            case transformToolModeScale:
-            {
-                [self handleMouseMoveEventForScale:event];
-                break;
-            }
-            case transformToolModeRotate:
-            {
-                [self handleMouseMoveEventForRotate:event];
-                break;
-            }
-            case transformToolModeSkewX:
-            {
-                [self handleMouseMoveEventForSkewX:event];
-                break;
-            }
-            case transformToolModeSkewY:
-            {
-                [self handleMouseMoveEventForSkewY:event];
-                break;
-            }
-            default:
-            break;
-        }
-    }
-    else
-    {
-        switch (currentTransformToolMode)
-        {
-            case transformToolModeNone:
-                break;
-            case transformToolModeTranslate:
-            {
-                [self handleMouseMoveEventForTranslate:event];
-                break;
-            }
-            case transformToolModeScale:
-            {
-                break;
-            }
-            case transformToolModeRotate:
-            {
-                break;
-            }
-            case transformToolModeSkewX:
-            {
-                break;
-            }
-            case transformToolModeSkewY:
-            {
-                break;
-            }
-            default:
-            break;
-        }
-    }
+    [self handleTransformDrag];
 }
 
 //==================================================================================
@@ -2769,6 +2240,7 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
         
     selectionHandleClicked = NO;
     handle_orientation = NULL;
+    transformDragActive = NO;
 }
 
 //==================================================================================
@@ -2849,8 +2321,10 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
                 NSCharacterSet * whitespaceCharacterSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
 
                 NSString * untrimmedCommandString = aTransformComponentsArray[0];
+                NSMutableCharacterSet * separatorCharacterSet = [whitespaceCharacterSet mutableCopy];
+                [separatorCharacterSet addCharactersInString:@","];
                 NSString * commandString = [untrimmedCommandString 
-                        stringByTrimmingCharactersInSet:whitespaceCharacterSet];
+                        stringByTrimmingCharactersInSet:separatorCharacterSet];
 
                 BOOL validCommand = NO;
                 //NSUInteger expectedParameters = 0;
@@ -2893,7 +2367,14 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
                             options:0 range:valuesStringRange];
                     #pragma unused(replaceCount)
                     
-                    NSArray * valuesArray = [valuesString componentsSeparatedByString:@" "];
+                    NSMutableArray * valuesArray = [[valuesString
+                            componentsSeparatedByCharactersInSet:whitespaceCharacterSet] mutableCopy];
+                    [valuesArray removeObject:@""];
+                    
+                    if (([commandString isEqualToString:@"translate"] == YES) && (valuesArray.count == 1))
+                    {
+                        [valuesArray addObject:@"0"];
+                    }
                     
                     //NSLog(@"Found transform command %@ values:\n%@", commandString, valuesArray);
                     
@@ -3462,33 +2943,13 @@ float getAngleABC( NSPoint a, NSPoint b, NSPoint c )
         
         if ([functionString isEqualToString:@"rotate"] == YES)
         {
-            NSString * originalRotationValue = value1TextField.stringValue;
-            value1TextField.stringValue = @"0";
+            NSPoint center = [self rotationCenterForRow:selectedRow];
 
-            [self copyTextFieldValuesToTransformDictionary:transformDictionary];    // temporarily set rotation to zero
-        
-            NSRect boundingBox = [self.webKitInterface bBoxForDOMElement:self.pluginTargetDOMElement];
-            float bboxX = boundingBox.origin.x;
-            float bboxY = boundingBox.origin.y;
-            float bboxWidth = boundingBox.size.width;
-            float bboxHeight = boundingBox.size.height;
-            
-            
-            float bboxXMax = bboxX + bboxWidth;
-            float bboxYMax = bboxY + bboxHeight;
-            
-            float bboxXCenter = (bboxX + bboxXMax) * 0.5f;
-            float bboxYCenter = (bboxY + bboxYMax) * 0.5f;
-            
-            NSString * centerXString = [self allocFloatString:bboxXCenter];
-            NSString * centerYString = [self allocFloatString:bboxYCenter];
-            
-            value1TextField.stringValue = originalRotationValue;    // restore original rotation and set new center point
-            value2TextField.stringValue = centerXString;
-            value3TextField.stringValue = centerYString;
+            value2TextField.stringValue = [self allocFloatString:center.x];
+            value3TextField.stringValue = [self allocFloatString:center.y];
 
             [self copyTextFieldValuesToTransformDictionary:transformDictionary];
-        
+
             [transformsTableView reloadData];
         }
     }    

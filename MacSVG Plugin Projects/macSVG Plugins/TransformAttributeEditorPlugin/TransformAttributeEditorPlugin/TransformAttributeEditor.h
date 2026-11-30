@@ -54,14 +54,19 @@
     NSString * handle_orientation;  // static string, e.g. @"topLeft"
     int mouseMoveCount;
     
-    float beginHandleDegrees;
-    
-    float beginHandleScaleX;
-    float beginHandleScaleY;
+    // state of a handle drag, recorded at mouse down
+    BOOL transformDragActive;
+    BOOL draggingRotationCenter;
+    NSInteger dragRow;
+    NSDictionary * dragStartDictionary;
+    CGAffineTransform dragPageToOperation;
+    CGPoint dragStartPoint;
+    CGPoint dragHandlePoint;
+    BOOL dragChangesX;
+    BOOL dragChangesY;
     
     float domElementCurrentScale;    // acquired from callWebScriptMethod:@"currentScale"
-    
-    NSRect elementRectAtMouseDown;
+
     
     BOOL settingToolButton;
 }
@@ -82,5 +87,3 @@
 @end
 
 #pragma clang diagnostic pop
-
-float getAngleABC( NSPoint a, NSPoint b, NSPoint c );

@@ -882,16 +882,10 @@
                     NSString * selectionStrokeColor = toolSettingsPopoverViewController.selectionStrokeColor;
                     NSString * selectionStrokeWidth = toolSettingsPopoverViewController.selectionStrokeWidth;
                     
-                    float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:aSelectedSvgElement];
-
-                    float selectionStrokeWidthFloat = selectionStrokeWidth.floatValue;
-                    selectionStrokeWidthFloat = selectionStrokeWidthFloat * scaleForDOMElementHandles;
-                    selectionStrokeWidth = [self allocPxString:selectionStrokeWidthFloat];
-                    
-                    float bboxX = boundingBox.origin.x - 2;
-                    float bboxY = boundingBox.origin.y - 2;
-                    float bboxWidth = boundingBox.size.width + 4;
-                    float bboxHeight = boundingBox.size.height + 4;
+                    float bboxX = boundingBox.origin.x;
+                    float bboxY = boundingBox.origin.y;
+                    float bboxWidth = boundingBox.size.width;
+                    float bboxHeight = boundingBox.size.height;
 
                     NSString * bboxXString = [self allocPxString:bboxX];
                     NSString * bboxYString = [self allocPxString:bboxY];
@@ -909,6 +903,7 @@
                     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"width" value:bboxWidthString];
                     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"height" value:bboxHeightString];
                     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"stroke-width" value:selectionStrokeWidth];
+                    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"vector-effect" value:@"non-scaling-stroke"];
                     
                     NSString * control_Macsvgid = [aSelectedSvgElement getAttribute:@"macsvgid"];
                     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"control_Macsvgid" value:control_Macsvgid];
@@ -1049,6 +1044,8 @@
     
     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_master_Macsvgid" value:macsvgid];
     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_orientation" value:orientation];
+    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_point"
+            value:NSStringFromPoint(handlePoint)];
     
     [handleParentElement appendChild:selectedItemRectElement];
     
@@ -1115,6 +1112,8 @@
     
     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_master_Macsvgid" value:macsvgid];
     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_orientation" value:@"plugin"];
+    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_point"
+            value:NSStringFromPoint(handlePoint)];
     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_name" value:handleName];
     [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_plugin" value:pluginName];
     
@@ -1426,12 +1425,103 @@
         if (handleParentElement != NULL)
         {
             [self addPluginSelectionHandlesWithDOMElement:aDomElement handlesGroup:handleParentElement];
+            
+            [self preserveShapeOfHandlesInGroup:handleParentElement ownerElement:aDomElement];
         }
         
         // inject new selectionHandlesGroup into DOM
         
         //[svgElement appendChild:newSelectionHandlesGroup];  // test 20160904 - moved to end
         [self setMacsvgTopGroupChild:newSelectionHandlesGroup];
+    }
+}
+
+//==================================================================================
+//	preserveShapeOfHandlesInGroup:ownerElement:
+//==================================================================================
+
+// Handles are drawn in the coordinates of the selected element, so its transforms
+// would scale and skew them.  Cancel that around each handle's point, which stays
+// in place while the handle keeps its size and shape.
+- (void)preserveShapeOfHandlesInGroup:(DOMElement *)handlesGroup ownerElement:(DOMElement *)ownerElement
+{
+    id ctm = [ownerElement callWebScriptMethod:@"getCTM" withArguments:NULL];  // call JavaScript function
+    
+    if ([ctm isKindOfClass:[WebScriptObject class]] == NO)
+    {
+        return;
+    }
+    
+    double a = [[ctm valueForKey:@"a"] doubleValue];
+    double b = [[ctm valueForKey:@"b"] doubleValue];
+    double c = [[ctm valueForKey:@"c"] doubleValue];
+    double d = [[ctm valueForKey:@"d"] doubleValue];
+    double determinant = (a * d) - (b * c);
+    
+    if (fabs(determinant) < 1e-9)
+    {
+        return;
+    }
+    
+    float handleSize = toolSettingsPopoverViewController.selectionHandleSize.floatValue;
+    
+    if (handleSize <= 0)
+    {
+        handleSize = 7.0f;
+    }
+    
+    float pointRadius = toolSettingsPopoverViewController.pathEndpointRadius.floatValue;
+    float pointStrokeWidth = toolSettingsPopoverViewController.pathEndpointStrokeWidth.floatValue;
+    
+    DOMNodeList * childNodes = handlesGroup.childNodes;
+    
+    for (unsigned int i = 0; i < childNodes.length; i++)
+    {
+        DOMNode * childNode = [childNodes item:i];
+        
+        if (childNode.nodeType != DOM_ELEMENT_NODE)
+        {
+            continue;
+        }
+        
+        DOMElement * handle = (DOMElement *)childNode;
+        
+        if ([[handle getAttribute:@"class"] isEqualToString:@"_macsvg_selectionHandle"] == NO)
+        {
+            continue;
+        }
+        
+        // animated handles follow attribute values which this adjustment would distort
+        if (handle.childElementCount > 0)
+        {
+            continue;
+        }
+        
+        NSPoint point = NSPointFromString([handle getAttribute:@"_macsvg_handle_point"]);
+        
+        if ([handle.nodeName isEqualToString:@"circle"] == YES)
+        {
+            [handle setAttributeNS:NULL qualifiedName:@"r" value:[self allocFloatString:pointRadius]];
+            [handle setAttributeNS:NULL qualifiedName:@"stroke-width" value:[self allocPxString:pointStrokeWidth]];
+        }
+        else
+        {
+            [handle setAttributeNS:NULL qualifiedName:@"x" value:[self allocPxString:point.x - (handleSize / 2.0f)]];
+            [handle setAttributeNS:NULL qualifiedName:@"y" value:[self allocPxString:point.y - (handleSize / 2.0f)]];
+            [handle setAttributeNS:NULL qualifiedName:@"width" value:[self allocPxString:handleSize]];
+            [handle setAttributeNS:NULL qualifiedName:@"height" value:[self allocPxString:handleSize]];
+            [handle setAttributeNS:NULL qualifiedName:@"stroke-width" value:@"0.0625px"];
+        }
+        
+        NSString * transform = [handle getAttribute:@"transform"];
+        
+        NSString * shapeTransform = [NSString stringWithFormat:
+                @"%@ translate(%f %f) matrix(%.9f %.9f %.9f %.9f 0 0) translate(%f %f)",
+                (transform != NULL) ? transform : @"", point.x, point.y,
+                d / determinant, -b / determinant, -c / determinant, a / determinant,
+                -point.x, -point.y];
+        
+        [handle setAttributeNS:NULL qualifiedName:@"transform" value:shapeTransform];
     }
 }
 
@@ -2923,14 +3013,7 @@
                 
                 if (NSIsEmptyRect(boundingBox) == NO)
                 {
-                    float bboxX = boundingBox.origin.x - 2;
-                    float bboxY = boundingBox.origin.y - 2;
-                    float bboxWidth = boundingBox.size.width + 4;
-                    float bboxHeight = boundingBox.size.height + 4;
-
-                    NSRect expandedRect = NSMakeRect(bboxX, bboxY, bboxWidth, bboxHeight);
-                    
-                    [webKitInterface setRect:expandedRect forElement:rectElement];
+                    [webKitInterface setRect:boundingBox forElement:rectElement];
 
                     NSString * transformAttribute = [originalElement getAttribute:@"transform"];
                     

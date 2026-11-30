@@ -765,7 +765,27 @@
             [self.domSelectionControlsManager makeDOMSelectionRects];   // test 20130709
             
             //[self.domSelectionControlsManager makeDOMSelectionHandles:[self activeDOMElement]];
-            [self.domSelectionControlsManager makeDOMSelectionHandles:aDOMElement];  // test 20160907
+            
+            // clicking inside a selected group keeps the handles on the group
+            DOMElement * handlesDOMElement = aDOMElement;
+            
+            for (NSXMLNode * ancestorNode = aXMLElement.parent; ancestorNode.kind == NSXMLElementKind;
+                    ancestorNode = ancestorNode.parent)
+            {
+                NSUInteger selectedCount = [self.selectedElementsManager selectedElementsCount];
+                
+                for (NSUInteger i = 0; i < selectedCount; i++)
+                {
+                    if ([self.selectedElementsManager xmlElementAtIndex:i] == ancestorNode)
+                    {
+                        // the outermost selected ancestor is used
+                        handlesDOMElement = [self.selectedElementsManager domElementAtIndex:i];
+                        break;
+                    }
+                }
+            }
+            
+            [self.domSelectionControlsManager makeDOMSelectionHandles:handlesDOMElement];  // test 20160907
         }
         else
         {

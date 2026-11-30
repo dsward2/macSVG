@@ -2214,6 +2214,36 @@
 }
 
 //==================================================================================
+//	localDeltaForPageDelta:domElement:
+//==================================================================================
+
+// A mouse movement on the page, expressed in an element's own coordinates, which
+// are affected by its transforms and those of its parent groups.
+- (NSPoint)localDeltaForPageDelta:(NSPoint)pageDelta domElement:(DOMElement *)domElement
+{
+    id ctm = [domElement callWebScriptMethod:@"getCTM" withArguments:NULL];  // call JavaScript function
+    
+    if ([ctm isKindOfClass:[WebScriptObject class]] == NO)
+    {
+        return pageDelta;
+    }
+    
+    double a = [[ctm valueForKey:@"a"] doubleValue];
+    double b = [[ctm valueForKey:@"b"] doubleValue];
+    double c = [[ctm valueForKey:@"c"] doubleValue];
+    double d = [[ctm valueForKey:@"d"] doubleValue];
+    double determinant = (a * d) - (b * c);
+    
+    if (fabs(determinant) < 1e-9)
+    {
+        return NSZeroPoint;     // the element is collapsed, no movement can be calculated
+    }
+    
+    return NSMakePoint(((d * pageDelta.x) - (c * pageDelta.y)) / determinant,
+            ((a * pageDelta.y) - (b * pageDelta.x)) / determinant);
+}
+
+//==================================================================================
 //	handleMouseMoveEventForSelection:
 //==================================================================================
 
@@ -2233,8 +2263,8 @@
 
     // update the rectangles around the selected elements
 
-    float deltaX = self.transformedCurrentMousePagePoint.x - self.previousTransformedMousePagePoint.x;
-    float deltaY = self.transformedCurrentMousePagePoint.y - self.previousTransformedMousePagePoint.y;
+    NSPoint pageDelta = NSMakePoint(self.currentMousePagePoint.x - self.previousMousePagePoint.x,
+            self.currentMousePagePoint.y - self.previousMousePagePoint.y);
 
     // update the positions of the selected SVG elements
     NSUInteger selectedItemsCount = [selectedElementsManager selectedElementsCount];
@@ -2250,6 +2280,11 @@
         if ((self.validElementsForTransformDictionary)[elementName] != NULL)
         {
             DOMElement * locatableElement = (id)aSvgElement;
+            
+            // each element moves in its own coordinate system
+            NSPoint localDelta = [self localDeltaForPageDelta:pageDelta domElement:aSvgElement];
+            float deltaX = localDelta.x;
+            float deltaY = localDelta.y;
                         
             NSString * coordinateType = @"xy";
 

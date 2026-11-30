@@ -3894,6 +3894,26 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
     NSArray * selectedNodes = [self selectedNodes];
     unsigned long selectedNodesCount = selectedNodes.count;
 
+    // A plug-in editor's tool mode belongs to the element it was started on, and
+    // selection rectangles and handles are only drawn for the new selection in
+    // arrow tool mode.  Leave plug-in mode when a different element is selected.
+    if (self.macSVGDocumentWindowController.currentToolMode == toolModePlugin)
+    {
+        NSXMLNode * newNode = selectedNodes.firstObject;
+        if ((newNode != NULL) && (newNode.kind != NSXMLElementKind))
+        {
+            newNode = newNode.parent;
+        }
+        
+        NSXMLElement * previousElement = [self.macSVGDocumentWindowController.svgXMLDOMSelectionManager.selectedElementsManager
+                firstXmlElement];
+        
+        if (newNode != previousElement)
+        {
+            [self.macSVGDocumentWindowController beginArrowToolMode];
+        }
+    }
+
     if (selectedNodesCount > 1) 
     {
         // select first element

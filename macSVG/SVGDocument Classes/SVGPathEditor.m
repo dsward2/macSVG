@@ -3181,9 +3181,13 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
                 [self offsetPathElement:pathElement attribute:@"y" by:deltaY pathSegment:pathSegment];
                 break;
             case 'm':     // moveto
-                // no recalculation required for relative path
+                // the first command of a path is an absolute position, even in lower case
+                if (segmentIdx == 0)
+                {
+                    [self offsetPathElement:pathElement attribute:@"x" by:deltaX pathSegment:pathSegment];
+                    [self offsetPathElement:pathElement attribute:@"y" by:deltaY pathSegment:pathSegment];
+                }
                 break;
-
             case 'L':     // lineto
                 [self offsetPathElement:pathElement attribute:@"x" by:deltaX pathSegment:pathSegment];
                 [self offsetPathElement:pathElement attribute:@"y" by:deltaY pathSegment:pathSegment];
