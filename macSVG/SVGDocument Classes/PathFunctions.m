@@ -3227,22 +3227,27 @@
             float newAbsoluteY2Float = ((oldAbsoluteY2Float - pathOriginPoint.y) + translateY) + pathOriginPoint.y;
             NSString * newAbsoluteY2String = [macSVGDocument allocFloatString:newAbsoluteY2Float];
 
-            float newRelativeXFloat = oldXFloat + translateX;
+            // Relative commands are offsets from the previous point, which moves with the
+            // path.  Only the first command, an absolute position even as 'm', changes.
+            float relativeTranslateX = (currentIndex == 0) ? translateX : 0;
+            float relativeTranslateY = (currentIndex == 0) ? translateY : 0;
+            
+            float newRelativeXFloat = oldXFloat + relativeTranslateX;
             NSString * newRelativeXString = [macSVGDocument allocFloatString:newRelativeXFloat];
 
-            float newRelativeYFloat = oldYFloat + translateY;
+            float newRelativeYFloat = oldYFloat + relativeTranslateY;
             NSString * newRelativeYString = [macSVGDocument allocFloatString:newRelativeYFloat];
 
-            float newRelativeX1Float = oldX1Float + translateX;
+            float newRelativeX1Float = oldX1Float + relativeTranslateX;
             NSString * newRelativeX1String = [macSVGDocument allocFloatString:newRelativeX1Float];
 
-            float newRelativeY1Float = oldY1Float + translateY;
+            float newRelativeY1Float = oldY1Float + relativeTranslateY;
             NSString * newRelativeY1String = [macSVGDocument allocFloatString:newRelativeY1Float];
 
-            float newRelativeX2Float = oldX2Float + translateX;
+            float newRelativeX2Float = oldX2Float + relativeTranslateX;
             NSString * newRelativeX2String = [macSVGDocument allocFloatString:newRelativeX2Float];
             
-            float newRelativeY2Float = oldY2Float + translateY;
+            float newRelativeY2Float = oldY2Float + relativeTranslateY;
             NSString * newRelativeY2String = [macSVGDocument allocFloatString:newRelativeY2Float];
             
             unichar commandCharacter = pathSegment.pathCommand;
@@ -3385,11 +3390,6 @@
                     NSString * largeArcFlagString = pathSegment.largeArcFlagString;
                     NSString * sweepFlagString = pathSegment.sweepFlagString;
                     
-                    float rxFloat = rxString.floatValue + translateX;
-                    float ryFloat = ryString.floatValue + translateY;
-                    rxString = [macSVGDocument allocFloatString:rxFloat];
-                    ryString = [macSVGDocument allocFloatString:ryFloat];
-                    
                     newPathSegment.rxString = rxString;
                     newPathSegment.ryString = ryString;
                     newPathSegment.xAxisRotationString = xAxisRotationString;
@@ -3409,11 +3409,6 @@
                     NSString * largeArcFlagString = pathSegment.largeArcFlagString;
                     NSString * sweepFlagString = pathSegment.sweepFlagString;
 
-                    float rxFloat = rxString.floatValue + translateX;
-                    float ryFloat = ryString.floatValue + translateY;
-                    rxString = [macSVGDocument allocFloatString:rxFloat];
-                    ryString = [macSVGDocument allocFloatString:ryFloat];
-                    
                     newPathSegment.rxString = rxString;
                     newPathSegment.ryString = ryString;
                     newPathSegment.xAxisRotationString = xAxisRotationString;
