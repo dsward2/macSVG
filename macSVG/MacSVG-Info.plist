@@ -116,7 +116,7 @@
 		<true/>
 	</dict>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright © 2022 ArkPhone, LLC</string>
+	<string>Copyright ©2011-2026 Douglas S. Ward, Conway Arkansas USA</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
