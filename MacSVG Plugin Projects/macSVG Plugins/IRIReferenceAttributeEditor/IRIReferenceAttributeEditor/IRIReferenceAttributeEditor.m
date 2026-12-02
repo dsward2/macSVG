@@ -89,6 +89,10 @@
     {
         iriReferenceFound = YES;
     }
+    else if ([attributeName isEqualToString:@"href"] == YES)
+    {
+        iriReferenceFound = YES;     // SVG 2
+    }
     else if ([attributeName isEqualToString:@"clip-path"] == YES)
     {
         iriReferenceFound = YES;
