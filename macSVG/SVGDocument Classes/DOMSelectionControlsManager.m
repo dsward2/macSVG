@@ -580,7 +580,28 @@
                 }
 
                 [controlAnimationElement setAttributeNS:NULL qualifiedName:@"class" value:@"_macsvg_controlAnimation"];
-                                
+
+                // animateMotion can take its path from an mpath child element, copy that too
+                DOMNodeList * animationChildNodes = aChildElement.childNodes;
+                unsigned int animationChildCount = animationChildNodes.length;
+
+                for (unsigned int c = 0; c < animationChildCount; c++)
+                {
+                    DOMNode * animationChildNode = [animationChildNodes item:c];
+
+                    if ((animationChildNode.nodeType == DOM_ELEMENT_NODE) &&
+                            ([animationChildNode.nodeName isEqualToString:@"mpath"] == YES))
+                    {
+                        DOMElement * mpathCopy = (DOMElement *)[animationChildNode cloneNode:YES];
+
+                        // the copy must not be mistaken for the original element
+                        [mpathCopy removeAttribute:@"macsvgid"];
+                        [mpathCopy removeAttribute:@"id"];
+
+                        [controlAnimationElement appendChild:mpathCopy];
+                    }
+                }
+
                 [destinationElement appendChild:controlAnimationElement];
                 
                 [controlAnimationElement setAttributeNS:NULL qualifiedName:@"begin" value:beginValue];   // enable animation for element in webkit
