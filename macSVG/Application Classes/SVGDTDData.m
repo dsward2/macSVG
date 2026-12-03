@@ -665,6 +665,51 @@
         }
     }
 
+    // Add some SVG 2 attributes that the SVG 1.1 DTD does not know about.
+    // 'href' (without the xlink: prefix) is valid wherever xlink:href is valid, and
+    // 'paint-order' is valid on the elements which accept the other stroke properties.
+    for (NSString * aElementKey in allElementKeys)
+    {
+        NSDictionary * aElementDictionary = (self.elementsDictionary)[aElementKey];
+        NSMutableDictionary * attributesDictionary = aElementDictionary[@"attributes"];
+
+        if (attributesDictionary != NULL)
+        {
+            NSMutableDictionary * xlinkHrefDictionary = attributesDictionary[@"xlink:href"];
+
+            if ((xlinkHrefDictionary != NULL) && (attributesDictionary[@"href"] == NULL))
+            {
+                NSMutableDictionary * hrefDictionary = [xlinkHrefDictionary mutableCopy];
+                hrefDictionary[@"attribute_name"] = @"href";
+                attributesDictionary[@"href"] = hrefDictionary;
+            }
+
+            NSMutableDictionary * strokeLinejoinDictionary = attributesDictionary[@"stroke-linejoin"];
+
+            if ((strokeLinejoinDictionary != NULL) && (attributesDictionary[@"paint-order"] == NULL))
+            {
+                NSMutableDictionary * paintOrderDictionary = [strokeLinejoinDictionary mutableCopy];
+                paintOrderDictionary[@"attribute_name"] = @"paint-order";
+
+                NSMutableArray * paintOrderValues = [NSMutableArray array];
+                [self addValue:@"normal" toArray:paintOrderValues];
+                [self addValue:@"fill" toArray:paintOrderValues];
+                [self addValue:@"stroke" toArray:paintOrderValues];
+                [self addValue:@"markers" toArray:paintOrderValues];
+                [self addValue:@"stroke fill" toArray:paintOrderValues];
+                [self addValue:@"stroke markers" toArray:paintOrderValues];
+                [self addValue:@"stroke fill markers" toArray:paintOrderValues];
+                [self addValue:@"markers stroke fill" toArray:paintOrderValues];
+
+                paintOrderDictionary[@"attribute_type"] = paintOrderValues;
+                paintOrderDictionary[@"default_value"] = [NSMutableArray arrayWithObject:@"normal"];
+                paintOrderDictionary[@"xml"] = @"<!ATTLIST paint-order (normal|fill|stroke|markers) #IMPLIED>";
+
+                attributesDictionary[@"paint-order"] = paintOrderDictionary;
+            }
+        }
+    }
+
     // add 'indefinite' as a repeatCount attribute defined value for all elements where repeatCount is a valid attribute
     // also, set '0' as the default value for repeatCount attributes
     for (NSString * aElementKey in allElementKeys)
