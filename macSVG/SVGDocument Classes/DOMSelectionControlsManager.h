@@ -42,6 +42,7 @@
 - (void) makeDOMSelectionHandles:(DOMElement *)aDomElement;
 
 - (void) updateDOMSelectionRectsAndHandles;
+- (void) updateAnimatedLineSelections;
 
 - (void) removeDOMSelectionRectsAndHandles;
 

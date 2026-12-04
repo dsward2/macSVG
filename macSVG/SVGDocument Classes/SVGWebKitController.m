@@ -143,6 +143,8 @@
     {
         //[self updateAnimatedSelections];  // disabled 20161014
         
+        [self.domSelectionControlsManager updateAnimatedLineSelections];
+        
         DOMDocument * domDocument = (self.svgWebView).mainFrame.DOMDocument;
         
         DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
