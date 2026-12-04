@@ -36,10 +36,27 @@
 
 
 
+//==================================================================================
+//    setColorString:
+//==================================================================================
+
+- (void)setColorString:(NSString *)colorString
+{
+    _colorString = colorString;
+    
+    self.needsDisplay = YES;    // cell views are reused as the table scrolls
+}
+
+//==================================================================================
+//    drawRect:
+//==================================================================================
+
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
     
-    NSBezierPath * rectPath = [NSBezierPath bezierPathWithRect:self.frame];
+    // leave a margin so the row's selection highlight shows evenly around the swatch
+    NSRect swatchRect = NSInsetRect(self.bounds, 4.0f, 2.0f);
+    NSBezierPath * rectPath = [NSBezierPath bezierPathWithRoundedRect:swatchRect xRadius:3.0f yRadius:3.0f];
     
     NSString * colorRGB = self.colorString;
 
@@ -59,6 +76,12 @@
     NSColor * aColor = [NSColor colorWithCalibratedRed:redFloat green:greenFloat blue:blueFloat alpha:1.0];
     [aColor set];
     [rectPath fill];
+
+    // an outline keeps white and other pale colors visible
+    NSBezierPath * outlinePath = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(swatchRect, 0.5f, 0.5f) xRadius:2.5f yRadius:2.5f];
+    outlinePath.lineWidth = 1.0f;
+    [[NSColor separatorColor] set];
+    [outlinePath stroke];
 }
 
 @end
