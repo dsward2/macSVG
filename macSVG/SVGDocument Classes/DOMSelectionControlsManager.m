@@ -319,6 +319,46 @@
 }
 
 //==================================================================================
+//	textOffsetForDOMElement:
+//==================================================================================
+
+// For a text element, x and y give the anchor point on the baseline, not the top left
+// corner of its bounding box.  Return the distance from the former to the latter.
+- (NSPoint)textOffsetForDOMElement:(DOMElement *)textElement
+{
+    MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+    NSRect boundingBox = [[macSVGAppDelegate webKitInterface] bBoxForDOMElement:textElement];
+
+    DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;
+    DOMCSSStyleDeclaration * style = [domDocument getComputedStyle:textElement pseudoElement:NULL];
+    NSString * textAnchor = [style getPropertyValue:@"text-anchor"];
+
+    NSPoint offset = NSZeroPoint;
+
+    if ([textAnchor isEqualToString:@"middle"] == YES)
+    {
+        offset.x = -boundingBox.size.width / 2.0f;
+    }
+    else if ([textAnchor isEqualToString:@"end"] == YES)
+    {
+        offset.x = -boundingBox.size.width;
+    }
+
+    // the box and the first character move together, so this holds during animation
+    NSNumber * characterCount = [textElement callWebScriptMethod:@"getNumberOfChars" withArguments:NULL];
+    if (characterCount.integerValue > 0)
+    {
+        id startPoint = [textElement callWebScriptMethod:@"getStartPositionOfChar" withArguments:@[@0]];
+        offset.y = boundingBox.origin.y - [[startPoint valueForKey:@"y"] floatValue];
+    }
+
+    offset.x += [textElement getAttribute:@"dx"].floatValue;
+    offset.y += [textElement getAttribute:@"dy"].floatValue;
+
+    return offset;
+}
+
+//==================================================================================
 //	copyChildAnimationFromDOMElement:toDOMElement:
 //==================================================================================
 
@@ -525,55 +565,76 @@
                     }
                     else
                     {
-                        // adjust animate values for rectangular objects
-                        if ([childElementName isEqualToString:@"animate"] == YES)
+                        // adjust animate values for rectangular objects and text
+                        BOOL isText = [sourceElementTag isEqualToString:@"text"];
+
+                        if (([childElementName isEqualToString:@"animate"] == YES) ||
+                                ([childElementName isEqualToString:@"set"] == YES))
                         {
                             NSString * animateAttributeName = [aChildElement getAttribute:@"attributeName"];
-                            NSString * animateValues = [aChildElement getAttribute:@"values"];
-                            
-                            if ([animateValues length] > 0)
+                            BOOL isXAttribute = [animateAttributeName isEqualToString:@"x"];
+                            BOOL isYAttribute = [animateAttributeName isEqualToString:@"y"];
+
+                            float adjustment = 0.0f;
+
+                            if (isXAttribute == YES)
                             {
-                                NSString * strokeWidthString = [sourceElement getAttribute:@"stroke-width"];
-                                
-                                if ([strokeWidthString length] == 0)
+                                adjustment = offsetPoint.x;
+                            }
+                            else if (isYAttribute == YES)
+                            {
+                                adjustment = offsetPoint.y;
+                            }
+
+                            if (isText == YES)
+                            {
+                                if ((isXAttribute == YES) || (isYAttribute == YES))
                                 {
-                                    strokeWidthString = @"0";
+                                    NSPoint textOffset = [self textOffsetForDOMElement:sourceElement];
+                                    adjustment += (isXAttribute == YES) ? textOffset.x : textOffset.y;
                                 }
-                                
-                                float strokeWidth = strokeWidthString.floatValue;
-                            
+                            }
+                            else
+                            {
+                                adjustment -= [sourceElement getAttribute:@"stroke-width"].floatValue / 2.0f;
+                            }
+
+                            // "by" is a relative distance, so it needs no adjustment
+                            for (NSString * valueAttributeName in @[@"values", @"from", @"to"])
+                            {
+                                NSString * animateValues = [aChildElement getAttribute:valueAttributeName];
+
+                                // other attributes, e.g. colors, are only altered for a values list of a shape
+                                BOOL isPosition = (isXAttribute == YES) || (isYAttribute == YES);
+                                BOOL isShapeValues = (isText == NO) &&
+                                        ([childElementName isEqualToString:@"animate"] == YES) &&
+                                        ([valueAttributeName isEqualToString:@"values"] == YES);
+
+                                if (([animateValues length] == 0) || ((isPosition == NO) && (isShapeValues == NO)))
+                                {
+                                    continue;
+                                }
+
                                 NSArray * animateValuesArray = [animateValues componentsSeparatedByCharactersInSet:delimitersCharacterSet];
-                                
+
                                 NSMutableString * newValuesString = [NSMutableString string];
-                                
+
                                 for (NSString * aAnimateValue in animateValuesArray)
                                 {
                                     if ([aAnimateValue length] > 0)
                                     {
-                                        float aAnimateValueFloat = [aAnimateValue floatValue];
-                                        
-                                        aAnimateValueFloat -= strokeWidth / 2.0f;
-                                        //aAnimateValueFloat -= 1.0f;
-                                        
-                                        if ([animateAttributeName isEqualToString:@"x"] == YES)
-                                        {
-                                            aAnimateValueFloat += offsetPoint.x;
-                                        }
-                                        else if ([animateAttributeName isEqualToString:@"y"] == YES)
-                                        {
-                                            aAnimateValueFloat += offsetPoint.y;
-                                        }
-                                        
+                                        float aAnimateValueFloat = [aAnimateValue floatValue] + adjustment;
+
                                         if (newValuesString.length > 0)
                                         {
                                             [newValuesString appendString:@"; "];
                                         }
-                                        
+
                                         [newValuesString appendFormat:@"%f", aAnimateValueFloat];
                                     }
                                 }
-                                
-                                [controlAnimationElement setAttribute:@"values" value:newValuesString];
+
+                                [controlAnimationElement setAttribute:valueAttributeName value:newValuesString];
                             }
                         }
                     }
@@ -2987,6 +3048,88 @@
             
             [macSVGDocumentWindowController.animationTimelineView setPlayHeadPosition:currentTimeValue];
         }
+    }
+}
+
+//==================================================================================
+//	updateAnimatedLineSelections
+//==================================================================================
+
+// A line's x1, y1, x2 and y2 animations have no counterpart on the selection rect
+// and handles, so they are moved to follow the line's current bounding box instead.
+- (void)updateAnimatedLineSelections
+{
+    DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;
+    
+    MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+    WebKitInterface * webKitInterface = [macSVGAppDelegate webKitInterface];
+
+    DOMNodeList * selectedRects = [domDocument getElementsByClassName:@"_macsvg_selectedRect"];
+    
+    for (unsigned int i = 0; i < selectedRects.length; i++)
+    {
+        DOMElement * rectElement = (DOMElement *)[selectedRects item:i];
+        
+        DOMElement * originalElement = [svgWebKitController
+                domElementForMacsvgid:[rectElement getAttribute:@"control_Macsvgid"]];
+        
+        if ([originalElement.nodeName isEqualToString:@"line"] == YES)
+        {
+            [webKitInterface setRect:[webKitInterface bBoxForDOMElement:originalElement] forElement:rectElement];
+        }
+    }
+
+    DOMNodeList * handles = [domDocument getElementsByClassName:@"_macsvg_selectionHandle"];
+    
+    for (unsigned int i = 0; i < handles.length; i++)
+    {
+        DOMElement * handle = (DOMElement *)[handles item:i];
+        
+        NSString * orientation = [[handle getAttribute:@"_macsvg_handle_orientation"] lowercaseString];
+        
+        DOMElement * originalElement = [svgWebKitController
+                domElementForMacsvgid:[handle getAttribute:@"_macsvg_master_Macsvgid"]];
+        
+        // only the handles of animated lines have animation children to be replaced
+        if (([originalElement.nodeName isEqualToString:@"line"] == NO) ||
+                (handle.childElementCount == 0) || (orientation.length == 0))
+        {
+            continue;
+        }
+        
+        NSRect boundingBox = [webKitInterface bBoxForDOMElement:originalElement];
+        
+        NSPoint point = NSMakePoint(NSMidX(boundingBox), NSMidY(boundingBox));
+        NSPoint offset = NSZeroPoint;   // matches makeDOMSelectionHandleAtPoint:
+        
+        if ([orientation containsString:@"left"] == YES)
+        {
+            point.x = NSMinX(boundingBox);
+            offset.x = -2.0f;
+        }
+        else if ([orientation containsString:@"right"] == YES)
+        {
+            point.x = NSMaxX(boundingBox);
+            offset.x = 2.0f;
+        }
+        
+        if ([orientation hasPrefix:@"top"] == YES)
+        {
+            point.y = NSMinY(boundingBox);
+            offset.y = -2.0f;
+        }
+        else if ([orientation hasPrefix:@"bottom"] == YES)
+        {
+            point.y = NSMaxY(boundingBox);
+            offset.y = 2.0f;
+        }
+        
+        float x = point.x + offset.x - ([handle getAttribute:@"width"].floatValue / 2.0f);
+        float y = point.y + offset.y - ([handle getAttribute:@"height"].floatValue / 2.0f);
+        
+        [handle setAttributeNS:NULL qualifiedName:@"x" value:[self allocPxString:x]];
+        [handle setAttributeNS:NULL qualifiedName:@"y" value:[self allocPxString:y]];
+        [handle setAttributeNS:NULL qualifiedName:@"_macsvg_handle_point" value:NSStringFromPoint(point)];
     }
 }
 
