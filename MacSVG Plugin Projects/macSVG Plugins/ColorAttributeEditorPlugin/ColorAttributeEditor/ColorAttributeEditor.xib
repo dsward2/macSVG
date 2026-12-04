@@ -791,14 +791,14 @@ Gw
                         <rect key="frame" x="1" y="0.0" width="238" height="139"/>
                         <autoresizingMask key="autoresizingMask"/>
                         <subviews>
-                            <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="lastColumnOnly" columnSelection="YES" multipleSelection="NO" autosaveColumns="NO" headerView="8pX-yk-Nwy" viewBased="YES" id="ubl-lK-Hx1">
+                            <tableView verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="lastColumnOnly" columnSelection="YES" multipleSelection="NO" autosaveColumns="NO" headerView="8pX-yk-Nwy" rowHeight="20" viewBased="YES" id="ubl-lK-Hx1">
                                 <rect key="frame" x="0.0" y="0.0" width="238" height="114"/>
                                 <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                 <size key="intercellSpacing" width="3" height="2"/>
                                 <color key="backgroundColor" name="controlBackgroundColor" catalog="System" colorSpace="catalog"/>
                                 <color key="gridColor" name="gridColor" catalog="System" colorSpace="catalog"/>
                                 <tableColumns>
-                                    <tableColumn identifier="WebColorColumn" width="98" minWidth="40" maxWidth="1000" id="SJb-wN-1IU">
+                                    <tableColumn identifier="WebColorColumn" width="64" minWidth="40" maxWidth="1000" id="SJb-wN-1IU">
                                         <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" title="Web Color">
                                             <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
                                             <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
@@ -811,11 +811,11 @@ Gw
                                         <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
                                         <prototypeCellViews>
                                             <tableCellView id="KwY-cC-9qq" customClass="ColorSwatchTableCellView">
-                                                <rect key="frame" x="1" y="1" width="98" height="17"/>
+                                                <rect key="frame" x="1" y="1" width="64" height="20"/>
                                                 <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                 <subviews>
                                                     <textField verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="kfn-sv-xFb">
-                                                        <rect key="frame" x="0.0" y="0.0" width="98" height="17"/>
+                                                        <rect key="frame" x="0.0" y="3" width="64" height="14"/>
                                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
                                                         <textFieldCell key="cell" controlSize="small" lineBreakMode="truncatingTail" sendsActionOnEndEditing="YES" title="Table View Cell" id="NG3-Bu-sAq">
                                                             <font key="font" metaFont="message" size="11"/>
@@ -830,7 +830,7 @@ Gw
                                             </tableCellView>
                                         </prototypeCellViews>
                                     </tableColumn>
-                                    <tableColumn identifier="HTMLColorNameColumn" width="133" minWidth="40" maxWidth="1000" id="AXe-Uj-YhM">
+                                    <tableColumn identifier="HTMLColorNameColumn" width="167" minWidth="40" maxWidth="1000" id="AXe-Uj-YhM">
                                         <tableHeaderCell key="headerCell" lineBreakMode="truncatingTail" borderStyle="border" title="HTML Color Name">
                                             <color key="textColor" name="headerTextColor" catalog="System" colorSpace="catalog"/>
                                             <color key="backgroundColor" name="headerColor" catalog="System" colorSpace="catalog"/>
@@ -843,12 +843,12 @@ Gw
                                         <tableColumnResizingMask key="resizingMask" resizeWithTable="YES" userResizable="YES"/>
                                         <prototypeCellViews>
                                             <tableCellView id="kEt-UH-JEg">
-                                                <rect key="frame" x="102" y="1" width="133" height="17"/>
+                                                <rect key="frame" x="68" y="1" width="167" height="20"/>
                                                 <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                 <subviews>
                                                     <textField verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="1F0-bX-JSH">
-                                                        <rect key="frame" x="0.0" y="0.0" width="133" height="17"/>
-                                                        <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+                                                        <rect key="frame" x="2" y="3" width="163" height="14"/>
+                                                        <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES" flexibleMaxY="YES"/>
                                                         <textFieldCell key="cell" controlSize="small" lineBreakMode="truncatingTail" sendsActionOnEndEditing="YES" title="Table View Cell" id="HWR-zm-vjB">
                                                             <font key="font" metaFont="message" size="11"/>
                                                             <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
