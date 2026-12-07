@@ -10,6 +10,7 @@
 
 @class SVGDTDData;
 @class WebServerController;
+@class MCPServerController;
 @class WebKitInterface;
 @class NetworkConnectionManager;
 @class WebView;
@@ -25,8 +26,12 @@
 @property (weak) IBOutlet NSButton * enableHTTPServerCheckboxButton;
 @property (weak) IBOutlet NSTextField * httpServerPortTextField;
 @property (weak) IBOutlet NSButton * allowLANAccessCheckboxButton;
+@property (weak) IBOutlet NSButton * enableMCPServerCheckboxButton;
+@property (weak) IBOutlet NSTextField * mcpServerPortTextField;
+@property (weak) IBOutlet NSButton * mcpSetupCommandButton;
 
 @property (strong) IBOutlet WebServerController * webServerController;
+@property (strong) MCPServerController * mcpServerController;
 
 @property (strong) SVGDTDData * svgDtdData;
 @property (strong) NSDictionary * documentationDictionary;
