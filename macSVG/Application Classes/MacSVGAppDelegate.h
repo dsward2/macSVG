@@ -24,6 +24,7 @@
 @property (weak) IBOutlet NSWindow * macSVGPreferencesWindow;
 @property (weak) IBOutlet NSButton * enableHTTPServerCheckboxButton;
 @property (weak) IBOutlet NSTextField * httpServerPortTextField;
+@property (weak) IBOutlet NSButton * allowLANAccessCheckboxButton;
 
 @property (strong) IBOutlet WebServerController * webServerController;
 

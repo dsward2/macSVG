@@ -233,7 +233,8 @@
 {
     NSDictionary * defaultsDictionary = @{
             @"EnableHTTPServer": [NSNumber numberWithBool:0],
-            @"HTTPServerPort": [NSNumber numberWithInteger:8080]};
+            @"HTTPServerPort": [NSNumber numberWithInteger:8080],
+            @"HTTPServerAllowLANAccess": [NSNumber numberWithBool:0]};
     
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaultsDictionary];
 }
@@ -251,6 +252,7 @@
 
     self.enableHTTPServerCheckboxButton.state = enableHTTPServer;
     self.httpServerPortTextField.integerValue = httpServerPort;
+    self.allowLANAccessCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"HTTPServerAllowLANAccess"];
     
     [self refreshMacSVGPreferences:self];
 
@@ -284,6 +286,7 @@
         
         [[NSUserDefaults standardUserDefaults] setBool:enableHTTPServer forKey:@"EnableHTTPServer"];
         [[NSUserDefaults standardUserDefaults] setInteger:httpServerPort forKey:@"HTTPServerPort"];
+        [[NSUserDefaults standardUserDefaults] setBool:self.allowLANAccessCheckboxButton.state forKey:@"HTTPServerAllowLANAccess"];
         
         BOOL synchronizeResult = [[NSUserDefaults standardUserDefaults] synchronize];
         #pragma unused(synchronizeResult)
@@ -302,6 +305,8 @@
 
 - (IBAction)refreshMacSVGPreferences:(id)sender
 {
+    // LAN access only applies when the server is enabled
+    self.allowLANAccessCheckboxButton.enabled = (self.enableHTTPServerCheckboxButton.state == NSControlStateValueOn);
 }
 
 //==================================================================================

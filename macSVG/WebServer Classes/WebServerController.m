@@ -87,7 +87,15 @@
           
         }];
 
-        BOOL success = [self.httpServer startWithPort:self.webServerPort bonjourName:NULL];
+        // Unless the user allows access from other devices, listen only on the loopback interface
+        BOOL allowLANAccess = [[NSUserDefaults standardUserDefaults] boolForKey:@"HTTPServerAllowLANAccess"];
+
+        NSDictionary * serverOptions = @{
+                GCDWebServerOption_Port: @(self.webServerPort),
+                GCDWebServerOption_BindToLocalhost: @(!allowLANAccess)};
+
+        NSError * serverError = NULL;
+        BOOL success = [self.httpServer startWithOptions:serverOptions error:&serverError];
 
         if(success == YES)
         {
@@ -95,7 +103,7 @@
         }
         else
         {
-            NSLog(@"Error starting HTTP Server");
+            NSLog(@"Error starting HTTP Server: %@", serverError);
         }
     }
 }
@@ -120,12 +128,16 @@
 {
     // FIXME TODO response header needs Content-Type image/svg+xml
 
-    MacSVGDocument * macSVGDocument = [self findFrontmostMacSVGDocument];
+    // Requests arrive on a background thread, and the document may be edited at
+    // any time on the main thread, so find and serialize it on the main thread
+    __block NSData * svgData = NULL;
 
-    NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-        
-    NSData * svgData = svgXmlDocument.XMLData;
-        
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        MacSVGDocument * macSVGDocument = [self findFrontmostMacSVGDocument];
+
+        svgData = macSVGDocument.svgXmlDocument.XMLData;
+    });
+
     return svgData;
 }
 
@@ -136,24 +148,17 @@
 
 - (MacSVGDocument *)findFrontmostMacSVGDocument
 {
-    __block MacSVGDocument * result = NULL;
+    // call only on the main thread
+    MacSVGDocument * result = NULL;
 
-    dispatch_sync(dispatch_get_main_queue(), ^{
-        NSArray *orderedDocuments = NSApp.orderedDocuments;
-            NSUInteger documentCount = orderedDocuments.count;
-            int i;
-            for (i = 0; i < documentCount; i++)
-            {
-                if (result == NULL)
-                {
-                    NSDocument *aDocument = (NSDocument *)orderedDocuments[i];
-                    if ([aDocument isMemberOfClass:[MacSVGDocument class]] == YES)
-                    {
-                        result = (MacSVGDocument *)aDocument;
-                    }
-                }
-            }
-    });
+    for (NSDocument * aDocument in NSApp.orderedDocuments)
+    {
+        if ([aDocument isMemberOfClass:[MacSVGDocument class]] == YES)
+        {
+            result = (MacSVGDocument *)aDocument;
+            break;
+        }
+    }
 
     return result;
 }
