@@ -30,6 +30,7 @@
                 <outlet property="enableTimelineProfilingMenuItem" destination="SBb-5X-sxa" id="x70-j5-DiS"/>
                 <outlet property="heightTextField" destination="dVz-xq-Wbx" id="a6n-9F-6ZM"/>
                 <outlet property="httpServerPortTextField" destination="jxj-pt-Jrx" id="V4T-TT-zP7"/>
+                <outlet property="allowLANAccessCheckboxButton" destination="Lan-Ac-Chk" id="Lan-Ac-Out"/>
                 <outlet property="includeBackgroundRectCheckBoxButton" destination="iTh-jh-39A" id="dhv-a9-kRb"/>
                 <outlet property="macSVGPreferencesWindow" destination="Sl7-Oq-I1h" id="5No-ow-EB3"/>
                 <outlet property="networkConnectionManager" destination="Ebx-nu-GoV" id="jkM-g5-t3e"/>
@@ -2392,14 +2393,14 @@ Gw
         <window title="macSVG Preferences" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="Sl7-Oq-I1h" userLabel="MacSVG Preferences Window">
             <windowStyleMask key="styleMask" titled="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
-            <rect key="contentRect" x="196" y="240" width="350" height="102"/>
+            <rect key="contentRect" x="196" y="240" width="350" height="128"/>
             <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1057"/>
             <view key="contentView" id="scM-Ph-qdZ">
-                <rect key="frame" x="0.0" y="0.0" width="350" height="102"/>
+                <rect key="frame" x="0.0" y="0.0" width="350" height="128"/>
                 <autoresizingMask key="autoresizingMask"/>
                 <subviews>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gle-9n-EAp">
-                        <rect key="frame" x="18" y="66" width="144" height="18"/>
+                        <rect key="frame" x="18" y="92" width="144" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Enable HTTP Server" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="fY3-F8-6qw">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -2409,8 +2410,16 @@ Gw
                             <action selector="refreshMacSVGPreferences:" target="530" id="AV1-Mc-efd"/>
                         </connections>
                     </button>
+                    <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Lan-Ac-Chk">
+                        <rect key="frame" x="36" y="64" width="260" height="18"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                        <buttonCell key="cell" type="check" title="Allow access from other devices" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Lan-Ac-Cel">
+                            <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                            <font key="font" metaFont="system"/>
+                        </buttonCell>
+                    </button>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="m6G-6J-sWt">
-                        <rect key="frame" x="194" y="67" width="34" height="17"/>
+                        <rect key="frame" x="194" y="93" width="34" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Port:" id="Q9m-xw-B7a">
                             <font key="font" metaFont="system"/>
@@ -2419,7 +2428,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="jxj-pt-Jrx">
-                        <rect key="frame" x="234" y="64" width="96" height="22"/>
+                        <rect key="frame" x="234" y="90" width="96" height="22"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="myc-aK-4zq">
                             <numberFormatter key="formatter" formatterBehavior="default10_4" localizesFormat="NO" usesGroupingSeparator="NO" groupingSize="0" minimumIntegerDigits="0" maximumIntegerDigits="42" id="wvw-zH-tUC">

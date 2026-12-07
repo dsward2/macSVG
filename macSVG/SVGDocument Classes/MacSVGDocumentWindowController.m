@@ -2243,7 +2243,8 @@
     
     if (webServerController.httpServer != NULL)
     {
-        NSString * hostString = [self hostString];
+        BOOL allowLANAccess = [[NSUserDefaults standardUserDefaults] boolForKey:@"HTTPServerAllowLANAccess"];
+        NSString * hostString = allowLANAccess ? [self hostString] : @"localhost";
         //NSString * hostString = [[NSHost currentHost] localizedName]; // doesn't work - Safari won't find capitalized hosts
         
         NSString * portString = [self portString];
@@ -2268,7 +2269,8 @@
     if (webServerController.httpServer != NULL)
     {
         webBrowserPreviewButton.enabled = YES;
-        shareWebPreviewURLButton.enabled = YES;
+        // a localhost URL is of no use to share with another device
+        shareWebPreviewURLButton.enabled = [[NSUserDefaults standardUserDefaults] boolForKey:@"HTTPServerAllowLANAccess"];
     }
     else
     {
