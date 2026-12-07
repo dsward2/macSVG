@@ -1,0 +1,236 @@
+# Design: an MCP server in macSVG (draft, 2026-12-07)
+
+Status: phases 1 and 2 built (2026-12-07), uncommitted. See the phase results at the end.
+
+## Goal
+
+Let an AI app (Claude first, any MCP client later) read the open SVG document,
+change it, and look at the result, while the user keeps full control in macSVG.
+
+Out of scope for the first version: a prompt box inside macSVG, calling model or
+image-generator APIs, opening or saving files, and access from other computers.
+
+## Shape
+
+    Claude Code ──HTTP──▶ 127.0.0.1:<port>/mcp ──▶ macSVG ──▶ open document
+    Claude desktop chat ──stdio──▶ helper ──HTTP──▶ (same)      [later phase]
+
+The server lives inside macSVG, built on the GCDWebServer already in the
+project. It is a second server instance, separate from the web preview:
+
+| | Web preview (existing) | MCP (new) |
+|---|---|---|
+| Port | 8080 default | 8765 default (proposed) |
+| Binding | this Mac, or LAN if allowed | this Mac only, no option |
+| Default | off | off |
+
+macSVG's entitlements already include `network.server`, so the App Sandbox
+should not need a change.
+
+## Protocol
+
+Streamable HTTP with plain `application/json` replies (the spec allows this
+instead of SSE). Tools only: no resources, prompts, sampling or subscriptions.
+
+Two protocol generations should be answered:
+
+- **2026-07-28:** no handshake. Implement `server/discover`, `tools/list`,
+  `tools/call`. Check that `MCP-Protocol-Version`, `Mcp-Method` and (for tool
+  calls) `Mcp-Name` match the body (else 400, error -32020). Results carry
+  `resultType`; list and discover results also need `ttlMs` and `cacheScope`.
+- **2025-11-25 and older:** `initialize`, `notifications/initialized` (202),
+  `tools/list`, `tools/call`. No session ID. GET and DELETE return 405.
+  The older revisions' pages were not read for this draft; confirm before coding.
+
+Claude Code's documentation says it supports both generations.
+
+Write the JSON-RPC layer in Objective-C with `NSJSONSerialization`. The official
+SDKs would mean adding a Swift or other runtime for three or four methods. The
+cost is that spec changes are ours to follow.
+
+## Tools
+
+Elements are addressed by short handles (`e1`, `e2`) that the server maps to
+`macsvgid`s, which are unique and survive undo (the raw strings are too long to
+repeat in results). Handles last until macSVG quits.
+Every call takes a `document` handle from `list_documents`, so switching windows
+cannot redirect an edit to another file.
+
+| Tool | Does | Changes document |
+|---|---|---|
+| `list_documents` | open documents, frontmost first, canvas size | no |
+| `get_outline` | element tree: tag, id, macsvgid, key attributes | no |
+| `get_elements` | SVG source of chosen elements, or all | no |
+| `get_selection` | what the user has selected | no |
+| `render_preview` | PNG of the document or one element | no |
+| `add_elements` | insert an SVG fragment under a parent, at a position | yes |
+| `set_attributes` | set or remove attributes, set text content | yes |
+| `replace_element` | swap an element for new SVG | yes |
+| `delete_elements` | remove elements | yes |
+
+`render_preview` matters most for quality: it lets the model see its drawing and
+correct it.
+
+Keep results small. Claude Code limits MCP output (25,000 tokens by default), so
+`get_outline` and `get_elements` should shorten long path data and always omit
+embedded base64 images, and say that they did.
+
+## Fitting into macSVG
+
+New folder `macSVG/MCP Server Classes/`:
+
+- `MCPServerController`: server, authentication, JSON-RPC
+- `MCPDocumentTools`: the tools, all on the main thread
+- `MCPSVGSanitizer`: checks incoming SVG
+- `MCPSnapshotRenderer`: PNG previews
+
+Existing code to use:
+
+- **Undo:** `pushUndoRedoDocumentChanges` snapshots the whole document. Call it
+  once before each editing tool, giving one Undo step per call.
+- **IDs:** `assignNewMacsvgidsForNode:` is recursive.
+  `assignElementIDIfUnassigned:` is not, so walk the fragment.
+- **Refresh:** `reloadAllViews`, then restore the outline's expansion and
+  selection.
+- **Selection:** `SelectedElementsManager`.
+
+Code **not** to reuse as it stands: `insertElementToXmlDocument:item:childIndex:`
+inserts only the first element of a fragment, and places it according to the
+current selection (`validParentForNewElement:`), not a requested parent. MCP needs
+its own insertion that:
+
+1. parses the whole fragment (reject it entirely on a parse error);
+2. renames `id`s that collide, rewriting `url(#…)` and `href="#…"` references;
+3. checks that each element is allowed under the parent (`SVGDTDData`).
+
+**Preview rendering:** an offscreen `WKWebView` loaded with the filtered document
+(`filteredSvgXmlDocumentStringWithOptions:`), with JavaScript off and remote
+loads blocked, then `takeSnapshotWithConfiguration:`. This avoids selection
+handles and does not disturb the editing view. It is asynchronous, so use
+GCDWebServer's `asyncProcessBlock` handler. **Untested; prototype first.** It may
+render differently from the editor's legacy WebView.
+
+**Threading:** HTTP requests arrive on background threads. Do all document reads
+and writes on the main thread. Refuse edits with a clear message while the user
+is mid-drag, in a plug-in tool mode, or in a modal dialog.
+
+## Security
+
+A local port that edits documents can be reached by other programs on the Mac
+and, if careless, by web pages in a browser.
+
+- Bind to loopback only.
+- Require `Authorization: Bearer <token>`; random token, made on first enable,
+  with a button to regenerate it.
+- Reject any request carrying an `Origin` header (the intended clients are not
+  browsers), and any `Host` other than `localhost` or `127.0.0.1`.
+- Limit request size (for example 2 MB).
+- **Sanitize incoming SVG.** The model may be steered by text it has read, and
+  the canvas is a web view. Reject `script`, `foreignObject`, `on*` attributes,
+  `javascript:` URLs, and any `href` or `url()` that points outside the document
+  (allow `data:image/png` and `jpeg`). Check `style` text and attribute changes
+  the same way, including animation elements that set `href`.
+- Existing document content is returned to the model as is. Anything in it,
+  including hidden text, is sent to the AI service.
+
+## Settings
+
+Preferences, below the web server:
+
+- [ ] Allow AI apps to view and edit documents (MCP)
+- Port: 8765
+- **Copy setup command** button, which copies for example:
+
+      claude mcp add --transport http macsvg http://127.0.0.1:8765/mcp \
+        --header "Authorization: Bearer <token>"
+
+Also show a small indicator in the document window while the server is on.
+
+## Other generators
+
+macSVG needs no code for them. The AI app connects to a generator's MCP server
+and to macSVG, and passes SVG from one to the other through `add_elements`.
+Their output goes through the same sanitizer and size limit; a large traced
+image could exceed it.
+
+## Claude desktop chat
+
+Its local-server documentation shows only programs it launches itself (stdio).
+Whether it can use a localhost URL directly was not established. If it cannot,
+add a small command-line helper in the app bundle that forwards stdio to the
+HTTP server, with the token copied into `claude_desktop_config.json`. Signing and
+sandbox behaviour of such a helper need checking.
+
+## Phases
+
+1. **Spike:** server skeleton with token checks and `list_documents`; the
+   offscreen preview. Connect Claude Code. Decide whether the preview is faithful.
+2. **Read-only:** the five non-changing tools. Useful on its own.
+3. **Editing:** the four changing tools, sanitizer, insertion, undo.
+4. **Settings and polish.**
+5. **Optional:** desktop chat helper; in-app prompt box.
+
+## Testing
+
+- Scripted `curl` calls for both protocol generations and each rejection case.
+- Sanitizer tests with hostile SVG.
+- Undo and redo after each editing tool, including with a selection active.
+- End to end from Claude Code: "draw an outline of a man with cubic splines,
+  black stroke, green fill", then ask it to correct what it sees.
+
+## Questions for you
+
+1. Claude Code first, or is the desktop chat app what you would actually use?
+2. Should edits apply immediately (with Undo), or wait for your approval in
+   macSVG? Proposed: apply immediately; the AI app has its own permission prompts.
+3. Is 8765 acceptable as the default port?
+4. Should the AI be able to create a new untitled document? Proposed: yes, later.
+
+## Sources
+
+- https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http
+- https://modelcontextprotocol.io/specification/2026-07-28/changelog
+- https://code.claude.com/docs/en/mcp
+- https://modelcontextprotocol.io/docs/develop/connect-local-servers
+
+## Phase 1 results (2026-12-07)
+
+Built in `macSVG/MCP Server Classes/`: `list_documents` and `render_preview`,
+enabled by the hidden `MCPServerEnabled` default (port `MCPServerPort`, default
+8765; token generated into `MCPServerToken`). No settings UI yet.
+
+Tested with a sandboxed test copy:
+
+- Both protocol generations and the refusal cases (token, Origin, Host, path,
+  method, size) behaved as designed, using scripted requests.
+- The offscreen preview matched the editor for gradients, marker, filter, clip
+  path, dashes, opacity, text and textPath. Not tried: web fonts, animation,
+  foreignObject, large documents.
+- A preview made no requests for a remote image or from a script. Linked
+  external images therefore do not appear in previews.
+- The editor itself ran that script and fetched that image when the file was
+  opened. The sanitizer is required before any editing tool.
+- Claude Code 2.1.251 connected to the server. A model calling the tools was not
+  tested: the command-line client was not signed in.
+- The renderer loads the SVG as an image, so no content-blocking rules are needed.
+
+## Phase 2 results (2026-12-07)
+
+Added `get_outline`, `get_elements`, `get_selection`, and an `element` option to
+`render_preview` (shows that element in place by hiding the rest; definitions
+stay available). Outlines page with `skip` (500 lines a call); source is cut at
+45,000 characters; embedded data is always omitted; values over 300 characters
+are shortened unless `full_values` is set.
+
+Tested with a sandboxed test copy and scripted requests: a 901-element document
+listed completely in two pages; selection made on the canvas and in the element
+list was reported correctly; no document was marked as changed by any call.
+Not tried: documents with scripts that alter the DOM, the path or polyline
+editing modes' selection, or a model calling the tools.
+
+## Settings added early (2026-12-07)
+
+`defaults write` failed for the real app's sandbox container from the Terminal,
+so the on/off checkbox, port field and "Copy Setup Command" button were added to
+Preferences. Still to do from the Settings section: regenerating the token and an
+indicator in the document window.

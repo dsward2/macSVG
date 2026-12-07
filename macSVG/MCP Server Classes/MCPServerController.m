@@ -1,0 +1,335 @@
+//
+//  MCPServerController.m
+//  macSVG
+//
+
+#import "MCPServerController.h"
+#import "MCPDocumentTools.h"
+
+#import "GCDWebServer.h"
+#import "GCDWebServerDataRequest.h"
+#import "GCDWebServerDataResponse.h"
+
+static NSString * const kModernVersion = @"2026-07-28";
+static const NSUInteger kDefaultPort = 8765;
+static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
+
+@interface MCPServerController ()
+@property (strong) GCDWebServer * httpServer;
+@property (strong) MCPDocumentTools * documentTools;
+@property (copy) NSString * token;
+@property (assign) NSUInteger port;
+@end
+
+@implementation MCPServerController
+
++ (instancetype)serverIfEnabled
+{
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerEnabled"] == NO)
+    {
+        return nil;
+    }
+
+    MCPServerController * controller = [[MCPServerController alloc] init];
+
+    return [controller start] ? controller : nil;
+}
+
++ (NSUInteger)port
+{
+    NSInteger port = [[NSUserDefaults standardUserDefaults] integerForKey:@"MCPServerPort"];
+    return ((port > 0) && (port <= 65535)) ? (NSUInteger)port : kDefaultPort;
+}
+
++ (NSString *)token
+{
+    NSUserDefaults * defaults = [NSUserDefaults standardUserDefaults];
+
+    NSString * token = [defaults stringForKey:@"MCPServerToken"];
+    if (token.length < 16)
+    {
+        uint8_t bytes[24];
+        arc4random_buf(bytes, sizeof(bytes));
+        NSMutableString * newToken = [NSMutableString string];
+        for (NSUInteger i = 0; i < sizeof(bytes); i++)
+        {
+            [newToken appendFormat:@"%02x", bytes[i]];
+        }
+        token = newToken;
+        [defaults setObject:newToken forKey:@"MCPServerToken"];
+    }
+    return token;
+}
+
++ (NSString *)claudeCodeSetupCommandForPort:(NSUInteger)port
+{
+    return [NSString stringWithFormat:@"claude mcp add --scope user --transport http macsvg "
+            @"http://127.0.0.1:%lu/mcp --header \"Authorization: Bearer %@\"", (unsigned long)port, [self token]];
+}
+
+- (BOOL)start
+{
+    self.port = [MCPServerController port];
+    self.token = [MCPServerController token];
+
+    self.documentTools = [[MCPDocumentTools alloc] init];
+    self.httpServer = [[GCDWebServer alloc] init];
+
+    __weak MCPServerController * weakSelf = self;
+
+    [self.httpServer addDefaultHandlerForMethod:@"POST"
+            requestClass:[GCDWebServerDataRequest class]
+            asyncProcessBlock:^(GCDWebServerRequest * request, GCDWebServerCompletionBlock completionBlock) {
+        [weakSelf handlePost:(GCDWebServerDataRequest *)request completion:completionBlock];
+    }];
+
+    // no server-to-client streams or sessions
+    for (NSString * method in @[@"GET", @"DELETE"])
+    {
+        [self.httpServer addDefaultHandlerForMethod:method
+                requestClass:[GCDWebServerRequest class]
+                processBlock:^GCDWebServerResponse *(GCDWebServerRequest * request) {
+            return [GCDWebServerResponse responseWithStatusCode:405];
+        }];
+    }
+
+    NSDictionary * options = @{
+            GCDWebServerOption_Port: @(self.port),
+            GCDWebServerOption_BindToLocalhost: @YES};      // never reachable from the network
+
+    NSError * error = nil;
+    if ([self.httpServer startWithOptions:options error:&error] == NO)
+    {
+        NSLog(@"Error starting MCP server on port %lu: %@", (unsigned long)self.port, error);
+        return NO;
+    }
+
+    NSLog(@"MCP server listening on 127.0.0.1:%lu", (unsigned long)self.port);
+    return YES;
+}
+
+- (void)stop
+{
+    [self.httpServer stop];
+    self.httpServer = nil;
+}
+
+#pragma mark - HTTP
+
+- (NSString *)header:(NSString *)name inRequest:(GCDWebServerRequest *)request
+{
+    for (NSString * key in request.headers)
+    {
+        if ([key caseInsensitiveCompare:name] == NSOrderedSame)
+        {
+            return request.headers[key];
+        }
+    }
+    return nil;
+}
+
+// Returns an HTTP status for a request that must be refused, or 0 to accept it
+- (NSInteger)refusalStatusForRequest:(GCDWebServerRequest *)request
+{
+    // The intended clients are not web browsers, so any Origin is refused
+    if ([self header:@"Origin" inRequest:request] != nil)
+    {
+        return 403;
+    }
+
+    // Guard against DNS rebinding
+    NSString * host = [self header:@"Host" inRequest:request].lowercaseString;
+    NSArray * allowedHosts = @[
+            [NSString stringWithFormat:@"127.0.0.1:%lu", (unsigned long)self.port],
+            [NSString stringWithFormat:@"localhost:%lu", (unsigned long)self.port],
+            [NSString stringWithFormat:@"[::1]:%lu", (unsigned long)self.port]];
+    if ((host == nil) || ([allowedHosts containsObject:host] == NO))
+    {
+        return 403;
+    }
+
+    NSData * given = [[self header:@"Authorization" inRequest:request] dataUsingEncoding:NSUTF8StringEncoding];
+    NSData * expected = [[@"Bearer " stringByAppendingString:self.token] dataUsingEncoding:NSUTF8StringEncoding];
+    if (given.length != expected.length)
+    {
+        return 401;
+    }
+    const uint8_t * a = given.bytes;
+    const uint8_t * b = expected.bytes;
+    uint8_t difference = 0;
+    for (NSUInteger i = 0; i < expected.length; i++)
+    {
+        difference |= a[i] ^ b[i];      // constant time comparison
+    }
+    if (difference != 0)
+    {
+        return 401;
+    }
+
+    if (![request.path isEqualToString:@"/mcp"])
+    {
+        return 404;
+    }
+
+    return 0;
+}
+
+- (GCDWebServerResponse *)responseWithObject:(NSDictionary *)object status:(NSInteger)status
+{
+    NSData * data = [NSJSONSerialization dataWithJSONObject:object options:0 error:NULL];
+    GCDWebServerDataResponse * response = [GCDWebServerDataResponse responseWithData:data contentType:@"application/json"];
+    response.statusCode = status;
+    return response;
+}
+
+- (GCDWebServerResponse *)errorWithCode:(NSInteger)code message:(NSString *)message
+        identifier:(id)identifier data:(NSDictionary *)data status:(NSInteger)status
+{
+    NSMutableDictionary * error = [@{@"code": @(code), @"message": message} mutableCopy];
+    error[@"data"] = data;
+    return [self responseWithObject:@{@"jsonrpc": @"2.0", @"id": identifier ?: [NSNull null], @"error": error}
+            status:status];
+}
+
+#pragma mark - JSON-RPC
+
+- (void)handlePost:(GCDWebServerDataRequest *)request completion:(GCDWebServerCompletionBlock)completion
+{
+    NSInteger refusal = [self refusalStatusForRequest:request];
+    if (refusal != 0)
+    {
+        completion([GCDWebServerResponse responseWithStatusCode:refusal]);
+        return;
+    }
+
+    if (request.data.length > kMaxRequestBytes)
+    {
+        completion([GCDWebServerResponse responseWithStatusCode:413]);
+        return;
+    }
+
+    id message = [NSJSONSerialization JSONObjectWithData:request.data options:0 error:NULL];
+    if (![message isKindOfClass:[NSDictionary class]])
+    {
+        completion([self errorWithCode:-32700 message:@"Expected one JSON-RPC object"
+                identifier:nil data:nil status:400]);
+        return;
+    }
+
+    NSString * method = message[@"method"];
+    id identifier = message[@"id"];
+    NSDictionary * params = [message[@"params"] isKindOfClass:[NSDictionary class]] ? message[@"params"] : @{};
+
+    if (![method isKindOfClass:[NSString class]])
+    {
+        completion([self errorWithCode:-32600 message:@"Invalid request" identifier:identifier data:nil status:400]);
+        return;
+    }
+
+    if (identifier == nil)
+    {
+        completion([GCDWebServerResponse responseWithStatusCode:202]);     // notification
+        return;
+    }
+
+    NSDictionary * meta = [params[@"_meta"] isKindOfClass:[NSDictionary class]] ? params[@"_meta"] : nil;
+    NSString * metaVersion = meta[@"io.modelcontextprotocol/protocolVersion"];
+    BOOL modern = (metaVersion != nil);
+    NSArray * legacyVersions = @[@"2025-11-25", @"2025-06-18", @"2025-03-26"];
+
+    if (modern)
+    {
+        if (![metaVersion isEqual:kModernVersion])
+        {
+            completion([self errorWithCode:-32022 message:@"Unsupported protocol version" identifier:identifier
+                    data:@{@"supported": @[kModernVersion], @"requested": [metaVersion description]} status:400]);
+            return;
+        }
+
+        NSString * nameHeader = [self header:@"Mcp-Name" inRequest:request];
+        if ([nameHeader hasPrefix:@"=?base64?"] && [nameHeader hasSuffix:@"?="] && (nameHeader.length >= 11))
+        {
+            NSString * encoded = [nameHeader substringWithRange:NSMakeRange(9, nameHeader.length - 11)];
+            NSData * decoded = [[NSData alloc] initWithBase64EncodedString:encoded options:0];
+            nameHeader = decoded ? [[NSString alloc] initWithData:decoded encoding:NSUTF8StringEncoding] : nil;
+        }
+
+        BOOL headersMatch = [[self header:@"MCP-Protocol-Version" inRequest:request] isEqual:metaVersion]
+                && [[self header:@"Mcp-Method" inRequest:request] isEqual:method]
+                && (![method isEqualToString:@"tools/call"] || [nameHeader isEqual:params[@"name"]]);
+        if (!headersMatch)
+        {
+            completion([self errorWithCode:-32020 message:@"Headers do not match the request body"
+                    identifier:identifier data:nil status:400]);
+            return;
+        }
+    }
+
+    NSDictionary * serverInfo = @{@"name": @"macSVG",
+            @"version": [NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"0"};
+    NSString * instructions = @"Works with the SVG documents open in macSVG. Call list_documents first, "
+            @"then get_outline or get_selection to find elements and render_preview to see the drawing. "
+            @"This version cannot change documents.";
+
+    void (^reply)(NSDictionary *) = ^(NSDictionary * result) {
+        NSMutableDictionary * fullResult = [result mutableCopy];
+        if (modern)
+        {
+            fullResult[@"resultType"] = @"complete";
+            fullResult[@"_meta"] = @{@"io.modelcontextprotocol/serverInfo": serverInfo};
+        }
+        completion([self responseWithObject:@{@"jsonrpc": @"2.0", @"id": identifier, @"result": fullResult} status:200]);
+    };
+
+    if (modern && [method isEqualToString:@"server/discover"])
+    {
+        reply(@{@"supportedVersions": @[kModernVersion], @"capabilities": @{@"tools": @{}},
+                @"instructions": instructions, @"ttlMs": @0, @"cacheScope": @"private"});
+    }
+    else if (!modern && [method isEqualToString:@"initialize"])
+    {
+        NSString * requested = params[@"protocolVersion"];
+        NSString * version = [legacyVersions containsObject:requested] ? requested : legacyVersions.firstObject;
+        reply(@{@"protocolVersion": version, @"capabilities": @{@"tools": @{}},
+                @"serverInfo": serverInfo, @"instructions": instructions});
+    }
+    else if (!modern && [method isEqualToString:@"ping"])
+    {
+        reply(@{});
+    }
+    else if ([method isEqualToString:@"tools/list"])
+    {
+        NSMutableDictionary * result = [@{@"tools": self.documentTools.toolDefinitions} mutableCopy];
+        if (modern)
+        {
+            result[@"ttlMs"] = @0;
+            result[@"cacheScope"] = @"private";
+        }
+        reply(result);
+    }
+    else if ([method isEqualToString:@"tools/call"])
+    {
+        NSString * name = params[@"name"];
+        NSDictionary * arguments = [params[@"arguments"] isKindOfClass:[NSDictionary class]] ? params[@"arguments"] : @{};
+
+        if (![name isKindOfClass:[NSString class]] || ![self.documentTools hasToolNamed:name])
+        {
+            completion([self errorWithCode:-32602 message:@"Unknown tool" identifier:identifier data:nil status:200]);
+            return;
+        }
+
+        // documents may only be touched on the main thread
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self.documentTools callToolNamed:name arguments:arguments completion:^(NSArray * content, BOOL isError) {
+                reply(@{@"content": content, @"isError": @(isError)});
+            }];
+        });
+    }
+    else
+    {
+        completion([self errorWithCode:-32601 message:@"Method not found" identifier:identifier
+                data:nil status:modern ? 404 : 200]);
+    }
+}
+
+@end

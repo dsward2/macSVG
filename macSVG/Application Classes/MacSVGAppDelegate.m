@@ -20,6 +20,7 @@
 #import "NetworkConnectionManager.h"
 #import "ToolSettingsPopoverViewController.h"
 #import "WebServerController.h"
+#import "MCPServerController.h"
 
 @implementation MacSVGAppDelegate
 
@@ -132,6 +133,8 @@
 {
     //NSString * localizedName = [[NSHost currentHost] localizedName];
     [self enableHTTPServer];
+
+    [self enableMCPServer];
 }
 
 
@@ -234,7 +237,8 @@
     NSDictionary * defaultsDictionary = @{
             @"EnableHTTPServer": [NSNumber numberWithBool:0],
             @"HTTPServerPort": [NSNumber numberWithInteger:8080],
-            @"HTTPServerAllowLANAccess": [NSNumber numberWithBool:0]};
+            @"HTTPServerAllowLANAccess": [NSNumber numberWithBool:0],
+            @"MCPServerEnabled": [NSNumber numberWithBool:0]};
     
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaultsDictionary];
 }
@@ -254,6 +258,9 @@
     self.httpServerPortTextField.integerValue = httpServerPort;
     self.allowLANAccessCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"HTTPServerAllowLANAccess"];
     
+    self.enableMCPServerCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerEnabled"];
+    self.mcpServerPortTextField.integerValue = [MCPServerController port];
+
     [self refreshMacSVGPreferences:self];
 
     NSModalSession session = [NSApp beginModalSessionForWindow:self.macSVGPreferencesWindow];
@@ -291,9 +298,14 @@
         BOOL synchronizeResult = [[NSUserDefaults standardUserDefaults] synchronize];
         #pragma unused(synchronizeResult)
         
+        [[NSUserDefaults standardUserDefaults] setBool:self.enableMCPServerCheckboxButton.state forKey:@"MCPServerEnabled"];
+        [[NSUserDefaults standardUserDefaults] setInteger:self.mcpServerPortTextField.integerValue forKey:@"MCPServerPort"];
+
         [self enableHTTPServer];
         
         [self updateHTTPServerSettings];
+
+        [self enableMCPServer];
     }
 
     [self.macSVGPreferencesWindow orderOut:self];
@@ -307,6 +319,39 @@
 {
     // LAN access only applies when the server is enabled
     self.allowLANAccessCheckboxButton.enabled = (self.enableHTTPServerCheckboxButton.state == NSControlStateValueOn);
+
+    BOOL enableMCP = (self.enableMCPServerCheckboxButton.state == NSControlStateValueOn);
+    self.mcpServerPortTextField.enabled = enableMCP;
+    self.mcpSetupCommandButton.enabled = enableMCP;
+}
+
+//==================================================================================
+//	copyMCPSetupCommand:
+//==================================================================================
+
+- (IBAction)copyMCPSetupCommand:(id)sender
+{
+    NSInteger port = self.mcpServerPortTextField.integerValue;
+    if ((port <= 0) || (port > 65535))
+    {
+        port = [MCPServerController port];
+    }
+
+    NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
+    [pasteboard clearContents];
+    [pasteboard setString:[MCPServerController claudeCodeSetupCommandForPort:port] forType:NSPasteboardTypeString];
+}
+
+//==================================================================================
+//	enableMCPServer
+//==================================================================================
+
+- (void)enableMCPServer
+{
+    [self.mcpServerController stop];
+
+    // nil unless the user has turned it on in the preferences
+    self.mcpServerController = [MCPServerController serverIfEnabled];
 }
 
 //==================================================================================
