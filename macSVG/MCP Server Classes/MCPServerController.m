@@ -269,7 +269,7 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             @"version": [NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"0"};
     NSString * instructions = @"Works with the SVG documents open in macSVG. Call list_documents first, "
             @"then get_outline or get_selection to find elements and render_preview to see the drawing. "
-            @"This version cannot change documents.";
+            @"After changing something, look at a preview and correct it. Changes work only if the user has allowed them.";
 
     void (^reply)(NSDictionary *) = ^(NSDictionary * result) {
         NSMutableDictionary * fullResult = [result mutableCopy];

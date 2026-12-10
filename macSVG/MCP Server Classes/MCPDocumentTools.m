@@ -5,6 +5,7 @@
 
 #import "MCPDocumentTools.h"
 #import "MCPSnapshotRenderer.h"
+#import "MCPDocumentEditor.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
 #import "SVGXMLDOMSelectionManager.h"
@@ -86,7 +87,48 @@ static const NSUInteger kLongAttributeValue = 300;
                       @"max_dimension": @{@"type": @"integer", @"minimum": @64, @"maximum": @2048,
                               @"description": @"Longest side of the image in pixels (default 1024)"}},
                   @"required": @[@"document"]},
-          @"annotations": readOnly}];
+          @"annotations": readOnly},
+        @{@"name": @"add_elements",
+          @"description": @"Insert one or more SVG elements. Scripts, event handlers and links outside the document are "
+                  @"refused. The user can undo the whole call in one step. Look at render_preview afterwards.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{
+                      @"document": documentProperty,
+                      @"svg": @{@"type": @"string", @"description": @"Elements only, without an enclosing <svg>"},
+                      @"parent": @{@"type": @"string", @"description": @"Element handle to insert into (default: the root)"},
+                      @"position": @{@"type": @"integer", @"minimum": @0,
+                              @"description": @"Index among the parent's child elements; later ones draw on top (default: the end)"}},
+                  @"required": @[@"document", @"svg"]},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @NO, @"openWorldHint": @NO}},
+        @{@"name": @"set_attributes",
+          @"description": @"Change attributes or text of one element. Give null for an attribute to remove it. "
+                  @"Changing an id does not update references to it.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{
+                      @"document": documentProperty,
+                      @"element": @{@"type": @"string"},
+                      @"attributes": @{@"type": @"object", @"additionalProperties": @{@"type": @[@"string", @"null"]}},
+                      @"text": @{@"type": @"string", @"description": @"New text content, for text, tspan, title, desc or style"}},
+                  @"required": @[@"document", @"element"]},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @YES, @"openWorldHint": @NO}},
+        @{@"name": @"replace_element",
+          @"description": @"Replace an element and its children with one new SVG element. The id is kept if the new one has none. "
+                  @"Use get_elements with full_values first, so that nothing is lost.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{
+                      @"document": documentProperty,
+                      @"element": @{@"type": @"string"},
+                      @"svg": @{@"type": @"string"}},
+                  @"required": @[@"document", @"element", @"svg"]},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @YES, @"openWorldHint": @NO}},
+        @{@"name": @"delete_elements",
+          @"description": @"Delete elements and their children.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{
+                      @"document": documentProperty,
+                      @"elements": @{@"type": @"array", @"items": @{@"type": @"string"}}},
+                  @"required": @[@"document", @"elements"]},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @YES, @"openWorldHint": @NO}}];
 }
 
 - (BOOL)hasToolNamed:(NSString *)name
@@ -367,6 +409,109 @@ static const NSUInteger kLongAttributeValue = 300;
     return [copy XMLStringWithOptions:NSXMLNodePreserveCDATA];
 }
 
+#pragma mark - editing
+
+- (void)editDocument:(MacSVGDocument *)document element:(NSXMLElement *)element tool:(NSString *)name
+        arguments:(NSDictionary *)arguments completion:(void (^)(NSArray * content, BOOL isError))completion
+{
+    if (![[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowEditing"])
+    {
+        completion([self textContent:@"Changing documents is turned off. The user can turn on \"Allow AI apps to change "
+                @"documents\" in macSVG's settings."], YES);
+        return;
+    }
+
+    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    if (busy != nil)
+    {
+        completion([self textContent:busy], YES);
+        return;
+    }
+
+    NSXMLElement * root = document.svgXmlDocument.rootElement;
+    NSString * svg = [arguments[@"svg"] isKindOfClass:[NSString class]] ? arguments[@"svg"] : nil;
+    NSMutableArray * added = [NSMutableArray array];
+    NSMutableArray * notes = [NSMutableArray array];
+    NSString * problem = nil;
+    NSString * summary = nil;
+
+    if ([name isEqualToString:@"add_elements"])
+    {
+        NSXMLElement * parent = root;
+        if ([arguments[@"parent"] isKindOfClass:[NSString class]])
+        {
+            parent = [self elementForHandle:arguments[@"parent"] under:root];
+        }
+        NSNumber * position = [arguments[@"position"] isKindOfClass:[NSNumber class]] ? arguments[@"position"] : nil;
+        if (parent == nil)
+        {
+            problem = [self unknownElementMessage:arguments[@"parent"]];
+        }
+        else if (svg == nil)
+        {
+            problem = @"Give the SVG to insert.";
+        }
+        else
+        {
+            problem = [MCPDocumentEditor addSVG:svg toParent:parent atPosition:position document:document
+                    added:added notes:notes];
+        }
+        summary = @"Added:";
+    }
+    else if ([name isEqualToString:@"set_attributes"])
+    {
+        NSDictionary * attributes = [arguments[@"attributes"] isKindOfClass:[NSDictionary class]] ? arguments[@"attributes"] : @{};
+        NSString * text = [arguments[@"text"] isKindOfClass:[NSString class]] ? arguments[@"text"] : nil;
+        problem = element ? [MCPDocumentEditor setAttributes:attributes text:text onElement:element document:document]
+                : @"Give the element to change.";
+        if (problem == nil)
+        {
+            [added addObject:element];
+        }
+        summary = @"Changed:";
+    }
+    else if ([name isEqualToString:@"replace_element"])
+    {
+        problem = (element && svg) ? [MCPDocumentEditor replaceElement:element withSVG:svg document:document
+                added:added notes:notes] : @"Give the element and the replacement SVG.";
+        summary = @"Replaced with:";
+    }
+    else
+    {
+        NSArray * handles = [arguments[@"elements"] isKindOfClass:[NSArray class]] ? arguments[@"elements"] : @[];
+        NSMutableArray * elements = [NSMutableArray array];
+        for (id handle in handles)
+        {
+            NSXMLElement * found = [handle isKindOfClass:[NSString class]] ? [self elementForHandle:handle under:root] : nil;
+            if (found == nil)
+            {
+                problem = [self unknownElementMessage:handle];
+                break;
+            }
+            [elements addObject:found];
+        }
+        if (problem == nil)
+        {
+            problem = [MCPDocumentEditor deleteElements:elements document:document];
+        }
+        summary = [NSString stringWithFormat:@"Deleted %lu element(s).", (unsigned long)elements.count];
+    }
+
+    if (problem != nil)
+    {
+        completion([self textContent:[@"Nothing was changed. " stringByAppendingString:problem]], YES);
+        return;
+    }
+
+    NSMutableArray * lines = [NSMutableArray arrayWithObject:summary];
+    for (NSXMLElement * changed in added)
+    {
+        [lines addObject:[self lineForElement:changed]];
+    }
+    [lines addObjectsFromArray:notes];
+    completion([self textContent:[lines componentsJoinedByString:@"\n"]], NO);
+}
+
 #pragma mark - tools
 
 - (void)callToolNamed:(NSString *)name arguments:(NSDictionary *)arguments
@@ -500,6 +645,12 @@ static const NSUInteger kLongAttributeValue = 300;
             [source appendString:note];
         }
         completion([self textContent:source], NO);
+        return;
+    }
+
+    if ([@[@"add_elements", @"set_attributes", @"replace_element", @"delete_elements"] containsObject:name])
+    {
+        [self editDocument:target element:element tool:name arguments:arguments completion:completion];
         return;
     }
 
