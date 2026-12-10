@@ -30,6 +30,7 @@
 @property (weak) IBOutlet NSTextField * mcpServerPortTextField;
 @property (weak) IBOutlet NSButton * mcpSetupCommandButton;
 @property (weak) IBOutlet NSButton * allowMCPEditingCheckboxButton;
+@property (weak) IBOutlet NSButton * resetMCPTokenButton;
 
 @property (strong) IBOutlet WebServerController * webServerController;
 @property (strong) MCPServerController * mcpServerController;
@@ -82,6 +83,7 @@
 - (IBAction)cancelMacSVGPreferences:(id)sender;
 - (IBAction)saveMacSVGPreferences:(id)sender;
 - (IBAction)refreshMacSVGPreferences:(id)sender;
+- (IBAction)resetMCPToken:(id)sender;
 
 - (IBAction)openUntitledMacSVGDocument:(id)sender;
 - (IBAction)openUntitledSVGBannerDocument:(id)sender;

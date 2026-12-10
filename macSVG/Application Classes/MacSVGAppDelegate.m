@@ -327,6 +327,7 @@
     self.mcpServerPortTextField.enabled = enableMCP;
     self.mcpSetupCommandButton.enabled = enableMCP;
     self.allowMCPEditingCheckboxButton.enabled = enableMCP;
+    self.resetMCPTokenButton.enabled = enableMCP;
 }
 
 //==================================================================================
@@ -347,6 +348,30 @@
 }
 
 //==================================================================================
+//	resetMCPToken:
+//==================================================================================
+
+- (IBAction)resetMCPToken:(id)sender
+{
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = @"Reset the MCP token?";
+    alert.informativeText = @"AI apps set up with the current token will stop working until you set them up "
+            @"again. Use Copy Setup Command for the new command. This takes effect now, even if you click Cancel "
+            @"in Settings.";
+    [alert addButtonWithTitle:@"Reset Token"];
+    [alert addButtonWithTitle:@"Cancel"];
+
+    // a sheet, because a separate alert's result would end the Settings window's modal loop
+    [alert beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:^(NSModalResponse response) {
+        if (response == NSAlertFirstButtonReturn)
+        {
+            [MCPServerController resetToken];
+            [self enableMCPServer];
+        }
+    }];
+}
+
+//==================================================================================
 //	enableMCPServer
 //==================================================================================
 
@@ -356,6 +381,9 @@
 
     // nil unless the user has turned it on in the preferences
     self.mcpServerController = [MCPServerController serverIfEnabled];
+
+    // for the indicator in the document windows
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"MCPServerStatusDidChange" object:self];
 }
 
 //==================================================================================

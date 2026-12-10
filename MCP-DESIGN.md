@@ -1,6 +1,6 @@
 # Design: an MCP server in macSVG (draft, 2026-12-07)
 
-Status: phases 1 and 2 merged (PR #44); phase 3 (editing) built 2026-12-07. See the phase results at the end.
+Status: phases 1 and 2 merged (PR #44); phase 3 (editing) merged (PR #45); phase 4 built 2026-12-10, not yet committed. See the phase results at the end.
 
 ## Goal
 
@@ -270,3 +270,20 @@ Known limits:
   with a colliding id.
 - Existing unsafe content in an opened file is left as it is; the filter only
   checks what the AI app sends.
+
+## Phase 4 results (2026-12-10)
+
+- "Reset Token…" in Settings, confirmed with a sheet; the server restarts with the
+  new token.
+- Document windows show "AI access: can edit", "view only" or "not running" in
+  the title bar while the setting is on; clicking it opens Settings.
+- The Element Info panel refreshes after the page reloads.
+- A renamed id is now followed in `begin`/`end` timing values and in style sheet
+  selectors; colours that look like the id are left alone.
+
+Tested with a sandboxed test copy: the three indicator states and none when off,
+old token refused after a reset, the id cases above, and the hostile requests
+again. Not tried: the indicator in full screen.
+
+Of the earlier known limits, one remains: existing unsafe content in an opened
+file is left as it is.

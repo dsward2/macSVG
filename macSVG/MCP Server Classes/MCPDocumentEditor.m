@@ -270,6 +270,16 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
 
     for (NSString * oldId in renamed)
     {
+        NSString * escapedId = [NSRegularExpression escapedPatternForString:oldId];
+        NSString * newTemplate = [NSRegularExpression escapedTemplateForString:renamed[oldId]];
+
+        // animation timing such as begin="name.end;other.begin+1s"
+        NSRegularExpression * timing = [NSRegularExpression regularExpressionWithPattern:
+                [NSString stringWithFormat:@"(^|;)(\\s*)%@\\.", escapedId] options:0 error:NULL];
+        // "#name" before a "{" is a selector; inside a declaration it could be a colour
+        NSRegularExpression * selectors = [NSRegularExpression regularExpressionWithPattern:
+                [NSString stringWithFormat:@"#%@(?![\\w-])(?=[^{};]*\\{)", escapedId] options:0 error:NULL];
+
         NSString * oldReference = [@"#" stringByAppendingString:oldId];
         NSString * newReference = [@"#" stringByAppendingString:renamed[oldId]];
         NSString * pattern = [NSString stringWithFormat:@"url\\(\\s*([\"']?)%@([\"']?)\\s*\\)",
@@ -283,7 +293,13 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
             for (NSXMLNode * attribute in element.attributes)
             {
                 NSString * value = attribute.stringValue;
-                if ([attribute.name hasSuffix:@"href"] && [value isEqualToString:oldReference])
+                if ([attribute.name isEqualToString:@"begin"] || [attribute.name isEqualToString:@"end"])
+                {
+                    attribute.stringValue = [timing stringByReplacingMatchesInString:value options:0
+                            range:NSMakeRange(0, value.length)
+                            withTemplate:[NSString stringWithFormat:@"$1$2%@.", newTemplate]];
+                }
+                else if ([attribute.name hasSuffix:@"href"] && [value isEqualToString:oldReference])
                 {
                     attribute.stringValue = newReference;
                 }
@@ -296,8 +312,11 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
             if ([element.name isEqualToString:@"style"])
             {
                 NSString * css = element.stringValue;
-                element.stringValue = [urls stringByReplacingMatchesInString:css options:0
+                css = [urls stringByReplacingMatchesInString:css options:0
                         range:NSMakeRange(0, css.length) withTemplate:replacement];
+                element.stringValue = [selectors stringByReplacingMatchesInString:css options:0
+                        range:NSMakeRange(0, css.length)
+                        withTemplate:[@"#" stringByAppendingString:newTemplate]];
             }
         }
     }
