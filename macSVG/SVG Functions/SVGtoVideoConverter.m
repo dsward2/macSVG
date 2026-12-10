@@ -459,8 +459,6 @@
 {
     //[self imageDump:image];
     
-    size_t imageWidth = CGImageGetWidth(image);
-    size_t imageHeight = CGImageGetHeight(image);
     //CGBitmapInfo bitmapInfo = CGImageGetBitmapInfo(image);
 
     NSDictionary *options = @{(id)kCVPixelBufferCGImageCompatibilityKey: @YES,
@@ -490,7 +488,7 @@
             frameSize.width,
             frameSize.height,
             8,
-            4 * frameSize.width,
+            CVPixelBufferGetBytesPerRow(pxbuffer),     // rows can be padded
             genericRGBColorSpace,
             //kCGImageAlphaNoneSkipFirst);
             (CGBitmapInfo)kCGImageAlphaPremultipliedFirst);
@@ -501,7 +499,13 @@
     
     CGContextConcatCTM(context, CGAffineTransformMakeRotation(0));
     
-    CGContextDrawImage(context, CGRectMake(0, 0, imageWidth, imageHeight), image);
+    // A new pixel buffer holds leftover memory, so paint behind areas the drawing leaves transparent
+    CGContextSetRGBFillColor(context, 1.0f, 1.0f, 1.0f, 1.0f);
+    CGContextFillRect(context, CGRectMake(0, 0, frameSize.width, frameSize.height));
+
+    // The snapshot has more pixels than the frame on a HiDPI display, so scale it to fit
+    CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
+    CGContextDrawImage(context, CGRectMake(0, 0, frameSize.width, frameSize.height), image);
     
     CGColorSpaceRelease(genericRGBColorSpace);
     

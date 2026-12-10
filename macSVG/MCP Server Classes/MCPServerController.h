@@ -21,6 +21,9 @@
 // the secret clients must send; made and saved on first use
 + (NSString *)token;
 
+// Makes a new token. A running server keeps the old one until it is restarted
++ (void)resetToken;
+
 // the command that registers this server with Claude Code
 + (NSString *)claudeCodeSetupCommandForPort:(NSUInteger)port;
 

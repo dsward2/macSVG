@@ -61,6 +61,13 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
     return token;
 }
 
+// the next call to +token makes a new one
++ (void)resetToken
+{
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"MCPServerToken"];
+    [self token];
+}
+
 + (NSString *)claudeCodeSetupCommandForPort:(NSUInteger)port
 {
     return [NSString stringWithFormat:@"claude mcp add --scope user --transport http macsvg "

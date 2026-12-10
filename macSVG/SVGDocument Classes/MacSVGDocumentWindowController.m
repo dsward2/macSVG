@@ -48,6 +48,12 @@
 #import <arpa/inet.h>
 #import <ifaddrs.h>
 
+@interface MacSVGDocumentWindowController ()
+{
+    NSButton * mcpIndicatorButton;
+}
+@end
+
 @implementation MacSVGDocumentWindowController
 
 // ================================================================
@@ -1164,6 +1170,11 @@
     // Implement this method to handle any initialization after your window controller's window has been loaded from its nib file.
     
     [self.xmlOutlineController setColumnHeaders];
+
+    [self addMCPIndicator];
+
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(webViewDidFinishLoad:)
+            name:@"SVGWebViewMainFrameDidFinishLoad" object:self.svgWebKitController];
     
     NSRect dummyButtonRect = NSMakeRect(0, 0, 0, 0);
     NSButton * dummyButton = [[NSButton alloc] initWithFrame:dummyButtonRect];
@@ -1236,6 +1247,90 @@
 
     [self.window makeKeyWindow];
     [self.window makeMainWindow];
+}
+
+// ================================================================
+
+- (void)addMCPIndicator
+{
+    NSButton * button = [NSButton buttonWithTitle:@"" target:self action:@selector(openMCPSettings:)];
+    button.bezelStyle = NSBezelStyleRounded;
+    button.controlSize = NSControlSizeSmall;
+    button.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+
+    NSView * container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 170, 28)];
+    button.frame = NSMakeRect(0, 2, 162, 24);
+    [container addSubview:button];
+
+    NSTitlebarAccessoryViewController * accessory = [[NSTitlebarAccessoryViewController alloc] init];
+    accessory.view = container;
+    accessory.layoutAttribute = NSLayoutAttributeRight;
+    [self.window addTitlebarAccessoryViewController:accessory];
+    mcpIndicatorButton = button;
+
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateMCPIndicator:)
+            name:@"MCPServerStatusDidChange" object:nil];
+    [self updateMCPIndicator:nil];
+}
+
+// ================================================================
+
+// Shows that other apps can reach the documents, and how far
+- (void)updateMCPIndicator:(NSNotification *)notification
+{
+    NSUserDefaults * defaults = [NSUserDefaults standardUserDefaults];
+    MacSVGAppDelegate * appDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+
+    mcpIndicatorButton.superview.hidden = ![defaults boolForKey:@"MCPServerEnabled"];
+
+    if (appDelegate.mcpServerController == nil)
+    {
+        mcpIndicatorButton.title = @"AI access: not running";
+        mcpIndicatorButton.toolTip = @"The server could not start. Another app may be using its port.";
+    }
+    else
+    {
+        BOOL canEdit = [defaults boolForKey:@"MCPServerAllowEditing"];
+        mcpIndicatorButton.title = canEdit ? @"AI access: can edit" : @"AI access: view only";
+        mcpIndicatorButton.toolTip = canEdit ? @"AI apps can view and change open documents. Click for settings."
+                : @"AI apps can view open documents. Click for settings.";
+    }
+}
+
+// ================================================================
+
+- (void)openMCPSettings:(id)sender
+{
+    [(MacSVGAppDelegate *)NSApp.delegate openMacSVGPreferences:self];
+}
+
+// ================================================================
+
+// The page loads after the selection has been restored, so the Element Info panel
+// would otherwise keep the numbers from before a change
+- (void)webViewDidFinishLoad:(NSNotification *)notification
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self refreshElementInfo];
+    });
+}
+
+- (void)refreshElementInfo
+{
+    id currentPlugin = self.editorUIFrameController.elementEditorPlugInController.currentPlugin;
+    SelectedElementsManager * selectedElements = self.svgXMLDOMSelectionManager.selectedElementsManager;
+    if (![[currentPlugin pluginName] isEqualToString:@"Element Info"] || selectedElements.selectedElementsCount == 0)
+    {
+        return;
+    }
+
+    NSXMLElement * element = [selectedElements xmlElementAtIndex:0];
+    NSString * macsvgid = [element attributeForName:@"macsvgid"].stringValue;
+    DOMElement * domElement = macsvgid ? [self.svgWebKitController domElementForMacsvgid:macsvgid] : nil;
+    if (domElement != nil)
+    {
+        [currentPlugin updateElementInfoForXMLElement:element domElement:domElement];
+    }
 }
 
 // ================================================================
@@ -3735,6 +3830,51 @@
 }
 
 //==================================================================================
+// svgXmlString:sizedForVideoWidth:height:
+//==================================================================================
+
+// Returns a copy of the document that fills the video frame, without the editor's zoom
+- (NSString *)svgXmlString:(NSString *)svgXmlString sizedForVideoWidth:(NSInteger)movieWidth height:(NSInteger)movieHeight
+{
+    NSXMLDocument * xmlDocument = [[NSXMLDocument alloc] initWithXMLString:svgXmlString
+            options:NSXMLNodePreserveCDATA error:NULL];
+    NSXMLElement * rootElement = xmlDocument.rootElement;
+    if (rootElement == nil)
+    {
+        return svgXmlString;
+    }
+
+    NSXMLNode * styleAttribute = [rootElement attributeForName:@"style"];
+    if (styleAttribute != nil)
+    {
+        styleAttribute.stringValue = [styleAttribute.stringValue
+                stringByReplacingOccurrencesOfString:@"(?<![\\w-])zoom\\s*:[^;]*;?"
+                withString:@"" options:NSRegularExpressionSearch
+                range:NSMakeRange(0, styleAttribute.stringValue.length)];
+    }
+
+    // Without a viewBox, changing the size would not scale the drawing
+    CGFloat width = [rootElement attributeForName:@"width"].stringValue.doubleValue;
+    CGFloat height = [rootElement attributeForName:@"height"].stringValue.doubleValue;
+    BOOL percentSize = [[rootElement attributeForName:@"width"].stringValue hasSuffix:@"%"]
+            || [[rootElement attributeForName:@"height"].stringValue hasSuffix:@"%"];
+    if (([rootElement attributeForName:@"viewBox"] == nil) && (width > 0) && (height > 0) && !percentSize)
+    {
+        [rootElement addAttribute:[NSXMLNode attributeWithName:@"viewBox"
+                stringValue:[NSString stringWithFormat:@"0 0 %g %g", width, height]]];
+    }
+
+    [rootElement removeAttributeForName:@"width"];
+    [rootElement removeAttributeForName:@"height"];
+    [rootElement addAttribute:[NSXMLNode attributeWithName:@"width"
+            stringValue:[NSString stringWithFormat:@"%ld", (long)movieWidth]]];
+    [rootElement addAttribute:[NSXMLNode attributeWithName:@"height"
+            stringValue:[NSString stringWithFormat:@"%ld", (long)movieHeight]]];
+
+    return [xmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
+}
+
+//==================================================================================
 // exportHTML5Video
 //==================================================================================
 
@@ -3761,6 +3901,7 @@
     
     MacSVGDocument * macSVGDocument = self.document;
     NSString * svgXmlString = [macSVGDocument.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
+    svgXmlString = [self svgXmlString:svgXmlString sizedForVideoWidth:movieWidth height:movieHeight];
 
     [svgToVideoConverter writeSVGAnimationAsMovie:filePath
             svgXmlString:svgXmlString
