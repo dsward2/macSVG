@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4D4350000000000000000403 /* MCPDocumentEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000402 /* MCPDocumentEditor.m */; };
+		4D4350000000000000000303 /* MCPSVGSanitizer.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000302 /* MCPSVGSanitizer.m */; };
 		4D4350000000000000000003 /* MCPServerController.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000002 /* MCPServerController.m */; };
 		4D4350000000000000000103 /* MCPDocumentTools.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000102 /* MCPDocumentTools.m */; };
 		4D4350000000000000000203 /* MCPSnapshotRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000202 /* MCPSnapshotRenderer.m */; };
@@ -1697,6 +1699,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4D4350000000000000000401 /* MCPDocumentEditor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MCPDocumentEditor.h; sourceTree = "<group>"; };
+		4D4350000000000000000402 /* MCPDocumentEditor.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MCPDocumentEditor.m; sourceTree = "<group>"; };
+		4D4350000000000000000301 /* MCPSVGSanitizer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MCPSVGSanitizer.h; sourceTree = "<group>"; };
+		4D4350000000000000000302 /* MCPSVGSanitizer.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MCPSVGSanitizer.m; sourceTree = "<group>"; };
 		4D4350000000000000000001 /* MCPServerController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MCPServerController.h; sourceTree = "<group>"; };
 		4D4350000000000000000002 /* MCPServerController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MCPServerController.m; sourceTree = "<group>"; };
 		4D4350000000000000000101 /* MCPDocumentTools.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MCPDocumentTools.h; sourceTree = "<group>"; };
@@ -4339,6 +4345,10 @@
 		4D4350000000000000000F00 /* MCP Server Classes */ = {
 			isa = PBXGroup;
 			children = (
+				4D4350000000000000000401 /* MCPDocumentEditor.h */,
+				4D4350000000000000000402 /* MCPDocumentEditor.m */,
+				4D4350000000000000000301 /* MCPSVGSanitizer.h */,
+				4D4350000000000000000302 /* MCPSVGSanitizer.m */,
 				4D4350000000000000000001 /* MCPServerController.h */,
 				4D4350000000000000000002 /* MCPServerController.m */,
 				4D4350000000000000000101 /* MCPDocumentTools.h */,
@@ -6405,6 +6415,8 @@
 				0E90410A1D51BB99004C1826 /* SVGIconTableHeaderCell.m in Sources */,
 				0EE22BBD17FAE23D00B58D6D /* SFTPReadDir.m in Sources */,
 				0EC7C1AF242A686D00C16DFD /* WebServerController.m in Sources */,
+				4D4350000000000000000403 /* MCPDocumentEditor.m in Sources */,
+				4D4350000000000000000303 /* MCPSVGSanitizer.m in Sources */,
 				4D4350000000000000000003 /* MCPServerController.m in Sources */,
 				4D4350000000000000000103 /* MCPDocumentTools.m in Sources */,
 				4D4350000000000000000203 /* MCPSnapshotRenderer.m in Sources */,

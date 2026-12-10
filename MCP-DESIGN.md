@@ -1,6 +1,6 @@
 # Design: an MCP server in macSVG (draft, 2026-12-07)
 
-Status: phases 1 and 2 built (2026-12-07), uncommitted. See the phase results at the end.
+Status: phases 1 and 2 merged (PR #44); phase 3 (editing) built 2026-12-07. See the phase results at the end.
 
 ## Goal
 
@@ -234,3 +234,39 @@ editing modes' selection, or a model calling the tools.
 so the on/off checkbox, port field and "Copy Setup Command" button were added to
 Preferences. Still to do from the Settings section: regenerating the token and an
 indicator in the document window.
+
+## Phase 3 results (2026-12-07)
+
+Added `add_elements`, `set_attributes`, `replace_element` and `delete_elements`,
+with `MCPSVGSanitizer` and `MCPDocumentEditor`. Changes from the design above:
+
+- Editing has its own setting, "Allow AI apps to change documents"
+  (`MCPServerAllowEditing`, default off), so allowing viewing never allows changes.
+- The sanitizer is an allow list of SVG element names. The `SVGDTDData` check of
+  what each parent may contain was not done.
+- Style sheets are checked with comments left in: removing them first would let a
+  quoted "/*" hide a remote `url()`.
+- Each call opens and closes its own undo group. Without that, requests (which are
+  not events) shared one group and a single Undo took back several calls.
+
+Tested with a sandboxed test copy: scripted hostile and invalid requests were all
+refused with the document unchanged; id collisions were renamed with references
+followed; a document without the xlink namespace saved as well-formed XML;
+selection survived an edit; undo and redo stepped one call at a time, also mixed
+with a manual delete; edits were refused while the settings window was open.
+Undo was driven through a debugger because the menu item is disabled while the
+app is in the background.
+
+Not tried at that point: a model calling the editing tools, editing during a
+drag or plug-in tool, animations, large documents.
+
+2026-12-10: the editing tools were used from Claude Code to draw, correct and
+animate figures. Drag, plug-in tool and large documents are still untried.
+
+Known limits:
+
+- The Element Info panel keeps old values until the element is selected again.
+- Ids inside `begin="name.end"` timing values and CSS selectors are not renamed
+  with a colliding id.
+- Existing unsafe content in an opened file is left as it is; the filter only
+  checks what the AI app sends.

@@ -238,7 +238,8 @@
             @"EnableHTTPServer": [NSNumber numberWithBool:0],
             @"HTTPServerPort": [NSNumber numberWithInteger:8080],
             @"HTTPServerAllowLANAccess": [NSNumber numberWithBool:0],
-            @"MCPServerEnabled": [NSNumber numberWithBool:0]};
+            @"MCPServerEnabled": [NSNumber numberWithBool:0],
+            @"MCPServerAllowEditing": [NSNumber numberWithBool:0]};
     
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaultsDictionary];
 }
@@ -260,6 +261,7 @@
     
     self.enableMCPServerCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerEnabled"];
     self.mcpServerPortTextField.integerValue = [MCPServerController port];
+    self.allowMCPEditingCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowEditing"];
 
     [self refreshMacSVGPreferences:self];
 
@@ -300,6 +302,7 @@
         
         [[NSUserDefaults standardUserDefaults] setBool:self.enableMCPServerCheckboxButton.state forKey:@"MCPServerEnabled"];
         [[NSUserDefaults standardUserDefaults] setInteger:self.mcpServerPortTextField.integerValue forKey:@"MCPServerPort"];
+        [[NSUserDefaults standardUserDefaults] setBool:self.allowMCPEditingCheckboxButton.state forKey:@"MCPServerAllowEditing"];
 
         [self enableHTTPServer];
         
@@ -323,6 +326,7 @@
     BOOL enableMCP = (self.enableMCPServerCheckboxButton.state == NSControlStateValueOn);
     self.mcpServerPortTextField.enabled = enableMCP;
     self.mcpSetupCommandButton.enabled = enableMCP;
+    self.allowMCPEditingCheckboxButton.enabled = enableMCP;
 }
 
 //==================================================================================

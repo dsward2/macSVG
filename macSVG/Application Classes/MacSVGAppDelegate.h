@@ -29,6 +29,7 @@
 @property (weak) IBOutlet NSButton * enableMCPServerCheckboxButton;
 @property (weak) IBOutlet NSTextField * mcpServerPortTextField;
 @property (weak) IBOutlet NSButton * mcpSetupCommandButton;
+@property (weak) IBOutlet NSButton * allowMCPEditingCheckboxButton;
 
 @property (strong) IBOutlet WebServerController * webServerController;
 @property (strong) MCPServerController * mcpServerController;
