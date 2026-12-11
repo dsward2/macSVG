@@ -326,6 +326,7 @@
     BOOL enableMCP = (self.enableMCPServerCheckboxButton.state == NSControlStateValueOn);
     self.mcpServerPortTextField.enabled = enableMCP;
     self.mcpSetupCommandButton.enabled = enableMCP;
+    self.mcpDesktopSetupButton.enabled = enableMCP;
     self.allowMCPEditingCheckboxButton.enabled = enableMCP;
     self.resetMCPTokenButton.enabled = enableMCP;
 }
@@ -348,6 +349,23 @@
 }
 
 //==================================================================================
+//	copyMCPDesktopSetup:
+//==================================================================================
+
+- (IBAction)copyMCPDesktopSetup:(id)sender
+{
+    NSInteger port = self.mcpServerPortTextField.integerValue;
+    if ((port <= 0) || (port > 65535))
+    {
+        port = [MCPServerController port];
+    }
+
+    NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
+    [pasteboard clearContents];
+    [pasteboard setString:[MCPServerController desktopSetupConfigurationForPort:port] forType:NSPasteboardTypeString];
+}
+
+//==================================================================================
 //	resetMCPToken:
 //==================================================================================
 
@@ -356,7 +374,7 @@
     NSAlert * alert = [[NSAlert alloc] init];
     alert.messageText = @"Reset the MCP token?";
     alert.informativeText = @"AI apps set up with the current token will stop working until you set them up "
-            @"again. Use Copy Setup Command for the new command. This takes effect now, even if you click Cancel "
+            @"again. Copy the setup from here again. This takes effect now, even if you click Cancel "
             @"in Settings.";
     [alert addButtonWithTitle:@"Reset Token"];
     [alert addButtonWithTitle:@"Cancel"];

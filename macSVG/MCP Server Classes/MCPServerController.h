@@ -27,4 +27,12 @@
 // the command that registers this server with Claude Code
 + (NSString *)claudeCodeSetupCommandForPort:(NSUInteger)port;
 
+
+// the JSON for the Claude desktop app's claude_desktop_config.json
++ (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port;
+
+// shared with the stdio bridge, which answers these when macSVG is not running
++ (NSDictionary *)initializeResultForVersion:(NSString *)requestedVersion;
++ (NSDictionary *)discoverResult;
+
 @end

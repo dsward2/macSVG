@@ -12,6 +12,7 @@
 		4D4350000000000000000003 /* MCPServerController.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000002 /* MCPServerController.m */; };
 		4D4350000000000000000103 /* MCPDocumentTools.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000102 /* MCPDocumentTools.m */; };
 		4D4350000000000000000203 /* MCPSnapshotRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000202 /* MCPSnapshotRenderer.m */; };
+		5D0C5B1D9E0000000000B001 /* MCPStdioBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000000A001 /* MCPStdioBridge.m */; };
 		0E06F8891D59ADC700265FA2 /* PathFunctions.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E06F8881D59ADC700265FA2 /* PathFunctions.m */; };
 		0E08FD3524395248002360E0 /* PathSegment.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E08FD3424395248002360E0 /* PathSegment.m */; };
 		0E0A050A1E1B12C4002A8035 /* StyleAttributeEditor.plugin in Copy Plugins Files */ = {isa = PBXBuildFile; fileRef = 0E0A05051E1B1273002A8035 /* StyleAttributeEditor.plugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
@@ -1708,7 +1709,9 @@
 		4D4350000000000000000101 /* MCPDocumentTools.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MCPDocumentTools.h; sourceTree = "<group>"; };
 		4D4350000000000000000102 /* MCPDocumentTools.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MCPDocumentTools.m; sourceTree = "<group>"; };
 		4D4350000000000000000201 /* MCPSnapshotRenderer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MCPSnapshotRenderer.h; sourceTree = "<group>"; };
+		5D0C5B1D9E0000000000A002 /* MCPStdioBridge.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MCPStdioBridge.h; sourceTree = "<group>"; };
 		4D4350000000000000000202 /* MCPSnapshotRenderer.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MCPSnapshotRenderer.m; sourceTree = "<group>"; };
+		5D0C5B1D9E0000000000A001 /* MCPStdioBridge.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MCPStdioBridge.m; sourceTree = "<group>"; };
 		0E00EBE31467E5BE0051B0C4 /* SVGWebKitController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SVGWebKitController.h; sourceTree = "<group>"; };
 		0E0262AD1FBD103600245A94 /* SVGIconView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SVGIconView.h; sourceTree = "<group>"; };
 		0E0262AE1FBD103600245A94 /* SVGIconView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = SVGIconView.m; sourceTree = "<group>"; };
@@ -4354,7 +4357,9 @@
 				4D4350000000000000000101 /* MCPDocumentTools.h */,
 				4D4350000000000000000102 /* MCPDocumentTools.m */,
 				4D4350000000000000000201 /* MCPSnapshotRenderer.h */,
+				5D0C5B1D9E0000000000A002 /* MCPStdioBridge.h */,
 				4D4350000000000000000202 /* MCPSnapshotRenderer.m */,
+				5D0C5B1D9E0000000000A001 /* MCPStdioBridge.m */,
 			);
 			path = "MCP Server Classes";
 			sourceTree = "<group>";
@@ -6420,6 +6425,7 @@
 				4D4350000000000000000003 /* MCPServerController.m in Sources */,
 				4D4350000000000000000103 /* MCPDocumentTools.m in Sources */,
 				4D4350000000000000000203 /* MCPSnapshotRenderer.m in Sources */,
+				5D0C5B1D9E0000000000B001 /* MCPStdioBridge.m in Sources */,
 				0EACF1DC1D4EE9F900CAB71E /* MacSVGIconButton.m in Sources */,
 				0E3B72F61D8272E700B10ECE /* SVGtoVideoConverter.m in Sources */,
 				0EC7C1A824299DAE00C16DFD /* GCDWebServerFileRequest.m in Sources */,
