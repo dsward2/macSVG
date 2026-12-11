@@ -28,6 +28,10 @@
 + (NSString *)claudeCodeSetupCommandForPort:(NSUInteger)port;
 
 
+// the "macsvg" items for each AI app's "mcpServers"
++ (NSDictionary *)claudeCodeServerEntryForPort:(NSUInteger)port;
++ (NSDictionary *)desktopServerEntryForPort:(NSUInteger)port;
+
 // the JSON for the Claude desktop app's claude_desktop_config.json
 + (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port;
 

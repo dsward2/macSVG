@@ -304,3 +304,16 @@ Not tried: the Claude desktop app itself.
 
 The in-app prompt box is not started. It needs a choice of AI service and a place
 to keep an API key, and calling model APIs was out of scope for the first version.
+
+## One-click setup (2026-12-10)
+
+"Set Up Claude Code…" and "Set Up Claude Desktop…" in Settings add the `macsvg`
+entry to `~/.claude.json` or `claude_desktop_config.json` (`MCPClientSetup`,
+using `NSJSONSerialization`). The sandbox requires the user to choose the file or
+folder once in an Open panel. Other settings are kept, the old file is backed up,
+and a file that is not valid JSON is left alone. "Copy Instead" keeps the manual
+route. Claude Desktop must be quit first.
+
+Tested: the merge rules with a standalone harness, and the write from inside the
+sandbox on a file opened in a test copy. Not tried: a complete run through the
+Open panel.
