@@ -74,13 +74,24 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             @"http://127.0.0.1:%lu/mcp --header \"Authorization: Bearer %@\"", (unsigned long)port, [self token]];
 }
 
-+ (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port
++ (NSDictionary *)claudeCodeServerEntryForPort:(NSUInteger)port
 {
-    NSDictionary * configuration = @{@"mcpServers": @{@"macsvg": @{
-            @"command": [NSBundle mainBundle].executablePath,
+    return @{@"type": @"http",
+            @"url": [NSString stringWithFormat:@"http://127.0.0.1:%lu/mcp", (unsigned long)port],
+            @"headers": @{@"Authorization": [@"Bearer " stringByAppendingString:[self token]]}};
+}
+
++ (NSDictionary *)desktopServerEntryForPort:(NSUInteger)port
+{
+    return @{@"command": [NSBundle mainBundle].executablePath,
             @"args": @[@"--mcp-stdio"],
             @"env": @{@"MACSVG_MCP_TOKEN": [self token],
-                    @"MACSVG_MCP_PORT": [NSString stringWithFormat:@"%lu", (unsigned long)port]}}}};
+                    @"MACSVG_MCP_PORT": [NSString stringWithFormat:@"%lu", (unsigned long)port]}};
+}
+
++ (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port
+{
+    NSDictionary * configuration = @{@"mcpServers": @{@"macsvg": [self desktopServerEntryForPort:port]}};
 
     NSData * data = [NSJSONSerialization dataWithJSONObject:configuration
             options:NSJSONWritingPrettyPrinted | NSJSONWritingWithoutEscapingSlashes error:NULL];

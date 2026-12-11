@@ -21,6 +21,8 @@
 #import "ToolSettingsPopoverViewController.h"
 #import "WebServerController.h"
 #import "MCPServerController.h"
+#import "MCPClientSetup.h"
+#import <pwd.h>
 
 @implementation MacSVGAppDelegate
 
@@ -332,37 +334,175 @@
 }
 
 //==================================================================================
-//	copyMCPSetupCommand:
+//	setUpClaudeCode:
 //==================================================================================
 
-- (IBAction)copyMCPSetupCommand:(id)sender
+- (IBAction)setUpClaudeCode:(id)sender
 {
-    NSInteger port = self.mcpServerPortTextField.integerValue;
-    if ((port <= 0) || (port > 65535))
-    {
-        port = [MCPServerController port];
-    }
+    NSUInteger port = [self mcpPortFromPreferencesWindow];
 
-    NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
-    [pasteboard clearContents];
-    [pasteboard setString:[MCPServerController claudeCodeSetupCommandForPort:port] forType:NSPasteboardTypeString];
+    [self confirmMCPSetupWithTitle:@"Set up Claude Code?"
+            message:@"First quit any Claude Code sessions. Then click Choose File and, in the next window, "
+                    @"select the file .claude.json (already shown) and click Set Up. macSVG adds itself to "
+                    @"that file and keeps everything else."
+            copyText:[MCPServerController claudeCodeSetupCommandForPort:port]
+            copiedMessage:@"The command is on the clipboard. Paste it into Terminal and press Return."
+            handler:^{
+        NSString * home = [self realHomeDirectory];
+        NSOpenPanel * panel = [NSOpenPanel openPanel];
+        panel.message = @"Select .claude.json in your home folder";
+        panel.prompt = @"Set Up";
+        panel.showsHiddenFiles = YES;
+        panel.allowsMultipleSelection = NO;
+        panel.directoryURL = [NSURL fileURLWithPath:home isDirectory:YES];
+        panel.nameFieldStringValue = @".claude.json";
+
+        [panel beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:^(NSModalResponse response) {
+            if (response != NSModalResponseOK)
+            {
+                return;
+            }
+            NSURL * configURL = panel.URL;
+            if (![configURL.lastPathComponent isEqualToString:@".claude.json"])
+            {
+                [self showMCPSetupAlert:@"That is not Claude Code's file"
+                        message:@"Choose the file named .claude.json." afterSheet:panel];
+                return;
+            }
+
+            // only the file was chosen, so its backup goes in macSVG's own folder
+            NSURL * support = [[NSFileManager defaultManager] URLForDirectory:NSApplicationSupportDirectory
+                    inDomain:NSUserDomainMask appropriateForURL:nil create:YES error:NULL];
+            NSURL * backupURL = [support URLByAppendingPathComponent:@"claude-code-config-backup.json"];
+
+            [self addMCPEntry:[MCPServerController claudeCodeServerEntryForPort:port] toURL:configURL
+                    backupURL:backupURL appName:@"Claude Code" afterSheet:panel];
+        }];
+    }];
 }
 
 //==================================================================================
-//	copyMCPDesktopSetup:
+//	setUpClaudeDesktop:
 //==================================================================================
 
-- (IBAction)copyMCPDesktopSetup:(id)sender
+- (IBAction)setUpClaudeDesktop:(id)sender
+{
+    NSUInteger port = [self mcpPortFromPreferencesWindow];
+
+    // the app rewrites its configuration file while it runs
+    if ([NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.anthropic.claudefordesktop"].count > 0)
+    {
+        [self showMCPSetupAlert:@"Quit Claude first"
+                message:@"Claude can overwrite the change while it is open. Quit Claude (Claude menu, Quit), "
+                        @"then click Set Up Claude Desktop again." afterSheet:nil];
+        return;
+    }
+
+    [self confirmMCPSetupWithTitle:@"Set up the Claude desktop app?"
+            message:@"Click Choose Folder and, in the next window, click Set Up with Claude's folder shown. "
+                    @"macSVG adds itself to claude_desktop_config.json there and keeps everything else. "
+                    @"A backup of the old file is saved beside it."
+            copyText:[MCPServerController desktopSetupConfigurationForPort:port]
+            copiedMessage:@"The setup is on the clipboard. Add its \"macsvg\" item to claude_desktop_config.json."
+            handler:^{
+        NSString * folder = [[self realHomeDirectory]
+                stringByAppendingPathComponent:@"Library/Application Support/Claude"];
+        NSOpenPanel * panel = [NSOpenPanel openPanel];
+        panel.message = @"Select Claude's folder in Library/Application Support";
+        panel.prompt = @"Set Up";
+        panel.canChooseFiles = NO;
+        panel.canChooseDirectories = YES;
+        panel.allowsMultipleSelection = NO;
+        panel.directoryURL = [NSURL fileURLWithPath:folder isDirectory:YES];
+
+        [panel beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:^(NSModalResponse response) {
+            if (response != NSModalResponseOK)
+            {
+                return;
+            }
+            NSURL * folderURL = panel.URL;
+            if (![folderURL.lastPathComponent isEqualToString:@"Claude"])
+            {
+                [self showMCPSetupAlert:@"That is not Claude's folder"
+                        message:@"Choose the folder named Claude in Library/Application Support. If there is none, "
+                                @"install and open the Claude desktop app once." afterSheet:panel];
+                return;
+            }
+
+            [self addMCPEntry:[MCPServerController desktopServerEntryForPort:port]
+                    toURL:[folderURL URLByAppendingPathComponent:@"claude_desktop_config.json"]
+                    backupURL:[folderURL URLByAppendingPathComponent:@"claude_desktop_config.macsvg-backup.json"]
+                    appName:@"Claude" afterSheet:panel];
+        }];
+    }];
+}
+
+- (NSUInteger)mcpPortFromPreferencesWindow
 {
     NSInteger port = self.mcpServerPortTextField.integerValue;
     if ((port <= 0) || (port > 65535))
     {
         port = [MCPServerController port];
     }
+    return port;
+}
 
-    NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
-    [pasteboard clearContents];
-    [pasteboard setString:[MCPServerController desktopSetupConfigurationForPort:port] forType:NSPasteboardTypeString];
+// NSHomeDirectory() is the sandbox container
+- (NSString *)realHomeDirectory
+{
+    struct passwd * account = getpwuid(getuid());
+    return account ? @(account->pw_dir) : NSHomeDirectory();
+}
+
+// Alerts and panels are sheets, because a separate one would end the Settings window's modal loop
+- (void)confirmMCPSetupWithTitle:(NSString *)title message:(NSString *)message copyText:(NSString *)copyText
+        copiedMessage:(NSString *)copiedMessage handler:(void (^)(void))handler
+{
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = title;
+    alert.informativeText = message;
+    [alert addButtonWithTitle:[title hasSuffix:@"Code?"] ? @"Choose File…" : @"Choose Folder…"];
+    [alert addButtonWithTitle:@"Cancel"];
+    [alert addButtonWithTitle:@"Copy Instead"];
+
+    [alert beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:^(NSModalResponse response) {
+        [alert.window orderOut:nil];
+        if (response == NSAlertFirstButtonReturn)
+        {
+            handler();
+        }
+        else if (response == NSAlertThirdButtonReturn)
+        {
+            NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
+            [pasteboard clearContents];
+            [pasteboard setString:copyText forType:NSPasteboardTypeString];
+            [self showMCPSetupAlert:@"Copied" message:copiedMessage afterSheet:nil];
+        }
+    }];
+}
+
+- (void)showMCPSetupAlert:(NSString *)title message:(NSString *)message afterSheet:(NSWindow *)sheet
+{
+    [sheet orderOut:nil];
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = title;
+    alert.informativeText = message;
+    [alert beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:nil];
+}
+
+- (void)addMCPEntry:(NSDictionary *)entry toURL:(NSURL *)configURL backupURL:(NSURL *)backupURL
+        appName:(NSString *)appName afterSheet:(NSWindow *)sheet
+{
+    NSError * error = nil;
+    if ([MCPClientSetup addServerEntry:entry toConfigurationAtURL:configURL backupURL:backupURL error:&error])
+    {
+        NSString * message = [NSString stringWithFormat:@"Click OK in Settings, keep macSVG open, then open %@.", appName];
+        [self showMCPSetupAlert:[NSString stringWithFormat:@"%@ is set up", appName] message:message afterSheet:sheet];
+    }
+    else
+    {
+        [self showMCPSetupAlert:@"Setup did not finish" message:error.localizedDescription ?: @"" afterSheet:sheet];
+    }
 }
 
 //==================================================================================
@@ -374,7 +514,7 @@
     NSAlert * alert = [[NSAlert alloc] init];
     alert.messageText = @"Reset the MCP token?";
     alert.informativeText = @"AI apps set up with the current token will stop working until you set them up "
-            @"again. Copy the setup from here again. This takes effect now, even if you click Cancel "
+            @"again. Set them up again from here. This takes effect now, even if you click Cancel "
             @"in Settings.";
     [alert addButtonWithTitle:@"Reset Token"];
     [alert addButtonWithTitle:@"Cancel"];
