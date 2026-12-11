@@ -332,6 +332,7 @@
     self.mcpVSCodeSetupButton.enabled = enableMCP;
     self.mcpCodexSetupButton.enabled = enableMCP;
     self.mcpGrokSetupButton.enabled = enableMCP;
+    self.mcpAntigravitySetupButton.enabled = enableMCP;
     self.allowMCPEditingCheckboxButton.enabled = enableMCP;
     self.resetMCPTokenButton.enabled = enableMCP;
 }
@@ -561,6 +562,65 @@
                     backupURL:[folderURL URLByAppendingPathComponent:@"config.macsvg-backup.toml"]
                     error:&error];
             [self showMCPSetupResult:added error:error appName:appName afterSheet:panel];
+        }];
+    }];
+}
+
+//==================================================================================
+//	setUpAntigravity:
+//==================================================================================
+
+- (IBAction)setUpAntigravity:(id)sender
+{
+    NSUInteger port = [self mcpPortFromPreferencesWindow];
+
+    [self confirmMCPSetupWithTitle:@"Set up Google Antigravity?"
+            message:@"Quit Antigravity, click Choose Folder and, in the next window, click Set Up with the "
+                    @".gemini folder shown. macSVG adds itself to config/mcp_config.json there and keeps "
+                    @"everything else. A backup of the old file is saved beside it."
+            copyText:[MCPServerController desktopSetupConfigurationForPort:port]
+            copiedMessage:@"The setup is on the clipboard. Add its \"macsvg\" item to "
+                          @"~/.gemini/config/mcp_config.json."
+            handler:^{
+        NSString * folder = [[self realHomeDirectory] stringByAppendingPathComponent:@".gemini"];
+        NSOpenPanel * panel = [NSOpenPanel openPanel];
+        panel.message = @"Select the .gemini folder in your home folder";
+        panel.prompt = @"Set Up";
+        panel.canChooseFiles = NO;
+        panel.canChooseDirectories = YES;
+        panel.showsHiddenFiles = YES;
+        panel.allowsMultipleSelection = NO;
+        panel.directoryURL = [NSURL fileURLWithPath:folder isDirectory:YES];
+
+        [panel beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:^(NSModalResponse response) {
+            if (response != NSModalResponseOK)
+            {
+                return;
+            }
+            NSURL * folderURL = panel.URL;
+            if (![folderURL.lastPathComponent isEqualToString:@".gemini"])
+            {
+                [self showMCPSetupAlert:@"That is not Antigravity's folder"
+                        message:@"Choose the folder named .gemini in your home folder. If there is none, install "
+                                @"and open Antigravity once." afterSheet:panel];
+                return;
+            }
+
+            // the config folder is not there until something has been put in it
+            NSURL * configFolderURL = [folderURL URLByAppendingPathComponent:@"config" isDirectory:YES];
+            NSError * error = nil;
+            if (![[NSFileManager defaultManager] createDirectoryAtURL:configFolderURL
+                    withIntermediateDirectories:YES attributes:nil error:&error])
+            {
+                [self showMCPSetupResult:NO error:error appName:@"Antigravity" afterSheet:panel];
+                return;
+            }
+
+            [self addMCPEntry:[MCPServerController desktopServerEntryForPort:port]
+                    toURL:[configFolderURL URLByAppendingPathComponent:@"mcp_config.json"]
+                    underKey:@"mcpServers"
+                    backupURL:[configFolderURL URLByAppendingPathComponent:@"mcp_config.macsvg-backup.json"]
+                    appName:@"Antigravity" afterSheet:panel];
         }];
     }];
 }

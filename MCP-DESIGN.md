@@ -328,6 +328,10 @@ or bracket, or defines `macsvg` or `mcp_servers` another way. Not tried with Cod
 Terminal agent; the Grok chat apps cannot reach a local server). Grok Build also
 reads `~/.claude.json`, so a Claude Code setup reaches it too. Not tried with Grok.
 
+"Set Up Antigravity…" adds the Claude Desktop form of the entry to
+`~/.gemini/config/mcp_config.json`. The person chooses `.gemini`, and macSVG makes
+`config` if it is missing. Not tried with Antigravity.
+
 Tested: the merge rules with a standalone harness, and the write from inside the
 sandbox on a file opened in a test copy. Not tried: a complete run through the
 Open panel.
