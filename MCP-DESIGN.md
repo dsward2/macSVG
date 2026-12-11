@@ -314,6 +314,11 @@ folder once in an Open panel. Other settings are kept, the old file is backed up
 and a file that is not valid JSON is left alone. "Copy Instead" keeps the manual
 route. Claude Desktop must be quit first.
 
+"Set Up VS Code…" does the same for `~/Library/Application Support/Code/User/mcp.json`,
+which uses the key `servers` and an entry with `"type": "stdio"` that starts the
+`--mcp-stdio` helper. A file with comments is left alone, with "Copy Instead" as
+the way through.
+
 Tested: the merge rules with a standalone harness, and the write from inside the
 sandbox on a file opened in a test copy. Not tried: a complete run through the
 Open panel.

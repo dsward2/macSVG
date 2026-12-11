@@ -89,6 +89,23 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
                     @"MACSVG_MCP_PORT": [NSString stringWithFormat:@"%lu", (unsigned long)port]}};
 }
 
+// VS Code starts the same helper, but wants the transport named
++ (NSDictionary *)vsCodeServerEntryForPort:(NSUInteger)port
+{
+    NSMutableDictionary * entry = [[self desktopServerEntryForPort:port] mutableCopy];
+    entry[@"type"] = @"stdio";
+    return entry;
+}
+
++ (NSString *)vsCodeSetupConfigurationForPort:(NSUInteger)port
+{
+    NSDictionary * configuration = @{@"servers": @{@"macsvg": [self vsCodeServerEntryForPort:port]}};
+
+    NSData * data = [NSJSONSerialization dataWithJSONObject:configuration
+            options:NSJSONWritingPrettyPrinted | NSJSONWritingWithoutEscapingSlashes error:NULL];
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+}
+
 + (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port
 {
     NSDictionary * configuration = @{@"mcpServers": @{@"macsvg": [self desktopServerEntryForPort:port]}};

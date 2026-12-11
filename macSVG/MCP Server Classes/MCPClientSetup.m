@@ -12,8 +12,8 @@
     return [NSError errorWithDomain:@"MCPClientSetup" code:1 userInfo:@{NSLocalizedDescriptionKey: message}];
 }
 
-+ (BOOL)addServerEntry:(NSDictionary *)entry toConfigurationAtURL:(NSURL *)configURL
-        backupURL:(NSURL *)backupURL error:(NSError **)error
++ (BOOL)addServerEntry:(NSDictionary *)entry underKey:(NSString *)serversKey
+        toConfigurationAtURL:(NSURL *)configURL backupURL:(NSURL *)backupURL error:(NSError **)error
 {
     NSFileManager * fileManager = [NSFileManager defaultManager];
     NSString * name = configURL.lastPathComponent;
@@ -41,22 +41,23 @@
         if (![parsed isKindOfClass:[NSDictionary class]])
         {
             if (error) *error = [self errorWithMessage:[NSString stringWithFormat:
-                    @"%@ is not valid JSON, so it was left as it is. Fix or remove it, then try again.", name]];
+                    @"%@ is not plain JSON (it may have comments or a mistake), so it was left as it is. "
+                    @"Use Copy Instead and paste the setup into it yourself.", name]];
             return NO;
         }
         configuration = parsed;
     }
 
-    id servers = configuration[@"mcpServers"];
+    id servers = configuration[serversKey];
     if (servers == nil)
     {
         servers = [NSMutableDictionary dictionary];
-        configuration[@"mcpServers"] = servers;
+        configuration[serversKey] = servers;
     }
     if (![servers isKindOfClass:[NSMutableDictionary class]])
     {
         if (error) *error = [self errorWithMessage:[NSString stringWithFormat:
-                @"The \"mcpServers\" item in %@ is not what was expected, so the file was left as it is.", name]];
+                @"The \"%@\" item in %@ is not what was expected, so the file was left as it is.", serversKey, name]];
         return NO;
     }
     servers[@"macsvg"] = entry;
