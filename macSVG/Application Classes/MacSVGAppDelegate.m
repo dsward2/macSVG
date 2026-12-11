@@ -330,6 +330,7 @@
     self.mcpSetupCommandButton.enabled = enableMCP;
     self.mcpDesktopSetupButton.enabled = enableMCP;
     self.mcpVSCodeSetupButton.enabled = enableMCP;
+    self.mcpCodexSetupButton.enabled = enableMCP;
     self.allowMCPEditingCheckboxButton.enabled = enableMCP;
     self.resetMCPTokenButton.enabled = enableMCP;
 }
@@ -489,6 +490,56 @@
     }];
 }
 
+//==================================================================================
+//	setUpCodex:
+//==================================================================================
+
+- (IBAction)setUpCodex:(id)sender
+{
+    NSUInteger port = [self mcpPortFromPreferencesWindow];
+
+    [self confirmMCPSetupWithTitle:@"Set up Codex?"
+            message:@"This also covers the ChatGPT desktop app. Quit both, click Choose Folder and, in the "
+                    @"next window, click Set Up with the .codex folder shown. macSVG adds itself to "
+                    @"config.toml there and keeps everything else. A backup of the old file is saved beside it."
+            copyText:[MCPServerController codexSetupConfigurationForPort:port]
+            copiedMessage:@"The setup is on the clipboard. Paste it at the end of ~/.codex/config.toml, "
+                          @"replacing any [mcp_servers.macsvg] part already there."
+            handler:^{
+        NSString * folder = [[self realHomeDirectory] stringByAppendingPathComponent:@".codex"];
+        NSOpenPanel * panel = [NSOpenPanel openPanel];
+        panel.message = @"Select the .codex folder in your home folder";
+        panel.prompt = @"Set Up";
+        panel.canChooseFiles = NO;
+        panel.canChooseDirectories = YES;
+        panel.showsHiddenFiles = YES;
+        panel.allowsMultipleSelection = NO;
+        panel.directoryURL = [NSURL fileURLWithPath:folder isDirectory:YES];
+
+        [panel beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:^(NSModalResponse response) {
+            if (response != NSModalResponseOK)
+            {
+                return;
+            }
+            NSURL * folderURL = panel.URL;
+            if (![folderURL.lastPathComponent isEqualToString:@".codex"])
+            {
+                [self showMCPSetupAlert:@"That is not Codex's folder"
+                        message:@"Choose the folder named .codex in your home folder. If there is none, install "
+                                @"and open Codex or the ChatGPT desktop app once." afterSheet:panel];
+                return;
+            }
+
+            NSError * error = nil;
+            BOOL added = [MCPClientSetup addCodexServerEntry:[MCPServerController desktopServerEntryForPort:port]
+                    toConfigurationAtURL:[folderURL URLByAppendingPathComponent:@"config.toml"]
+                    backupURL:[folderURL URLByAppendingPathComponent:@"config.macsvg-backup.toml"]
+                    error:&error];
+            [self showMCPSetupResult:added error:error appName:@"Codex" afterSheet:panel];
+        }];
+    }];
+}
+
 - (NSUInteger)mcpPortFromPreferencesWindow
 {
     NSInteger port = self.mcpServerPortTextField.integerValue;
@@ -546,8 +597,14 @@
         backupURL:(NSURL *)backupURL appName:(NSString *)appName afterSheet:(NSWindow *)sheet
 {
     NSError * error = nil;
-    if ([MCPClientSetup addServerEntry:entry underKey:serversKey toConfigurationAtURL:configURL
-            backupURL:backupURL error:&error])
+    BOOL added = [MCPClientSetup addServerEntry:entry underKey:serversKey toConfigurationAtURL:configURL
+            backupURL:backupURL error:&error];
+    [self showMCPSetupResult:added error:error appName:appName afterSheet:sheet];
+}
+
+- (void)showMCPSetupResult:(BOOL)added error:(NSError *)error appName:(NSString *)appName afterSheet:(NSWindow *)sheet
+{
+    if (added)
     {
         NSString * message = [NSString stringWithFormat:@"Click OK in Settings, keep macSVG open, then open %@.", appName];
         [self showMCPSetupAlert:[NSString stringWithFormat:@"%@ is set up", appName] message:message afterSheet:sheet];

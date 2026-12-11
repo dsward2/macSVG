@@ -38,6 +38,7 @@
                 <outlet property="resetMCPTokenButton" destination="Mcp-Rs-Btn" id="Mcp-Rs-Out"/>
                 <outlet property="mcpDesktopSetupButton" destination="Mcp-Dt-Btn" id="Mcp-Dt-Out"/>
                 <outlet property="mcpVSCodeSetupButton" destination="Mcp-Vs-Btn" id="Mcp-Vs-Out"/>
+                <outlet property="mcpCodexSetupButton" destination="Mcp-Cx-Btn" id="Mcp-Cx-Out"/>
                 <outlet property="includeBackgroundRectCheckBoxButton" destination="iTh-jh-39A" id="dhv-a9-kRb"/>
                 <outlet property="macSVGPreferencesWindow" destination="Sl7-Oq-I1h" id="5No-ow-EB3"/>
                 <outlet property="networkConnectionManager" destination="Ebx-nu-GoV" id="jkM-g5-t3e"/>
@@ -2509,6 +2510,17 @@ Gw
                         </buttonCell>
                         <connections>
                             <action selector="setUpVSCode:" target="530" id="Mcp-Vs-Act"/>
+                        </connections>
+                    </button>
+                    <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Adds macSVG to the MCP server list shared by Codex and the ChatGPT desktop app." id="Mcp-Cx-Btn">
+                        <rect key="frame" x="158" y="263" width="186" height="32"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                        <buttonCell key="cell" type="push" title="Set Up Codex…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Cx-Cel">
+                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                            <font key="font" metaFont="system"/>
+                        </buttonCell>
+                        <connections>
+                            <action selector="setUpCodex:" target="530" id="Mcp-Cx-Act"/>
                         </connections>
                     </button>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Lan-Ac-Chk">

@@ -5,6 +5,7 @@
 
 #import "MCPServerController.h"
 #import "MCPDocumentTools.h"
+#import "MCPClientSetup.h"
 
 #import "GCDWebServer.h"
 #import "GCDWebServerDataRequest.h"
@@ -104,6 +105,11 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
     NSData * data = [NSJSONSerialization dataWithJSONObject:configuration
             options:NSJSONWritingPrettyPrinted | NSJSONWritingWithoutEscapingSlashes error:NULL];
     return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+}
+
++ (NSString *)codexSetupConfigurationForPort:(NSUInteger)port
+{
+    return [MCPClientSetup codexTableForEntry:[self desktopServerEntryForPort:port]];
 }
 
 + (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port
