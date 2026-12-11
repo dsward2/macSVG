@@ -2,7 +2,7 @@
 //  MCPClientSetup.h
 //  macSVG
 //
-//  Adds macSVG to an AI app's JSON configuration file, keeping everything else
+//  Adds macSVG to an AI app's configuration file, keeping everything else
 //  in the file.  The caller must already have permission to read and write it.
 //
 
@@ -16,5 +16,14 @@
 // is left untouched.
 + (BOOL)addServerEntry:(NSDictionary *)entry underKey:(NSString *)serversKey
         toConfigurationAtURL:(NSURL *)configURL backupURL:(NSURL *)backupURL error:(NSError **)error;
+
+// The same for the TOML file of Codex: replaces any [mcp_servers.macsvg] tables
+// with one made from entry (command, args, env).  A file that defines macsvg
+// some other way, or that ends inside a string or bracket, is left untouched.
++ (BOOL)addCodexServerEntry:(NSDictionary *)entry toConfigurationAtURL:(NSURL *)configURL
+        backupURL:(NSURL *)backupURL error:(NSError **)error;
+
+// the [mcp_servers.macsvg] table for entry
++ (NSString *)codexTableForEntry:(NSDictionary *)entry;
 
 @end

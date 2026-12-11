@@ -319,6 +319,11 @@ which uses the key `servers` and an entry with `"type": "stdio"` that starts the
 `--mcp-stdio` helper. A file with comments is left alone, with "Copy Instead" as
 the way through.
 
+"Set Up Codex…" writes `~/.codex/config.toml`, which Codex and the ChatGPT desktop
+app share. There is no TOML parser: macSVG removes any `[mcp_servers.macsvg]`
+tables and appends a new one, and leaves the file alone if it ends inside a string
+or bracket, or defines `macsvg` or `mcp_servers` another way. Not tried with Codex.
+
 Tested: the merge rules with a standalone harness, and the write from inside the
 sandbox on a file opened in a test copy. Not tried: a complete run through the
 Open panel.

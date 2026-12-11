@@ -33,6 +33,7 @@
 @property (weak) IBOutlet NSButton * resetMCPTokenButton;
 @property (weak) IBOutlet NSButton * mcpDesktopSetupButton;
 @property (weak) IBOutlet NSButton * mcpVSCodeSetupButton;
+@property (weak) IBOutlet NSButton * mcpCodexSetupButton;
 
 @property (strong) IBOutlet WebServerController * webServerController;
 @property (strong) MCPServerController * mcpServerController;
