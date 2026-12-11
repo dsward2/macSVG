@@ -331,6 +331,7 @@
     self.mcpDesktopSetupButton.enabled = enableMCP;
     self.mcpVSCodeSetupButton.enabled = enableMCP;
     self.mcpCodexSetupButton.enabled = enableMCP;
+    self.mcpGrokSetupButton.enabled = enableMCP;
     self.allowMCPEditingCheckboxButton.enabled = enableMCP;
     self.resetMCPTokenButton.enabled = enableMCP;
 }
@@ -496,19 +497,44 @@
 
 - (IBAction)setUpCodex:(id)sender
 {
-    NSUInteger port = [self mcpPortFromPreferencesWindow];
-
-    [self confirmMCPSetupWithTitle:@"Set up Codex?"
+    [self setUpTOMLApp:@"Codex" folderName:@".codex"
             message:@"This also covers the ChatGPT desktop app. Quit both, click Choose Folder and, in the "
                     @"next window, click Set Up with the .codex folder shown. macSVG adds itself to "
                     @"config.toml there and keeps everything else. A backup of the old file is saved beside it."
-            copyText:[MCPServerController codexSetupConfigurationForPort:port]
-            copiedMessage:@"The setup is on the clipboard. Paste it at the end of ~/.codex/config.toml, "
-                          @"replacing any [mcp_servers.macsvg] part already there."
+            missingMessage:@"Choose the folder named .codex in your home folder. If there is none, install and "
+                           @"open Codex or the ChatGPT desktop app once."];
+}
+
+//==================================================================================
+//	setUpGrok:
+//==================================================================================
+
+- (IBAction)setUpGrok:(id)sender
+{
+    [self setUpTOMLApp:@"Grok" folderName:@".grok"
+            message:@"This is for Grok Build, xAI’s Terminal app, not the Grok chat app. Quit it, click Choose "
+                    @"Folder and, in the next window, click Set Up with the .grok folder shown. macSVG adds "
+                    @"itself to config.toml there and keeps everything else. A backup of the old file is "
+                    @"saved beside it."
+            missingMessage:@"Choose the folder named .grok in your home folder. If there is none, install and "
+                           @"open Grok Build once."];
+}
+
+// Codex and Grok Build keep the same kind of config.toml in their own folder
+- (void)setUpTOMLApp:(NSString *)appName folderName:(NSString *)folderName message:(NSString *)message
+        missingMessage:(NSString *)missingMessage
+{
+    NSUInteger port = [self mcpPortFromPreferencesWindow];
+
+    [self confirmMCPSetupWithTitle:[NSString stringWithFormat:@"Set up %@?", appName]
+            message:message
+            copyText:[MCPServerController tomlSetupConfigurationForPort:port]
+            copiedMessage:[NSString stringWithFormat:@"The setup is on the clipboard. Paste it at the end of "
+                    @"~/%@/config.toml, replacing any [mcp_servers.macsvg] part already there.", folderName]
             handler:^{
-        NSString * folder = [[self realHomeDirectory] stringByAppendingPathComponent:@".codex"];
+        NSString * folder = [[self realHomeDirectory] stringByAppendingPathComponent:folderName];
         NSOpenPanel * panel = [NSOpenPanel openPanel];
-        panel.message = @"Select the .codex folder in your home folder";
+        panel.message = [NSString stringWithFormat:@"Select the %@ folder in your home folder", folderName];
         panel.prompt = @"Set Up";
         panel.canChooseFiles = NO;
         panel.canChooseDirectories = YES;
@@ -522,20 +548,19 @@
                 return;
             }
             NSURL * folderURL = panel.URL;
-            if (![folderURL.lastPathComponent isEqualToString:@".codex"])
+            if (![folderURL.lastPathComponent isEqualToString:folderName])
             {
-                [self showMCPSetupAlert:@"That is not Codex's folder"
-                        message:@"Choose the folder named .codex in your home folder. If there is none, install "
-                                @"and open Codex or the ChatGPT desktop app once." afterSheet:panel];
+                [self showMCPSetupAlert:[NSString stringWithFormat:@"That is not %@'s folder", appName]
+                        message:missingMessage afterSheet:panel];
                 return;
             }
 
             NSError * error = nil;
-            BOOL added = [MCPClientSetup addCodexServerEntry:[MCPServerController desktopServerEntryForPort:port]
+            BOOL added = [MCPClientSetup addTOMLServerEntry:[MCPServerController desktopServerEntryForPort:port]
                     toConfigurationAtURL:[folderURL URLByAppendingPathComponent:@"config.toml"]
                     backupURL:[folderURL URLByAppendingPathComponent:@"config.macsvg-backup.toml"]
                     error:&error];
-            [self showMCPSetupResult:added error:error appName:@"Codex" afterSheet:panel];
+            [self showMCPSetupResult:added error:error appName:appName afterSheet:panel];
         }];
     }];
 }

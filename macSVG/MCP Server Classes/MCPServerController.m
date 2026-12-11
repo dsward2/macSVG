@@ -107,9 +107,9 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
     return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
 }
 
-+ (NSString *)codexSetupConfigurationForPort:(NSUInteger)port
++ (NSString *)tomlSetupConfigurationForPort:(NSUInteger)port
 {
-    return [MCPClientSetup codexTableForEntry:[self desktopServerEntryForPort:port]];
+    return [MCPClientSetup tomlTableForEntry:[self desktopServerEntryForPort:port]];
 }
 
 + (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port

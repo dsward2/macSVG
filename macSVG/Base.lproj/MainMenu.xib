@@ -39,6 +39,7 @@
                 <outlet property="mcpDesktopSetupButton" destination="Mcp-Dt-Btn" id="Mcp-Dt-Out"/>
                 <outlet property="mcpVSCodeSetupButton" destination="Mcp-Vs-Btn" id="Mcp-Vs-Out"/>
                 <outlet property="mcpCodexSetupButton" destination="Mcp-Cx-Btn" id="Mcp-Cx-Out"/>
+                <outlet property="mcpGrokSetupButton" destination="Mcp-Gk-Btn" id="Mcp-Gk-Out"/>
                 <outlet property="includeBackgroundRectCheckBoxButton" destination="iTh-jh-39A" id="dhv-a9-kRb"/>
                 <outlet property="macSVGPreferencesWindow" destination="Sl7-Oq-I1h" id="5No-ow-EB3"/>
                 <outlet property="networkConnectionManager" destination="Ebx-nu-GoV" id="jkM-g5-t3e"/>
@@ -2401,14 +2402,14 @@ Gw
         <window title="macSVG Preferences" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="Sl7-Oq-I1h" userLabel="MacSVG Preferences Window">
             <windowStyleMask key="styleMask" titled="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
-            <rect key="contentRect" x="196" y="240" width="350" height="484"/>
+            <rect key="contentRect" x="196" y="240" width="350" height="514"/>
             <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1057"/>
             <view key="contentView" id="scM-Ph-qdZ">
-                <rect key="frame" x="0.0" y="0.0" width="350" height="484"/>
+                <rect key="frame" x="0.0" y="0.0" width="350" height="514"/>
                 <autoresizingMask key="autoresizingMask"/>
                 <subviews>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gle-9n-EAp">
-                        <rect key="frame" x="18" y="448" width="144" height="18"/>
+                        <rect key="frame" x="18" y="478" width="144" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Enable HTTP Server" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="fY3-F8-6qw">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -2428,7 +2429,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Lets an AI app you have set up list, read and preview your open documents." id="Mcp-En-Chk">
-                        <rect key="frame" x="18" y="384" width="314" height="18"/>
+                        <rect key="frame" x="18" y="414" width="314" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Allow AI apps to view documents (MCP)" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Mcp-En-Cel">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -2439,7 +2440,7 @@ Gw
                         </connections>
                     </button>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Lets the AI app add, change and delete elements. Each change can be undone." id="Mcp-Ed-Chk">
-                        <rect key="frame" x="36" y="357" width="296" height="18"/>
+                        <rect key="frame" x="36" y="387" width="296" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Allow AI apps to change documents" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Mcp-Ed-Cel">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -2447,7 +2448,7 @@ Gw
                         </buttonCell>
                     </button>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Mcp-Pt-Lbl">
-                        <rect key="frame" x="36" y="330" width="34" height="17"/>
+                        <rect key="frame" x="36" y="360" width="34" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" title="Port:" id="Mcp-Pt-Lbc">
                             <font key="font" metaFont="system"/>
@@ -2456,7 +2457,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <textField verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Leave at 8765 unless another program uses it. After changing it, copy the setup again." id="Mcp-Pt-Fld">
-                        <rect key="frame" x="76" y="327" width="70" height="22"/>
+                        <rect key="frame" x="76" y="357" width="70" height="22"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" borderStyle="bezel" drawsBackground="YES" id="Mcp-Pt-Flc">
                             <numberFormatter key="formatter" formatterBehavior="default10_4" localizesFormat="NO" usesGroupingSeparator="NO" groupingSize="0" minimumIntegerDigits="0" maximumIntegerDigits="42" id="Mcp-Pt-Fmt">
@@ -2469,7 +2470,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Adds macSVG to Claude Code’s settings file." id="Mcp-Cp-Btn">
-                        <rect key="frame" x="8" y="293" width="156" height="32"/>
+                        <rect key="frame" x="8" y="323" width="156" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="push" title="Set Up Claude Code…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Cp-Cel">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
@@ -2480,7 +2481,7 @@ Gw
                         </connections>
                     </button>
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Makes a new private token. AI apps already set up stop working." id="Mcp-Rs-Btn">
-                        <rect key="frame" x="160" y="321" width="176" height="32"/>
+                        <rect key="frame" x="160" y="351" width="176" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="push" title="Reset Token…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Rs-Cel">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
@@ -2491,7 +2492,7 @@ Gw
                         </connections>
                     </button>
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Adds macSVG to the Claude desktop app’s settings file." id="Mcp-Dt-Btn">
-                        <rect key="frame" x="158" y="293" width="186" height="32"/>
+                        <rect key="frame" x="158" y="323" width="186" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="push" title="Set Up Claude Desktop…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Dt-Cel">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
@@ -2502,7 +2503,7 @@ Gw
                         </connections>
                     </button>
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Adds macSVG to Visual Studio Code’s MCP server list." id="Mcp-Vs-Btn">
-                        <rect key="frame" x="8" y="263" width="156" height="32"/>
+                        <rect key="frame" x="8" y="293" width="156" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="push" title="Set Up VS Code…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Vs-Cel">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
@@ -2512,8 +2513,19 @@ Gw
                             <action selector="setUpVSCode:" target="530" id="Mcp-Vs-Act"/>
                         </connections>
                     </button>
+                    <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Adds macSVG to Grok Build’s MCP server list." id="Mcp-Gk-Btn">
+                        <rect key="frame" x="8" y="263" width="156" height="32"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                        <buttonCell key="cell" type="push" title="Set Up Grok…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Gk-Cel">
+                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                            <font key="font" metaFont="system"/>
+                        </buttonCell>
+                        <connections>
+                            <action selector="setUpGrok:" target="530" id="Mcp-Gk-Act"/>
+                        </connections>
+                    </button>
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Adds macSVG to the MCP server list shared by Codex and the ChatGPT desktop app." id="Mcp-Cx-Btn">
-                        <rect key="frame" x="158" y="263" width="186" height="32"/>
+                        <rect key="frame" x="158" y="293" width="186" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="push" title="Set Up Codex…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Cx-Cel">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
@@ -2524,7 +2536,7 @@ Gw
                         </connections>
                     </button>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Lan-Ac-Chk">
-                        <rect key="frame" x="36" y="420" width="260" height="18"/>
+                        <rect key="frame" x="36" y="450" width="260" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Allow access from other devices" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Lan-Ac-Cel">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -2532,7 +2544,7 @@ Gw
                         </buttonCell>
                     </button>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="m6G-6J-sWt">
-                        <rect key="frame" x="194" y="449" width="34" height="17"/>
+                        <rect key="frame" x="194" y="479" width="34" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Port:" id="Q9m-xw-B7a">
                             <font key="font" metaFont="system"/>
@@ -2541,7 +2553,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="jxj-pt-Jrx">
-                        <rect key="frame" x="234" y="446" width="96" height="22"/>
+                        <rect key="frame" x="234" y="476" width="96" height="22"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="myc-aK-4zq">
                             <numberFormatter key="formatter" formatterBehavior="default10_4" localizesFormat="NO" usesGroupingSeparator="NO" groupingSize="0" minimumIntegerDigits="0" maximumIntegerDigits="42" id="wvw-zH-tUC">

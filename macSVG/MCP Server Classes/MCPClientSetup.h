@@ -17,13 +17,13 @@
 + (BOOL)addServerEntry:(NSDictionary *)entry underKey:(NSString *)serversKey
         toConfigurationAtURL:(NSURL *)configURL backupURL:(NSURL *)backupURL error:(NSError **)error;
 
-// The same for the TOML file of Codex: replaces any [mcp_servers.macsvg] tables
+// The same for the TOML file of Codex and of Grok Build: replaces any [mcp_servers.macsvg] tables
 // with one made from entry (command, args, env).  A file that defines macsvg
 // some other way, or that ends inside a string or bracket, is left untouched.
-+ (BOOL)addCodexServerEntry:(NSDictionary *)entry toConfigurationAtURL:(NSURL *)configURL
++ (BOOL)addTOMLServerEntry:(NSDictionary *)entry toConfigurationAtURL:(NSURL *)configURL
         backupURL:(NSURL *)backupURL error:(NSError **)error;
 
 // the [mcp_servers.macsvg] table for entry
-+ (NSString *)codexTableForEntry:(NSDictionary *)entry;
++ (NSString *)tomlTableForEntry:(NSDictionary *)entry;
 
 @end

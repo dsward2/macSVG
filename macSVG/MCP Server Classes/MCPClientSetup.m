@@ -114,7 +114,7 @@
     return [NSString stringWithFormat:@"\"%@\"", escaped];
 }
 
-+ (NSString *)codexTableForEntry:(NSDictionary *)entry
++ (NSString *)tomlTableForEntry:(NSDictionary *)entry
 {
     NSMutableArray * arguments = [NSMutableArray array];
     for (NSString * argument in entry[@"args"])
@@ -323,7 +323,7 @@
     return result;
 }
 
-+ (BOOL)addCodexServerEntry:(NSDictionary *)entry toConfigurationAtURL:(NSURL *)configURL
++ (BOOL)addTOMLServerEntry:(NSDictionary *)entry toConfigurationAtURL:(NSURL *)configURL
         backupURL:(NSURL *)backupURL error:(NSError **)error
 {
     NSData * oldData = nil;
@@ -350,7 +350,7 @@
             [newText appendString:@"\n"];
         }
     }
-    [newText appendString:[self codexTableForEntry:entry]];
+    [newText appendString:[self tomlTableForEntry:entry]];
 
     return [self writeData:[newText dataUsingEncoding:NSUTF8StringEncoding] toConfigurationAtURL:configURL
             oldData:oldData backupURL:backupURL error:error];

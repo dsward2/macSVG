@@ -324,6 +324,10 @@ app share. There is no TOML parser: macSVG removes any `[mcp_servers.macsvg]`
 tables and appends a new one, and leaves the file alone if it ends inside a string
 or bracket, or defines `macsvg` or `mcp_servers` another way. Not tried with Codex.
 
+"Set Up Grok…" does the same for `~/.grok/config.toml`, for Grok Build (the
+Terminal agent; the Grok chat apps cannot reach a local server). Grok Build also
+reads `~/.claude.json`, so a Claude Code setup reaches it too. Not tried with Grok.
+
 Tested: the merge rules with a standalone harness, and the write from inside the
 sandbox on a file opened in a test copy. Not tried: a complete run through the
 Open panel.
