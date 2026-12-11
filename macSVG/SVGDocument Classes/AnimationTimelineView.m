@@ -23,6 +23,8 @@
 
 //#define timelineSeconds 30.0f
 
+static const float kMaximumTimelineRepeats = 6000.0f;
+
 @implementation AnimationTimelineView
 
 //==================================================================================
@@ -171,6 +173,69 @@
 }
 
 //==================================================================================
+//	SecondsForClockValue()
+//==================================================================================
+
+// Reads a SMIL clock value: "32s", ".32s", "500ms", "2min", "1h", "12.5", "01:30", "1:02:03.5".
+// Returns NO for anything else, such as "indefinite" or a syncbase value like "other.end".
+static BOOL SecondsForClockValue(NSString * string, float * outSeconds)
+{
+    static NSRegularExpression * timecountExpression;
+    static NSRegularExpression * clockExpression;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        timecountExpression = [[NSRegularExpression alloc]
+                initWithPattern:@"^\\+?([0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(h|min|s|ms)?$" options:0 error:NULL];
+        clockExpression = [[NSRegularExpression alloc]
+                initWithPattern:@"^\\+?(?:([0-9]+):)?([0-5]?[0-9]):([0-5]?[0-9](?:\\.[0-9]+)?)$" options:0 error:NULL];
+    });
+
+    NSRange wholeRange = NSMakeRange(0, string.length);
+
+    NSTextCheckingResult * match = [timecountExpression firstMatchInString:string options:0 range:wholeRange];
+    if (match != nil)
+    {
+        float value = [string substringWithRange:[match rangeAtIndex:1]].floatValue;
+        NSRange unitRange = [match rangeAtIndex:2];
+        NSString * unit = (unitRange.location == NSNotFound) ? @"s" : [string substringWithRange:unitRange];
+
+        if ([unit isEqualToString:@"h"] == YES)
+        {
+            value *= 3600.0f;
+        }
+        else if ([unit isEqualToString:@"min"] == YES)
+        {
+            value *= 60.0f;
+        }
+        else if ([unit isEqualToString:@"ms"] == YES)
+        {
+            value /= 1000.0f;
+        }
+
+        *outSeconds = value;
+        return YES;
+    }
+
+    match = [clockExpression firstMatchInString:string options:0 range:wholeRange];
+    if (match != nil)
+    {
+        float hours = 0;
+        NSRange hoursRange = [match rangeAtIndex:1];
+        if (hoursRange.location != NSNotFound)
+        {
+            hours = [string substringWithRange:hoursRange].floatValue;
+        }
+        float minutes = [string substringWithRange:[match rangeAtIndex:2]].floatValue;
+        float seconds = [string substringWithRange:[match rangeAtIndex:3]].floatValue;
+
+        *outSeconds = (hours * 3600.0f) + (minutes * 60.0f) + seconds;
+        return YES;
+    }
+
+    return NO;
+}
+
+//==================================================================================
 //	allocTimeComponentsDictionary:
 //==================================================================================
 
@@ -180,128 +245,32 @@
     
     NSString * trimmedBeginTime = [beginTime stringByTrimmingCharactersInSet:self.whitespaceSet];
 
-    NSUInteger stringLength = trimmedBeginTime.length;
-    
-    if (stringLength == 0)
+    if (trimmedBeginTime.length == 0)
     {
         NSLog(@"allocTimeComponentsDictionary - Error: stringLength is zero");
         
         trimmedBeginTime = @"0";
     }
     
-    //NSLog(@"allocTimeComponentsDictionary beginTime=%@", beginTime);
+    float seconds = 0;
     
-    unichar firstChar = [trimmedBeginTime characterAtIndex:0];
-    
-    BOOL isAbsoluteTime = NO;
-    
-    if (firstChar >= '0')
+    if (SecondsForClockValue(trimmedBeginTime, &seconds) == YES)
     {
-        if (firstChar <= '9')
-        {
-            isAbsoluteTime = YES;
-        }
-    }
-    
-    NSUInteger timeQualifierOffset = NSNotFound;
-    NSUInteger timeQualifierOffsetCount = 0;
-    
-    // scan the string
-    for (int i = 0; i < stringLength; i++)
-    {
-        unichar aChar = [trimmedBeginTime characterAtIndex:i];
-        if (isAbsoluteTime == YES)
-        {
-            if ((aChar < '0') || (aChar > '9')) 
-            {
-                if (aChar != '.')
-                {
-                    timeQualifierOffset = i;
-                    timeQualifierOffsetCount++;
-                }
-            }
-        }
-        else
-        {
-            if (aChar == '.')
-            {
-                timeQualifierOffset = i;
-                timeQualifierOffsetCount++;
-                break;
-            }
-        }
-    }
-    
-    /*
-    if (timeQualifierOffsetCount > 2)
-    {
-        NSLog(@"Error - timeQualifierOffsetCount > 2, %@", beginTime);
-    }
-    else if (timeQualifierOffsetCount == 2)
-    {
-        //NSLog(@"Error - timeQualifierOffsetCount > 1, %@", beginTime);
-        if (isAbsoluteTime == NO)
-        {
-            // probably an event and syncbase offset
-            NSString * eventID = [trimmedBeginTime substringToIndex:(timeQualifierOffset)];
-            NSString * eventQualifier = [trimmedBeginTime substringFromIndex:(timeQualifierOffset + 1)];
-
-            [resultDictionary setObject:@"eventTime" forKey:@"method"];
-            [resultDictionary setObject:eventID forKey:@"eventID"];
-            [resultDictionary setObject:eventQualifier forKey:@"eventQualifier"];
-        }
-        else
-        {
-            NSLog(@"Error - invalid timeQualifierOffsetCount = 2, %@", beginTime);
-        }
+        resultDictionary[@"method"] = @"absoluteTime";
+        resultDictionary[@"value"] = [self allocFloatString:seconds];
+        resultDictionary[@"timeUnit"] = @"s";
     }
     else
-    */
-    
-    if (timeQualifierOffsetCount == 1)
     {
-        if (isAbsoluteTime == YES)
+        // a syncbase value, "elementID.begin" or "elementID.end" with an optional offset
+        unichar firstChar = [trimmedBeginTime characterAtIndex:0];
+        NSRange dotRange = [trimmedBeginTime rangeOfString:@"."];
+        
+        if (((firstChar < '0') || (firstChar > '9')) && (dotRange.location != NSNotFound))
         {
-            //NSRange valueRange = NSMakeRange(0, timeQualifierOffset - 1);
-            NSString * valueString = [trimmedBeginTime substringToIndex:timeQualifierOffset];
-            
-            NSUInteger valueStringLength = valueString.length;
-            if (valueStringLength > 1)
-            {
-                unichar lastChar = [valueString characterAtIndex:(valueStringLength - 1)];
-
-                if ((lastChar >= '0') && (lastChar <= '9'))
-                {
-                    valueString = [NSString stringWithFormat:@"%@s", valueString];
-                }
-            }
-                
-            NSString * timeUnit = [trimmedBeginTime substringFromIndex:timeQualifierOffset];
-            
-            resultDictionary[@"method"] = @"absoluteTime";
-            resultDictionary[@"value"] = valueString;
-            resultDictionary[@"timeUnit"] = timeUnit;
-        }
-        else
-        {
-            NSString * eventID = [trimmedBeginTime substringToIndex:(timeQualifierOffset)];
-            NSString * eventQualifier = [trimmedBeginTime substringFromIndex:(timeQualifierOffset + 1)];
-
             resultDictionary[@"method"] = @"eventTime";
-            resultDictionary[@"eventID"] = eventID;
-            resultDictionary[@"eventQualifier"] = eventQualifier;
-        }
-    }
-    else if (timeQualifierOffsetCount == 0)
-    {
-        if (isAbsoluteTime == YES)
-        {
-            //NSString * valueString = [trimmedBeginTime substringToIndex:timeQualifierOffset];
-            NSString * valueString = trimmedBeginTime;
-
-            resultDictionary[@"method"] = @"absoluteTime";
-            resultDictionary[@"value"] = valueString;
-            resultDictionary[@"timeUnit"] = @"s";
+            resultDictionary[@"eventID"] = [trimmedBeginTime substringToIndex:dotRange.location];
+            resultDictionary[@"eventQualifier"] = [trimmedBeginTime substringFromIndex:NSMaxRange(dotRange)];
         }
     }
     
@@ -818,30 +787,29 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
             NSMutableDictionary * attributesDictionary = animationElementDictionary[@"attributes"];
             NSString * repeatCount = attributesDictionary[@"repeatCount"];
             int repeatCountValue = 0;
-            if (repeatCount != NULL)
+            // A repeat needs a positive duration, and only repeats that start on the timeline are drawn
+            if ((repeatCount != NULL) && (durationSeconds > 0.0f))
             {
+                float repeatCountFloat = 0;
                 if ([repeatCount isEqualToString:@"indefinite"] == YES)
                 {
                     float remainingTime = self.timelineMaxSeconds - (beginSecondsFloat + durationSeconds);
-                    repeatCountValue = remainingTime / durationSeconds;
-                    
-                    float repeatCountFloat = remainingTime / durationSeconds;
-                    if (repeatCountFloat > (float)repeatCountValue)
-                    {
-                        repeatCountValue++;
-                    }
+                    repeatCountFloat = ceilf(remainingTime / durationSeconds);
                 }
                 else
                 {
-                    repeatCountValue = repeatCount.intValue;
+                    repeatCountFloat = repeatCount.intValue;
                 }
+                
+                // limit very short durations and very large counts
+                repeatCountValue = (int)fminf(fmaxf(repeatCountFloat, 0.0f), kMaximumTimelineRepeats);
                 
                 if (repeatCountValue > 0)
                 {
                     colorIndex = 1;
                     
                     float nextBeginSecondsFloat = beginSecondsFloat + durationSeconds;
-                    for (int j = 1; j < repeatCountValue; j++)
+                    for (int j = 1; (j < repeatCountValue) && (nextBeginSecondsFloat < self.timelineMaxSeconds); j++)
                     {
                         [animationTimelineElement addTimespanAtBegin:nextBeginSecondsFloat dur:durationSeconds colorIndex:colorIndex
                                 pixelPerSecond:self.pixelsPerSecond frameRect:frameRect rowIndex:elementIndex];
@@ -907,7 +875,8 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
         
         //AnimationTimespan * animationTimespan = animationTimespanArray.lastObject;
         
-        for (AnimationTimespan * animationTimespan in animationTimespanArray)
+        // copy: with begin="ownID.end", timespans are added to this same array inside the loop
+        for (AnimationTimespan * animationTimespan in [animationTimespanArray copy])
         {
             float previousBeginSeconds = animationTimespan.beginSeconds;
             float previousDurationSeconds = animationTimespan.durationSeconds;
