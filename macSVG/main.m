@@ -7,6 +7,7 @@
 //
 
 #import <Cocoa/Cocoa.h>
+#import "MCPStdioBridge.h"
 
 /* WebKit Inspector notes -
 
@@ -25,6 +26,14 @@ Execute [[[$rdi _webView] inspector] show:0] to bring up the inspector
 
 int main(int argc, char *argv[])
 {
+    // run by an AI app to reach the macSVG that is already open; no user interface
+    if ((argc > 1) && (strcmp(argv[1], "--mcp-stdio") == 0))
+    {
+        @autoreleasepool
+        {
+            return [MCPStdioBridge run];
+        }
+    }
 
 #ifndef __OPTIMIZE__
     // Option to temporarily halt execution at applicaton launch time, to allow debugger attachment

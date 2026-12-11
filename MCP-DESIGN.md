@@ -1,6 +1,6 @@
 # Design: an MCP server in macSVG (draft, 2026-12-07)
 
-Status: phases 1 and 2 merged (PR #44); phase 3 (editing) merged (PR #45); phase 4 built 2026-12-10, not yet committed. See the phase results at the end.
+Status: phases 1 and 2 merged (PR #44); phase 3 (editing) merged (PR #45); phase 4 merged; phase 5 desktop chat helper built 2026-12-10, in-app prompt box not started. See the phase results at the end.
 
 ## Goal
 
@@ -287,3 +287,20 @@ again. Not tried: the indicator in full screen.
 
 Of the earlier known limits, one remains: existing unsafe content in an opened
 file is left as it is.
+
+## Phase 5 results (2026-12-10): desktop chat helper
+
+- No separate program: `macSVG --mcp-stdio` runs the bridge (`MCPStdioBridge`)
+  with no window or Dock icon, so there is no new target or signing step.
+- "Copy Desktop Setup" in Settings copies the `claude_desktop_config.json` entry,
+  with the token and port in `env`. A reset token means copying it again.
+- The bridge forwards to the HTTP server and keeps its checks. When macSVG is not
+  reachable it answers `initialize` and `tools/list` itself, and tool calls say why
+  they failed, so the AI app can start before macSVG does.
+
+Tested with an ad-hoc signed test copy and scripted input: app closed, app open,
+wrong token, both protocol generations, an unknown method and an unreadable line.
+Not tried: the Claude desktop app itself.
+
+The in-app prompt box is not started. It needs a choice of AI service and a place
+to keep an API key, and calling model APIs was out of scope for the first version.

@@ -74,6 +74,46 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             @"http://127.0.0.1:%lu/mcp --header \"Authorization: Bearer %@\"", (unsigned long)port, [self token]];
 }
 
++ (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port
+{
+    NSDictionary * configuration = @{@"mcpServers": @{@"macsvg": @{
+            @"command": [NSBundle mainBundle].executablePath,
+            @"args": @[@"--mcp-stdio"],
+            @"env": @{@"MACSVG_MCP_TOKEN": [self token],
+                    @"MACSVG_MCP_PORT": [NSString stringWithFormat:@"%lu", (unsigned long)port]}}}};
+
+    NSData * data = [NSJSONSerialization dataWithJSONObject:configuration
+            options:NSJSONWritingPrettyPrinted | NSJSONWritingWithoutEscapingSlashes error:NULL];
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+}
+
++ (NSDictionary *)serverInfo
+{
+    return @{@"name": @"macSVG",
+            @"version": [NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"0"};
+}
+
++ (NSString *)instructions
+{
+    return @"Works with the SVG documents open in macSVG. Call list_documents first, "
+            @"then get_outline or get_selection to find elements and render_preview to see the drawing. "
+            @"After changing something, look at a preview and correct it. Changes work only if the user has allowed them.";
+}
+
++ (NSDictionary *)initializeResultForVersion:(NSString *)requestedVersion
+{
+    NSArray * legacyVersions = @[@"2025-11-25", @"2025-06-18", @"2025-03-26"];
+    NSString * version = [legacyVersions containsObject:requestedVersion] ? requestedVersion : legacyVersions.firstObject;
+    return @{@"protocolVersion": version, @"capabilities": @{@"tools": @{}},
+            @"serverInfo": [self serverInfo], @"instructions": [self instructions]};
+}
+
++ (NSDictionary *)discoverResult
+{
+    return @{@"supportedVersions": @[kModernVersion], @"capabilities": @{@"tools": @{}},
+            @"instructions": [self instructions], @"ttlMs": @0, @"cacheScope": @"private"};
+}
+
 - (BOOL)start
 {
     self.port = [MCPServerController port];
@@ -242,8 +282,6 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
     NSDictionary * meta = [params[@"_meta"] isKindOfClass:[NSDictionary class]] ? params[@"_meta"] : nil;
     NSString * metaVersion = meta[@"io.modelcontextprotocol/protocolVersion"];
     BOOL modern = (metaVersion != nil);
-    NSArray * legacyVersions = @[@"2025-11-25", @"2025-06-18", @"2025-03-26"];
-
     if (modern)
     {
         if (![metaVersion isEqual:kModernVersion])
@@ -272,11 +310,7 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
         }
     }
 
-    NSDictionary * serverInfo = @{@"name": @"macSVG",
-            @"version": [NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"0"};
-    NSString * instructions = @"Works with the SVG documents open in macSVG. Call list_documents first, "
-            @"then get_outline or get_selection to find elements and render_preview to see the drawing. "
-            @"After changing something, look at a preview and correct it. Changes work only if the user has allowed them.";
+    NSDictionary * serverInfo = [MCPServerController serverInfo];
 
     void (^reply)(NSDictionary *) = ^(NSDictionary * result) {
         NSMutableDictionary * fullResult = [result mutableCopy];
@@ -290,15 +324,11 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
 
     if (modern && [method isEqualToString:@"server/discover"])
     {
-        reply(@{@"supportedVersions": @[kModernVersion], @"capabilities": @{@"tools": @{}},
-                @"instructions": instructions, @"ttlMs": @0, @"cacheScope": @"private"});
+        reply([MCPServerController discoverResult]);
     }
     else if (!modern && [method isEqualToString:@"initialize"])
     {
-        NSString * requested = params[@"protocolVersion"];
-        NSString * version = [legacyVersions containsObject:requested] ? requested : legacyVersions.firstObject;
-        reply(@{@"protocolVersion": version, @"capabilities": @{@"tools": @{}},
-                @"serverInfo": serverInfo, @"instructions": instructions});
+        reply([MCPServerController initializeResultForVersion:params[@"protocolVersion"]]);
     }
     else if (!modern && [method isEqualToString:@"ping"])
     {
