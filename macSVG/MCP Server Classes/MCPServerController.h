@@ -33,8 +33,8 @@
 + (NSDictionary *)desktopServerEntryForPort:(NSUInteger)port;
 + (NSDictionary *)vsCodeServerEntryForPort:(NSUInteger)port;
 + (NSString *)vsCodeSetupConfigurationForPort:(NSUInteger)port;
-// Codex takes the desktop entry, written as TOML
-+ (NSString *)codexSetupConfigurationForPort:(NSUInteger)port;
+// Codex and Grok Build take the desktop entry, written as TOML
++ (NSString *)tomlSetupConfigurationForPort:(NSUInteger)port;
 
 // the JSON for the Claude desktop app's claude_desktop_config.json
 + (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port;
