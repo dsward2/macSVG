@@ -329,6 +329,7 @@
     self.mcpServerPortTextField.enabled = enableMCP;
     self.mcpSetupCommandButton.enabled = enableMCP;
     self.mcpDesktopSetupButton.enabled = enableMCP;
+    self.mcpVSCodeSetupButton.enabled = enableMCP;
     self.allowMCPEditingCheckboxButton.enabled = enableMCP;
     self.resetMCPTokenButton.enabled = enableMCP;
 }
@@ -376,7 +377,7 @@
             NSURL * backupURL = [support URLByAppendingPathComponent:@"claude-code-config-backup.json"];
 
             [self addMCPEntry:[MCPServerController claudeCodeServerEntryForPort:port] toURL:configURL
-                    backupURL:backupURL appName:@"Claude Code" afterSheet:panel];
+                    underKey:@"mcpServers" backupURL:backupURL appName:@"Claude Code" afterSheet:panel];
         }];
     }];
 }
@@ -431,8 +432,59 @@
 
             [self addMCPEntry:[MCPServerController desktopServerEntryForPort:port]
                     toURL:[folderURL URLByAppendingPathComponent:@"claude_desktop_config.json"]
+                    underKey:@"mcpServers"
                     backupURL:[folderURL URLByAppendingPathComponent:@"claude_desktop_config.macsvg-backup.json"]
                     appName:@"Claude" afterSheet:panel];
+        }];
+    }];
+}
+
+//==================================================================================
+//	setUpVSCode:
+//==================================================================================
+
+- (IBAction)setUpVSCode:(id)sender
+{
+    NSUInteger port = [self mcpPortFromPreferencesWindow];
+
+    [self confirmMCPSetupWithTitle:@"Set up Visual Studio Code?"
+            message:@"Click Choose Folder and, in the next window, click Set Up with VS Code's User folder "
+                    @"shown. macSVG adds itself to mcp.json there and keeps everything else. A backup of "
+                    @"the old file is saved beside it."
+            copyText:[MCPServerController vsCodeSetupConfigurationForPort:port]
+            copiedMessage:@"The setup is on the clipboard. In VS Code, run “MCP: Open User Configuration” and "
+                          @"paste it, or add its \"macsvg\" item to the servers already there."
+            handler:^{
+        NSString * folder = [[self realHomeDirectory]
+                stringByAppendingPathComponent:@"Library/Application Support/Code/User"];
+        NSOpenPanel * panel = [NSOpenPanel openPanel];
+        panel.message = @"Select the User folder in Library/Application Support/Code";
+        panel.prompt = @"Set Up";
+        panel.canChooseFiles = NO;
+        panel.canChooseDirectories = YES;
+        panel.allowsMultipleSelection = NO;
+        panel.directoryURL = [NSURL fileURLWithPath:folder isDirectory:YES];
+
+        [panel beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:^(NSModalResponse response) {
+            if (response != NSModalResponseOK)
+            {
+                return;
+            }
+            NSURL * folderURL = panel.URL;
+            if (![folderURL.lastPathComponent isEqualToString:@"User"]
+                    || ![folderURL.URLByDeletingLastPathComponent.lastPathComponent isEqualToString:@"Code"])
+            {
+                [self showMCPSetupAlert:@"That is not VS Code's folder"
+                        message:@"Choose the folder named User in Library/Application Support/Code. If there is "
+                                @"none, install and open Visual Studio Code once." afterSheet:panel];
+                return;
+            }
+
+            [self addMCPEntry:[MCPServerController vsCodeServerEntryForPort:port]
+                    toURL:[folderURL URLByAppendingPathComponent:@"mcp.json"]
+                    underKey:@"servers"
+                    backupURL:[folderURL URLByAppendingPathComponent:@"mcp.macsvg-backup.json"]
+                    appName:@"VS Code" afterSheet:panel];
         }];
     }];
 }
@@ -461,7 +513,7 @@
     NSAlert * alert = [[NSAlert alloc] init];
     alert.messageText = title;
     alert.informativeText = message;
-    [alert addButtonWithTitle:[title hasSuffix:@"Code?"] ? @"Choose File…" : @"Choose Folder…"];
+    [alert addButtonWithTitle:[title hasSuffix:@"Claude Code?"] ? @"Choose File…" : @"Choose Folder…"];
     [alert addButtonWithTitle:@"Cancel"];
     [alert addButtonWithTitle:@"Copy Instead"];
 
@@ -490,11 +542,12 @@
     [alert beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:nil];
 }
 
-- (void)addMCPEntry:(NSDictionary *)entry toURL:(NSURL *)configURL backupURL:(NSURL *)backupURL
-        appName:(NSString *)appName afterSheet:(NSWindow *)sheet
+- (void)addMCPEntry:(NSDictionary *)entry toURL:(NSURL *)configURL underKey:(NSString *)serversKey
+        backupURL:(NSURL *)backupURL appName:(NSString *)appName afterSheet:(NSWindow *)sheet
 {
     NSError * error = nil;
-    if ([MCPClientSetup addServerEntry:entry toConfigurationAtURL:configURL backupURL:backupURL error:&error])
+    if ([MCPClientSetup addServerEntry:entry underKey:serversKey toConfigurationAtURL:configURL
+            backupURL:backupURL error:&error])
     {
         NSString * message = [NSString stringWithFormat:@"Click OK in Settings, keep macSVG open, then open %@.", appName];
         [self showMCPSetupAlert:[NSString stringWithFormat:@"%@ is set up", appName] message:message afterSheet:sheet];
