@@ -168,7 +168,7 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
 
 + (NSDictionary *)capabilities
 {
-    return @{@"tools": @{}, @"prompts": @{}};
+    return @{@"tools": @{}, @"prompts": @{}, @"resources": @{}};
 }
 
 + (NSDictionary *)initializeResultForVersion:(NSString *)requestedVersion
@@ -370,9 +370,12 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             nameHeader = decoded ? [[NSString alloc] initWithData:decoded encoding:NSUTF8StringEncoding] : nil;
         }
 
+        // the header that repeats what the request is about
+        id named = [method isEqualToString:@"resources/read"] ? params[@"uri"] : params[@"name"];
+
         BOOL headersMatch = [[self header:@"MCP-Protocol-Version" inRequest:request] isEqual:metaVersion]
                 && [[self header:@"Mcp-Method" inRequest:request] isEqual:method]
-                && (![@[@"tools/call", @"prompts/get"] containsObject:method] || [nameHeader isEqual:params[@"name"]]);
+                && (![@[@"tools/call", @"prompts/get", @"resources/read"] containsObject:method] || [nameHeader isEqual:named]);
         if (!headersMatch)
         {
             completion([self errorWithCode:-32020 message:@"Headers do not match the request body"
@@ -414,6 +417,40 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             result[@"cacheScope"] = @"private";
         }
         reply(result);
+    }
+    else if ([@[@"resources/list", @"resources/templates/list", @"resources/read"] containsObject:method])
+    {
+        // documents may only be read on the main thread
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSMutableDictionary * result = nil;
+            if ([method isEqualToString:@"resources/list"])
+            {
+                result = [@{@"resources": [self.documentTools resources]} mutableCopy];
+            }
+            else if ([method isEqualToString:@"resources/templates/list"])
+            {
+                result = [@{@"resourceTemplates": @[]} mutableCopy];
+            }
+            else
+            {
+                NSString * uri = [params[@"uri"] isKindOfClass:[NSString class]] ? params[@"uri"] : nil;
+                NSDictionary * contents = uri ? [self.documentTools resourceContentsForURI:uri] : nil;
+                if (contents == nil)
+                {
+                    // the two protocol generations use different codes for this
+                    completion([self errorWithCode:modern ? -32602 : -32002 message:@"Resource not found"
+                            identifier:identifier data:uri ? @{@"uri": uri} : nil status:200]);
+                    return;
+                }
+                result = [@{@"contents": @[contents]} mutableCopy];
+            }
+            if (modern)
+            {
+                result[@"ttlMs"] = @0;
+                result[@"cacheScope"] = @"private";
+            }
+            reply(result);
+        });
     }
     else if ([method isEqualToString:@"prompts/list"])
     {

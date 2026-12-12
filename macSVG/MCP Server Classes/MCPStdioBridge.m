@@ -126,9 +126,10 @@
     {
         [request setValue:version forHTTPHeaderField:@"MCP-Protocol-Version"];
         [request setValue:method forHTTPHeaderField:@"Mcp-Method"];
-        if ([params[@"name"] isKindOfClass:[NSString class]])
+        id named = [method isEqualToString:@"resources/read"] ? params[@"uri"] : params[@"name"];
+        if ([named isKindOfClass:[NSString class]])
         {
-            NSData * name = [params[@"name"] dataUsingEncoding:NSUTF8StringEncoding];
+            NSData * name = [named dataUsingEncoding:NSUTF8StringEncoding];
             [request setValue:[NSString stringWithFormat:@"=?base64?%@?=", [name base64EncodedStringWithOptions:0]]
                     forHTTPHeaderField:@"Mcp-Name"];
         }
@@ -194,6 +195,17 @@
             self.documentTools = [[MCPDocumentTools alloc] init];
         }
         result = [@{@"tools": self.documentTools.toolDefinitions} mutableCopy];
+        if (modern)
+        {
+            result[@"ttlMs"] = @0;
+            result[@"cacheScope"] = @"private";
+        }
+    }
+    else if ([method isEqualToString:@"resources/list"] || [method isEqualToString:@"resources/templates/list"])
+    {
+        // no documents while macSVG is closed
+        NSString * key = [method isEqualToString:@"resources/list"] ? @"resources" : @"resourceTemplates";
+        result = [@{key: @[]} mutableCopy];
         if (modern)
         {
             result[@"ttlMs"] = @0;
