@@ -13,6 +13,7 @@
 @interface PathElementEditorFunctions : NSObject
 
 @property (strong) IBOutlet PathElementEditor * pathElementEditor;
+@property (strong) NSPopUpButton * joinPathPopUpButton;
 
 - (void)setInputFieldsForFunction;
 - (void)performPathFunction;
