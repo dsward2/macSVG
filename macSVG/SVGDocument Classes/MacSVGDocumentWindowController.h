@@ -343,6 +343,8 @@
 
 - (IBAction)shareWebPreviewURL:(id)sender;
 
+- (IBAction)enableAnimationCheckboxAction:(id)sender;
+
 @end
 
 // values of defines should correspond to toolButtonsArray in implementation
