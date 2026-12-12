@@ -27,6 +27,7 @@
 #import "AnimationTimelineView.h"
 #import "MacSVGAppDelegate.h"
 #import "SelectedElementsManager.h"
+#import "MacSVGIconButton.h"
 #import "WebServerController.h"
 #import "SVGWebView.h"
 #import "SVGPathEditor.h"
@@ -47,6 +48,12 @@
 #import <sys/sysctl.h>
 #import <arpa/inet.h>
 #import <ifaddrs.h>
+
+// methods of the Transform Attribute Editor plugin used by the transform palette tool
+@protocol TransformAttributeEditorControlling <NSObject>
+- (NSInteger)currentTransformToolModeNumber;
+- (void)selectTransformToolMode:(NSInteger)mode;
+@end
 
 @interface MacSVGDocumentWindowController ()
 {
@@ -1215,7 +1222,8 @@
             pathToolButton,
             magnifierToolButton,
             handToolButton,
-            freehandToolButton];
+            freehandToolButton,
+            transformToolButton];
     
     [self updateRulers];
     
@@ -1982,10 +1990,145 @@
 }
 
 // ================================================================
+// transformToolButtonAction:
+// ================================================================
+
+- (IBAction)transformToolButtonAction:(id)sender
+{
+    // clicking the tool while it is active steps to the next transform mode
+    MacSVGPlugin * activeTransformPlugin = [self transformAttributeEditorPlugin];
+    if ((activeTransformPlugin != NULL) && (self.currentToolMode == toolModePlugin))
+    {
+        NSInteger nextMode = ([(id<TransformAttributeEditorControlling>)activeTransformPlugin currentTransformToolModeNumber] % 5) + 1;
+        [(id<TransformAttributeEditorControlling>)activeTransformPlugin selectTransformToolMode:nextMode];
+        [self updateTransformToolButtonForMode:nextMode];
+        return;
+    }
+    
+    transformToolButton.state = NSControlStateValueOff;
+    
+    SelectedElementsManager * selectedElementsManager = self.svgXMLDOMSelectionManager.selectedElementsManager;
+    NSDictionary * validElements = self.svgXMLDOMSelectionManager.domSelectionControlsManager.validElementsForTransformDictionary;
+    
+    // use the first selected element that can have a transform attribute
+    NSXMLElement * selectedElement = NULL;
+    NSUInteger selectedElementCount = [selectedElementsManager selectedElementsCount];
+    for (NSUInteger index = 0; index < selectedElementCount; index++)
+    {
+        NSXMLElement * candidateElement = [selectedElementsManager xmlElementAtIndex:index];
+        if (validElements[candidateElement.name] != NULL)
+        {
+            selectedElement = candidateElement;
+            break;
+        }
+    }
+    
+    if (selectedElement == NULL)
+    {
+        NSBeep();       // nothing selected that can have a transform attribute
+        return;
+    }
+    
+    NSString * elementName = selectedElement.name;
+    
+    if ([selectedElement attributeForName:@"transform"] == NULL)
+    {
+        MacSVGDocument * macSVGDocument = self.document;
+        [macSVGDocument pushUndoRedoDocumentChanges];
+        
+        NSXMLNode * transformAttributeNode = [NSXMLNode attributeWithName:@"transform" stringValue:@""];
+        [selectedElement addAttribute:transformAttributeNode];
+    }
+    
+    // refresh the views, then select the element again so the attributes table lists the new attribute
+    [self reloadAllViews];
+    [self.svgXMLDOMSelectionManager selectXMLElement:selectedElement];
+    
+    // selecting the transform row makes the Transform Attribute Editor appear in the editor panel
+    XMLAttributesTableController * attributesTableController = self.xmlAttributesTableController;
+    NSMutableArray * attributesArray = attributesTableController.xmlAttributesArray;
+    for (NSUInteger rowIndex = 0; rowIndex < attributesArray.count; rowIndex++)
+    {
+        NSDictionary * attributeDictionary = attributesArray[rowIndex];
+        if ([attributeDictionary[@"name"] isEqualToString:@"transform"] == YES)
+        {
+            [attributesTableController.xmlAttributesTableView selectRowIndexes:[NSIndexSet indexSetWithIndex:rowIndex]
+                    byExtendingSelection:NO];
+            break;
+        }
+    }
+    
+    MacSVGPlugin * transformPlugin = [self transformAttributeEditorPlugin];
+    if (transformPlugin == NULL)
+    {
+        return;
+    }
+    
+    // if no mode has been chosen yet, start with translate
+    NSInteger transformMode = [(id<TransformAttributeEditorControlling>)transformPlugin currentTransformToolModeNumber];
+    if ((transformMode < 1) || (transformMode > 5))
+    {
+        transformMode = 1;
+    }
+    
+    // canvas mouse events go to the plugin while it has the tool
+    [self toolButtonAction:pluginToolButton];
+    [(id<TransformAttributeEditorControlling>)transformPlugin selectTransformToolMode:transformMode];
+    [self updateTransformToolButtonForMode:transformMode];
+}
+
+// ================================================================
+// transformAttributeEditorPlugin
+// ================================================================
+
+// the Transform Attribute Editor, if it is the plugin currently showing in the editor panel
+- (MacSVGPlugin *)transformAttributeEditorPlugin
+{
+    MacSVGPlugin * currentPlugin = [self.editorUIFrameController currentPlugin];
+    
+    if ([[currentPlugin pluginName] isEqualToString:@"Transform Attribute Editor"] == YES)
+    {
+        if ([currentPlugin respondsToSelector:@selector(selectTransformToolMode:)] == YES)
+        {
+            return currentPlugin;
+        }
+    }
+    
+    return NULL;
+}
+
+// ================================================================
+// updateTransformToolButtonForMode:
+// ================================================================
+
+// shows the icon for the current transform mode (1 = translate ... 5 = skewY) and highlights the tool
+- (void)updateTransformToolButtonForMode:(NSInteger)transformMode
+{
+    if ((transformMode >= 1) && (transformMode <= 5))
+    {
+        MacSVGIconButton * iconButton = (MacSVGIconButton *)transformToolButton;
+        iconButton.iconIndex = 12 + transformMode;      // icons 13...17 are translate, scale, rotate, skewX, skewY
+        [iconButton setNeedsDisplay:YES];
+    }
+    
+    if (self.currentToolMode == toolModePlugin)
+    {
+        BOOL transformEditorActive = ([self transformAttributeEditorPlugin] != NULL);
+        transformToolButton.state = (transformEditorActive == YES) ? NSControlStateValueOn : NSControlStateValueOff;
+        pluginToolButton.state = (transformEditorActive == YES) ? NSControlStateValueOff : NSControlStateValueOn;
+    }
+}
+
+// ================================================================
 
 - (void)beginPluginEditorToolMode
 {
     [self toolButtonAction:pluginToolButton];
+    
+    if ([self transformAttributeEditorPlugin] != NULL)
+    {
+        [self updateTransformToolButtonForMode:[(id<TransformAttributeEditorControlling>)[self transformAttributeEditorPlugin] currentTransformToolModeNumber]];
+    }
 }
 
 // ================================================================
@@ -2300,6 +2443,7 @@
     [self setToolButtonPosition:magnifierToolButton row:3 column:0];
     [self setToolButtonPosition:handToolButton row:3 column:1];
     [self setToolButtonPosition:freehandToolButton row:3 column:2];
+    [self setToolButtonPosition:transformToolButton row:3 column:3];
 }
 
 // ================================================================

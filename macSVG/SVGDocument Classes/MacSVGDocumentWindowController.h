@@ -59,6 +59,7 @@
     IBOutlet NSButton * magnifierToolButton;
     IBOutlet NSButton * handToolButton;
     IBOutlet NSButton * freehandToolButton;
+    IBOutlet NSButton * transformToolButton;
     
     IBOutlet NSSplitView * fullWindowTopBottomSplitView;    // full window top/bottom
     IBOutlet NSSplitView * leftMiddleRightSplitView;        // elements(left)/webview(middle)/attributes(right)
@@ -267,6 +268,8 @@
 - (void)setToolMode:(NSUInteger)newToolMode;
 - (void)zoomByFactor:(CGFloat)scaleFactor aroundViewportPoint:(NSPoint)viewportPoint;
 - (void)setWebViewCursorNamed:(NSString *)cursorName;
+- (IBAction)transformToolButtonAction:(id)sender;
+- (void)updateTransformToolButtonForMode:(NSInteger)transformMode;
 - (IBAction)toolButtonAction:(id)sender;
 - (IBAction)svgElementsButtonClicked:(id)sender;
 - (IBAction)svgToolsButtonClicked:(id)sender;
@@ -359,3 +362,4 @@
 #define toolModeMagnifier 13
 #define toolModeHand 14
 #define toolModeFreehand 15
+#define toolModeTransform 16    // palette button only; while active, currentToolMode is toolModePlugin

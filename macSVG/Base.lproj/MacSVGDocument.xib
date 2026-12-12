@@ -68,6 +68,7 @@
                 <outlet property="magnifierToolButton" destination="Mgn-Tl-Btn" id="Mgn-Tl-Out"/>
                 <outlet property="handToolButton" destination="Hnd-Tl-Btn" id="Hnd-Tl-Out"/>
                 <outlet property="freehandToolButton" destination="Frh-Tl-Btn" id="Frh-Tl-Out"/>
+                <outlet property="transformToolButton" destination="Trf-Tl-Btn" id="Trf-Tl-Out"/>
                 <outlet property="pausePlayAnimationButton" destination="100352" id="fMV-Oz-8d6"/>
                 <outlet property="pluginToolButton" destination="100945" id="100951"/>
                 <outlet property="polygonToolButton" destination="100387" id="100464"/>
@@ -1546,6 +1547,17 @@
                                     </buttonCell>
                                     <connections>
                                         <action selector="toolButtonAction:" target="-2" id="Frh-Tl-Act"/>
+                                    </connections>
+                                </button>
+                                <button toolTip="Transform Tool: edit the transform attribute of the selected element" fixedFrame="YES" tag="13" translatesAutoresizingMaskIntoConstraints="NO" id="Trf-Tl-Btn" customClass="MacSVGIconButton">
+                                    <rect key="frame" x="141" y="0.0" width="47" height="34"/>
+                                    <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
+                                    <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" imagePosition="only" alignment="center" borderStyle="border" inset="2" id="Trf-Tl-Cel">
+                                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
+                                        <font key="font" metaFont="system"/>
+                                    </buttonCell>
+                                    <connections>
+                                        <action selector="transformToolButtonAction:" target="-2" id="Trf-Tl-Act"/>
                                     </connections>
                                 </button>
                             </subviews>
