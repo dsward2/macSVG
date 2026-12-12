@@ -416,3 +416,50 @@ the bridge with macSVG open and closed.
 
 Not tried: @-mentions in Claude Code or attachment in Claude desktop, XHTML
 documents, a source over the limit.
+
+## Upgrade stage 4 (2026-12-12): push channel, design only
+
+Nothing was built. Recommendation: defer; the gain is small and client support
+is only partly documented.
+
+### What the specifications require
+
+| | 2025-11-25 and older | 2026-07-28 |
+|---|---|---|
+| Server notifications | `GET /mcp` kept open as an SSE stream (sessions optional) | `POST subscriptions/listen`, whose reply is a long-lived SSE stream; GET stays 405 |
+| Elicitation | `elicitation/create` on an SSE reply to the `tools/call`; the answer arrives as another POST | the call returns `resultType: "input_required"`; the client calls again with `inputResponses` and `requestState`; no stream needed |
+
+In 2026-07-28 the client says what it can do in `_meta` on every request. A
+server that needs elicitation and is not offered it answers -32021.
+
+### What it would give macSVG
+
+- `notifications/resources/list_changed`: the AI app's list of open documents
+  stays current when documents open or close. The only real gain, and small:
+  `list_documents` already answers this.
+- `notifications/tools/list_changed`: nothing to report, as the tool list is fixed.
+- Elicitation before `save_document` writes: not wanted as a replacement for the
+  sheet in macSVG. The sheet works with every client and cannot be answered by the
+  AI app or its hooks.
+
+### Client support (documentation only, read 2026-12-12)
+
+- Claude Code documents `list_changed`, elicitation, prompts and resource
+  @-mentions, and says it keeps a stream open to 2026-07-28 servers.
+- Claude desktop: nothing found about `list_changed`, elicitation, prompts or
+  resources for local servers.
+
+### If it is built later
+
+1. `subscriptions/listen` and `GET /mcp` using `GCDWebServerStreamedResponse`, with
+   the existing token, Origin and Host checks, a small limit on open streams, and
+   keep-alive comments so that closed connections are noticed.
+2. Observe documents opening and closing; send
+   `notifications/resources/list_changed`; declare `resources.listChanged`.
+3. The stdio bridge handles one request at a time. It would need to read standard
+   input and the stream at once and serialize what it writes. This is most of the
+   work and the risk, and Claude desktop, which uses the bridge, has not been shown
+   to use the notifications.
+
+First check, with a logging server, whether Claude Code and Claude desktop ever
+open these streams.
