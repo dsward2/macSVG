@@ -25,6 +25,10 @@
 
 - (void)setSVGZoomStyleWithFloat:(float)zoomFactor;
 
+// When YES, setSVGZoomStyleWithFloat: updates only the XML document and not the live DOM.
+// Used when the web view is about to be reloaded anyway, so the old page is not redrawn at the new zoom.
+@property (assign) BOOL skipLiveDOMZoomUpdate;
+
 
 @end
 

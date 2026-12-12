@@ -828,6 +828,11 @@
         
         [self updateLiveCoordinates];
     }
+    else if ((self.macSVGDocumentWindowController.currentToolMode == toolModeMagnifier) ||
+            (self.macSVGDocumentWindowController.currentToolMode == toolModeHand))
+    {
+        [self.domMouseEventsController handleViewToolEvent:event];
+    }
     else
     {
         NSString * eventType = event.type;
