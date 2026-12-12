@@ -15,14 +15,21 @@
     IBOutlet NSPopUpButton * shapePopUpButton;
     IBOutlet NSTextField * sidesLabel;
     IBOutlet NSTextField * sidesTextField;
+    IBOutlet NSTextField * radiusLabel;
     IBOutlet NSTextField * radiusTextField;
+    IBOutlet NSTextField * innerRadiusLabel;
     IBOutlet NSTextField * innerRadiusTextField;
+    IBOutlet NSTextField * extraLabel;
+    IBOutlet NSTextField * extraTextField;
     IBOutlet NSTextField * centerXTextField;
     IBOutlet NSTextField * centerYTextField;
     IBOutlet NSTextField * rotationTextField;
     IBOutlet NSTextField * fillTextField;
     IBOutlet NSTextField * strokeTextField;
     IBOutlet NSTextField * strokeWidthTextField;
+
+    NSInteger currentShape;
+    NSMutableDictionary * valuesForShape;    // each shape keeps its own size settings
 }
 
 - (void)prepareForDisplay;
