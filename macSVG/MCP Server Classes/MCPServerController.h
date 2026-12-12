@@ -2,7 +2,7 @@
 //  MCPServerController.h
 //  macSVG
 //
-//  A Model Context Protocol server (Streamable HTTP, tools only) that listens
+//  A Model Context Protocol server (Streamable HTTP, tools and prompts) that listens
 //  on this Mac only.  See MCP-DESIGN.md.
 //
 
@@ -38,6 +38,11 @@
 
 // the JSON for the Claude desktop app's claude_desktop_config.json
 + (NSString *)desktopSetupConfigurationForPort:(NSUInteger)port;
+
+// what clients are told about using the server; the user can change it in Settings
++ (NSString *)defaultInstructions;
++ (NSString *)instructions;
++ (void)setInstructions:(NSString *)instructions;
 
 // shared with the stdio bridge, which answers these when macSVG is not running
 + (NSDictionary *)initializeResultForVersion:(NSString *)requestedVersion;

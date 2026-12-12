@@ -264,6 +264,7 @@
     self.enableMCPServerCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerEnabled"];
     self.mcpServerPortTextField.integerValue = [MCPServerController port];
     self.allowMCPEditingCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowEditing"];
+    self.mcpInstructionsTextView.string = [MCPServerController instructions];
 
     [self refreshMacSVGPreferences:self];
 
@@ -305,6 +306,7 @@
         [[NSUserDefaults standardUserDefaults] setBool:self.enableMCPServerCheckboxButton.state forKey:@"MCPServerEnabled"];
         [[NSUserDefaults standardUserDefaults] setInteger:self.mcpServerPortTextField.integerValue forKey:@"MCPServerPort"];
         [[NSUserDefaults standardUserDefaults] setBool:self.allowMCPEditingCheckboxButton.state forKey:@"MCPServerAllowEditing"];
+        [MCPServerController setInstructions:self.mcpInstructionsTextView.string];
 
         [self enableHTTPServer];
         
@@ -335,6 +337,9 @@
     self.mcpAntigravitySetupButton.enabled = enableMCP;
     self.allowMCPEditingCheckboxButton.enabled = enableMCP;
     self.resetMCPTokenButton.enabled = enableMCP;
+    self.restoreMCPInstructionsButton.enabled = enableMCP;
+    self.mcpInstructionsTextView.editable = enableMCP;
+    self.mcpInstructionsTextView.textColor = enableMCP ? [NSColor textColor] : [NSColor disabledControlTextColor];
 }
 
 //==================================================================================
@@ -698,6 +703,16 @@
     {
         [self showMCPSetupAlert:@"Setup did not finish" message:error.localizedDescription ?: @"" afterSheet:sheet];
     }
+}
+
+//==================================================================================
+//	restoreMCPInstructions:
+//==================================================================================
+
+// takes effect with OK, like the rest of the window
+- (IBAction)restoreMCPInstructions:(id)sender
+{
+    self.mcpInstructionsTextView.string = [MCPServerController defaultInstructions];
 }
 
 //==================================================================================
