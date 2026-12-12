@@ -704,6 +704,7 @@
 		0ECCB0221DB4B60A001A6085 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 0ECCB0211DB4B60A001A6085 /* LICENSE */; };
 		0ED17E301D461A92001F9D8E /* SVGtoCoreGraphicsConverter.m in Sources */ = {isa = PBXBuildFile; fileRef = 0ED17E2F1D461A92001F9D8E /* SVGtoCoreGraphicsConverter.m */; };
 		0ED841221800FCCA003985CD /* PieChartGenerator.plugin in Copy Plugins Files */ = {isa = PBXBuildFile; fileRef = 0ED841201800FCAB003985CD /* PieChartGenerator.plugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		EC45A8DA057F1E1361789C59 /* PolygonGenerator.plugin in Copy Plugins Files */ = {isa = PBXBuildFile; fileRef = 3FD32AA9A177D16497FB3945 /* PolygonGenerator.plugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		0ED9DEB61FB84C750000F024 /* RulerView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0ED9DEB51FB84C750000F024 /* RulerView.m */; };
 		0EDC2EB91471D8C100747907 /* SVGPathEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EDC2EB81471D8C100747907 /* SVGPathEditor.m */; };
 		0EDD0C1914A1A44B00430652 /* SynchroScrollView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EDD0C1814A1A44A00430652 /* SynchroScrollView.m */; };
@@ -816,6 +817,13 @@
 			proxyType = 2;
 			remoteGlobalIDString = 0ED841041800C8C1003985CD;
 			remoteInfo = PieChartGenerator;
+		};
+		7CA237944605A2303BF4C2A0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8C0CF35F7C07B230E82606BD /* PolygonGenerator.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 99641CDD085FD98527349F1E;
+			remoteInfo = PolygonGenerator;
 		};
 		0E3F0EE51E442C59001FDDD7 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -978,6 +986,13 @@
 			remoteGlobalIDString = 0ED841031800C8C1003985CD;
 			remoteInfo = PieChartGenerator;
 		};
+		AF6DBE41D8B248AFAF3337EB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8C0CF35F7C07B230E82606BD /* PolygonGenerator.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 72E989E447488D2109B2D3CA;
+			remoteInfo = PolygonGenerator;
+		};
 		0E3F0F3B1E442C9E001FDDD7 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0EA59C691E442BF30031EE60 /* PointsAttributeEditor.xcodeproj */;
@@ -1105,6 +1120,7 @@
 				0EB8CAE71F78E6CB004B6D05 /* PathTextGenerator.plugin in Copy Plugins Files */,
 				0E47E11E17ECCABE00C029DD /* PathElementShapeAnimationEditor.plugin in Copy Plugins Files */,
 				0ED841221800FCCA003985CD /* PieChartGenerator.plugin in Copy Plugins Files */,
+				EC45A8DA057F1E1361789C59 /* PolygonGenerator.plugin in Copy Plugins Files */,
 				0EA78C3B1D84180900C9D4C8 /* PointsAttributeEditor.plugin in Copy Plugins Files */,
 				0E0A050A1E1B12C4002A8035 /* StyleAttributeEditor.plugin in Copy Plugins Files */,
 				0EC2EEA61D683C8A00736FE4 /* SVGAttributeEditor.plugin in Copy Plugins Files */,
@@ -2425,6 +2441,7 @@
 		0EA59C661E442BF30031EE60 /* PathElementEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PathElementEditor.xcodeproj; path = PathElementEditorPlugin/PathElementEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C671E442BF30031EE60 /* PathElementShapeAnimationEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PathElementShapeAnimationEditor.xcodeproj; path = PathElementShapeAnimationEditor/PathElementShapeAnimationEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C681E442BF30031EE60 /* PieChartGenerator.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PieChartGenerator.xcodeproj; path = PieChartGenerator/PieChartGenerator.xcodeproj; sourceTree = "<group>"; };
+		8C0CF35F7C07B230E82606BD /* PolygonGenerator.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PolygonGenerator.xcodeproj; path = PolygonGenerator/PolygonGenerator.xcodeproj; sourceTree = "<group>"; };
 		0EA59C691E442BF30031EE60 /* PointsAttributeEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PointsAttributeEditor.xcodeproj; path = PointsAttributeEditor/PointsAttributeEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C6A1E442BF30031EE60 /* StyleAttributeEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = StyleAttributeEditor.xcodeproj; path = StyleAttributeEditor/StyleAttributeEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C6B1E442BF30031EE60 /* SVGAttributeEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = SVGAttributeEditor.xcodeproj; path = SVGAttributeEditor/SVGAttributeEditor.xcodeproj; sourceTree = "<group>"; };
@@ -3346,6 +3363,7 @@
 		0ED17E2E1D461A92001F9D8E /* SVGtoCoreGraphicsConverter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SVGtoCoreGraphicsConverter.h; path = "SVG Functions/SVGtoCoreGraphicsConverter.h"; sourceTree = "<group>"; };
 		0ED17E2F1D461A92001F9D8E /* SVGtoCoreGraphicsConverter.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; name = SVGtoCoreGraphicsConverter.m; path = "SVG Functions/SVGtoCoreGraphicsConverter.m"; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
 		0ED841201800FCAB003985CD /* PieChartGenerator.plugin */ = {isa = PBXFileReference; path = PieChartGenerator.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
+		3FD32AA9A177D16497FB3945 /* PolygonGenerator.plugin */ = {isa = PBXFileReference; path = PolygonGenerator.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
 		0ED9DEB41FB84C750000F024 /* RulerView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RulerView.h; sourceTree = "<group>"; };
 		0ED9DEB51FB84C750000F024 /* RulerView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = RulerView.m; sourceTree = "<group>"; };
 		0EDC2EB71471D8C100747907 /* SVGPathEditor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SVGPathEditor.h; sourceTree = "<group>"; };
@@ -3516,6 +3534,7 @@
 				0EEFBB2A17EA2C03006887CA /* PathElementShapeAnimationEditor.plugin */,
 				0EB8CAE51F78E5E2004B6D05 /* PathTextGenerator.plugin */,
 				0ED841201800FCAB003985CD /* PieChartGenerator.plugin */,
+				3FD32AA9A177D16497FB3945 /* PolygonGenerator.plugin */,
 				0EA78C3A1D8417E600C9D4C8 /* PointsAttributeEditor.plugin */,
 				0E0A05051E1B1273002A8035 /* StyleAttributeEditor.plugin */,
 				0EC2EEA51D683C5D00736FE4 /* SVGAttributeEditor.plugin */,
@@ -3623,6 +3642,14 @@
 			isa = PBXGroup;
 			children = (
 				0E3F0EE31E442C59001FDDD7 /* PieChartGenerator.plugin */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5BCACF387A1353E098723AA3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				366E8A9B54ED8EA9DA553E95 /* PolygonGenerator.plugin */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -4612,6 +4639,7 @@
 				0EA59C671E442BF30031EE60 /* PathElementShapeAnimationEditor.xcodeproj */,
 				0EB8CAC81F78D11E004B6D05 /* PathTextGenerator.xcodeproj */,
 				0EA59C681E442BF30031EE60 /* PieChartGenerator.xcodeproj */,
+				8C0CF35F7C07B230E82606BD /* PolygonGenerator.xcodeproj */,
 				0EA59C691E442BF30031EE60 /* PointsAttributeEditor.xcodeproj */,
 				0EA59C6A1E442BF30031EE60 /* StyleAttributeEditor.xcodeproj */,
 				0EA59C6B1E442BF30031EE60 /* SVGAttributeEditor.xcodeproj */,
@@ -5973,6 +6001,7 @@
 				0E3F0F381E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E1E84E81FC7F6F700384AF5 /* PBXTargetDependency */,
 				0E3F0F3A1E442C9E001FDDD7 /* PBXTargetDependency */,
+				112AA3D626871B003F57C18F /* PBXTargetDependency */,
 				0E3F0F3C1E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E3F0F3E1E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E3F0F401E442C9E001FDDD7 /* PBXTargetDependency */,
@@ -6086,6 +6115,10 @@
 					ProjectRef = 0EA59C681E442BF30031EE60 /* PieChartGenerator.xcodeproj */;
 				},
 				{
+					ProductGroup = 5BCACF387A1353E098723AA3 /* Products */;
+					ProjectRef = 8C0CF35F7C07B230E82606BD /* PolygonGenerator.xcodeproj */;
+				},
+				{
 					ProductGroup = 0E3F0EDA1E442C59001FDDD7 /* Products */;
 					ProjectRef = 0EA59C691E442BF30031EE60 /* PointsAttributeEditor.xcodeproj */;
 				},
@@ -6176,6 +6209,13 @@
 			fileType = wrapper.cfbundle;
 			path = PieChartGenerator.plugin;
 			remoteRef = 0E3F0EE21E442C59001FDDD7 /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		366E8A9B54ED8EA9DA553E95 /* PolygonGenerator.plugin */ = {
+			isa = PBXReferenceProxy;
+			fileType = wrapper.cfbundle;
+			path = PolygonGenerator.plugin;
+			remoteRef = 7CA237944605A2303BF4C2A0 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		0E3F0EE61E442C59001FDDD7 /* PointsAttributeEditor.plugin */ = {
@@ -6585,6 +6625,11 @@
 			isa = PBXTargetDependency;
 			name = PieChartGenerator;
 			targetProxy = 0E3F0F391E442C9E001FDDD7 /* PBXContainerItemProxy */;
+		};
+		112AA3D626871B003F57C18F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = PolygonGenerator;
+			targetProxy = AF6DBE41D8B248AFAF3337EB /* PBXContainerItemProxy */;
 		};
 		0E3F0F3C1E442C9E001FDDD7 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;

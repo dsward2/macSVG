@@ -1,0 +1,371 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		FFB5BDA813AF3A65E6F6F7A9 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 70537944E40DCABF4AB0C492 /* Cocoa.framework */; };
+		2C6666D30C4FCB7A33AD10D1 /* MacSVGPlugin.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A48BD967871FE60FF1B68CB6 /* MacSVGPlugin.framework */; };
+		95EFDACC5C0A5E1B2A9F3199 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F5020A7F51B44914AE4B55C0 /* InfoPlist.strings */; };
+		0985BF7A0A366D9BF9460F63 /* PolygonGenerator.m in Sources */ = {isa = PBXBuildFile; fileRef = D321B18744BD482BC3F3E862 /* PolygonGenerator.m */; };
+		99154FF5FD24017775087C89 /* PolygonGenerator.xib in Resources */ = {isa = PBXBuildFile; fileRef = BBF4AFB168F894CEA71A4FA4 /* PolygonGenerator.xib */; };
+		AC809487753B45155DCDE21E /* PolygonGeneratorWindowController.m in Sources */ = {isa = PBXBuildFile; fileRef = 3DA819A0CFCA4C7370475609 /* PolygonGeneratorWindowController.m */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A48BD967871FE60FF1B68CB6 /* MacSVGPlugin.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = MacSVGPlugin.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		63C980A007CDD8C409EF581B /* macSVGPluginConfig.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = macSVGPluginConfig.xcconfig; path = "../../../macSVGPlugin Framework/macSVGPluginConfig.xcconfig"; sourceTree = "<group>"; };
+		99641CDD085FD98527349F1E /* PolygonGenerator.plugin */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PolygonGenerator.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
+		70537944E40DCABF4AB0C492 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		B77370893327CDB8E14A0788 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		21C20D9585C48B4AC0A6C10C /* CoreData.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreData.framework; path = System/Library/Frameworks/CoreData.framework; sourceTree = SDKROOT; };
+		5B7FB6F095B06182624B2A84 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
+		A88CDA09023B5F0742B63972 /* PolygonGenerator-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PolygonGenerator-Info.plist"; sourceTree = "<group>"; };
+		941C60870AE2CE5B2E85CBDF /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		1FE69828A7CD38B78688D077 /* PolygonGenerator-Prefix.pch */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "PolygonGenerator-Prefix.pch"; sourceTree = "<group>"; };
+		F46725AD3EA2A4FE9C728208 /* PolygonGenerator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PolygonGenerator.h; sourceTree = "<group>"; };
+		D321B18744BD482BC3F3E862 /* PolygonGenerator.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = PolygonGenerator.m; sourceTree = "<group>"; };
+		BBF4AFB168F894CEA71A4FA4 /* PolygonGenerator.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = PolygonGenerator.xib; sourceTree = "<group>"; };
+		F1E5DF68C007CA07BCB0FF1B /* PolygonGeneratorWindowController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PolygonGeneratorWindowController.h; sourceTree = "<group>"; };
+		3DA819A0CFCA4C7370475609 /* PolygonGeneratorWindowController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = PolygonGeneratorWindowController.m; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		DD0EAD139658DA29C4776585 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FFB5BDA813AF3A65E6F6F7A9 /* Cocoa.framework in Frameworks */,
+				2C6666D30C4FCB7A33AD10D1 /* MacSVGPlugin.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B219DAED8FD85A9C7A42987F = {
+			isa = PBXGroup;
+			children = (
+				34EEEFF774CF1D960832D73F /* PolygonGenerator */,
+				15B63026B9240D15C63C8D4F /* Frameworks */,
+				72885DCD5C5A86C572D08F10 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		72885DCD5C5A86C572D08F10 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				99641CDD085FD98527349F1E /* PolygonGenerator.plugin */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		15B63026B9240D15C63C8D4F /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A48BD967871FE60FF1B68CB6 /* MacSVGPlugin.framework */,
+				70537944E40DCABF4AB0C492 /* Cocoa.framework */,
+				E1DA3FA2D45D6CDFAB2C7339 /* Other Frameworks */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		E1DA3FA2D45D6CDFAB2C7339 /* Other Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				B77370893327CDB8E14A0788 /* Foundation.framework */,
+				21C20D9585C48B4AC0A6C10C /* CoreData.framework */,
+				5B7FB6F095B06182624B2A84 /* AppKit.framework */,
+			);
+			name = "Other Frameworks";
+			sourceTree = "<group>";
+		};
+		34EEEFF774CF1D960832D73F /* PolygonGenerator */ = {
+			isa = PBXGroup;
+			children = (
+				F46725AD3EA2A4FE9C728208 /* PolygonGenerator.h */,
+				D321B18744BD482BC3F3E862 /* PolygonGenerator.m */,
+				F1E5DF68C007CA07BCB0FF1B /* PolygonGeneratorWindowController.h */,
+				3DA819A0CFCA4C7370475609 /* PolygonGeneratorWindowController.m */,
+				419E3468049B562920C63FF6 /* Supporting Files */,
+			);
+			path = PolygonGenerator;
+			sourceTree = "<group>";
+		};
+		419E3468049B562920C63FF6 /* Supporting Files */ = {
+			isa = PBXGroup;
+			children = (
+				BBF4AFB168F894CEA71A4FA4 /* PolygonGenerator.xib */,
+				A88CDA09023B5F0742B63972 /* PolygonGenerator-Info.plist */,
+				F5020A7F51B44914AE4B55C0 /* InfoPlist.strings */,
+				1FE69828A7CD38B78688D077 /* PolygonGenerator-Prefix.pch */,
+				63C980A007CDD8C409EF581B /* macSVGPluginConfig.xcconfig */,
+			);
+			name = "Supporting Files";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		72E989E447488D2109B2D3CA /* PolygonGenerator */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5C450535FE1F20FF5F8A5290 /* Build configuration list for PBXNativeTarget "PolygonGenerator" */;
+			buildPhases = (
+				D07DA0CBD2ABBC1E884A07A4 /* Sources */,
+				DD0EAD139658DA29C4776585 /* Frameworks */,
+				E0E45ABB4A97C73EC8827E7D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PolygonGenerator;
+			productName = PolygonGenerator;
+			productReference = 99641CDD085FD98527349F1E /* PolygonGenerator.plugin */;
+			productType = "com.apple.product-type.bundle";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		70F3AAFFC3075EDE1BE2D036 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2720;
+				ORGANIZATIONNAME = "ArkPhone LLC";
+				TargetAttributes = {
+					72E989E447488D2109B2D3CA = {
+						DevelopmentTeam = MMFBWVS455;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 76D31BB4527494465B6CD09F /* Build configuration list for PBXProject "PolygonGenerator" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = B219DAED8FD85A9C7A42987F;
+			productRefGroup = 72885DCD5C5A86C572D08F10 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				72E989E447488D2109B2D3CA /* PolygonGenerator */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E0E45ABB4A97C73EC8827E7D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				95EFDACC5C0A5E1B2A9F3199 /* InfoPlist.strings in Resources */,
+				99154FF5FD24017775087C89 /* PolygonGenerator.xib in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D07DA0CBD2ABBC1E884A07A4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0985BF7A0A366D9BF9460F63 /* PolygonGenerator.m in Sources */,
+				AC809487753B45155DCDE21E /* PolygonGeneratorWindowController.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		F5020A7F51B44914AE4B55C0 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				941C60870AE2CE5B2E85CBDF /* en */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		C1F5F71E49A36DADEC39B5C0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 63C980A007CDD8C409EF581B /* macSVGPluginConfig.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = MMFBWVS455;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_ENABLE_OBJC_EXCEPTIONS = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_SYMBOLS_PRIVATE_EXTERN = NO;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+			};
+			name = Debug;
+		};
+		08D46CC250C4B3255454F051 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 63C980A007CDD8C409EF581B /* macSVGPluginConfig.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++0x";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = YES;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = MMFBWVS455;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_ENABLE_OBJC_EXCEPTIONS = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+			};
+			name = Release;
+		};
+		17A2CAA5DCD15D3B14E1D7C3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 63C980A007CDD8C409EF581B /* macSVGPluginConfig.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Mac Developer";
+				COMBINE_HIDPI_IMAGES = YES;
+				DEAD_CODE_STRIPPING = YES;
+				FRAMEWORK_SEARCH_PATHS = "$(inherited)";
+				GCC_PRECOMPILE_PREFIX_HEADER = YES;
+				GCC_PREFIX_HEADER = "PolygonGenerator/PolygonGenerator-Prefix.pch";
+				INFOPLIST_FILE = "PolygonGenerator/PolygonGenerator-Info.plist";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Bundles";
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arkphone.macSVGPlugIn.PolygonGenerator;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				WRAPPER_EXTENSION = plugin;
+			};
+			name = Debug;
+		};
+		8F7E0620BFB8204B4813DA45 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 63C980A007CDD8C409EF581B /* macSVGPluginConfig.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Mac Developer";
+				COMBINE_HIDPI_IMAGES = YES;
+				DEAD_CODE_STRIPPING = YES;
+				FRAMEWORK_SEARCH_PATHS = "$(inherited)";
+				GCC_PRECOMPILE_PREFIX_HEADER = YES;
+				GCC_PREFIX_HEADER = "PolygonGenerator/PolygonGenerator-Prefix.pch";
+				INFOPLIST_FILE = "PolygonGenerator/PolygonGenerator-Info.plist";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Bundles";
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arkphone.macSVGPlugIn.PolygonGenerator;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				WRAPPER_EXTENSION = plugin;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		76D31BB4527494465B6CD09F /* Build configuration list for PBXProject "PolygonGenerator" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1F5F71E49A36DADEC39B5C0 /* Debug */,
+				08D46CC250C4B3255454F051 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5C450535FE1F20FF5F8A5290 /* Build configuration list for PBXNativeTarget "PolygonGenerator" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				17A2CAA5DCD15D3B14E1D7C3 /* Debug */,
+				8F7E0620BFB8204B4813DA45 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 70F3AAFFC3075EDE1BE2D036 /* Project object */;
+}
