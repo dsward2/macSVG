@@ -1296,6 +1296,16 @@
 }
 
 //==================================================================================
+// generateAnimatedGIF:
+//==================================================================================
+
+- (IBAction)generateAnimatedGIF:(id)sender
+{
+    MacSVGDocumentWindowController * aMacSVGDocumentWindowController = [self findFrontmostMacSVGWindowController];
+    [aMacSVGDocumentWindowController generateAnimatedGIF:sender];
+}
+
+//==================================================================================
 // exportImages:
 //==================================================================================
 

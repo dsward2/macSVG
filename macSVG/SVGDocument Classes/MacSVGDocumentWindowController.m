@@ -63,6 +63,10 @@
 @end
 
 @implementation MacSVGDocumentWindowController
+{
+    BOOL _exportingAnimatedGIF;     // the video export sheets are also used for GIFs
+    __weak SVGtoVideoConverter * _videoConverter;
+}
 
 // ================================================================
 
@@ -4006,6 +4010,22 @@
 
 - (IBAction)generateHTML5Video:(id)sender
 {
+    [self showVideoExportSheetForAnimatedGIF:NO];
+}
+
+- (IBAction)generateAnimatedGIF:(id)sender
+{
+    [self showVideoExportSheetForAnimatedGIF:YES];
+}
+
+- (void)showVideoExportSheetForAnimatedGIF:(BOOL)animatedGIF
+{
+    _exportingAnimatedGIF = animatedGIF;
+    self.videoSheetTitleTextField.alignment = NSTextAlignmentCenter;
+    self.videoSheetTitleTextField.stringValue = animatedGIF ? @"Export Animated GIF" : @"Generate HTML5 MPEG-4 Video";
+    self.videoWidthHintTextField.hidden = animatedGIF;
+    self.videoHeightHintTextField.hidden = animatedGIF;
+
     NSWindow * hostWindow = self.window;
 
     DOMDocument * domDocument = (self.svgWebKitController.svgWebView).mainFrame.DOMDocument;
@@ -4026,13 +4046,14 @@
     self.videoStartTimeTextField.stringValue = @"0.0";
     self.videoEndTimeTextField.stringValue = @"5.0";
     
-    self.videoFramesPerSecondTextField.stringValue = @"30";
+    self.videoFramesPerSecondTextField.stringValue = animatedGIF ? @"25" : @"30";
 
     [hostWindow beginSheet:self.generateHTML5VideoSheet  completionHandler:^(NSModalResponse returnCode)
     {
         if (returnCode == NSModalResponseContinue)
         {
-            [self saveVideoLocationWithDefaultName:@"Untitled" toType:@"public.mpeg-4"]; // kUTTypeMPEG4
+            [self saveVideoLocationWithDefaultName:@"Untitled"
+                    toType:(animatedGIF ? @"com.compuserve.gif" : @"public.mpeg-4")];
         }
     }];
 }
@@ -4074,6 +4095,10 @@
    // Set the default name for the file and show the panel.
    NSSavePanel*    panel = [NSSavePanel savePanel];
    panel.nameFieldStringValue = newName;
+   if (_exportingAnimatedGIF)
+   {
+       panel.allowedFileTypes = @[@"gif"];
+   }
    [panel beginSheetModalForWindow:self.window completionHandler:^(NSInteger result)
    {
         if (result == NSFileHandlingPanelOKButton)
@@ -4084,6 +4109,8 @@
             
             NSString * filePath = theFile.path;
             
+            self.generatingVideoTitleTextField.stringValue = self->_exportingAnimatedGIF
+                    ? @"Generating animated GIF…" : @"Generating HTML5 MPEG-4 video…";
             self.generatingVideoPathTextField.stringValue = filePath;
             self.generatingVideoWidthTextField.stringValue = self.videoWidthTextField.stringValue;
             self.generatingVideoHeightTextField.stringValue = self.videoHeightTextField.stringValue;
@@ -4182,6 +4209,9 @@
     NSString * svgXmlString = [macSVGDocument.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
     svgXmlString = [self svgXmlString:svgXmlString sizedForVideoWidth:movieWidth height:movieHeight];
 
+    svgToVideoConverter.outputAnimatedGIF = _exportingAnimatedGIF;
+    _videoConverter = svgToVideoConverter;
+
     [svgToVideoConverter writeSVGAnimationAsMovie:filePath
             svgXmlString:svgXmlString
             width:movieWidth height:movieHeight
@@ -4190,6 +4220,13 @@
             currentTimeTextLabel:self.generatingVideoCurrentTimeTextField
             generatingHTML5VideoSheet:self.generatingHTML5VideoSheet
             hostWindow:self.window];
+}
+
+- (IBAction)cancelGeneratingVideoButtonAction:(id)sender
+{
+    _videoConverter.cancelled = YES;
+    [self.window endSheet:self.generatingHTML5VideoSheet returnCode:NSModalResponseCancel];
+    [self.generatingHTML5VideoSheet orderOut:sender];
 }
 
 // AirDrop methods

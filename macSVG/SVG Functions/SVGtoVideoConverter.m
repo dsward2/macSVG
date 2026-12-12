@@ -12,11 +12,15 @@
 #import "SVGtoVideoConverter.h"
 //#import "CoreGraphics/CoreGraphics.h"
 #import <VideoToolbox/VTCompressionProperties.h>
+#import <ImageIO/ImageIO.h>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 @implementation SVGtoVideoConverter
+{
+    CGImageDestinationRef _gifDestination;
+}
 
 - (void)dealloc
 {
@@ -33,6 +37,11 @@
     self.adaptor = NULL;
     
     self.hiddenWindow = NULL;
+
+    if (_gifDestination != NULL)
+    {
+        CFRelease(_gifDestination);
+    }
 }
 
 
@@ -67,6 +76,14 @@
     self.currentTime = self.startTime;
     self.frameCount = 0;
     self.frameTimeInterval = 1.0f / self.framesPerSecond;
+
+    if (self.outputAnimatedGIF)
+    {
+        // GIF delays are hundredths of a second, and browsers slow down anything under 2
+        self.framesPerSecond = MAX(1.0f, MIN(self.framesPerSecond, 50.0f));
+        // The frame at endTime is left out, so that a loop doesn't show the same picture twice
+        self.totalFrameCount = MAX(1, lroundf((self.endTime - self.startTime) * self.framesPerSecond));
+    }
     
     self.currentTimeTextLabel = currentTimeTextLabel;
     self.generatingHTML5VideoSheet = generatingHTML5VideoSheet;
@@ -221,6 +238,12 @@
 
 - (void)getNextFrameImage
 {
+    if (self.cancelled)
+    {
+        [self discardOutput];
+        return;
+    }
+
     // TODO: FIXME: Investigate use of RequestAnimationFrame() and callback, instead of setCurrentTime() and delay
 
     DOMDocument * domDocument = (self.hiddenWebView).mainFrame.DOMDocument;
@@ -248,6 +271,18 @@
 
 - (void)webViewDidFinishLoad
 {
+    if (self.cancelled)
+    {
+        [self discardOutput];
+        return;
+    }
+
+    if (self.outputAnimatedGIF)
+    {
+        [self appendGIFFrame];
+        return;
+    }
+
     NSImage * webImage = [self imageFromWebView];
 
     if (self.currentTime == self.startTime)
@@ -353,8 +388,142 @@
 
 
 
+// Returns the web view's picture at the output size, in sRGB, over white
+- (CGImageRef)newGIFFrameImage CF_RETURNS_RETAINED
+{
+    NSRect bounds = self.hiddenWebView.bounds;
+    NSBitmapImageRep * bitmapRep = [self.hiddenWebView bitmapImageRepForCachingDisplayInRect:bounds];
+    [self.hiddenWebView cacheDisplayInRect:bounds toBitmapImageRep:bitmapRep];
+
+    size_t width = self.movieWidth;
+    size_t height = self.movieHeight;
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, colorSpace,
+            (CGBitmapInfo)kCGImageAlphaNoneSkipLast);
+    CGColorSpaceRelease(colorSpace);
+    if (context == NULL)
+    {
+        return NULL;
+    }
+
+    CGContextSetRGBFillColor(context, 1.0f, 1.0f, 1.0f, 1.0f);
+    CGContextFillRect(context, CGRectMake(0, 0, width, height));
+    CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
+    CGContextDrawImage(context, CGRectMake(0, 0, width, height), bitmapRep.CGImage);
+
+    CGImageRef image = CGBitmapContextCreateImage(context);
+    CGContextRelease(context);
+    return image;
+}
+
+
+
+- (void)appendGIFFrame
+{
+    @autoreleasepool
+    {
+        if (self.frameCount == 0)
+        {
+            // ImageIO builds one palette from all of the frames when the file is finalized
+            _gifDestination = CGImageDestinationCreateWithURL(
+                    (__bridge CFURLRef)[NSURL fileURLWithPath:self.path],
+                    CFSTR("com.compuserve.gif"), self.totalFrameCount, NULL);
+            if (_gifDestination != NULL)
+            {
+                NSDictionary * fileProperties = @{(id)kCGImagePropertyGIFDictionary:
+                        @{(id)kCGImagePropertyGIFLoopCount: @0}};   // loop forever
+                CGImageDestinationSetProperties(_gifDestination, (__bridge CFDictionaryRef)fileProperties);
+            }
+        }
+
+        CGImageRef image = [self newGIFFrameImage];
+        if ((_gifDestination == NULL) || (image == NULL))
+        {
+            CGImageRelease(image);
+            [self finishWritingGIFWithFailure:YES];
+            return;
+        }
+
+        // Round the running time rather than each delay, so that rates like 30 fps don't drift
+        double fps = self.framesPerSecond;
+        long hundredths = llround((self.frameCount + 1) * 100.0 / fps) - llround(self.frameCount * 100.0 / fps);
+        NSNumber * delay = @(hundredths / 100.0);
+        NSDictionary * frameProperties = @{(id)kCGImagePropertyGIFDictionary:
+                @{(id)kCGImagePropertyGIFDelayTime: delay,
+                  (id)kCGImagePropertyGIFUnclampedDelayTime: delay}};
+        CGImageDestinationAddImage(_gifDestination, image, (__bridge CFDictionaryRef)frameProperties);
+        CGImageRelease(image);
+    }
+
+    self.frameCount++;
+
+    if (self.frameCount < self.totalFrameCount)
+    {
+        self.currentTime = self.startTime + (self.frameCount / self.framesPerSecond);
+        [self getNextFrameImage];
+    }
+    else
+    {
+        [self finishWritingGIFWithFailure:NO];
+    }
+}
+
+
+
+- (void)finishWritingGIFWithFailure:(BOOL)failed
+{
+    if (failed == NO)
+    {
+        failed = !CGImageDestinationFinalize(_gifDestination);
+    }
+
+    if (_gifDestination != NULL)
+    {
+        CFRelease(_gifDestination);
+        _gifDestination = NULL;
+    }
+
+    [self.hostWindow endSheet:self.generatingHTML5VideoSheet returnCode:NSModalResponseStop];
+    [self.generatingHTML5VideoSheet orderOut:self];
+
+    if (failed)
+    {
+        NSAlert * alert = [[NSAlert alloc] init];
+        alert.messageText = @"The animated GIF could not be written.";
+        alert.informativeText = self.path;
+        [alert beginSheetModalForWindow:self.hostWindow completionHandler:NULL];
+    }
+}
+
+
+
+// After Cancel, which has already closed the progress sheet
+- (void)discardOutput
+{
+    if (_gifDestination != NULL)
+    {
+        CFRelease(_gifDestination);
+        _gifDestination = NULL;
+    }
+
+    if (self.videoWriter.status == AVAssetWriterStatusWriting)
+    {
+        [self.videoWriter cancelWriting];
+    }
+
+    [[NSFileManager defaultManager] removeItemAtPath:self.path error:NULL];
+}
+
+
+
 - (void)finishWritingVideo
 {
+    if (self.cancelled)
+    {
+        [self discardOutput];
+        return;
+    }
+
     [self.writerInput markAsFinished];
 
     [self.videoWriter finishWritingWithCompletionHandler:^

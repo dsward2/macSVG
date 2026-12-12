@@ -25,6 +25,11 @@
 
 @property (assign) BOOL videoWriterFailed;
 
+// Write a looping animated GIF instead of an MPEG-4 movie
+@property (assign) BOOL outputAnimatedGIF;
+@property (assign) NSInteger totalFrameCount;
+@property (assign) BOOL cancelled;
+
 @property (strong) NSWindow * hiddenWindow;
 
 #pragma clang diagnostic push
