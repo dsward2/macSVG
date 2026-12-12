@@ -2993,6 +2993,14 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
 // ================================================================
 
+// called by the Transform Attribute Editor plugin when its transform mode changes
+- (void)transformToolModeDidChange:(NSNumber *)transformMode
+{
+    [self.macSVGDocumentWindowController updateTransformToolButtonForMode:transformMode.integerValue];
+}
+
+// ================================================================
+
 - (void)updateSelections
 {
     [self.macSVGDocumentWindowController updateSelections];

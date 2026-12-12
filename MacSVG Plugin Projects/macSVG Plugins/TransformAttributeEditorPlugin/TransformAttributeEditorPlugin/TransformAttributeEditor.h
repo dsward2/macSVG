@@ -76,6 +76,9 @@
 
 
 - (void) handlePluginEvent:(DOMEvent *)event;
+- (void)notifyHostOfTransformToolMode;
+- (NSInteger)currentTransformToolModeNumber;
+- (void)selectTransformToolMode:(NSInteger)mode;
 
 - (IBAction)transformToolTextFieldAction:(id)sender;
 - (IBAction)transformToolStepperAction:(id)sender;

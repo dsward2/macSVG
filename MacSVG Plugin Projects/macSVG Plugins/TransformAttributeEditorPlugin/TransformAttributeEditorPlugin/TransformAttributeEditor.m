@@ -2817,6 +2817,8 @@ enum {
                 skewYToolButton.state = NSControlStateValueOff;
                 
                 [self beginMatrixTransform];
+                
+                [self notifyHostOfTransformToolMode];
             }
 
             [self.macSVGDocument beginPluginEditorToolMode];
@@ -2894,6 +2896,63 @@ enum {
         [self.macSVGPluginCallbacks updateDOMSelectionRectsAndHandles];
 
         settingToolButton = NO;
+        
+        [self notifyHostOfTransformToolMode];
+    }
+}
+
+//==================================================================================
+//	notifyHostOfTransformToolMode
+//==================================================================================
+
+// tells the host app which transform mode is current, so the palette tool can show the matching icon
+- (void)notifyHostOfTransformToolMode
+{
+    SEL modeChangedSelector = NSSelectorFromString(@"transformToolModeDidChange:");
+    if ([self.macSVGDocument respondsToSelector:modeChangedSelector] == YES)
+    {
+        #pragma clang diagnostic push
+        #pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+        [self.macSVGDocument performSelector:modeChangedSelector withObject:@(currentTransformToolMode)];
+        #pragma clang diagnostic pop
+    }
+}
+
+//==================================================================================
+//	currentTransformToolModeNumber
+//==================================================================================
+
+- (NSInteger)currentTransformToolModeNumber
+{
+    return (NSInteger)currentTransformToolMode;
+}
+
+//==================================================================================
+//	selectTransformToolMode:
+//==================================================================================
+
+// called by the host app's palette tool; 1 = translate, 2 = scale, 3 = rotate, 4 = skewX, 5 = skewY
+- (void)selectTransformToolMode:(NSInteger)mode
+{
+    switch (mode)
+    {
+        case transformToolModeTranslate:
+            [self selectToolButton:translateToolButton];
+            break;
+        case transformToolModeScale:
+            [self selectToolButton:scaleToolButton];
+            break;
+        case transformToolModeRotate:
+            [self selectToolButton:rotateToolButton];
+            break;
+        case transformToolModeSkewX:
+            [self selectToolButton:skewXToolButton];
+            break;
+        case transformToolModeSkewY:
+            [self selectToolButton:skewYToolButton];
+            break;
+        default:
+            break;
     }
 }
 

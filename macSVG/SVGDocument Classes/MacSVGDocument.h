@@ -66,6 +66,7 @@
 - (NSString *) filteredSvgXmlDocumentStringWithOptions:(NSUInteger)xmlOptions;
 
 
+- (void)transformToolModeDidChange:(NSNumber *)transformMode;
 - (void) beginPluginEditorToolMode;  // should be called when a plugin needs mouse control
 
 - (void) updateSelections;
