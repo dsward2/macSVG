@@ -182,6 +182,20 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "72E989E447488D2109B2D3CA"
+               BuildableName = "PolygonGenerator.plugin"
+               BlueprintName = "PolygonGenerator"
+               ReferencedContainer = "container:MacSVG Plugin Projects/macSVG Plugins/PolygonGenerator/PolygonGenerator.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "0EA78C0D1D840FA900C9D4C8"
                BuildableName = "PointsAttributeEditor.plugin"
                BlueprintName = "PointsAttributeEditor"

@@ -197,11 +197,19 @@
                 if ([selectedNodeName isEqualToString:@"g"] == YES)
                 {
                     parentElement = (NSXMLElement *)parentNode;
+                    if (parentNode == selectedNode)
+                    {
+                        childIndex = -1;    // the container itself is selected, so append to it
+                    }
                     continueSearch = NO;
                 }
                 else if ([selectedNodeName isEqualToString:@"svg"] == YES)
                 {
                     parentElement = (NSXMLElement *)parentNode;
+                    if (parentNode == selectedNode)
+                    {
+                        childIndex = -1;
+                    }
                     continueSearch = NO;
                 }
             }
@@ -228,7 +236,7 @@
     if (childIndex != -1)
     {
         //[parentElement insertChild:pieChartGroupElement atIndex:childIndex];
-        if (childIndex < pieChartGroupElement.childCount)
+        if (childIndex < parentElement.childCount)
         {
             [parentElement insertChild:pieChartGroupElement atIndex:childIndex];
         }
