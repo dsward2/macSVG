@@ -1214,7 +1214,8 @@
             imageToolButton,
             pathToolButton,
             magnifierToolButton,
-            handToolButton];
+            handToolButton,
+            freehandToolButton];
     
     [self updateRulers];
     
@@ -1745,6 +1746,11 @@
             toolButton = handToolButton;
             break;
         }
+        case toolModeFreehand:
+        {
+            toolButton = freehandToolButton;
+            break;
+        }
     }
     
     [self toolButtonAction:toolButton];
@@ -1936,6 +1942,11 @@
         case toolModeHand:
             {
                 cursorName = @"grab";
+            }
+            break;
+        case toolModeFreehand:
+            {
+                cursorName = @"crosshair";
             }
             break;
         default:
@@ -2288,6 +2299,7 @@
     [self setToolButtonPosition:pathToolButton row:2 column:3];
     [self setToolButtonPosition:magnifierToolButton row:3 column:0];
     [self setToolButtonPosition:handToolButton row:3 column:1];
+    [self setToolButtonPosition:freehandToolButton row:3 column:2];
 }
 
 // ================================================================

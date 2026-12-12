@@ -49,6 +49,10 @@ enum {
     NSPoint viewToolStartClientPoint;   // magnifier and hand tools
     NSPoint viewToolStartScrollOrigin;
     BOOL viewToolDidDrag;
+
+    NSMutableArray * freehandPoints;        // NSValue points in the new path's user coordinates
+    DOMElement * freehandParentDOMElement;  // where the new path will live
+    DOMElement * freehandPreviewDOMElement; // temporary rubber-band path shown while drawing
 }
 
 @property (strong) IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
@@ -56,6 +60,7 @@ enum {
 @property (assign) NSInteger mouseMode;
 
 - (void)handleViewToolEvent:(DOMEvent *)event;    // magnifier and hand tools
+- (void)handleFreehandEvent:(DOMEvent *)event;    // freehand drawing tool
 
 @property (strong) DOMNode * currentMouseTarget;
 @property (strong) DOMNode * clickTarget;

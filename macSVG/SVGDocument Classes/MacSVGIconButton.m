@@ -146,6 +146,11 @@
             [self drawHandToolIcon:dirtyRect];
             break;
         }
+        case 20:
+        {
+            [self drawFreehandToolIcon:dirtyRect];
+            break;
+        }
         default:
         {
             [self drawArrowCursorIcon:dirtyRect];
@@ -270,6 +275,50 @@
         [aPath stroke];
     }
     [palmPath fill];
+}
+
+//================================================================================
+// drawFreehandToolIcon:
+//================================================================================
+
+- (void)drawFreehandToolIcon:(NSRect)dirtyRect {
+    CGFloat scale = [self iconScale];
+    [[NSColor blackColor] set];
+
+    // wavy line being drawn
+    NSBezierPath * wavePath = [NSBezierPath bezierPath];
+    [wavePath moveToPoint:[self iconPointForX:8 y:82]];
+    [wavePath curveToPoint:[self iconPointForX:40 y:76]
+             controlPoint1:[self iconPointForX:18 y:58]
+             controlPoint2:[self iconPointForX:28 y:96]];
+    [wavePath curveToPoint:[self iconPointForX:62 y:70]
+             controlPoint1:[self iconPointForX:50 y:62]
+             controlPoint2:[self iconPointForX:54 y:88]];
+    wavePath.lineWidth = 4 * scale;
+    wavePath.lineCapStyle = NSLineCapStyleRound;
+    [wavePath stroke];
+
+    // pencil, tip at the end of the line
+    NSBezierPath * pencilPath = [NSBezierPath bezierPath];
+    [pencilPath moveToPoint:[self iconPointForX:62 y:70]];
+    [pencilPath lineToPoint:[self iconPointForX:66 y:55]];
+    [pencilPath lineToPoint:[self iconPointForX:86 y:12]];
+    [pencilPath lineToPoint:[self iconPointForX:96 y:20]];
+    [pencilPath lineToPoint:[self iconPointForX:78 y:62]];
+    [pencilPath closePath];
+    [[NSColor whiteColor] set];
+    [pencilPath fill];
+    [[NSColor blackColor] set];
+    pencilPath.lineWidth = 3.5 * scale;
+    pencilPath.lineJoinStyle = NSLineJoinStyleRound;
+    [pencilPath stroke];
+
+    // line separating the sharpened tip from the body
+    NSBezierPath * tipPath = [NSBezierPath bezierPath];
+    [tipPath moveToPoint:[self iconPointForX:66 y:55]];
+    [tipPath lineToPoint:[self iconPointForX:78 y:62]];
+    tipPath.lineWidth = 3 * scale;
+    [tipPath stroke];
 }
 
 //================================================================================

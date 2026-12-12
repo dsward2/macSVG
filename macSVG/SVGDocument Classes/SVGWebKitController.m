@@ -833,6 +833,10 @@
     {
         [self.domMouseEventsController handleViewToolEvent:event];
     }
+    else if (self.macSVGDocumentWindowController.currentToolMode == toolModeFreehand)
+    {
+        [self.domMouseEventsController handleFreehandEvent:event];
+    }
     else
     {
         NSString * eventType = event.type;
