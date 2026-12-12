@@ -481,6 +481,12 @@
                                     <action selector="generateHTML5Video:" target="530" id="4QM-wd-tLT"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Export Animated GIF…" id="gIf-Mn-u01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="generateAnimatedGIF:" target="530" id="gIf-Ac-t02"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Generate Core Graphics Code" id="SjM-UU-hor">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>

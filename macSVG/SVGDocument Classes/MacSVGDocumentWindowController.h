@@ -109,6 +109,10 @@
 @property(weak) IBOutlet NSTextField * generatingVideoCurrentTimeTextField;
 @property(weak) IBOutlet NSTextField * generatingVideoFramesPerSecondTextField;
 @property(weak) IBOutlet NSButton * generatingVideoCancelButton;
+@property(weak) IBOutlet NSTextField * videoSheetTitleTextField;
+@property(weak) IBOutlet NSTextField * videoWidthHintTextField;
+@property(weak) IBOutlet NSTextField * videoHeightHintTextField;
+@property(weak) IBOutlet NSTextField * generatingVideoTitleTextField;
 
 @property(weak) IBOutlet NSWindow * exportImagesSheet;
 @property(weak) IBOutlet NSPopUpButton * exportImagesFormatPopUpButton;
@@ -290,6 +294,8 @@
 - (IBAction)exportImages:(id)sender;
 - (IBAction)generateCoreGraphicsCode:(id)sender;
 - (IBAction)generateHTML5Video:(id)sender;
+- (IBAction)generateAnimatedGIF:(id)sender;
+- (IBAction)cancelGeneratingVideoButtonAction:(id)sender;
 
 @property (readonly, copy) NSString *strokeColorString;
 @property (readonly, copy) NSString *fillColorString;

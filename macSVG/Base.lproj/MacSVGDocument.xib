@@ -51,6 +51,10 @@
                 <outlet property="generateHTML5VideoSheet" destination="VLS-7i-fiK" id="sCV-NC-E2J"/>
                 <outlet property="generatingHTML5VideoSheet" destination="RhA-1R-Mm8" id="eNq-hl-atC"/>
                 <outlet property="generatingVideoCancelButton" destination="G6L-v7-Cz8" id="E67-Pv-QWl"/>
+                <outlet property="videoSheetTitleTextField" destination="IgQ-M8-Z0S" id="gIf-Ou-t01"/>
+                <outlet property="videoWidthHintTextField" destination="d3Y-7i-cMv" id="gIf-Ou-t02"/>
+                <outlet property="videoHeightHintTextField" destination="puc-J2-IV7" id="gIf-Ou-t03"/>
+                <outlet property="generatingVideoTitleTextField" destination="H0n-s2-FeX" id="gIf-Ou-t04"/>
                 <outlet property="generatingVideoCurrentTimeTextField" destination="Huv-z3-Y7u" id="zgl-Ng-oZj"/>
                 <outlet property="generatingVideoEndTimeTextField" destination="o1g-cO-ONu" id="FFP-2v-bT2"/>
                 <outlet property="generatingVideoFramesPerSecondTextField" destination="JYj-5X-02y" id="p1B-03-tjU"/>
@@ -2946,6 +2950,9 @@ Gw
 Gw
 </string>
                         </buttonCell>
+                        <connections>
+                            <action selector="cancelGeneratingVideoButtonAction:" target="-2" id="gIf-Ac-t03"/>
+                        </connections>
                     </button>
                 </subviews>
             </view>
