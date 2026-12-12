@@ -2970,6 +2970,273 @@
 }
 
 //==================================================================================
+//	freehandPathStringForPoints:
+//==================================================================================
+
+// Douglas-Peucker simplification (iterative), then Catmull-Rom to cubic Bezier segments
+- (NSString *)freehandPathStringForPoints:(NSArray *)points tolerance:(CGFloat)tolerance
+{
+    NSUInteger count = points.count;
+    if (count < 2)
+    {
+        return NULL;
+    }
+    
+    BOOL * keep = calloc(count, sizeof(BOOL));
+    keep[0] = YES;
+    keep[count - 1] = YES;
+    
+    NSMutableArray * rangeStack = [NSMutableArray arrayWithObject:@[@0, @(count - 1)]];
+    while (rangeStack.count > 0)
+    {
+        NSArray * range = rangeStack.lastObject;
+        [rangeStack removeLastObject];
+        NSUInteger first = [range[0] unsignedIntegerValue];
+        NSUInteger last = [range[1] unsignedIntegerValue];
+        if (last <= first + 1)
+        {
+            continue;
+        }
+        
+        NSPoint a = [points[first] pointValue];
+        NSPoint b = [points[last] pointValue];
+        CGFloat dx = b.x - a.x;
+        CGFloat dy = b.y - a.y;
+        CGFloat length = sqrt((dx * dx) + (dy * dy));
+        
+        CGFloat maxDistance = 0.0f;
+        NSUInteger maxIndex = first;
+        for (NSUInteger i = first + 1; i < last; i++)
+        {
+            NSPoint p = [points[i] pointValue];
+            CGFloat distance;
+            if (length < 0.0001f)
+            {
+                distance = hypot(p.x - a.x, p.y - a.y);
+            }
+            else
+            {
+                distance = fabs((dy * p.x) - (dx * p.y) + (b.x * a.y) - (b.y * a.x)) / length;
+            }
+            if (distance > maxDistance)
+            {
+                maxDistance = distance;
+                maxIndex = i;
+            }
+        }
+        
+        if (maxDistance > tolerance)
+        {
+            keep[maxIndex] = YES;
+            [rangeStack addObject:@[@(first), @(maxIndex)]];
+            [rangeStack addObject:@[@(maxIndex), @(last)]];
+        }
+    }
+    
+    NSMutableArray * simplified = [NSMutableArray array];
+    for (NSUInteger i = 0; i < count; i++)
+    {
+        if (keep[i] == YES)
+        {
+            [simplified addObject:points[i]];
+        }
+    }
+    free(keep);
+    
+    NSUInteger n = simplified.count;
+    NSPoint start = [simplified[0] pointValue];
+    NSMutableString * d = [NSMutableString stringWithFormat:@"M %.2f %.2f", start.x, start.y];
+    
+    if (n == 2)
+    {
+        NSPoint end = [simplified[1] pointValue];
+        [d appendFormat:@" L %.2f %.2f", end.x, end.y];
+        return d;
+    }
+    
+    for (NSUInteger i = 0; i < (n - 1); i++)
+    {
+        NSPoint p0 = [simplified[(i == 0) ? 0 : (i - 1)] pointValue];
+        NSPoint p1 = [simplified[i] pointValue];
+        NSPoint p2 = [simplified[i + 1] pointValue];
+        NSPoint p3 = [simplified[(i + 2 < n) ? (i + 2) : (n - 1)] pointValue];
+        
+        NSPoint c1 = NSMakePoint(p1.x + ((p2.x - p0.x) / 6.0f), p1.y + ((p2.y - p0.y) / 6.0f));
+        NSPoint c2 = NSMakePoint(p2.x - ((p3.x - p1.x) / 6.0f), p2.y - ((p3.y - p1.y) / 6.0f));
+        
+        [d appendFormat:@" C %.2f %.2f %.2f %.2f %.2f %.2f", c1.x, c1.y, c2.x, c2.y, p2.x, p2.y];
+    }
+    
+    return d;
+}
+
+//==================================================================================
+//	removeFreehandPreview
+//==================================================================================
+
+- (void)removeFreehandPreview
+{
+    if (freehandPreviewDOMElement != NULL)
+    {
+        DOMNode * previewParent = freehandPreviewDOMElement.parentNode;
+        if (previewParent != NULL)
+        {
+            [previewParent removeChild:freehandPreviewDOMElement];
+        }
+        freehandPreviewDOMElement = NULL;
+    }
+}
+
+//==================================================================================
+//	handleFreehandEvent:
+//==================================================================================
+
+- (void)handleFreehandEvent:(DOMEvent *)event
+{
+    NSString * eventType = event.type;
+    
+    if (([eventType isEqualToString:@"mousedown"] == NO) &&
+            ([eventType isEqualToString:@"mousemove"] == NO) &&
+            ([eventType isEqualToString:@"mouseup"] == NO))
+    {
+        return;
+    }
+    
+    DOMMouseEvent * mouseEvent = (DOMMouseEvent *)event;
+    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+    
+    if ([eventType isEqualToString:@"mousedown"] == YES)
+    {
+        if (mouseEvent.button != 0)
+        {
+            return;
+        }
+        
+        [event preventDefault];
+        [event stopPropagation];
+        
+        // find the element that will contain the new path, as the path tool does
+        freehandParentDOMElement = NULL;
+        NSXMLElement * tempElement = [[NSXMLElement alloc] initWithName:@"path"];
+        NSDictionary * parentDictionary = [macSVGDocument validParentForNewElement:tempElement];
+        if (parentDictionary != NULL)
+        {
+            NSXMLElement * parentXMLElement = parentDictionary[@"parentElement"];
+            NSXMLNode * parentMacsvgidAttribute = [parentXMLElement attributeForName:@"macsvgid"];
+            freehandParentDOMElement = [svgWebKitController domElementForMacsvgid:parentMacsvgidAttribute.stringValue];
+        }
+        
+        if (freehandParentDOMElement == NULL)
+        {
+            return;
+        }
+        
+        self.mouseMode = MOUSE_DRAGGING;
+        
+        [self setCurrentMousePointsWithDOMMouseEvent:mouseEvent transformTargetDOMElement:freehandParentDOMElement];
+        
+        freehandPoints = [NSMutableArray arrayWithObject:[NSValue valueWithPoint:self.transformedCurrentMousePagePoint]];
+        
+        // temporary rubber-band path, not part of the XML document
+        [self removeFreehandPreview];
+        DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;
+        DOMElement * previewElement = [domDocument createElementNS:svgNamespace qualifiedName:@"path"];
+        [previewElement setAttribute:@"id" value:@"_macsvg_freehand_preview"];
+        [previewElement setAttribute:@"fill" value:@"none"];
+        [previewElement setAttribute:@"stroke" value:[macSVGDocumentWindowController strokeColorString]];
+        [previewElement setAttribute:@"stroke-width" value:[macSVGDocumentWindowController strokeWidthString]];
+        [previewElement setAttribute:@"stroke-linecap" value:@"round"];
+        [previewElement setAttribute:@"stroke-linejoin" value:@"round"];
+        [previewElement setAttribute:@"pointer-events" value:@"none"];
+        [freehandParentDOMElement appendChild:previewElement];
+        freehandPreviewDOMElement = previewElement;
+    }
+    else if ([eventType isEqualToString:@"mousemove"] == YES)
+    {
+        if ((self.mouseMode != MOUSE_DRAGGING) || (freehandPoints == NULL))
+        {
+            return;
+        }
+        
+        [event preventDefault];
+        [event stopPropagation];
+        
+        [self setCurrentMousePointsWithDOMMouseEvent:mouseEvent transformTargetDOMElement:freehandParentDOMElement];
+        
+        NSPoint newPoint = self.transformedCurrentMousePagePoint;
+        NSPoint lastPoint = [freehandPoints.lastObject pointValue];
+        if (hypot(newPoint.x - lastPoint.x, newPoint.y - lastPoint.y) >= 0.5f)
+        {
+            [freehandPoints addObject:[NSValue valueWithPoint:newPoint]];
+            
+            NSMutableString * previewD = [NSMutableString stringWithFormat:@"M %.2f %.2f",
+                    [freehandPoints[0] pointValue].x, [freehandPoints[0] pointValue].y];
+            for (NSUInteger i = 1; i < freehandPoints.count; i++)
+            {
+                NSPoint p = [freehandPoints[i] pointValue];
+                [previewD appendFormat:@" L %.2f %.2f", p.x, p.y];
+            }
+            [freehandPreviewDOMElement setAttribute:@"d" value:previewD];
+        }
+    }
+    else if ([eventType isEqualToString:@"mouseup"] == YES)
+    {
+        if ((self.mouseMode != MOUSE_DRAGGING) || (freehandPoints == NULL))
+        {
+            return;
+        }
+        
+        [event preventDefault];
+        [event stopPropagation];
+        
+        self.mouseMode = MOUSE_DISENGAGED;
+        
+        [self removeFreehandPreview];
+        
+        NSArray * points = freehandPoints;
+        freehandPoints = NULL;
+        freehandParentDOMElement = NULL;
+        
+        CGFloat zoom = svgWebView.zoomFactor;
+        if (zoom <= 0.0f)
+        {
+            zoom = 1.0f;
+        }
+        
+        NSString * pathString = [self freehandPathStringForPoints:points tolerance:(1.5f / zoom)];
+        if (pathString == NULL)
+        {
+            return;     // a click without dragging draws nothing
+        }
+        
+        macSVGDocumentWindowController.creatingNewElement = YES;
+        
+        [macSVGDocument pushUndoRedoDocumentChanges];
+        
+        NSXMLElement * newXMLElement = [macSVGDocument createElement:@"path" atPoint:[points[0] pointValue]];
+        if (newXMLElement != NULL)
+        {
+            [newXMLElement removeAttributeForName:@"d"];
+            [newXMLElement addAttribute:[NSXMLNode attributeWithName:@"d" stringValue:pathString]];
+            
+            [newXMLElement removeAttributeForName:@"fill"];
+            [newXMLElement addAttribute:[NSXMLNode attributeWithName:@"fill" stringValue:@"none"]];
+            
+            [newXMLElement removeAttributeForName:@"stroke-linecap"];
+            [newXMLElement addAttribute:[NSXMLNode attributeWithName:@"stroke-linecap" stringValue:@"round"]];
+            [newXMLElement removeAttributeForName:@"stroke-linejoin"];
+            [newXMLElement addAttribute:[NSXMLNode attributeWithName:@"stroke-linejoin" stringValue:@"round"]];
+            
+            [macSVGDocumentWindowController reloadAllViews];
+            
+            [self.svgXMLDOMSelectionManager selectXMLElement:newXMLElement];
+        }
+        
+        macSVGDocumentWindowController.creatingNewElement = NO;
+    }
+}
+
+//==================================================================================
 //	handleMouseMoveOrHoverEvent:
 //==================================================================================
 

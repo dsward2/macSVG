@@ -58,6 +58,7 @@
     IBOutlet NSButton * pluginToolButton;
     IBOutlet NSButton * magnifierToolButton;
     IBOutlet NSButton * handToolButton;
+    IBOutlet NSButton * freehandToolButton;
     
     IBOutlet NSSplitView * fullWindowTopBottomSplitView;    // full window top/bottom
     IBOutlet NSSplitView * leftMiddleRightSplitView;        // elements(left)/webview(middle)/attributes(right)
@@ -357,3 +358,4 @@
 #define toolModePath 12
 #define toolModeMagnifier 13
 #define toolModeHand 14
+#define toolModeFreehand 15

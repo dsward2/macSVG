@@ -67,6 +67,7 @@
                 <outlet property="pathToolButton" destination="100389" id="100471"/>
                 <outlet property="magnifierToolButton" destination="Mgn-Tl-Btn" id="Mgn-Tl-Out"/>
                 <outlet property="handToolButton" destination="Hnd-Tl-Btn" id="Hnd-Tl-Out"/>
+                <outlet property="freehandToolButton" destination="Frh-Tl-Btn" id="Frh-Tl-Out"/>
                 <outlet property="pausePlayAnimationButton" destination="100352" id="fMV-Oz-8d6"/>
                 <outlet property="pluginToolButton" destination="100945" id="100951"/>
                 <outlet property="polygonToolButton" destination="100387" id="100464"/>
@@ -1534,6 +1535,17 @@
                                     </buttonCell>
                                     <connections>
                                         <action selector="toolButtonAction:" target="-2" id="Hnd-Tl-Act"/>
+                                    </connections>
+                                </button>
+                                <button toolTip="Freehand Tool: drag to draw a smooth curve" fixedFrame="YES" tag="20" translatesAutoresizingMaskIntoConstraints="NO" id="Frh-Tl-Btn" customClass="MacSVGIconButton">
+                                    <rect key="frame" x="94" y="0.0" width="47" height="34"/>
+                                    <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
+                                    <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" imagePosition="only" alignment="center" borderStyle="border" inset="2" id="Frh-Tl-Cel">
+                                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
+                                        <font key="font" metaFont="system"/>
+                                    </buttonCell>
+                                    <connections>
+                                        <action selector="toolButtonAction:" target="-2" id="Frh-Tl-Act"/>
                                     </connections>
                                 </button>
                             </subviews>
