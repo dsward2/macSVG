@@ -136,6 +136,16 @@
             [self drawTransformSkewYIcon:dirtyRect];
             break;
         }
+        case 18:
+        {
+            [self drawMagnifierToolIcon:dirtyRect];
+            break;
+        }
+        case 19:
+        {
+            [self drawHandToolIcon:dirtyRect];
+            break;
+        }
         default:
         {
             [self drawArrowCursorIcon:dirtyRect];
@@ -150,6 +160,117 @@
 {
 }
 */
+
+
+//================================================================================
+// iconPointForX:y: - maps a point in a 100 x 100 icon design (y down) to the button
+//================================================================================
+
+- (NSPoint)iconPointForX:(CGFloat)x y:(CGFloat)y
+{
+    CGFloat scale = MIN(self.bounds.size.width, self.bounds.size.height) * 0.62f / 100.0f;
+    CGFloat originX = NSMidX(self.bounds) - (50.0f * scale);
+    CGFloat originY = NSMidY(self.bounds) - (50.0f * scale);
+    
+    // the icon design has y increasing downward; the tool buttons live in a flipped view
+    CGFloat viewY = (self.isFlipped == YES) ? (originY + (y * scale)) : (originY + ((100.0f - y) * scale));
+    
+    return NSMakePoint(originX + (x * scale), viewY);
+}
+
+- (CGFloat)iconScale
+{
+    return MIN(self.bounds.size.width, self.bounds.size.height) * 0.62f / 100.0f;
+}
+
+//================================================================================
+// drawMagnifierToolIcon:
+//================================================================================
+
+- (void)drawMagnifierToolIcon:(NSRect)dirtyRect {
+    CGFloat scale = [self iconScale];
+    [[NSColor blackColor] set];
+
+    NSPoint lensCenter = [self iconPointForX:40 y:40];
+    NSBezierPath * lensPath = [NSBezierPath bezierPathWithOvalInRect:
+            NSMakeRect(lensCenter.x - (27 * scale), lensCenter.y - (27 * scale), 54 * scale, 54 * scale)];
+    lensPath.lineWidth = 4 * scale;
+    [lensPath stroke];
+
+    NSBezierPath * handlePath = [NSBezierPath bezierPath];
+    [handlePath moveToPoint:[self iconPointForX:60 y:60]];
+    [handlePath lineToPoint:[self iconPointForX:90 y:90]];
+    handlePath.lineWidth = 6.5 * scale;
+    handlePath.lineCapStyle = NSLineCapStyleRound;
+    [handlePath stroke];
+
+    NSBezierPath * plusPath = [NSBezierPath bezierPath];
+    [plusPath moveToPoint:[self iconPointForX:28 y:40]];
+    [plusPath lineToPoint:[self iconPointForX:52 y:40]];
+    [plusPath moveToPoint:[self iconPointForX:40 y:28]];
+    [plusPath lineToPoint:[self iconPointForX:40 y:52]];
+    plusPath.lineWidth = 3 * scale;
+    [plusPath stroke];
+}
+
+//================================================================================
+// drawHandToolIcon:
+//================================================================================
+
+- (void)drawHandToolIcon:(NSRect)dirtyRect {
+    CGFloat scale = [self iconScale];
+
+    CGFloat fingerX[4] = {30, 44, 58, 72};
+    CGFloat fingerTop[4] = {26, 14, 12, 22};
+    
+    NSMutableArray * strokePaths = [NSMutableArray array];
+    for (int i = 0; i < 4; i++)
+    {
+        NSBezierPath * fingerPath = [NSBezierPath bezierPath];
+        [fingerPath moveToPoint:[self iconPointForX:fingerX[i] y:56]];
+        [fingerPath lineToPoint:[self iconPointForX:fingerX[i] y:fingerTop[i]]];
+        [strokePaths addObject:fingerPath];
+    }
+    NSBezierPath * thumbPath = [NSBezierPath bezierPath];
+    [thumbPath moveToPoint:[self iconPointForX:26 y:68]];
+    [thumbPath lineToPoint:[self iconPointForX:12 y:48]];
+    [strokePaths addObject:thumbPath];
+
+    NSBezierPath * palmPath = [NSBezierPath bezierPath];
+    [palmPath moveToPoint:[self iconPointForX:24.5 y:50]];
+    [palmPath lineToPoint:[self iconPointForX:77.5 y:50]];
+    [palmPath lineToPoint:[self iconPointForX:77.5 y:68]];
+    [palmPath curveToPoint:[self iconPointForX:50 y:92]
+            controlPoint1:[self iconPointForX:77.5 y:82]
+            controlPoint2:[self iconPointForX:66 y:92]];
+    [palmPath curveToPoint:[self iconPointForX:24.5 y:70]
+            controlPoint1:[self iconPointForX:36 y:92]
+            controlPoint2:[self iconPointForX:24.5 y:82]];
+    [palmPath closePath];
+
+    // black outline first: wide strokes for the fingers and thumb, outlined palm
+    [[NSColor blackColor] set];
+    for (NSBezierPath * aPath in strokePaths)
+    {
+        aPath.lineWidth = 12 * scale;
+        aPath.lineCapStyle = NSLineCapStyleRound;
+        [aPath stroke];
+    }
+    palmPath.lineWidth = 4 * scale;
+    palmPath.lineJoinStyle = NSLineJoinStyleRound;
+    [palmPath fill];
+    [palmPath stroke];
+
+    // white fill on top, slightly narrower, so only the outline stays black
+    [[NSColor whiteColor] set];
+    for (NSBezierPath * aPath in strokePaths)
+    {
+        aPath.lineWidth = 7.5 * scale;
+        aPath.lineCapStyle = NSLineCapStyleRound;
+        [aPath stroke];
+    }
+    [palmPath fill];
+}
 
 //================================================================================
 // drawArrowCursorIcon:

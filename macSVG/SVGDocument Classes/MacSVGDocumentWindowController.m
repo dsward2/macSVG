@@ -51,6 +51,7 @@
 @interface MacSVGDocumentWindowController ()
 {
     NSButton * mcpIndicatorButton;
+    id modifierKeyMonitor;      // local NSEvent monitor, switches the magnifier cursor when Option changes
 }
 @end
 
@@ -60,6 +61,12 @@
 
 - (void)dealloc 
 {
+    if (modifierKeyMonitor != NULL)
+    {
+        [NSEvent removeMonitor:modifierKeyMonitor];
+        modifierKeyMonitor = NULL;
+    }
+    
     [self.svgWebKitController stopPeriodicTimer];
     
     self.selectedPathMode = NULL;
@@ -1166,6 +1173,19 @@
     [super windowDidLoad];
  
     [self loadPlugins:self];
+    
+    // the magnifier tool shows a minus cursor while the Option key is down
+    __weak MacSVGDocumentWindowController * weakSelf = self;
+    modifierKeyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskFlagsChanged
+            handler:^NSEvent * (NSEvent * event)
+    {
+        MacSVGDocumentWindowController * strongSelf = weakSelf;
+        if ((strongSelf != NULL) && (strongSelf.currentToolMode == toolModeMagnifier))
+        {
+            [strongSelf setWebViewCursor];
+        }
+        return event;
+    }];
    
     // Implement this method to handle any initialization after your window controller's window has been loaded from its nib file.
     
@@ -1192,7 +1212,9 @@
             pluginToolButton,
             textToolButton,
             imageToolButton,
-            pathToolButton];
+            pathToolButton,
+            magnifierToolButton,
+            handToolButton];
     
     [self updateRulers];
     
@@ -1505,6 +1527,12 @@
 
 - (void)windowWillClose:(NSNotification *)notification
 {
+    if (modifierKeyMonitor != NULL)
+    {
+        [NSEvent removeMonitor:modifierKeyMonitor];
+        modifierKeyMonitor = NULL;
+    }
+    
     [self.svgWebKitController willCloseSVGWebView];
 }
 
@@ -1707,6 +1735,16 @@
             toolButton = pluginToolButton;
             break;
         }
+        case toolModeMagnifier:
+        {
+            toolButton = magnifierToolButton;
+            break;
+        }
+        case toolModeHand:
+        {
+            toolButton = handToolButton;
+            break;
+        }
     }
     
     [self toolButtonAction:toolButton];
@@ -1889,11 +1927,31 @@
                 cursorName = @"pointer";
             }
             break;
+        case toolModeMagnifier:
+            {
+                BOOL optionKeyDown = (([NSEvent modifierFlags] & NSEventModifierFlagOption) != 0);
+                cursorName = (optionKeyDown == YES) ? @"zoom-out" : @"zoom-in";
+            }
+            break;
+        case toolModeHand:
+            {
+                cursorName = @"grab";
+            }
+            break;
         default:
                 cursorName = @"crosshair";
             break;
     }
 
+    [self setWebViewCursorNamed:cursorName];
+}
+
+//==================================================================================
+// setWebViewCursorNamed:
+//==================================================================================
+
+- (void)setWebViewCursorNamed:(NSString *)cursorName
+{
     DOMDocument * domDocument = (self.svgWebKitController.svgWebView).mainFrame.DOMDocument;
     DOMElement * svgElement = NULL;
 	DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
@@ -2000,10 +2058,10 @@
         NSRect topSubviewFrame = topSubview.frame;
 
         //if (topSubviewFrame.size.height < 226.0f)
-        if (topSubviewFrame.size.height < 192.0f)
+        if (topSubviewFrame.size.height < 251.0f)
         {
             //topSubviewFrame.size.height = 226.0f;
-            topSubviewFrame.size.height = 192.0f;
+            topSubviewFrame.size.height = 251.0f;
             topSubview.frame = topSubviewFrame;
         }
     }
@@ -2032,10 +2090,9 @@
     NSArray * topBottomSubviews = elementsTopBottomSplitView.subviews;
     NSView * topSplitView = topBottomSubviews.firstObject;
     NSRect topBottomViewBounds = topSplitView.bounds;
-    if (topBottomViewBounds.size.height < 226)
+    if (topBottomViewBounds.size.height < 251)
     {
-        //[elementsTopBottomSplitView setPosition:226 ofDividerAtIndex:0];
-        [elementsTopBottomSplitView setPosition:192 ofDividerAtIndex:0];
+        [elementsTopBottomSplitView setPosition:251 ofDividerAtIndex:0];
     }
 }
 
@@ -2059,8 +2116,7 @@
     }
     else if (splitView == elementsTopBottomSplitView)
     {
-        //result = 226;
-        result = 192;
+        result = 251;
     }
     else if (splitView == attributesTopBottomSplitView)
     {
@@ -2230,6 +2286,8 @@
     [self setToolButtonPosition:polylineToolButton row:2 column:1];
     [self setToolButtonPosition:polygonToolButton row:2 column:2];
     [self setToolButtonPosition:pathToolButton row:2 column:3];
+    [self setToolButtonPosition:magnifierToolButton row:3 column:0];
+    [self setToolButtonPosition:handToolButton row:3 column:1];
 }
 
 // ================================================================
@@ -3302,11 +3360,17 @@
         scrollToPoint = NSMakePoint(newMidX, newMidY);
     }
     
-    [self.svgWebKitController.svgWebView setSVGZoomStyleWithFloat:zoomFactor];
+    // Update only the XML document; the reload below redraws the page at the new zoom.
+    SVGWebView * svgWebView = self.svgWebKitController.svgWebView;
+    svgWebView.skipLiveDOMZoomUpdate = YES;
+
+    [svgWebView setSVGZoomStyleWithFloat:zoomFactor];
 
     [self.svgWebKitController setScrollToPoint:scrollToPoint];
     
     [self reloadAllViews];
+    
+    svgWebView.skipLiveDOMZoomUpdate = NO;
 }
 
 //==================================================================================
@@ -3327,11 +3391,65 @@
     CGFloat newMidY = (documentVisibleRect.origin.y * scaleFactor) - ((documentVisibleRect.size.height * scaleFactor) / 2.0f);
     NSPoint scrollToPoint = NSMakePoint(newMidX, newMidY);
     
-    [self.svgWebKitController.svgWebView setSVGZoomStyleWithFloat:zoomFactor];
+    // Update only the XML document; the reload below redraws the page at the new zoom.
+    SVGWebView * svgWebView = self.svgWebKitController.svgWebView;
+    svgWebView.skipLiveDOMZoomUpdate = YES;
+
+    [svgWebView setSVGZoomStyleWithFloat:zoomFactor];
 
     [self.svgWebKitController setScrollToPoint:scrollToPoint];
 
     [self reloadAllViews];
+    
+    svgWebView.skipLiveDOMZoomUpdate = NO;
+}
+
+//==================================================================================
+// zoomByFactor:aroundViewportPoint:
+//==================================================================================
+
+// Zooms the drawing by scaleFactor and keeps the point under the pointer where it was.
+// viewportPoint is in the web view's visible area (DOM clientX/clientY), not page coordinates.
+
+- (void)zoomByFactor:(CGFloat)scaleFactor aroundViewportPoint:(NSPoint)viewportPoint
+{
+    SVGWebView * svgWebView = self.svgWebKitController.svgWebView;
+    NSScrollView * webScrollView = [[[[svgWebView mainFrame] frameView] documentView] enclosingScrollView];
+    
+    NSRect documentVisibleRect = webScrollView.documentVisibleRect;
+    
+    CGFloat oldZoom = svgWebView.zoomFactor;
+    CGFloat newZoom = oldZoom * scaleFactor;
+    
+    if (newZoom < 0.0625f) newZoom = 0.0625f;
+    if (newZoom > 64.0f) newZoom = 64.0f;
+    
+    CGFloat appliedFactor = newZoom / oldZoom;
+    if (fabs(appliedFactor - 1.0f) < 0.0001f)
+    {
+        return;     // already at the zoom limit
+    }
+    
+    CGFloat pageX = documentVisibleRect.origin.x + viewportPoint.x;
+    CGFloat pageY = documentVisibleRect.origin.y + viewportPoint.y;
+    
+    NSPoint scrollToPoint = NSMakePoint((pageX * appliedFactor) - viewportPoint.x,
+            (pageY * appliedFactor) - viewportPoint.y);
+    
+    if (scrollToPoint.x < 0) scrollToPoint.x = 0;
+    if (scrollToPoint.y < 0) scrollToPoint.y = 0;
+    
+    // Update only the XML document for now. Changing the live page here would redraw the old
+    // page at the new zoom with the old scroll position, and the reload below redraws it again.
+    svgWebView.skipLiveDOMZoomUpdate = YES;
+    
+    [svgWebView setSVGZoomStyleWithFloat:newZoom];
+
+    [self.svgWebKitController setScrollToPoint:scrollToPoint];
+
+    [self reloadAllViews];
+    
+    svgWebView.skipLiveDOMZoomUpdate = NO;
 }
 
 //==================================================================================
@@ -3340,9 +3458,14 @@
 
 - (IBAction)resetZoom:(id)sender
 {
-    [self.svgWebKitController.svgWebView setSVGZoomStyleWithFloat:1.0f];
+    SVGWebView * svgWebView = self.svgWebKitController.svgWebView;
+    svgWebView.skipLiveDOMZoomUpdate = YES;     // the reload below redraws the page at the new zoom
+
+    [svgWebView setSVGZoomStyleWithFloat:1.0f];
 
     [self reloadAllViews];
+    
+    svgWebView.skipLiveDOMZoomUpdate = NO;
 }
 
 //==================================================================================

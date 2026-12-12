@@ -45,11 +45,17 @@ enum {
     
     BOOL selectionHandleClicked;
     NSString * handle_orientation;  // static string, e.g. @"topLeft"
+
+    NSPoint viewToolStartClientPoint;   // magnifier and hand tools
+    NSPoint viewToolStartScrollOrigin;
+    BOOL viewToolDidDrag;
 }
 
 @property (strong) IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 
 @property (assign) NSInteger mouseMode;
+
+- (void)handleViewToolEvent:(DOMEvent *)event;    // magnifier and hand tools
 
 @property (strong) DOMNode * currentMouseTarget;
 @property (strong) DOMNode * clickTarget;

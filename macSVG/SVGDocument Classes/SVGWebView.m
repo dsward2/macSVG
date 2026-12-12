@@ -262,6 +262,11 @@
     
     [rootElement addAttribute:styleAttributeNode];
     
+    if (self.skipLiveDOMZoomUpdate == YES)
+    {
+        return;     // the page is about to be reloaded from the XML document, which now has the new zoom
+    }
+    
     NSXMLNode * MacsvgidAttributeNode = [rootElement attributeForName:@"macsvgid"];
     if (MacsvgidAttributeNode != NULL)
     {

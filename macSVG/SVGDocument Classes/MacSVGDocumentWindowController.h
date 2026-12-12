@@ -56,6 +56,8 @@
     IBOutlet NSButton * polygonToolButton;
     IBOutlet NSButton * pathToolButton;
     IBOutlet NSButton * pluginToolButton;
+    IBOutlet NSButton * magnifierToolButton;
+    IBOutlet NSButton * handToolButton;
     
     IBOutlet NSSplitView * fullWindowTopBottomSplitView;    // full window top/bottom
     IBOutlet NSSplitView * leftMiddleRightSplitView;        // elements(left)/webview(middle)/attributes(right)
@@ -262,6 +264,8 @@
 - (void) addDOMElementForXMLElement:(NSXMLElement *)aElement;
 
 - (void)setToolMode:(NSUInteger)newToolMode;
+- (void)zoomByFactor:(CGFloat)scaleFactor aroundViewportPoint:(NSPoint)viewportPoint;
+- (void)setWebViewCursorNamed:(NSString *)cursorName;
 - (IBAction)toolButtonAction:(id)sender;
 - (IBAction)svgElementsButtonClicked:(id)sender;
 - (IBAction)svgToolsButtonClicked:(id)sender;
@@ -351,3 +355,5 @@
 #define toolModeText 10
 #define toolModeImage 11
 #define toolModePath 12
+#define toolModeMagnifier 13
+#define toolModeHand 14

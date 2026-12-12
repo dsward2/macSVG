@@ -65,6 +65,8 @@
                 <outlet property="liveCoordinatesTextField" destination="100918" id="100920"/>
                 <outlet property="pathFunctions" destination="qTF-9d-UjN" id="nVN-UP-I4I"/>
                 <outlet property="pathToolButton" destination="100389" id="100471"/>
+                <outlet property="magnifierToolButton" destination="Mgn-Tl-Btn" id="Mgn-Tl-Out"/>
+                <outlet property="handToolButton" destination="Hnd-Tl-Btn" id="Hnd-Tl-Out"/>
                 <outlet property="pausePlayAnimationButton" destination="100352" id="fMV-Oz-8d6"/>
                 <outlet property="pluginToolButton" destination="100945" id="100951"/>
                 <outlet property="polygonToolButton" destination="100387" id="100464"/>
@@ -139,19 +141,19 @@
                                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                         <subviews>
                                                             <customView fixedFrame="YES" id="100509">
-                                                                <rect key="frame" x="0.0" y="0.0" width="191" height="217"/>
+                                                                <rect key="frame" x="0.0" y="0.0" width="191" height="251"/>
                                                                 <autoresizingMask key="autoresizingMask"/>
                                                                 <subviews>
                                                                     <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100566">
-                                                                        <rect key="frame" x="0.0" y="0.0" width="191" height="217"/>
+                                                                        <rect key="frame" x="0.0" y="0.0" width="191" height="251"/>
                                                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                                         <subviews>
                                                                             <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100609" userLabel="Tools and Elements" customClass="FlippedView">
-                                                                                <rect key="frame" x="1" y="0.0" width="188" height="192"/>
+                                                                                <rect key="frame" x="1" y="0.0" width="188" height="226"/>
                                                                                 <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                                             </customView>
                                                                             <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100520">
-                                                                                <rect key="frame" x="1" y="193" width="94" height="25"/>
+                                                                                <rect key="frame" x="1" y="227" width="94" height="25"/>
                                                                                 <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES"/>
                                                                                 <buttonCell key="cell" type="smallSquare" title="Tools" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100521">
                                                                                     <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -162,7 +164,7 @@
                                                                                 </connections>
                                                                             </button>
                                                                             <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100518">
-                                                                                <rect key="frame" x="95" y="193" width="94" height="25"/>
+                                                                                <rect key="frame" x="95" y="227" width="94" height="25"/>
                                                                                 <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMinY="YES"/>
                                                                                 <buttonCell key="cell" type="smallSquare" title="Elements" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100519">
                                                                                     <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -177,7 +179,7 @@
                                                                 </subviews>
                                                             </customView>
                                                             <customView fixedFrame="YES" id="100510">
-                                                                <rect key="frame" x="0.0" y="218" width="191" height="364"/>
+                                                                <rect key="frame" x="0.0" y="252" width="191" height="330"/>
                                                                 <autoresizingMask key="autoresizingMask"/>
                                                                 <subviews>
                                                                     <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100568">
@@ -1274,11 +1276,11 @@
         </customObject>
         <customObject id="100901" customClass="EmbeddedFontEncoder"/>
         <customView autoresizesSubviews="NO" id="100279" userLabel="Tool Panel">
-            <rect key="frame" x="0.0" y="0.0" width="188" height="192"/>
+            <rect key="frame" x="0.0" y="0.0" width="188" height="226"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
             <subviews>
                 <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="ku4-iF-bup">
-                    <rect key="frame" x="0.0" y="0.0" width="188" height="192"/>
+                    <rect key="frame" x="0.0" y="0.0" width="188" height="226"/>
                     <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                     <subviews>
                         <colorWell toolTip="Stroke Color" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100428">
@@ -1377,11 +1379,11 @@
                             </connections>
                         </button>
                         <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="OYM-IT-UiM">
-                            <rect key="frame" x="0.0" y="90" width="188" height="102"/>
+                            <rect key="frame" x="0.0" y="90" width="188" height="136"/>
                             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                             <subviews>
                                 <button toolTip="Arrow Cursor" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100280" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="0.0" y="68" width="47" height="35"/>
+                                    <rect key="frame" x="0.0" y="102" width="47" height="35"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="arrow" imagePosition="overlaps" alignment="center" state="on" borderStyle="border" inset="2" id="100281">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1392,7 +1394,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Rect Tool" fixedFrame="YES" tag="1" translatesAutoresizingMaskIntoConstraints="NO" id="100373" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="47" y="68" width="47" height="35"/>
+                                    <rect key="frame" x="47" y="102" width="47" height="35"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="rect" imagePosition="overlaps" alignment="center" borderStyle="border" inset="2" id="100374">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1403,7 +1405,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Circle Tool" fixedFrame="YES" tag="2" translatesAutoresizingMaskIntoConstraints="NO" id="100375" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="94" y="68" width="47" height="35"/>
+                                    <rect key="frame" x="94" y="102" width="47" height="35"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="circle" imagePosition="overlaps" alignment="center" borderStyle="border" inset="2" id="100376">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1414,7 +1416,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Ellipse Tool" fixedFrame="YES" tag="3" translatesAutoresizingMaskIntoConstraints="NO" id="100377" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="141" y="68" width="47" height="35"/>
+                                    <rect key="frame" x="141" y="102" width="47" height="35"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="ellipse" imagePosition="overlaps" alignment="center" borderStyle="border" inset="2" id="100378">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1425,7 +1427,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Crosshair Cursor" fixedFrame="YES" tag="4" translatesAutoresizingMaskIntoConstraints="NO" id="100316" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="0.0" y="34" width="47" height="34"/>
+                                    <rect key="frame" x="0.0" y="68" width="47" height="34"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="crosshair" imagePosition="only" alignment="center" borderStyle="border" inset="2" id="100317">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1436,7 +1438,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Polygon Tool" fixedFrame="YES" tag="6" translatesAutoresizingMaskIntoConstraints="NO" id="100387" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="94" y="34" width="47" height="34"/>
+                                    <rect key="frame" x="94" y="68" width="47" height="34"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="polygon" imagePosition="only" alignment="center" borderStyle="border" inset="2" id="100388">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1447,7 +1449,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Line Tool" fixedFrame="YES" tag="7" translatesAutoresizingMaskIntoConstraints="NO" id="100383" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="141" y="34" width="47" height="34"/>
+                                    <rect key="frame" x="141" y="68" width="47" height="34"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="line" imagePosition="only" alignment="center" borderStyle="border" inset="2" id="100384">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1458,7 +1460,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Plugin Tool" fixedFrame="YES" tag="8" translatesAutoresizingMaskIntoConstraints="NO" id="100945" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="0.0" y="0.0" width="47" height="35"/>
+                                    <rect key="frame" x="0.0" y="34" width="47" height="35"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="plugin" imagePosition="only" alignment="center" borderStyle="border" inset="2" id="100946">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1469,7 +1471,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Text Tool" fixedFrame="YES" tag="9" translatesAutoresizingMaskIntoConstraints="NO" id="100391" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="47" y="0.0" width="47" height="35"/>
+                                    <rect key="frame" x="47" y="34" width="47" height="35"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="text" imagePosition="overlaps" alignment="center" borderStyle="border" inset="2" id="100392">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1480,7 +1482,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Image Tool" fixedFrame="YES" tag="10" translatesAutoresizingMaskIntoConstraints="NO" id="100487" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="94" y="0.0" width="47" height="35"/>
+                                    <rect key="frame" x="94" y="34" width="47" height="35"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="image" imagePosition="overlaps" alignment="center" borderStyle="border" inset="2" id="100488">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1491,7 +1493,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Path Tool" fixedFrame="YES" tag="11" translatesAutoresizingMaskIntoConstraints="NO" id="100389" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="141" y="0.0" width="47" height="35"/>
+                                    <rect key="frame" x="141" y="34" width="47" height="35"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="path" imagePosition="only" alignment="center" borderStyle="border" imageScaling="proportionallyUpOrDown" inset="2" id="100390">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1502,7 +1504,7 @@
                                     </connections>
                                 </button>
                                 <button toolTip="Polyline Tool" fixedFrame="YES" tag="5" translatesAutoresizingMaskIntoConstraints="NO" id="100385" customClass="MacSVGIconButton">
-                                    <rect key="frame" x="47" y="34" width="47" height="34"/>
+                                    <rect key="frame" x="47" y="68" width="47" height="34"/>
                                     <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
                                     <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="polyline" imagePosition="only" alignment="center" borderStyle="border" inset="2" id="100386">
                                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -1510,6 +1512,28 @@
                                     </buttonCell>
                                     <connections>
                                         <action selector="toolButtonAction:" target="-2" id="100481"/>
+                                    </connections>
+                                </button>
+                                <button toolTip="Magnifier Tool: click to zoom in, Option-click to zoom out" fixedFrame="YES" tag="18" translatesAutoresizingMaskIntoConstraints="NO" id="Mgn-Tl-Btn" customClass="MacSVGIconButton">
+                                    <rect key="frame" x="0.0" y="0.0" width="47" height="34"/>
+                                    <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
+                                    <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" imagePosition="only" alignment="center" borderStyle="border" inset="2" id="Mgn-Tl-Cel">
+                                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
+                                        <font key="font" metaFont="system"/>
+                                    </buttonCell>
+                                    <connections>
+                                        <action selector="toolButtonAction:" target="-2" id="Mgn-Tl-Act"/>
+                                    </connections>
+                                </button>
+                                <button toolTip="Hand Tool: drag to move the view" fixedFrame="YES" tag="19" translatesAutoresizingMaskIntoConstraints="NO" id="Hnd-Tl-Btn" customClass="MacSVGIconButton">
+                                    <rect key="frame" x="47" y="0.0" width="47" height="34"/>
+                                    <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES" heightSizable="YES" flexibleMaxY="YES"/>
+                                    <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" imagePosition="only" alignment="center" borderStyle="border" inset="2" id="Hnd-Tl-Cel">
+                                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
+                                        <font key="font" metaFont="system"/>
+                                    </buttonCell>
+                                    <connections>
+                                        <action selector="toolButtonAction:" target="-2" id="Hnd-Tl-Act"/>
                                     </connections>
                                 </button>
                             </subviews>

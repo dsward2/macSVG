@@ -2871,6 +2871,105 @@
 }
 
 //==================================================================================
+//	handleViewToolEvent:
+//==================================================================================
+
+// Mouse handling for the magnifier and hand tools. These tools change the view only,
+// so they never select, create or edit elements.
+//
+// Magnifier: click to zoom in, Option-click to zoom out.
+// Hand: drag to scroll the drawing.
+
+- (void)handleViewToolEvent:(DOMEvent *)event
+{
+    NSString * eventType = event.type;
+    
+    if (([eventType isEqualToString:@"mousedown"] == NO) &&
+            ([eventType isEqualToString:@"mousemove"] == NO) &&
+            ([eventType isEqualToString:@"mouseup"] == NO))
+    {
+        return;
+    }
+    
+    DOMMouseEvent * mouseEvent = (DOMMouseEvent *)event;
+    NSUInteger currentToolMode = macSVGDocumentWindowController.currentToolMode;
+    
+    NSPoint clientPoint = NSMakePoint(mouseEvent.clientX, mouseEvent.clientY);
+
+    NSScrollView * webScrollView = [[[[svgWebView mainFrame] frameView] documentView] enclosingScrollView];
+    NSClipView * clipView = webScrollView.contentView;
+
+    if ([eventType isEqualToString:@"mousedown"] == YES)
+    {
+        if (mouseEvent.button != 0)
+        {
+            return;
+        }
+        
+        [event preventDefault];
+        [event stopPropagation];
+
+        self.mouseMode = MOUSE_DRAGGING;
+        viewToolStartClientPoint = clientPoint;
+        viewToolStartScrollOrigin = clipView.bounds.origin;
+        viewToolDidDrag = NO;
+        
+        if (currentToolMode == toolModeHand)
+        {
+            [macSVGDocumentWindowController setWebViewCursorNamed:@"grabbing"];
+        }
+    }
+    else if ([eventType isEqualToString:@"mousemove"] == YES)
+    {
+        if ((self.mouseMode == MOUSE_DRAGGING) && (currentToolMode == toolModeHand))
+        {
+            [event preventDefault];
+            [event stopPropagation];
+
+            CGFloat deltaX = clientPoint.x - viewToolStartClientPoint.x;
+            CGFloat deltaY = clientPoint.y - viewToolStartClientPoint.y;
+            
+            if ((fabs(deltaX) > 1.0f) || (fabs(deltaY) > 1.0f))
+            {
+                viewToolDidDrag = YES;
+            }
+            
+            NSPoint newOrigin = NSMakePoint(viewToolStartScrollOrigin.x - deltaX,
+                    viewToolStartScrollOrigin.y - deltaY);
+            
+            NSRect proposedBounds = clipView.bounds;
+            proposedBounds.origin = newOrigin;
+            newOrigin = [clipView constrainBoundsRect:proposedBounds].origin;
+            
+            [clipView scrollToPoint:newOrigin];
+            [webScrollView reflectScrolledClipView:clipView];
+        }
+    }
+    else if ([eventType isEqualToString:@"mouseup"] == YES)
+    {
+        if (self.mouseMode != MOUSE_DRAGGING)
+        {
+            return;
+        }
+
+        [event preventDefault];
+        [event stopPropagation];
+
+        self.mouseMode = MOUSE_DISENGAGED;
+        
+        if (currentToolMode == toolModeMagnifier)
+        {
+            CGFloat scaleFactor = (mouseEvent.altKey == YES) ? 0.5f : 2.0f;
+            [macSVGDocumentWindowController zoomByFactor:scaleFactor aroundViewportPoint:clientPoint];
+        }
+        else if (currentToolMode == toolModeHand)
+        {
+            [macSVGDocumentWindowController setWebViewCursorNamed:@"grab"];
+        }
+    }
+}
+
+//==================================================================================
 //	handleMouseMoveOrHoverEvent:
 //==================================================================================
 
