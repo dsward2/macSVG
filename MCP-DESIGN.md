@@ -362,3 +362,33 @@ instructions in Settings, then Restore Default. `"time": true` is accepted as 1.
 
 Not tried: the prompts in Claude desktop or Claude Code, Settings in dark mode or
 on a small screen.
+
+## Upgrade stage 2 (2026-12-12): animation, new and save
+
+| Tool | Does | Changes a file | Needs "change documents" |
+|---|---|---|---|
+| `set_animation_state` | playing, paused or off in the document window | no | no |
+| `new_document` | a new untitled SVG, as File > New | no | yes |
+| `save_document` | asks the user to save | only if the user agrees | yes |
+
+- `set_animation_state` drives the Animate checkbox and the play/pause button, so
+  the window shows the same state. It changes only the view, so viewing access is
+  enough. `list_documents` reports `animation` and `has_file`.
+- `new_document` takes optional `width` and `height`; without them it uses the New
+  dialog's values. The sample text of the Untitled prototype is left in, as with
+  File > New. It replies after the window's web view has loaded.
+- `save_document` never writes by itself. A document with a file gets a
+  confirmation sheet; a new one gets the standard Save panel, which is also how the
+  sandbox grants access to the new file. It returns at once, so that a slow answer
+  cannot time out the client; `list_documents` shows the outcome. Documents opened
+  over a network connection are refused. While the sheet is open, editing tools are
+  refused. Elicitation (stage 4) could later ask in the AI app instead.
+
+Tested with a sandboxed test copy: each animation state and a bad one, with the
+checkbox, button and clock checked on screen; `new_document` with and without a
+size and with a bad one; save declined (file unchanged), accepted (written, well
+formed) and with nothing to save; the Save panel for an untitled document,
+cancelled; both write tools refused with editing off; the tool list and
+annotations from the bridge with macSVG closed.
+
+Not tried: completing the Save panel, XHTML documents, a model calling the tools.

@@ -11,6 +11,10 @@
 #import "SVGXMLDOMSelectionManager.h"
 #import "SelectedElementsManager.h"
 #import "XMLOutlineController.h"
+#import "MacSVGAppDelegate.h"
+#import "WebKitInterface.h"
+#import "SVGWebKitController.h"
+#import <WebKit/WebKit.h>
 
 static const NSUInteger kMaxOutlineLines = 500;
 static const NSUInteger kMaxSourceCharacters = 45000;     // clients limit the size of tool results
@@ -134,6 +138,35 @@ static const NSUInteger kMaxPreviewTimes = 6;
                       @"document": documentProperty,
                       @"elements": @{@"type": @"array", @"items": @{@"type": @"string"}}},
                   @"required": @[@"document", @"elements"]},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @YES, @"openWorldHint": @NO}},
+        @{@"name": @"set_animation_state",
+          @"description": @"Play or stop a document's SMIL animation in its macSVG window, as the Animate checkbox does, "
+                  @"so the user can watch. playing runs it, paused freezes it, off shows the drawing without animation "
+                  @"for editing. Does not change the document. list_documents shows the current state.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{
+                      @"document": documentProperty,
+                      @"state": @{@"type": @"string", @"enum": @[@"playing", @"paused", @"off"]}},
+                  @"required": @[@"document", @"state"]},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @NO, @"idempotentHint": @YES,
+                  @"openWorldHint": @NO}},
+        @{@"name": @"new_document",
+          @"description": @"Open a new untitled SVG document, as File > New does. It may start with a background "
+                  @"rectangle and a sample text element, which you can delete. Returns its handle and outline.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{
+                      @"width": @{@"type": @"integer", @"minimum": @1, @"maximum": @10000,
+                              @"description": @"Canvas width in pixels (default: the New dialog's, normally 480)"},
+                      @"height": @{@"type": @"integer", @"minimum": @1, @"maximum": @10000,
+                              @"description": @"Canvas height in pixels (default: the New dialog's, normally 360)"}}},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @NO, @"openWorldHint": @NO}},
+        @{@"name": @"save_document",
+          @"description": @"Ask the user to save a document. macSVG shows a confirmation, or the Save panel for a new "
+                  @"document, and nothing is written unless the user agrees. Returns at once, before the user answers; "
+                  @"list_documents shows unsaved_changes false after it is saved.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{@"document": documentProperty},
+                  @"required": @[@"document"]},
           @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @YES, @"openWorldHint": @NO}}];
 }
 
@@ -415,15 +448,245 @@ static const NSUInteger kMaxPreviewTimes = 6;
     return [copy XMLStringWithOptions:NSXMLNodePreserveCDATA];
 }
 
+#pragma mark - the app
+
+// nil, or why a tool that changes things may not run
+- (NSString *)editingRefusal
+{
+    if (![[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowEditing"])
+    {
+        return @"Changing documents is turned off. The user can turn on \"Allow AI apps to change documents\" in "
+                @"macSVG's settings.";
+    }
+    return nil;
+}
+
+- (DOMElement *)svgDOMElementOfDocument:(MacSVGDocument *)document
+{
+    WebView * webView = (WebView *)document.macSVGDocumentWindowController.svgWebKitController.svgWebView;
+    DOMNodeList * elements = [webView.mainFrame.DOMDocument
+            getElementsByTagNameNS:@"http://www.w3.org/2000/svg" localName:@"svg"];
+    return elements.length ? (DOMElement *)[elements item:0] : nil;
+}
+
+- (WebKitInterface *)webKitInterface
+{
+    return [(MacSVGAppDelegate *)NSApp.delegate webKitInterface];
+}
+
+- (NSString *)animationStateOfDocument:(MacSVGDocument *)document
+{
+    if (document.macSVGDocumentWindowController.enableAnimationCheckbox.state != NSControlStateValueOn)
+    {
+        return @"off";
+    }
+    DOMElement * svgElement = [self svgDOMElementOfDocument:document];
+    return (svgElement != nil && [[self webKitInterface] animationsPausedForSvgElement:svgElement])
+            ? @"paused" : @"playing";
+}
+
+// The window's web view loads in the background; runs the block when it has, or after five seconds
+- (void)afterLoadingDocument:(MacSVGDocument *)document triesLeft:(NSUInteger)triesLeft then:(void (^)(void))block
+{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        SVGWebKitController * controller = document.macSVGDocumentWindowController.svgWebKitController;
+        if (triesLeft > 0 && (controller.mainFrameIsLoading || [self svgDOMElementOfDocument:document] == nil))
+        {
+            [self afterLoadingDocument:document triesLeft:triesLeft - 1 then:block];
+        }
+        else
+        {
+            block();
+        }
+    });
+}
+
+- (void)setPlayButtonShowsPause:(BOOL)showsPause document:(MacSVGDocument *)document
+{
+    document.macSVGDocumentWindowController.pausePlayAnimationButton.image =
+            [NSImage imageNamed:showsPause ? @"Pause16" : @"NSGoRightTemplate"];
+}
+
+- (void)setAnimationState:(NSString *)state document:(MacSVGDocument *)document
+        completion:(void (^)(NSArray * content, BOOL isError))completion
+{
+    if (![@[@"playing", @"paused", @"off"] containsObject:state])
+    {
+        completion([self textContent:@"Give state as playing, paused or off."], YES);
+        return;
+    }
+
+    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    if (busy != nil)
+    {
+        completion([self textContent:busy], YES);
+        return;
+    }
+
+    MacSVGDocumentWindowController * windowController = document.macSVGDocumentWindowController;
+    BOOL wanted = ![state isEqualToString:@"off"];
+    BOOL checked = (windowController.enableAnimationCheckbox.state == NSControlStateValueOn);
+
+    void (^finish)(void) = ^{
+        DOMElement * svgElement = [self svgDOMElementOfDocument:document];
+        if (wanted && svgElement != nil)
+        {
+            BOOL pause = [state isEqualToString:@"paused"];
+            if (pause)
+            {
+                [[self webKitInterface] pauseAnimationsForSvgElement:svgElement];
+            }
+            else
+            {
+                [[self webKitInterface] unpauseAnimationsForSvgElement:svgElement];
+            }
+            [self setPlayButtonShowsPause:!pause document:document];
+        }
+        completion([self textContent:[@"Animation is " stringByAppendingString:
+                [self animationStateOfDocument:document]]], NO);
+    };
+
+    if (wanted == checked)
+    {
+        finish();
+        return;
+    }
+
+    windowController.enableAnimationCheckbox.state = wanted ? NSControlStateValueOn : NSControlStateValueOff;
+    [windowController enableAnimationCheckboxAction:nil];
+    [self afterLoadingDocument:document triesLeft:25 then:finish];
+}
+
+// a canvas size argument, 0 if absent, or -1 if it is not usable
+- (NSInteger)canvasArgument:(id)value
+{
+    if (value == nil)
+    {
+        return 0;
+    }
+    if (![value isKindOfClass:[NSNumber class]] || [value doubleValue] < 1 || [value doubleValue] > 10000)
+    {
+        return -1;
+    }
+    return [value integerValue];
+}
+
+- (void)newDocumentWithArguments:(NSDictionary *)arguments
+        completion:(void (^)(NSArray * content, BOOL isError))completion
+{
+    NSString * refusal = [self editingRefusal];
+    if (refusal == nil && NSApp.modalWindow != nil)
+    {
+        refusal = @"A dialog is open in macSVG. Ask the user to close it, then try again.";
+    }
+    NSInteger width = [self canvasArgument:arguments[@"width"]];
+    NSInteger height = [self canvasArgument:arguments[@"height"]];
+    if (refusal == nil && (width < 0 || height < 0))
+    {
+        refusal = @"Give width and height as numbers from 1 to 10000.";
+    }
+    if (refusal != nil)
+    {
+        completion([self textContent:refusal], YES);
+        return;
+    }
+
+    // a new document takes its size from the New dialog's fields
+    MacSVGAppDelegate * appDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+    NSTextField * widthField = appDelegate.widthTextField;
+    NSTextField * heightField = appDelegate.heightTextField;
+    NSString * oldWidth = widthField.stringValue;
+    NSString * oldHeight = heightField.stringValue;
+    if (width > 0)
+    {
+        widthField.integerValue = width;
+    }
+    if (height > 0)
+    {
+        heightField.integerValue = height;
+    }
+
+    appDelegate.svgDocumentPrototypeName = @"Untitled";
+    appDelegate.svgDocumentPrototypeExtension = @"svg";
+    NSError * error = nil;
+    id opened = [[NSDocumentController sharedDocumentController] openUntitledDocumentAndDisplay:YES error:&error];
+
+    widthField.stringValue = oldWidth;
+    heightField.stringValue = oldHeight;
+
+    if (![opened isKindOfClass:[MacSVGDocument class]])
+    {
+        completion([self textContent:error.localizedDescription ?: @"A new document could not be opened."], YES);
+        return;
+    }
+
+    MacSVGDocument * document = opened;
+    [self afterLoadingDocument:document triesLeft:25 then:^{
+        NSMutableArray * lines = [NSMutableArray array];
+        [self addOutlineOfElement:document.svgXmlDocument.rootElement depth:0 maxDepth:3 lines:lines];
+        completion([self textContent:[NSString stringWithFormat:@"Opened %@ (%@).\n%@",
+                [self handleForDocument:document], document.displayName,
+                [lines componentsJoinedByString:@"\n"]]], NO);
+    }];
+}
+
+- (void)saveDocument:(MacSVGDocument *)document completion:(void (^)(NSArray * content, BOOL isError))completion
+{
+    NSString * refusal = [self editingRefusal] ?: [MCPDocumentEditor busyReasonForDocument:document];
+    if (refusal == nil && [document.storageKind isEqualToString:@"network"])
+    {
+        refusal = @"This document was opened over a network connection. Ask the user to save it.";
+    }
+    if (refusal != nil)
+    {
+        completion([self textContent:refusal], YES);
+        return;
+    }
+
+    NSWindow * window = document.macSVGDocumentWindowController.window;
+
+    if (document.fileURL == nil)
+    {
+        // the Save panel is the user's chance to choose a place, or to cancel
+        [NSApp requestUserAttention:NSInformationalRequest];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [document saveDocumentWithDelegate:nil didSaveSelector:NULL contextInfo:NULL];
+        });
+        completion([self textContent:@"The Save panel is open in macSVG. The user chooses where to save, or cancels."], NO);
+        return;
+    }
+
+    if (!document.documentEdited)
+    {
+        completion([self textContent:@"There are no unsaved changes."], NO);
+        return;
+    }
+
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = [NSString stringWithFormat:@"Save changes to “%@”?", document.displayName];
+    alert.informativeText = @"An AI app is asking to save this document. Saving replaces the file.";
+    [alert addButtonWithTitle:@"Save"];
+    [alert addButtonWithTitle:@"Don’t Save Now"];
+    [NSApp requestUserAttention:NSInformationalRequest];
+    [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
+        if (response == NSAlertFirstButtonReturn)
+        {
+            [alert.window orderOut:nil];
+            [document saveDocumentWithDelegate:nil didSaveSelector:NULL contextInfo:NULL];
+        }
+    }];
+    completion([self textContent:@"macSVG is asking the user whether to save the file."], NO);
+}
+
 #pragma mark - editing
 
 - (void)editDocument:(MacSVGDocument *)document element:(NSXMLElement *)element tool:(NSString *)name
         arguments:(NSDictionary *)arguments completion:(void (^)(NSArray * content, BOOL isError))completion
 {
-    if (![[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowEditing"])
+    NSString * refusal = [self editingRefusal];
+    if (refusal != nil)
     {
-        completion([self textContent:@"Changing documents is turned off. The user can turn on \"Allow AI apps to change "
-                @"documents\" in macSVG's settings."], YES);
+        completion([self textContent:refusal], YES);
         return;
     }
 
@@ -532,11 +795,19 @@ static const NSUInteger kMaxPreviewTimes = 6;
             [list addObject:@{@"document": [self handleForDocument:document],
                     @"name": document.displayName ?: @"",
                     @"width": @(size.width), @"height": @(size.height),
-                    @"unsaved_changes": document.documentEdited ? @YES : @NO}];
+                    @"unsaved_changes": document.documentEdited ? @YES : @NO,
+                    @"has_file": document.fileURL ? @YES : @NO,
+                    @"animation": [self animationStateOfDocument:document]}];
         }
         NSData * data = [NSJSONSerialization dataWithJSONObject:@{@"documents": list}
                 options:NSJSONWritingPrettyPrinted error:NULL];
         completion([self textContent:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]], NO);
+        return;
+    }
+
+    if ([name isEqualToString:@"new_document"])
+    {
+        [self newDocumentWithArguments:arguments completion:completion];
         return;
     }
 
@@ -552,6 +823,18 @@ static const NSUInteger kMaxPreviewTimes = 6;
     if (target == nil)
     {
         completion([self textContent:@"No open document has that handle. Call list_documents."], YES);
+        return;
+    }
+
+    if ([name isEqualToString:@"set_animation_state"])
+    {
+        [self setAnimationState:arguments[@"state"] document:target completion:completion];
+        return;
+    }
+
+    if ([name isEqualToString:@"save_document"])
+    {
+        [self saveDocument:target completion:completion];
         return;
     }
 

@@ -39,11 +39,13 @@
     if ([name isEqual:@"animate-scene"])
     {
         text = [NSString stringWithFormat:@"Draw and animate this scene in the frontmost macSVG document: %@\n\n"
-                @"- The canvas is 480 x 360. If the document is another size or already has a drawing, ask me first.\n"
+                @"- The canvas is 480 x 360. Make one with new_document if nothing suitable is open. If the document "
+                @"already has a drawing, ask me first.\n"
                 @"- Animate with SMIL elements only (animate, animateTransform, animateMotion, set). No scripts.\n"
                 @"- Make it loop, with repeatCount=\"indefinite\".\n"
                 @"- Add it in small steps.\n"
-                @"- Check a still frame or two with render_preview and its time option, and fix what looks wrong.",
+                @"- Check a still frame or two with render_preview and its time option, and fix what looks wrong.\n"
+                @"- Then play it with set_animation_state.",
                 argument(@"scene", @"(ask me what to show)")];
     }
     else if ([name isEqual:@"draw-incrementally"])
