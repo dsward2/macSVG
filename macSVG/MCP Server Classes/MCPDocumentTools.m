@@ -20,11 +20,10 @@ static const NSUInteger kMaxOutlineLines = 500;
 static const NSUInteger kMaxSourceCharacters = 45000;     // clients limit the size of tool results
 static const NSUInteger kLongAttributeValue = 300;
 static const NSUInteger kMaxPreviewTimes = 6;
+static NSString * const kResourcePrefix = @"macsvg://document/";
 
 @interface MCPDocumentTools ()
-@property (strong) NSMapTable * handles;        // MacSVGDocument (weak) -> handle string
 @property (strong) MCPSnapshotRenderer * renderer;
-@property (assign) NSUInteger lastHandleNumber;
 @property (strong) NSMutableDictionary * elementHandles;     // macsvgid -> short element handle
 @property (strong) NSMutableDictionary * macsvgids;          // element handle -> macsvgid
 @end
@@ -36,7 +35,6 @@ static const NSUInteger kMaxPreviewTimes = 6;
     self = [super init];
     if (self)
     {
-        _handles = [NSMapTable weakToStrongObjectsMapTable];
         _renderer = [[MCPSnapshotRenderer alloc] init];
         _elementHandles = [NSMutableDictionary dictionary];
         _macsvgids = [NSMutableDictionary dictionary];
@@ -204,15 +202,76 @@ static const NSUInteger kMaxPreviewTimes = 6;
     return documents;
 }
 
+// Shared by every instance, so that a handle and a resource URI keep naming the same
+// document when the server is restarted from Settings
 - (NSString *)handleForDocument:(MacSVGDocument *)document
 {
-    NSString * handle = [self.handles objectForKey:document];
+    static NSMapTable * handles;        // MacSVGDocument (weak) -> handle string
+    static NSUInteger lastHandleNumber;
+    if (handles == nil)
+    {
+        handles = [NSMapTable weakToStrongObjectsMapTable];
+    }
+
+    NSString * handle = [handles objectForKey:document];
     if (handle == nil)
     {
-        handle = [NSString stringWithFormat:@"doc%lu", (unsigned long)++self.lastHandleNumber];
-        [self.handles setObject:handle forKey:document];
+        handle = [NSString stringWithFormat:@"doc%lu", (unsigned long)++lastHandleNumber];
+        [handles setObject:handle forKey:document];
     }
     return handle;
+}
+
+#pragma mark - resources
+
+- (NSString *)mimeTypeOfDocument:(MacSVGDocument *)document
+{
+    return [document.svgXmlDocument.rootElement.localName isEqualToString:@"svg"]
+            ? @"image/svg+xml" : @"application/xhtml+xml";
+}
+
+- (NSArray *)resources
+{
+    NSMutableArray * resources = [NSMutableArray array];
+    for (MacSVGDocument * document in [self openDocuments])
+    {
+        NSSize size = [MCPSnapshotRenderer canvasSizeForRootElement:document.svgXmlDocument.rootElement];
+        [resources addObject:@{
+                @"uri": [kResourcePrefix stringByAppendingString:[self handleForDocument:document]],
+                @"name": document.displayName ?: @"",
+                @"description": [NSString stringWithFormat:@"Source of an open document, %g x %g. Long values and "
+                        @"embedded data are omitted.", size.width, size.height],
+                @"mimeType": [self mimeTypeOfDocument:document]}];
+    }
+    return resources;
+}
+
+- (NSDictionary *)resourceContentsForURI:(NSString *)uri
+{
+    for (MacSVGDocument * document in [self openDocuments])
+    {
+        if ([uri isEqualToString:[kResourcePrefix stringByAppendingString:[self handleForDocument:document]]])
+        {
+            NSString * source = [self sourceOfElement:document.svgXmlDocument.rootElement fullValues:NO];
+            return @{@"uri": uri, @"mimeType": [self mimeTypeOfDocument:document],
+                    @"text": [self limitedSource:source
+                            note:@"\n<!-- cut off: %lu characters in all. Use get_outline and get_elements. -->"]};
+        }
+    }
+    return nil;
+}
+
+// cuts source that is too long for a client, and says so
+- (NSString *)limitedSource:(NSString *)source note:(NSString *)noteFormat
+{
+    if (source.length <= kMaxSourceCharacters)
+    {
+        return source;
+    }
+    NSRange last = [source rangeOfComposedCharacterSequenceAtIndex:kMaxSourceCharacters];
+    return [[source substringToIndex:last.location] stringByAppendingString:
+            [noteFormat stringByReplacingOccurrencesOfString:@"%lu"
+                    withString:[NSString stringWithFormat:@"%lu", (unsigned long)source.length]]];
 }
 
 #pragma mark - elements
@@ -925,15 +984,8 @@ static const NSUInteger kMaxPreviewTimes = 6;
             }
             [source appendFormat:@"%@\n", [self sourceOfElement:chosen fullValues:fullValues]];
         }
-        if (source.length > kMaxSourceCharacters)
-        {
-            NSString * note = [NSString stringWithFormat:@"\n(cut off: %lu characters in all. Ask for fewer elements.)",
-                    (unsigned long)source.length];
-            NSRange last = [source rangeOfComposedCharacterSequenceAtIndex:kMaxSourceCharacters];
-            [source deleteCharactersInRange:NSMakeRange(last.location, source.length - last.location)];
-            [source appendString:note];
-        }
-        completion([self textContent:source], NO);
+        completion([self textContent:[self limitedSource:source
+                note:@"\n(cut off: %lu characters in all. Ask for fewer elements.)"]], NO);
         return;
     }
 

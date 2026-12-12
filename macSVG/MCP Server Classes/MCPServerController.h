@@ -2,7 +2,7 @@
 //  MCPServerController.h
 //  macSVG
 //
-//  A Model Context Protocol server (Streamable HTTP, tools and prompts) that listens
+//  A Model Context Protocol server (Streamable HTTP; tools, prompts and resources) that listens
 //  on this Mac only.  See MCP-DESIGN.md.
 //
 

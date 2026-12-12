@@ -392,3 +392,27 @@ cancelled; both write tools refused with editing off; the tool list and
 annotations from the bridge with macSVG closed.
 
 Not tried: completing the Save panel, XHTML documents, a model calling the tools.
+
+## Upgrade stage 3 (2026-12-12): resources
+
+`resources` capability, without subscriptions or change notifications.
+
+- `resources/list` gives one resource for each open document,
+  `macsvg://document/<handle>`; `resources/read` gives its source with the same
+  omissions and 45,000 character limit as `get_elements`.
+  `resources/templates/list` is empty.
+- Unknown resource: error -32002 up to 2025-11-25, -32602 for 2026-07-28, which also
+  requires `Mcp-Name` to repeat the URI. 2026-07-28 results carry `ttlMs: 0` and
+  `cacheScope: private`.
+- Document handles are now shared across server restarts, so that a URI or handle
+  does not come to mean another document after OK in Settings. Element handles
+  still start again.
+- With macSVG closed the stdio bridge lists no resources.
+
+Tested with a sandboxed test copy and scripted requests in both protocol
+generations: capabilities, list, templates, read (long path data shortened, image
+data omitted, no `macsvgid`), unknown and missing URI, wrong `Mcp-Name`, no token,
+the bridge with macSVG open and closed.
+
+Not tried: @-mentions in Claude Code or attachment in Claude desktop, XHTML
+documents, a source over the limit.
