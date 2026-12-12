@@ -5,6 +5,7 @@
 
 #import "MCPServerController.h"
 #import "MCPDocumentTools.h"
+#import "MCPPrompts.h"
 #import "MCPClientSetup.h"
 
 #import "GCDWebServer.h"
@@ -12,6 +13,7 @@
 #import "GCDWebServerDataResponse.h"
 
 static NSString * const kModernVersion = @"2026-07-28";
+static NSString * const kInstructionsKey = @"MCPServerInstructions";
 static const NSUInteger kDefaultPort = 8765;
 static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
 
@@ -127,24 +129,57 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             @"version": [NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"0"};
 }
 
+// Keep it under 2,000 characters: some clients cut off longer instructions
++ (NSString *)defaultInstructions
+{
+    return @"Works with the SVG documents open in macSVG.\n"
+            @"- Call list_documents first, then get_outline or get_selection to find elements.\n"
+            @"- Build a drawing in small steps, one part in each add_elements call, so that the user can "
+            @"watch it take shape and can undo one step.\n"
+            @"- After changing something, call render_preview, look at it and correct what is wrong.\n"
+            @"- render_preview shows time zero unless you give a time, so check animations at a few times.\n"
+            @"- After adding animation elements, offer to have the animation played: the user turns on "
+            @"Animate in the document window.\n"
+            @"- Changes work only if the user has allowed them.";
+}
+
 + (NSString *)instructions
 {
-    return @"Works with the SVG documents open in macSVG. Call list_documents first, "
-            @"then get_outline or get_selection to find elements and render_preview to see the drawing. "
-            @"After changing something, look at a preview and correct it. Changes work only if the user has allowed them.";
+    NSString * custom = [[NSUserDefaults standardUserDefaults] stringForKey:kInstructionsKey];
+    return custom.length ? custom : [self defaultInstructions];
+}
+
+// blank or unchanged text is not saved, so that a later default is picked up
++ (void)setInstructions:(NSString *)instructions
+{
+    NSString * trimmed = [instructions stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ((trimmed.length == 0) || [trimmed isEqualToString:[self defaultInstructions]])
+    {
+        [[NSUserDefaults standardUserDefaults] removeObjectForKey:kInstructionsKey];
+    }
+    else
+    {
+        [[NSUserDefaults standardUserDefaults] setObject:trimmed forKey:kInstructionsKey];
+    }
+}
+
++ (NSDictionary *)capabilities
+{
+    return @{@"tools": @{}, @"prompts": @{}};
 }
 
 + (NSDictionary *)initializeResultForVersion:(NSString *)requestedVersion
 {
     NSArray * legacyVersions = @[@"2025-11-25", @"2025-06-18", @"2025-03-26"];
     NSString * version = [legacyVersions containsObject:requestedVersion] ? requestedVersion : legacyVersions.firstObject;
-    return @{@"protocolVersion": version, @"capabilities": @{@"tools": @{}},
+    return @{@"protocolVersion": version, @"capabilities": [self capabilities],
             @"serverInfo": [self serverInfo], @"instructions": [self instructions]};
 }
 
 + (NSDictionary *)discoverResult
 {
-    return @{@"supportedVersions": @[kModernVersion], @"capabilities": @{@"tools": @{}},
+    return @{@"supportedVersions": @[kModernVersion], @"capabilities": [self capabilities],
             @"instructions": [self instructions], @"ttlMs": @0, @"cacheScope": @"private"};
 }
 
@@ -335,7 +370,7 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
 
         BOOL headersMatch = [[self header:@"MCP-Protocol-Version" inRequest:request] isEqual:metaVersion]
                 && [[self header:@"Mcp-Method" inRequest:request] isEqual:method]
-                && (![method isEqualToString:@"tools/call"] || [nameHeader isEqual:params[@"name"]]);
+                && (![@[@"tools/call", @"prompts/get"] containsObject:method] || [nameHeader isEqual:params[@"name"]]);
         if (!headersMatch)
         {
             completion([self errorWithCode:-32020 message:@"Headers do not match the request body"
@@ -377,6 +412,26 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             result[@"cacheScope"] = @"private";
         }
         reply(result);
+    }
+    else if ([method isEqualToString:@"prompts/list"])
+    {
+        NSMutableDictionary * result = [@{@"prompts": [MCPPrompts promptDefinitions]} mutableCopy];
+        if (modern)
+        {
+            result[@"ttlMs"] = @0;
+            result[@"cacheScope"] = @"private";
+        }
+        reply(result);
+    }
+    else if ([method isEqualToString:@"prompts/get"])
+    {
+        NSDictionary * prompt = [MCPPrompts promptForParams:params];
+        if (prompt == nil)
+        {
+            completion([self errorWithCode:-32602 message:@"Unknown prompt" identifier:identifier data:nil status:200]);
+            return;
+        }
+        reply(prompt);
     }
     else if ([method isEqualToString:@"tools/call"])
     {

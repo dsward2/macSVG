@@ -36,6 +36,8 @@
 @property (weak) IBOutlet NSButton * mcpCodexSetupButton;
 @property (weak) IBOutlet NSButton * mcpGrokSetupButton;
 @property (weak) IBOutlet NSButton * mcpAntigravitySetupButton;
+@property (unsafe_unretained) IBOutlet NSTextView * mcpInstructionsTextView;
+@property (weak) IBOutlet NSButton * restoreMCPInstructionsButton;
 
 @property (strong) IBOutlet WebServerController * webServerController;
 @property (strong) MCPServerController * mcpServerController;
@@ -89,6 +91,7 @@
 - (IBAction)saveMacSVGPreferences:(id)sender;
 - (IBAction)refreshMacSVGPreferences:(id)sender;
 - (IBAction)resetMCPToken:(id)sender;
+- (IBAction)restoreMCPInstructions:(id)sender;
 
 - (IBAction)openUntitledMacSVGDocument:(id)sender;
 - (IBAction)openUntitledSVGBannerDocument:(id)sender;

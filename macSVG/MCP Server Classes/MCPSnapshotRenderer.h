@@ -2,20 +2,20 @@
 //  MCPSnapshotRenderer.h
 //  macSVG
 //
-//  Renders SVG to PNG in an offscreen WKWebView.  The SVG is shown as an image,
-//  so its scripts do not run and it cannot load external resources.
+//  Renders SVG to PNG in an offscreen WKWebView.  The document's scripts do not
+//  run and it cannot load external resources.
 //
 
 #import <Cocoa/Cocoa.h>
 
-typedef void (^MCPSnapshotCompletion)(NSData * pngData, NSSize pixelSize, NSString * errorMessage);
+typedef void (^MCPSnapshotCompletion)(NSArray * pngImages, NSSize pixelSize, NSString * errorMessage);
 
 @interface MCPSnapshotRenderer : NSObject
 
 + (NSSize)canvasSizeForRootElement:(NSXMLElement *)rootElement;
 
-// main thread only
-- (void)renderSVGString:(NSString *)svgString maxDimension:(NSInteger)maxDimension
+// Main thread only.  times is nil for one picture, or seconds into the animations, one picture each.
+- (void)renderSVGString:(NSString *)svgString maxDimension:(NSInteger)maxDimension times:(NSArray *)times
         completion:(MCPSnapshotCompletion)completion;
 
 @end

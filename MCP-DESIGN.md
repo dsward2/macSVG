@@ -335,3 +335,30 @@ reads `~/.claude.json`, so a Claude Code setup reaches it too. Not tried with Gr
 Tested: the merge rules with a standalone harness, and the write from inside the
 sandbox on a file opened in a test copy. Not tried: a complete run through the
 Open panel.
+
+## Upgrade stage 1 (2026-12-12): instructions, prompts, timed previews
+
+- The server's instructions are in the `MCPServerInstructions` default, editable in
+  Settings, with "Restore Default". Blank or unchanged text is not saved, so a later
+  default is picked up. The default stays under 2,000 characters because some
+  clients cut off longer ones. Like the rest of the window, changes apply with OK.
+- `prompts` capability with `prompts/list` and `prompts/get` (`MCPPrompts`):
+  `animate-scene`, `draw-incrementally`, `explain-document`. The stdio bridge
+  answers both while macSVG is closed. For 2026-07-28, `prompts/get` needs a
+  matching `Mcp-Name` header.
+- `render_preview` takes `time`, or `times` (up to six, 512 pixels by default).
+  The clock of an SVG shown in `<img>` cannot be set, so these previews put the SVG
+  inline in an XHTML page and pause and seek its SMIL and CSS animations. The
+  document's JavaScript stays off and the same Content-Security-Policy blocks
+  loading. Previews without a time are drawn as before.
+
+Tested with a sandboxed test copy (its own bundle id, port 8799) and scripted
+requests in both protocol generations: capabilities, instructions, both prompt
+methods, an unknown prompt, `tools/list`; timed previews of SMIL `animate` and
+`set` and of a CSS animation; bad `time` and `times` values; a document with
+scripts, `onload`, remote images, `@import` and an iframe made no request and ran
+nothing while being previewed; the bridge with macSVG open and closed; typing new
+instructions in Settings, then Restore Default. `"time": true` is accepted as 1.
+
+Not tried: the prompts in Claude desktop or Claude Code, Settings in dark mode or
+on a small screen.

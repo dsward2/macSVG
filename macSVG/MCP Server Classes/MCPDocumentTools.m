@@ -15,6 +15,7 @@
 static const NSUInteger kMaxOutlineLines = 500;
 static const NSUInteger kMaxSourceCharacters = 45000;     // clients limit the size of tool results
 static const NSUInteger kLongAttributeValue = 300;
+static const NSUInteger kMaxPreviewTimes = 6;
 
 @interface MCPDocumentTools ()
 @property (strong) NSMapTable * handles;        // MacSVGDocument (weak) -> handle string
@@ -79,13 +80,18 @@ static const NSUInteger kLongAttributeValue = 300;
                   @"required": @[@"document"]},
           @"annotations": readOnly},
         @{@"name": @"render_preview",
-          @"description": @"Render an open SVG document to a PNG image on a white background, so you can see it.",
+          @"description": @"Render an open SVG document to a PNG image on a white background, so you can see it. "
+                  @"Without time or times, an animated document is shown only as it is at time zero.",
           @"inputSchema": @{@"type": @"object",
                   @"properties": @{
                       @"document": documentProperty,
                       @"element": @{@"type": @"string", @"description": @"Show only this element and its children, where it sits on the canvas"},
                       @"max_dimension": @{@"type": @"integer", @"minimum": @64, @"maximum": @2048,
-                              @"description": @"Longest side of the image in pixels (default 1024)"}},
+                              @"description": @"Longest side of the image in pixels (default 1024, or 512 with several times)"},
+                      @"time": @{@"type": @"number", @"minimum": @0,
+                              @"description": @"Show the animation this many seconds after its start"},
+                      @"times": @{@"type": @"array", @"items": @{@"type": @"number", @"minimum": @0}, @"minItems": @1,
+                              @"maxItems": @6, @"description": @"Several times in seconds, one image for each"}},
                   @"required": @[@"document"]},
           @"annotations": readOnly},
         @{@"name": @"add_elements",
@@ -655,24 +661,53 @@ static const NSUInteger kLongAttributeValue = 300;
     }
 
     // render_preview
+    NSArray * times = nil;
+    if (arguments[@"times"] != nil || arguments[@"time"] != nil)
+    {
+        id given = arguments[@"times"] ?: @[arguments[@"time"]];
+        BOOL valid = [given isKindOfClass:[NSArray class]] && [given count] >= 1 && [given count] <= kMaxPreviewTimes;
+        for (id time in valid ? given : @[])
+        {
+            valid = valid && [time isKindOfClass:[NSNumber class]] && [time doubleValue] >= 0 && [time doubleValue] <= 1e6;
+        }
+        if (!valid)
+        {
+            completion([self textContent:@"Give time as a number of seconds, zero or more, or times as a list "
+                    @"of one to six of them."], YES);
+            return;
+        }
+        times = given;
+    }
+
     NSNumber * maxNumber = arguments[@"max_dimension"];
-    NSInteger maxDimension = [maxNumber isKindOfClass:[NSNumber class]] ? maxNumber.integerValue : 1024;
+    NSInteger maxDimension = [maxNumber isKindOfClass:[NSNumber class]] ? maxNumber.integerValue
+            : (times.count > 1 ? 512 : 1024);
     maxDimension = MAX(64, MIN(2048, maxDimension));
 
     NSString * svgString = element ? [self svgString:target showingOnly:element]
             : [target filteredSvgXmlDocumentStringWithOptions:NSXMLNodePreserveCDATA];
 
-    [self.renderer renderSVGString:svgString maxDimension:maxDimension
-            completion:^(NSData * pngData, NSSize pixelSize, NSString * errorMessage) {
-        if (pngData == nil)
+    [self.renderer renderSVGString:svgString maxDimension:maxDimension times:times
+            completion:^(NSArray * images, NSSize pixelSize, NSString * errorMessage) {
+        if (images == nil)
         {
             completion([self textContent:errorMessage ?: @"The preview could not be rendered."], YES);
             return;
         }
-        completion(@[
-                @{@"type": @"image", @"mimeType": @"image/png", @"data": [pngData base64EncodedStringWithOptions:0]},
-                @{@"type": @"text", @"text": [NSString stringWithFormat:@"%.0f x %.0f pixels",
-                        pixelSize.width, pixelSize.height]}], NO);
+        NSMutableArray * content = [NSMutableArray array];
+        for (NSUInteger i = 0; i < images.count; i++)
+        {
+            if (times != nil)
+            {
+                [content addObject:@{@"type": @"text",
+                        @"text": [NSString stringWithFormat:@"At %g s:", [times[i] doubleValue]]}];
+            }
+            [content addObject:@{@"type": @"image", @"mimeType": @"image/png",
+                    @"data": [images[i] base64EncodedStringWithOptions:0]}];
+        }
+        [content addObject:@{@"type": @"text", @"text": [NSString stringWithFormat:@"%.0f x %.0f pixels",
+                pixelSize.width, pixelSize.height]}];
+        completion(content, NO);
     }];
 }
 

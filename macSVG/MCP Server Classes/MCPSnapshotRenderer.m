@@ -13,13 +13,15 @@ static const NSTimeInterval kRenderTimeout = 10.0;
 @property (strong) WKWebView * webView;
 @property (strong) NSWindow * window;
 @property (assign) NSSize pixelSize;
+@property (copy) NSArray * times;                  // seconds, or nil for a plain picture
+@property (strong) NSMutableArray * images;        // PNG data made so far
 @property (copy) MCPSnapshotCompletion completion;
 @property (copy) void (^finished)(void);
 @end
 
 @implementation MCPSnapshotJob
 
-- (void)finishWithData:(NSData *)data error:(NSString *)errorMessage
+- (void)finishWithImages:(NSArray *)images error:(NSString *)errorMessage
 {
     if (self.completion == nil)
     {
@@ -29,7 +31,7 @@ static const NSTimeInterval kRenderTimeout = 10.0;
     self.completion = nil;
     self.webView.navigationDelegate = nil;
 
-    completion(data, self.pixelSize, errorMessage);
+    completion(images, self.pixelSize, errorMessage);
 
     if (self.finished != nil)
     {
@@ -40,13 +42,49 @@ static const NSTimeInterval kRenderTimeout = 10.0;
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
 {
+    [self takeNextSnapshot];
+}
+
+// Stops SMIL and CSS animations at the next time, then takes the picture
+- (void)takeNextSnapshot
+{
+    if (self.completion == nil)
+    {
+        return;
+    }
+    if (self.times == nil)
+    {
+        [self takeSnapshot];
+        return;
+    }
+
+    double seconds = [self.times[self.images.count] doubleValue];
+    NSString * script = [NSString stringWithFormat:
+            // in a function, so that nothing stays declared for the next time
+            @"(function () { const svg = document.querySelector('svg'); svg.pauseAnimations(); svg.setCurrentTime(%f);"
+            @"for (const animation of document.getAnimations()) { animation.pause(); animation.currentTime = %f; }"
+            @"svg.getBoundingClientRect(); })(); true;", seconds, seconds * 1000.0];
+
+    // runs even though the document's own scripts are turned off
+    [self.webView evaluateJavaScript:script completionHandler:^(id result, NSError * error) {
+        if (error != nil)
+        {
+            [self finishWithImages:nil error:error.localizedDescription];
+            return;
+        }
+        [self takeSnapshot];
+    }];
+}
+
+- (void)takeSnapshot
+{
     WKSnapshotConfiguration * configuration = [[WKSnapshotConfiguration alloc] init];
     configuration.rect = NSMakeRect(0, 0, self.pixelSize.width, self.pixelSize.height);
 
-    [webView takeSnapshotWithConfiguration:configuration completionHandler:^(NSImage * image, NSError * error) {
+    [self.webView takeSnapshotWithConfiguration:configuration completionHandler:^(NSImage * image, NSError * error) {
         if (image == nil)
         {
-            [self finishWithData:nil error:error.localizedDescription];
+            [self finishWithImages:nil error:error.localizedDescription];
             return;
         }
 
@@ -62,23 +100,38 @@ static const NSTimeInterval kRenderTimeout = 10.0;
         [image drawInRect:NSMakeRect(0, 0, self.pixelSize.width, self.pixelSize.height)];
         [NSGraphicsContext restoreGraphicsState];
 
-        [self finishWithData:[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}] error:nil];
+        NSData * png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+        if (png == nil)
+        {
+            [self finishWithImages:nil error:nil];
+            return;
+        }
+        [self.images addObject:png];
+
+        if (self.images.count < self.times.count)
+        {
+            [self takeNextSnapshot];
+        }
+        else
+        {
+            [self finishWithImages:self.images error:nil];
+        }
     }];
 }
 
 - (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error
 {
-    [self finishWithData:nil error:error.localizedDescription];
+    [self finishWithImages:nil error:error.localizedDescription];
 }
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error
 {
-    [self finishWithData:nil error:error.localizedDescription];
+    [self finishWithImages:nil error:error.localizedDescription];
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView
 {
-    [self finishWithData:nil error:@"The preview process stopped."];
+    [self finishWithImages:nil error:@"The preview process stopped."];
 }
 
 @end
@@ -152,7 +205,7 @@ static const NSTimeInterval kRenderTimeout = 10.0;
     [element addAttribute:[NSXMLNode attributeWithName:name stringValue:value]];
 }
 
-- (void)renderSVGString:(NSString *)svgString maxDimension:(NSInteger)maxDimension
+- (void)renderSVGString:(NSString *)svgString maxDimension:(NSInteger)maxDimension times:(NSArray *)times
         completion:(MCPSnapshotCompletion)completion
 {
     NSError * error = nil;
@@ -179,12 +232,33 @@ static const NSTimeInterval kRenderTimeout = 10.0;
     [self setValue:[NSString stringWithFormat:@"%.0f", size.width] forAttributeName:@"width" element:root];
     [self setValue:[NSString stringWithFormat:@"%.0f", size.height] forAttributeName:@"height" element:root];
 
-    NSString * html = [NSString stringWithFormat:
-            @"<!DOCTYPE html><meta charset=\"utf-8\">"
-            @"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">"
-            @"<body style=\"margin:0;background:white\">"
-            @"<img style=\"display:block\" width=\"%.0f\" height=\"%.0f\" src=\"data:image/svg+xml;base64,%@\">",
-            size.width, size.height, [document.XMLData base64EncodedStringWithOptions:0]];
+    // nothing may be fetched, in either form of the page
+    NSString * policy = @"default-src 'none'; img-src data:; style-src 'unsafe-inline'";
+    NSString * html = nil;
+    if (times == nil)
+    {
+        html = [NSString stringWithFormat:
+                @"<!DOCTYPE html><meta charset=\"utf-8\">"
+                @"<meta http-equiv=\"Content-Security-Policy\" content=\"%@\">"
+                @"<body style=\"margin:0;background:white\">"
+                @"<img style=\"display:block\" width=\"%.0f\" height=\"%.0f\" src=\"data:image/svg+xml;base64,%@\">",
+                policy, size.width, size.height, [document.XMLData base64EncodedStringWithOptions:0]];
+    }
+    else
+    {
+        // The clock of an SVG shown as an image cannot be set, so it goes into the page itself.
+        // XHTML keeps the XML parsing.
+        if ([root namespaceForPrefix:@""] == nil && [root attributeForName:@"xmlns"] == nil)
+        {
+            [root addNamespace:[NSXMLNode namespaceWithName:@"" stringValue:@"http://www.w3.org/2000/svg"]];
+        }
+        html = [NSString stringWithFormat:
+                @"<html xmlns=\"http://www.w3.org/1999/xhtml\"><head>"
+                @"<meta http-equiv=\"Content-Security-Policy\" content=\"%@\"/>"
+                @"<style>body { margin: 0; background: white } body > svg { display: block }</style>"
+                @"</head><body>%@</body></html>",
+                policy, [root XMLStringWithOptions:NSXMLNodePreserveCDATA]];
+    }
 
     WKWebViewConfiguration * configuration = [[WKWebViewConfiguration alloc] init];
     configuration.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
@@ -195,6 +269,8 @@ static const NSTimeInterval kRenderTimeout = 10.0;
 
     MCPSnapshotJob * job = [[MCPSnapshotJob alloc] init];
     job.pixelSize = size;
+    job.times = times;
+    job.images = [NSMutableArray array];
     job.completion = completion;
 
     NSRect frame = NSMakeRect(0, 0, size.width, size.height);
@@ -217,11 +293,19 @@ static const NSTimeInterval kRenderTimeout = 10.0;
         }
     };
 
-    [job.webView loadHTMLString:html baseURL:nil];
+    if (times == nil)
+    {
+        [job.webView loadHTMLString:html baseURL:nil];
+    }
+    else
+    {
+        [job.webView loadData:[html dataUsingEncoding:NSUTF8StringEncoding] MIMEType:@"application/xhtml+xml"
+                characterEncodingName:@"UTF-8" baseURL:[NSURL URLWithString:@"about:blank"]];
+    }
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kRenderTimeout * NSEC_PER_SEC)),
             dispatch_get_main_queue(), ^{
-        [weakJob finishWithData:nil error:@"Rendering the preview timed out."];
+        [weakJob finishWithImages:nil error:@"Rendering the preview timed out."];
     });
 }
 

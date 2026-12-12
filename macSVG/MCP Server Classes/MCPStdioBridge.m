@@ -6,6 +6,7 @@
 #import "MCPStdioBridge.h"
 #import "MCPServerController.h"
 #import "MCPDocumentTools.h"
+#import "MCPPrompts.h"
 
 @interface MCPStdioBridge () <NSURLSessionTaskDelegate>
 @property (strong) NSURLSession * session;
@@ -151,7 +152,7 @@
 }
 
 // Used when the server did not answer, so the AI app can still start and list
-// the tools before macSVG is open
+// the tools and prompts before macSVG is open
 - (NSDictionary *)localReplyToMessage:(NSDictionary *)message status:(NSInteger)status
 {
     NSString * method = message[@"method"];
@@ -198,6 +199,19 @@
             result[@"ttlMs"] = @0;
             result[@"cacheScope"] = @"private";
         }
+    }
+    else if ([method isEqualToString:@"prompts/list"])
+    {
+        result = [@{@"prompts": [MCPPrompts promptDefinitions]} mutableCopy];
+        if (modern)
+        {
+            result[@"ttlMs"] = @0;
+            result[@"cacheScope"] = @"private";
+        }
+    }
+    else if ([method isEqualToString:@"prompts/get"])
+    {
+        result = [[MCPPrompts promptForParams:params] mutableCopy];
     }
     else if ([method isEqualToString:@"tools/call"])
     {
