@@ -548,6 +548,40 @@
 }
 
 
+- (NSMutableArray *)convertToRelativeCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
+    id pathFunctions = [macSVGDocumentWindowController pathFunctions];
+    return [pathFunctions convertToRelativeCoordinatesWithPathSegmentsArray:pathSegmentsArray];
+}
+
+
+- (NSArray *)splitPathSegmentsArray:(NSMutableArray *)pathSegmentsArray atIndex:(NSInteger)splitIndex
+{
+    id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
+    id pathFunctions = [macSVGDocumentWindowController pathFunctions];
+    return [pathFunctions splitPathSegmentsArray:pathSegmentsArray atIndex:splitIndex];
+}
+
+
+- (NSMutableArray *)joinPathSegmentsArray:(NSMutableArray *)pathSegmentsArray secondPathSegmentsArray:(NSMutableArray *)secondPathSegmentsArray
+{
+    id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
+    id pathFunctions = [macSVGDocumentWindowController pathFunctions];
+    return [pathFunctions joinPathSegmentsArray:pathSegmentsArray secondPathSegmentsArray:secondPathSegmentsArray];
+}
+
+
+- (NSString *)pathStringWithPathSegmentsArray:(NSArray *)pathSegmentsArray
+{
+    id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
+    id svgWebKitController = [macSVGDocumentWindowController svgWebKitController];
+    id domMouseEventsController = [svgWebKitController domMouseEventsController];
+    id svgPathEditor = [domMouseEventsController svgPathEditor];
+    return [svgPathEditor buildPathStringWithPathSegmentsArray:pathSegmentsArray];
+}
+
+
 - (NSMutableArray *)mirrorPathHorizontallyWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
 {
     id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];

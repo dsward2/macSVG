@@ -613,6 +613,9 @@
     }
 
     [self updateTotalLengthForPathElement:self.pluginTargetXMLElement];
+
+    // the list of paths to join depends on the element being edited
+    [self.pathFunctions setInputFieldsForFunction];
 }
 
 //==================================================================================

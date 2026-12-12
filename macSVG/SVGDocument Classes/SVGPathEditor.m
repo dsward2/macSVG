@@ -594,6 +594,15 @@
             currentPathSegment.originalPathCommand = originalCommand;
             
             [valueString setString:@""];
+
+            // A closepath has no parameters, so it is complete as soon as it is read
+            if ((newCommand == 'Z') || (newCommand == 'z'))
+            {
+                PathSegment * closePathSegment = [[PathSegment alloc] init];
+                [closePathSegment copyValuesFromPathSegment:currentPathSegment];
+                closePathSegment.originalPathCommand = originalCommand;
+                [newPathSegmentsArray addObject:closePathSegment];
+            }
         }
         
         if (newMode == kValueMode)

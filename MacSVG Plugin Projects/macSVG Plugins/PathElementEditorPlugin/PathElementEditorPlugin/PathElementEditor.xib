@@ -447,7 +447,7 @@
                                                             <menuItem title="Convert to Absolute Coordinates" state="on" id="iGu-r8-aa1">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
-                                                            <menuItem title="Convert to Relative Coordinates" enabled="NO" id="QAN-y5-03o">
+                                                            <menuItem title="Convert to Relative Coordinates" id="QAN-y5-03o">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
                                                             <menuItem title="Convert Curves to Absolute Cubic Bezier" id="8kc-PW-QH7">
@@ -480,8 +480,8 @@
                                                             <menuItem title="Rotate Path Segments Right" id="fQ1-wF-ed7">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
-                                                            <menuItem title="Join Paths" enabled="NO" id="8"/>
-                                                            <menuItem title="Split Path" enabled="NO" id="9"/>
+                                                            <menuItem title="Join Paths" id="8"/>
+                                                            <menuItem title="Split Path" id="9"/>
                                                             <menuItem isSeparatorItem="YES" id="wol-1c-OpJ"/>
                                                             <menuItem title="Radial Duplicate Path" enabled="NO" id="epc-dI-hZ9">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>

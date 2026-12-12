@@ -3925,40 +3925,345 @@
     return newSegmentsArray;
 }
 
+// BEGIN relative conversion, split and join
+
+typedef struct
+{
+    NSPoint start;          // current point before the segment
+    NSPoint end;            // current point after the segment
+    NSPoint control1;       // absolute control points, including the implied ones of S and T
+    NSPoint control2;
+    NSPoint subpathStart;   // where a closepath would return to
+} PathSegmentGeometry;
+
+//==================================================================================
+//    geometryForPathSegmentsArray:
+//==================================================================================
+
+// Computed from the parameter strings, following the SVG path data rules.
+// The result holds one PathSegmentGeometry for each segment.
+
+- (NSData *)geometryForPathSegmentsArray:(NSArray *)pathSegmentsArray
+{
+    NSMutableData * data = [NSMutableData dataWithLength:pathSegmentsArray.count * sizeof(PathSegmentGeometry)];
+    PathSegmentGeometry * geometry = data.mutableBytes;
+
+    NSPoint current = NSZeroPoint;
+    NSPoint subpathStart = NSZeroPoint;
+    unichar previousCommand = ' ';
+
+    for (NSUInteger i = 0; i < pathSegmentsArray.count; i++)
+    {
+        PathSegment * segment = pathSegmentsArray[i];
+        unichar command = (unichar)toupper(segment.pathCommand);
+        BOOL isRelative = (i > 0) && (segment.pathCommand != command);
+        NSPoint base = isRelative ? current : NSZeroPoint;
+
+        NSPoint end = NSMakePoint(base.x + segment.xString.doubleValue, base.y + segment.yString.doubleValue);
+        NSPoint control1 = current;
+        NSPoint control2 = current;
+
+        switch (command)
+        {
+            case 'H':
+                end.y = current.y;
+                break;
+            case 'V':
+                end.x = current.x;
+                break;
+            case 'C':
+                control1 = NSMakePoint(base.x + segment.x1String.doubleValue, base.y + segment.y1String.doubleValue);
+                control2 = NSMakePoint(base.x + segment.x2String.doubleValue, base.y + segment.y2String.doubleValue);
+                break;
+            case 'S':
+                if ((previousCommand == 'C') || (previousCommand == 'S'))
+                {
+                    control1 = NSMakePoint((2 * current.x) - geometry[i - 1].control2.x, (2 * current.y) - geometry[i - 1].control2.y);
+                }
+                control2 = NSMakePoint(base.x + segment.x2String.doubleValue, base.y + segment.y2String.doubleValue);
+                break;
+            case 'Q':
+                control1 = NSMakePoint(base.x + segment.x1String.doubleValue, base.y + segment.y1String.doubleValue);
+                break;
+            case 'T':
+                if ((previousCommand == 'Q') || (previousCommand == 'T'))
+                {
+                    control1 = NSMakePoint((2 * current.x) - geometry[i - 1].control1.x, (2 * current.y) - geometry[i - 1].control1.y);
+                }
+                break;
+            case 'Z':
+                end = subpathStart;
+                break;
+        }
+
+        if (command == 'M')
+        {
+            subpathStart = end;
+        }
+
+        geometry[i].start = current;
+        geometry[i].end = end;
+        geometry[i].control1 = control1;
+        geometry[i].control2 = control2;
+        geometry[i].subpathStart = subpathStart;
+
+        current = end;
+        previousCommand = command;
+    }
+
+    return data;
+}
+
+//==================================================================================
+//    pathNumberString:
+//==================================================================================
+
+- (NSString *)pathNumberString:(double)value
+{
+    NSMutableString * result = [NSMutableString stringWithFormat:@"%.6f", value];
+
+    while ([result hasSuffix:@"0"])
+    {
+        [result deleteCharactersInRange:NSMakeRange(result.length - 1, 1)];
+    }
+    if ([result hasSuffix:@"."])
+    {
+        [result deleteCharactersInRange:NSMakeRange(result.length - 1, 1)];
+    }
+
+    return [result isEqualToString:@"-0"] ? @"0" : result;
+}
+
+//==================================================================================
+//    convertToRelativeCoordinatesWithPathSegmentsArray:
+//==================================================================================
+
+- (NSMutableArray *)convertToRelativeCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * geometry = data.bytes;
+
+    NSMutableArray * resultArray = [self copyPathSegmentsArray:pathSegmentsArray];
+
+    for (NSUInteger i = 0; i < resultArray.count; i++)
+    {
+        PathSegment * segment = resultArray[i];
+        unichar command = (unichar)toupper(segment.pathCommand);
+        NSPoint start = geometry[i].start;
+
+        // the first moveto stays absolute
+        segment.pathCommand = (i == 0) ? command : (unichar)tolower(command);
+        if ((i == 0) || (command == 'Z'))
+        {
+            continue;
+        }
+
+        if (command != 'V')
+        {
+            segment.xString = [self pathNumberString:geometry[i].end.x - start.x];
+        }
+        if (command != 'H')
+        {
+            segment.yString = [self pathNumberString:geometry[i].end.y - start.y];
+        }
+        if ((command == 'C') || (command == 'Q'))
+        {
+            segment.x1String = [self pathNumberString:geometry[i].control1.x - start.x];
+            segment.y1String = [self pathNumberString:geometry[i].control1.y - start.y];
+        }
+        if ((command == 'C') || (command == 'S'))
+        {
+            segment.x2String = [self pathNumberString:geometry[i].control2.x - start.x];
+            segment.y2String = [self pathNumberString:geometry[i].control2.y - start.y];
+        }
+    }
+
+    return resultArray;
+}
+
+//==================================================================================
+//    segmentWithCommand:point:
+//==================================================================================
+
+- (PathSegment *)segmentWithCommand:(unichar)command point:(NSPoint)point
+{
+    PathSegment * segment = [[PathSegment alloc] init];
+    segment.pathCommand = command;
+    segment.xString = [self pathNumberString:point.x];
+    segment.yString = [self pathNumberString:point.y];
+    return segment;
+}
+
+//==================================================================================
+//    makeSmoothSegmentExplicit:geometry:
+//==================================================================================
+
+// S and T borrow a control point from the previous segment. Rewrite them as
+// absolute C and Q so they keep their shape when that segment changes.
+
+- (void)makeSmoothSegmentExplicit:(PathSegment *)segment geometry:(PathSegmentGeometry)geometry
+{
+    unichar command = (unichar)toupper(segment.pathCommand);
+
+    if ((command != 'S') && (command != 'T'))
+    {
+        return;
+    }
+
+    segment.x1String = [self pathNumberString:geometry.control1.x];
+    segment.y1String = [self pathNumberString:geometry.control1.y];
+    if (command == 'S')
+    {
+        segment.x2String = [self pathNumberString:geometry.control2.x];
+        segment.y2String = [self pathNumberString:geometry.control2.y];
+    }
+    segment.xString = [self pathNumberString:geometry.end.x];
+    segment.yString = [self pathNumberString:geometry.end.y];
+    segment.pathCommand = (command == 'S') ? 'C' : 'Q';
+}
+
+//==================================================================================
+//    pathSegmentsArrayDraws:
+//==================================================================================
+
+- (BOOL)pathSegmentsArrayDraws:(NSArray *)pathSegmentsArray
+{
+    for (PathSegment * segment in pathSegmentsArray)
+    {
+        if (toupper(segment.pathCommand) != 'M')
+        {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+//==================================================================================
+//    splitPathSegmentsArray:atIndex:
+//==================================================================================
+
+// The segment at splitIndex becomes the first one drawn by the second path.
+// Returns the two segment arrays, or nil if either path would draw nothing.
+
+- (NSArray *)splitPathSegmentsArray:(NSMutableArray *)pathSegmentsArray atIndex:(NSInteger)splitIndex
+{
+    if ((splitIndex <= 0) || (splitIndex >= (NSInteger)pathSegmentsArray.count))
+    {
+        return nil;
+    }
+
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * geometry = data.bytes;
+
+    NSMutableArray * copies = [self copyPathSegmentsArray:pathSegmentsArray];
+    NSMutableArray * firstArray = [[copies subarrayWithRange:NSMakeRange(0, splitIndex)] mutableCopy];
+    NSMutableArray * secondArray = [[copies subarrayWithRange:NSMakeRange(splitIndex, copies.count - splitIndex)] mutableCopy];
+
+    while ((firstArray.count > 0) && (toupper(((PathSegment *)firstArray.lastObject).pathCommand) == 'M'))
+    {
+        [firstArray removeLastObject];
+    }
+
+    PathSegment * splitSegment = secondArray.firstObject;
+
+    if (toupper(splitSegment.pathCommand) == 'M')
+    {
+        secondArray[0] = [self segmentWithCommand:'M' point:geometry[splitIndex].end];
+    }
+    else
+    {
+        [self makeSmoothSegmentExplicit:splitSegment geometry:geometry[splitIndex]];
+        [secondArray insertObject:[self segmentWithCommand:'M' point:geometry[splitIndex].start] atIndex:0];
+
+        // A closepath belonging to the cut subpath would now return to the split
+        // point, so draw its line to the original starting point instead.
+        NSPoint subpathStart = geometry[splitIndex].subpathStart;
+        if (NSEqualPoints(subpathStart, geometry[splitIndex].start) == NO)
+        {
+            for (NSUInteger i = 1; i < secondArray.count; i++)
+            {
+                unichar command = (unichar)toupper(((PathSegment *)secondArray[i]).pathCommand);
+                if (command == 'M')
+                {
+                    break;
+                }
+                if (command == 'Z')
+                {
+                    secondArray[i] = [self segmentWithCommand:'L' point:subpathStart];
+                }
+            }
+        }
+    }
+
+    if (([self pathSegmentsArrayDraws:firstArray] == NO) || ([self pathSegmentsArrayDraws:secondArray] == NO))
+    {
+        return nil;
+    }
+
+    return @[firstArray, secondArray];
+}
+
 //==================================================================================
 //    joinPathSegmentsArray:secondPathSegmentsArray:
 //==================================================================================
 
+// The second path follows the first. If it starts where the first one ends and
+// both are open there, its moveto is dropped to make one continuous line.
+
 - (NSMutableArray *)joinPathSegmentsArray:(NSMutableArray *)pathSegmentsArray secondPathSegmentsArray:(NSMutableArray *)secondPathSegmentsArray
 {
-    NSMutableArray * resultArray = [NSMutableArray array];
-    
-    [resultArray addObjectsFromArray:pathSegmentsArray];
-    
-    [resultArray addObjectsFromArray:secondPathSegmentsArray];
+    NSMutableArray * firstArray = [self copyPathSegmentsArray:pathSegmentsArray];
+    NSMutableArray * secondArray = [self copyPathSegmentsArray:secondPathSegmentsArray];
 
-    return resultArray;
+    if ((firstArray.count == 0) || (secondArray.count == 0))
+    {
+        [firstArray addObjectsFromArray:secondArray];
+        return firstArray;
+    }
+
+    NSData * firstData = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * firstGeometry = firstData.bytes;
+    NSData * secondData = [self geometryForPathSegmentsArray:secondPathSegmentsArray];
+    const PathSegmentGeometry * secondGeometry = secondData.bytes;
+
+    PathSegment * secondMoveto = secondArray.firstObject;
+    secondMoveto.pathCommand = 'M';     // a leading 'm' is only absolute at the start of path data
+
+    NSPoint firstEnd = firstGeometry[firstArray.count - 1].end;
+    NSPoint secondStart = secondGeometry[0].end;
+
+    BOOL continuous = (secondArray.count > 1)
+            && (toupper(((PathSegment *)firstArray.lastObject).pathCommand) != 'Z')
+            && (toupper(((PathSegment *)secondArray[1]).pathCommand) != 'M')
+            && (fabs(firstEnd.x - secondStart.x) < 0.001)
+            && (fabs(firstEnd.y - secondStart.y) < 0.001);
+
+    // a closed subpath must keep its own starting point
+    for (NSUInteger i = 1; continuous && (i < secondArray.count); i++)
+    {
+        unichar command = (unichar)toupper(((PathSegment *)secondArray[i]).pathCommand);
+        if (command == 'M')
+        {
+            break;
+        }
+        if (command == 'Z')
+        {
+            continuous = NO;
+        }
+    }
+
+    if (continuous)
+    {
+        [self makeSmoothSegmentExplicit:secondArray[1] geometry:secondGeometry[1]];
+        [secondArray removeObjectAtIndex:0];
+    }
+
+    [firstArray addObjectsFromArray:secondArray];
+
+    return firstArray;
 }
 
-//==================================================================================
-//    splitPathSegmentsArray:splitIndex:
-//==================================================================================
-
-- (NSMutableArray *)splitPathSegmentsArray:(NSMutableArray *)pathSegmentsArray splitIndex:(NSInteger *)splitIndex
-{
-    /*
-    NSMutableArray * resultArray = [NSMutableArray array];
-    
-    NSMutableArray * firstArray = [NSMutableArray array];
-    NSMutableArray * secondArray = [NSMutableArray array];
-    */
-    
-    NSBeep();
-    
-    NSMutableArray * resultArray = pathSegmentsArray;        // FIXME: return original array for now
-
-    return resultArray;
-}
+// END relative conversion, split and join
 
 //==================================================================================
 //	closePathWithPathSegmentsArray:
