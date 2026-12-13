@@ -796,24 +796,6 @@
                 }
             }
 
-            if ([elementName isEqualToString:@"use"])
-            {
-                NSString * xAttributeString = [aSelectedSvgElement getAttribute:@"x"];
-                NSString * yAttributeString = [aSelectedSvgElement getAttribute:@"y"];
-                NSString * widthAttributeString = [aSelectedSvgElement getAttribute:@"width"];
-                NSString * heightAttributeString = [aSelectedSvgElement getAttribute:@"height"];
-                
-                float xAttributeFloat = xAttributeString.floatValue;
-                float yAttributeFloat = yAttributeString.floatValue;
-                float widthAttributeFloat = widthAttributeString.floatValue;
-                float heightAttributeFloat = heightAttributeString.floatValue;
-                
-                boundingBox.origin.x += xAttributeFloat;
-                boundingBox.origin.y += yAttributeFloat;
-                boundingBox.size.width = widthAttributeFloat;
-                boundingBox.size.height = heightAttributeFloat;
-            }
-            
             if ([elementName isEqualToString:@"foreignObject"])
             {
                 NSString * xAttributeString = [aSelectedSvgElement getAttribute:@"x"];
@@ -1362,18 +1344,6 @@
                 NSRect boundingBox = [webKitInterface bBoxForDOMElement:aDomElement];
                 //boundingBox = [webKitInterface bBoxForDOMElement:aSelectedSvgElement globalContext:[[svgWebView mainFrame] globalContext]];
 
-
-                if ([aDomElement.nodeName isEqualToString:@"use"])
-                {
-                    NSString * xAttributeString = [aDomElement getAttribute:@"x"];
-                    NSString * yAttributeString = [aDomElement getAttribute:@"y"];
-                    
-                    float xAttributeFloat = xAttributeString.floatValue;
-                    float yAttributeFloat = yAttributeString.floatValue;
-                    
-                    boundingBox.origin.x += xAttributeFloat;
-                    boundingBox.origin.y += yAttributeFloat;
-                }
 
                 if ([aDomElement.nodeName isEqualToString:@"foreignObject"])
                 {
