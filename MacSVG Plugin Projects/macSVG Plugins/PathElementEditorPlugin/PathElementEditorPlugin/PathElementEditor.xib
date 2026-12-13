@@ -489,6 +489,9 @@
                                                             <menuItem title="Radial Duplicate Path" id="epc-dI-hZ9">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
+                                                            <menuItem title="Linear Duplicate Path" id="lNr-Dp-001">
+                                                                <modifierMask key="keyEquivalentModifierMask"/>
+                                                            </menuItem>
                                                             <menuItem title="Transform Path Points" id="5FY-n1-dcJ">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
