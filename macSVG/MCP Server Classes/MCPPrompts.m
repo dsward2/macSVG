@@ -43,7 +43,7 @@
                 @"already has a drawing, ask me first.\n"
                 @"- Animate with SMIL elements only (animate, animateTransform, animateMotion, set). No scripts.\n"
                 @"- Make it loop, with repeatCount=\"indefinite\".\n"
-                @"- Add it in small steps.\n"
+                @"- Add it in small steps, the background first, with one add_elements call per reply.\n"
                 @"- Check a still frame or two with render_preview and its time option, and fix what looks wrong.\n"
                 @"- Then play it with set_animation_state.",
                 argument(@"scene", @"(ask me what to show)")];
@@ -52,7 +52,8 @@
     {
         text = [NSString stringWithFormat:@"Draw this in the frontmost macSVG document: %@\n\n"
                 @"Work in small steps, from the background to the details, with one add_elements call for each part "
-                @"and a group with an id for each. After each step, look at render_preview, fix problems, and tell "
+                @"and a group with an id for each. Add a simple background straight away, then make one call per reply "
+                @"and wait for its result, so that I can see each part appear. After each step, look at render_preview, fix problems, and tell "
                 @"me in a few words what you added.",
                 argument(@"subject", @"(ask me what to draw)")];
     }
