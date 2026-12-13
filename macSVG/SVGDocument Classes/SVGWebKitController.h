@@ -48,6 +48,7 @@
 @property (assign) BOOL scrollToPointAfterMainFrameLoad;
 
 @property (assign) DOMTimeStamp lastMouseUpDOMTimeStamp;
+@property (strong) DOMNode * contextMenuTargetNode;  // element that was right-clicked
 
 - (NSPoint) scaleForDOMElementHandles:(DOMElement *)domElement;
 - (float) maxScaleForDOMElementHandles:(DOMElement *)domElement;
