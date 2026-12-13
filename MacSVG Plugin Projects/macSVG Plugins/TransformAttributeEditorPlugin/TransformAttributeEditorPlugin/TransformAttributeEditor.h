@@ -49,6 +49,7 @@
     IBOutlet NSTableView * transformsTableView;
         
     NSUInteger currentTransformToolMode;
+    BOOL selectingExistingRow;
     
     BOOL selectionHandleClicked;
     NSString * handle_orientation;  // static string, e.g. @"topLeft"
@@ -77,6 +78,7 @@
 
 - (void) handlePluginEvent:(DOMEvent *)event;
 - (void)notifyHostOfTransformToolMode;
+- (void)selectExistingTransformRowForFunction:(NSString *)function;
 - (NSInteger)currentTransformToolModeNumber;
 - (void)selectTransformToolMode:(NSInteger)mode;
 
