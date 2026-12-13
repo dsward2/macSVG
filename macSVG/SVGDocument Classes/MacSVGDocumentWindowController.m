@@ -2094,6 +2094,10 @@
 
     if (self.currentToolMode != toolModePlugin)
     {
+        // the Path Element Editor's Multi-Vertex Select overlay belongs to plug-in mode
+        [self.svgXMLDOMSelectionManager.domSelectionControlsManager
+                removeMacsvgTopGroupChildByID:@"_macsvg_multiVertexGroup"];
+
         [self showSettingsForCurrentToolMode];
     }
     

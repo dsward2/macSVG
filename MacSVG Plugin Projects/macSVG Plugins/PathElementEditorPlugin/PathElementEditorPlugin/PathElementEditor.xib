@@ -483,22 +483,22 @@
                                                             <menuItem title="Join Paths" id="8"/>
                                                             <menuItem title="Split Path" id="9"/>
                                                             <menuItem isSeparatorItem="YES" id="wol-1c-OpJ"/>
-                                                            <menuItem title="Radial Duplicate Path" enabled="NO" id="epc-dI-hZ9">
+                                                            <menuItem title="Radial Duplicate Path" id="epc-dI-hZ9">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
-                                                            <menuItem title="Transform Path Points" enabled="NO" id="5FY-n1-dcJ">
+                                                            <menuItem title="Transform Path Points" id="5FY-n1-dcJ">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
-                                                            <menuItem title="Multi-Vertex Select" enabled="NO" id="ZBQ-f4-PPo">
+                                                            <menuItem title="Multi-Vertex Select" id="ZBQ-f4-PPo">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
-                                                            <menuItem title="Transform Selected Path Points" enabled="NO" id="q7i-Xh-zZr">
+                                                            <menuItem title="Transform Selected Path Points" id="q7i-Xh-zZr">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
-                                                            <menuItem title="Use Path in Clip-Path" enabled="NO" id="Jby-Oe-j9Z">
+                                                            <menuItem title="Use Path in Clip-Path" id="Jby-Oe-j9Z">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
-                                                            <menuItem title="Use Path in AnimateMotion" enabled="NO" id="4Xb-VU-ovd">
+                                                            <menuItem title="Use Path in AnimateMotion" id="4Xb-VU-ovd">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
                                                             </menuItem>
                                                         </items>
