@@ -152,6 +152,11 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         [self radialDuplicatePath];
     }
 
+    if ([functionTitle isEqualToString:@"Linear Duplicate Path"] == YES)
+    {
+        [self linearDuplicatePath];
+    }
+
     if ([functionTitle isEqualToString:@"Transform Path Points"] == YES)
     {
         [self transformPathPoints:NO];
@@ -312,6 +317,19 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         [self showRow:3 label:@"Sweep \u00b0:" value:@"360" key:functionTitle];
         [self showRow:4 label:@"Center x,y:" value:[NSString stringWithFormat:@"%@, %@",
                 [self numberString:NSMidX(bounds)], [self numberString:NSMaxY(bounds)]] key:functionTitle];
+    }
+    else if ([functionTitle isEqualToString:@"Linear Duplicate Path"] == YES)
+    {
+        [self showChoiceWithLabel:@"Make:" items:@[@[OutputSeparate, OutputSeparate],
+                @[OutputUse, OutputUse], @[OutputCombined, OutputCombined]]];
+
+        // far enough that the copies do not overlap
+        NSRect bounds = [self boundsOfPointKeys:nil];
+        CGFloat size = (bounds.size.width > 0) ? bounds.size.width : bounds.size.height;
+        [self showRow:2 label:@"Copies:" value:@"5" key:functionTitle];
+        [self showRow:3 label:@"Direction \u00b0:" value:@"0" key:functionTitle];
+        [self showRow:4 label:@"Spacing:" value:[self numberString:(size > 0) ? ceil(size * 1.1) : 20.0]
+                key:functionTitle];
     }
     else if (([functionTitle isEqualToString:@"Transform Path Points"] == YES)
             || ([functionTitle isEqualToString:@"Transform Selected Path Points"] == YES))
@@ -1066,8 +1084,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 
 - (void)radialDuplicatePath
 {
-    NSXMLElement * pathElement = self.pathElementEditor.pluginTargetXMLElement;
-    NSXMLElement * parentElement = (NSXMLElement *)pathElement.parent;
+    NSXMLElement * parentElement = (NSXMLElement *)self.pathElementEditor.pluginTargetXMLElement.parent;
 
     NSString * output = self.choicePopUpButton.selectedItem.representedObject;
     NSInteger copies = self.pathElementEditor.pathFunctionValue2.integerValue;
@@ -1085,6 +1102,59 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     // a full circle must not put the last copy on top of the first
     double step = (fabs(sweep) >= 360.0) ? sweep / copies : sweep / (copies - 1);
 
+    [self duplicatePathCopies:copies output:output
+            transform:^CGAffineTransform(NSInteger i) {
+                return TransformAboutPoint(CGAffineTransformMakeRotation(step * i * M_PI / 180.0), center);
+            }
+            attribute:^NSString *(NSInteger i) {
+                return [NSString stringWithFormat:@"rotate(%@ %@ %@)",
+                        [self numberString:step * i], [self numberString:center.x], [self numberString:center.y]];
+            }];
+}
+
+//==================================================================================
+//	linearDuplicatePath
+//==================================================================================
+
+- (void)linearDuplicatePath
+{
+    NSString * output = self.choicePopUpButton.selectedItem.representedObject;
+    NSInteger copies = self.pathElementEditor.pathFunctionValue2.integerValue;
+    double direction = self.pathElementEditor.pathFunctionValue3.doubleValue * M_PI / 180.0;
+    double spacing = self.extraValue.stringValue.doubleValue;
+
+    if ((copies < 2) || (copies > 360) || (spacing == 0)
+            || (self.pathElementEditor.pluginTargetXMLElement.parent.kind != NSXMLElementKind))
+    {
+        [self showPathFunctionMessage:@"Enter 2 to 360 copies and a spacing other than zero."];
+        return;
+    }
+
+    CGVector offset = CGVectorMake(spacing * cos(direction), spacing * sin(direction));
+
+    [self duplicatePathCopies:copies output:output
+            transform:^CGAffineTransform(NSInteger i) {
+                return CGAffineTransformMakeTranslation(offset.dx * i, offset.dy * i);
+            }
+            attribute:^NSString *(NSInteger i) {
+                return [NSString stringWithFormat:@"translate(%@ %@)",
+                        [self numberString:offset.dx * i], [self numberString:offset.dy * i]];
+            }];
+}
+
+//==================================================================================
+//	duplicatePathCopies:output:transform:attribute:
+//==================================================================================
+
+// "transform" and "attribute" give the placement of copy i, where 0 is the original
+
+- (void)duplicatePathCopies:(NSInteger)copies output:(NSString *)output
+        transform:(CGAffineTransform (^)(NSInteger))transformForCopy
+        attribute:(NSString * (^)(NSInteger))attributeForCopy
+{
+    NSXMLElement * pathElement = self.pathElementEditor.pluginTargetXMLElement;
+    NSXMLElement * parentElement = (NSXMLElement *)pathElement.parent;
+
     NSString * ownTransform = [pathElement attributeForName:@"transform"].stringValue;
     CGAffineTransform own = [self transformOfElement:pathElement];
 
@@ -1095,9 +1165,8 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 
         for (NSInteger i = 1; i < copies; i++)
         {
-            CGAffineTransform rotation = TransformAboutPoint(CGAffineTransformMakeRotation(step * i * M_PI / 180.0), center);
             [segments addObjectsFromArray:[self.pathElementEditor.macSVGPluginCallbacks
-                    transformPathSegmentsArray:originalSegments transform:rotation selectedKeys:nil]];
+                    transformPathSegmentsArray:originalSegments transform:transformForCopy(i) selectedKeys:nil]];
         }
 
         [self setPathSegments:segments forElement:pathElement];
@@ -1123,8 +1192,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 
         for (NSInteger i = 1; i < copies; i++)
         {
-            NSString * rotate = [NSString stringWithFormat:@"rotate(%@ %@ %@)",
-                    [self numberString:step * i], [self numberString:center.x], [self numberString:center.y]];
+            NSString * placement = attributeForCopy(i);
             NSXMLElement * newElement = nil;
 
             if (useReferences)
@@ -1133,13 +1201,12 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
                 [self assignNewIdentityToElement:newElement pendingIDs:pendingIDs];
                 [self setAttribute:@"xlink:href" value:[@"#" stringByAppendingString:pathID] forElement:newElement];
 
-                // the reference already includes the path's own transform, so rotate around it
-                NSString * transform = rotate;
+                // the reference already includes the path's own transform, so place it around that
+                NSString * transform = placement;
                 if (TransformIsIdentity(own) == NO)
                 {
-                    CGAffineTransform rotation = TransformAboutPoint(CGAffineTransformMakeRotation(step * i * M_PI / 180.0), center);
                     transform = [self transformString:CGAffineTransformConcat(CGAffineTransformConcat(
-                            CGAffineTransformInvert(own), rotation), own)];
+                            CGAffineTransformInvert(own), transformForCopy(i)), own)];
                 }
                 [self setAttribute:@"transform" value:transform forElement:newElement];
             }
@@ -1148,7 +1215,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
                 newElement = [pathElement copy];
                 [self assignNewIdentityToElement:newElement pendingIDs:pendingIDs];
                 NSString * transform = (ownTransform.length > 0)
-                        ? [NSString stringWithFormat:@"%@ %@", ownTransform, rotate] : rotate;
+                        ? [NSString stringWithFormat:@"%@ %@", ownTransform, placement] : placement;
                 [self setAttribute:@"transform" value:transform forElement:newElement];
             }
 
@@ -1454,7 +1521,11 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 - (void)restoreEditingHandles
 {
     [[self selectionControlsManager] makeDOMSelectionRects];
-    [[self selectionControlsManager] updateDOMSelectionRectsAndHandles];
+
+    // name the element here; the selection manager has none after the handles were removed
+    NSString * macsvgid = [self.pathElementEditor.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    [[self selectionControlsManager] makeDOMSelectionHandles:
+            [self.pathElementEditor.macSVGPluginCallbacks domElementForMacsvgid:macsvgid]];
     [self updateCenterMarker];
 }
 
@@ -1621,9 +1692,31 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
             isEqualToString:@"Rotate Path Coordinates"];
 }
 
-// the center that the function would use now, in the path's coordinates
+- (BOOL)usesSpacingFields
+{
+    return [(self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem
+            isEqualToString:@"Linear Duplicate Path"];
+}
+
+- (CGPoint)pathCenter
+{
+    NSRect bounds = [self boundsOfPointKeys:nil];
+    return CGPointMake(NSMidX(bounds), NSMidY(bounds));
+}
+
+// the point shown by the crosshair, in the path's coordinates: the center that the
+// function would use now, or where Linear Duplicate Path puts the first copy
 - (BOOL)getCurrentCenter:(CGPoint *)center
 {
+    if ([self usesSpacingFields])
+    {
+        double direction = self.pathElementEditor.pathFunctionValue3.doubleValue * M_PI / 180.0;
+        double spacing = self.extraValue.stringValue.doubleValue;
+        CGPoint middle = [self pathCenter];
+        *center = CGPointMake(middle.x + spacing * cos(direction), middle.y + spacing * sin(direction));
+        return YES;
+    }
+
     if ([self usesSeparateCenterFields])
     {
         *center = CGPointMake(self.pathElementEditor.pathFunctionValue1.doubleValue,
@@ -1656,7 +1749,8 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 - (void)updateCenterControls
 {
     BOOL separate = [self usesSeparateCenterFields];
-    BOOL usesCenter = separate || [self usesCenterField];
+    BOOL spacing = [self usesSpacingFields];
+    BOOL usesCenter = separate || spacing || [self usesCenterField];
 
     if ((usesCenter == NO) && [self isPickingCenter])
     {
@@ -1682,10 +1776,14 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         self.pickCenterButton.frame = NSMakeRect(x, frame.origin.y, 22.0, frame.size.height);
         self.pickCenterButton.autoresizingMask = field.autoresizingMask;
 
+        self.pickCenterButton.toolTip = spacing ? @"Click where the center of the next copy should go"
+                : @"Set the center by clicking on the canvas";
+        [self.pickCenterButton setAccessibilityLabel:spacing ? @"Set next copy on canvas" : @"Set center on canvas"];
+
         // redraw the marker as the center is typed
         NSArray * fields = separate
                 ? @[self.pathElementEditor.pathFunctionValue1, self.pathElementEditor.pathFunctionValue2]
-                : @[self.extraValue];
+                : (spacing ? @[self.pathElementEditor.pathFunctionValue3, self.extraValue] : @[self.extraValue]);
         for (NSTextField * textField in fields)
         {
             [[NSNotificationCenter defaultCenter] removeObserver:self
@@ -1729,7 +1827,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         self.extraValue.placeholderString = (selectedOnly && (self.selectedPointKeys.count == 0)) ? @"auto"
                 : [NSString stringWithFormat:@"auto: %.0f, %.0f", NSMidX(bounds), NSMidY(bounds)];
     }
-    else if (separate == NO)
+    else if ((separate == NO) && ([self usesSpacingFields] == NO))
     {
         return;
     }
@@ -1747,6 +1845,15 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 
     float scale = [self.pathElementEditor.macSVGPluginCallbacks maxScaleForDOMElementHandles:group];
     double arm = 11.0 * scale;
+
+    if ([self usesSpacingFields])
+    {
+        CGPoint middle = [self pathCenter];
+        [group appendChild:[self svgElementNamed:@"line" attributes:@{@"x1": @(middle.x), @"y1": @(middle.y),
+                @"x2": @(center.x), @"y2": @(center.y), @"stroke": @"#e000a0",
+                @"stroke-dasharray": [self numberString:4.0 * scale],
+                @"stroke-width": [self numberString:scale]}]];
+    }
 
     [group appendChild:[self svgElementNamed:@"circle" attributes:@{@"cx": @(center.x), @"cy": @(center.y),
             @"r": [self numberString:6.0 * scale], @"fill": @"none", @"stroke": @"#e000a0",
@@ -1851,7 +1958,15 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSString * xString = [self numberString:round(center.x * 100.0) / 100.0];
     NSString * yString = [self numberString:round(center.y * 100.0) / 100.0];
 
-    if ([self usesSeparateCenterFields])
+    if ([self usesSpacingFields])
+    {
+        CGPoint middle = [self pathCenter];
+        double degrees = atan2(center.y - middle.y, center.x - middle.x) * 180.0 / M_PI;
+        double distance = hypot(center.x - middle.x, center.y - middle.y);
+        self.pathElementEditor.pathFunctionValue3.stringValue = [self numberString:round(degrees * 10.0) / 10.0];
+        self.extraValue.stringValue = [self numberString:round(distance * 100.0) / 100.0];
+    }
+    else if ([self usesSeparateCenterFields])
     {
         self.pathElementEditor.pathFunctionValue1.stringValue = xString;
         self.pathElementEditor.pathFunctionValue2.stringValue = yString;
