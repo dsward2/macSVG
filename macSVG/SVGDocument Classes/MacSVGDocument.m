@@ -628,8 +628,37 @@ style=\"zoom: 1;\">";
 //	filteredSvgXmlDocumentString
 //==================================================================================
 
+- (void)removeDuplicateNamespaceAttributesAtElement:(NSXMLElement *)aElement
+{
+    // An attribute such as xmlns:xlink beside a namespace node for the same
+    // prefix is written twice, and the resulting XML cannot be parsed again
+    for (NSXMLNode * aNamespace in aElement.namespaces)
+    {
+        NSString * prefix = aNamespace.name;
+        NSString * attributeName = (prefix.length > 0) ?
+                [NSString stringWithFormat:@"xmlns:%@", prefix] : @"xmlns";
+        
+        if ([aElement attributeForName:attributeName] != NULL)
+        {
+            [aElement removeAttributeForName:attributeName];
+        }
+    }
+    
+    for (NSXMLNode * aChildNode in aElement.children)
+    {
+        if (aChildNode.kind == NSXMLElementKind)
+        {
+            [self removeDuplicateNamespaceAttributesAtElement:(NSXMLElement *)aChildNode];
+        }
+    }
+}
+
+// ================================================================
+
 - (NSString *)filteredSvgXmlDocumentStringWithOptions:(NSUInteger)xmlOptions
 {
+    [self removeDuplicateNamespaceAttributesAtElement:[self.svgXmlDocument rootElement]];
+    
     NSData * originalXmlData = [self.svgXmlDocument XMLDataWithOptions:NSXMLNodePreserveCDATA];
     
     NSError * xmlError;
