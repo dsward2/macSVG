@@ -80,6 +80,7 @@
 - (IBAction)deletePathSegmentButtonAction:(id)sender;
 
 - (IBAction)closePathNowButtonAction:(id)sender;
+- (void)closePath;
 - (IBAction)closePathAndContinueAction:(id)sender;
 
 - (IBAction)extendPathButtonAction:(id)sender;

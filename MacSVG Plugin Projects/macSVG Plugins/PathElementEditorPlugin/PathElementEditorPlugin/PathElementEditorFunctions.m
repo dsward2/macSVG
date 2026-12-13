@@ -142,6 +142,11 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         [self splitPath];
     }
 
+    if ([functionTitle isEqualToString:@"Close Path"] == YES)
+    {
+        [self closePathFunction];
+    }
+
     if ([functionTitle isEqualToString:@"Radial Duplicate Path"] == YES)
     {
         [self radialDuplicatePath];
@@ -714,6 +719,43 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 
     // selecting the same element does not reload its attributes
     [[self windowController] reloadAttributesTableData];
+}
+
+//==================================================================================
+//	closePathFunction
+//==================================================================================
+
+- (void)closePathFunction
+{
+    // while a path is being drawn, do the same as the "Close Path" button
+    if ([self.pathElementEditor.macSVGPluginCallbacks currentToolMode] == toolModePath)
+    {
+        [self.pathElementEditor closePath];
+        return;
+    }
+
+    // otherwise only add the command, so that no point of the path is moved
+    NSXMLElement * pathElement = self.pathElementEditor.pluginTargetXMLElement;
+    NSString * pathString = [[pathElement attributeForName:@"d"].stringValue
+            stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+
+    if ([pathString hasSuffix:@"Z"] || [pathString hasSuffix:@"z"])
+    {
+        [self showPathFunctionMessage:@"This path is already closed."];
+        return;
+    }
+
+    if ([self pathSegmentsForElement:pathElement].count < 2)
+    {
+        [self showPathFunctionMessage:@"A path needs at least two segments before it can be closed."];
+        return;
+    }
+
+    NSMutableArray * segments = [self.pathElementEditor.macSVGPluginCallbacks
+            buildPathSegmentsArrayWithPathString:[pathString stringByAppendingString:@" Z"]];
+
+    [self setPathSegments:segments forElement:pathElement];
+    [self reloadAfterChangingElements];
 }
 
 //==================================================================================

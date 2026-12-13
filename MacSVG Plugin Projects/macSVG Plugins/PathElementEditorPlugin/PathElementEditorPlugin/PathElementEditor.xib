@@ -482,6 +482,9 @@
                                                             </menuItem>
                                                             <menuItem title="Join Paths" id="8"/>
                                                             <menuItem title="Split Path" id="9"/>
+                                                            <menuItem title="Close Path" id="cLp-Fn-001">
+                                                                <modifierMask key="keyEquivalentModifierMask"/>
+                                                            </menuItem>
                                                             <menuItem isSeparatorItem="YES" id="wol-1c-OpJ"/>
                                                             <menuItem title="Radial Duplicate Path" id="epc-dI-hZ9">
                                                                 <modifierMask key="keyEquivalentModifierMask"/>
