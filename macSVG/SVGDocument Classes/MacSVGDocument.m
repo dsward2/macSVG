@@ -1047,7 +1047,26 @@ style=\"zoom: 1;\">";
 
 - (BOOL)validateUserInterfaceItem:(NSMenuItem *)anItem
 {
+    if (anItem.action == @selector(revealInFinder:))
+    {
+        return self.fileURL.isFileURL;     // dimmed until the document has a file
+    }
+
     return YES;
+}
+
+//==================================================================================
+//	revealInFinder:
+//==================================================================================
+
+- (IBAction)revealInFinder:(id)sender
+{
+    NSURL * fileURL = self.fileURL;
+
+    if (fileURL.isFileURL)
+    {
+        [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[fileURL]];
+    }
 }
 
 //==================================================================================
