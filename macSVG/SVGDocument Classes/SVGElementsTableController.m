@@ -264,7 +264,7 @@
         resultString = [self tableView:tableView objectValueForTableColumn:tableColumn row:row];
     }
     
-    tableCellView.textField.stringValue = resultString;
+    tableCellView.textField.stringValue = resultString ?: @"";
     
     return (NSView *)tableCellView;
 }

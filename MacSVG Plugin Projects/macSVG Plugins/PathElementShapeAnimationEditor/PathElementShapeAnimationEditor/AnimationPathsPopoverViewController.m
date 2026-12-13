@@ -482,7 +482,7 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         resultString = [self tableView:tableView objectValueForTableColumn:tableColumn row:row];
     }
     
-    tableCellView.textField.stringValue = resultString;
+    tableCellView.textField.stringValue = resultString ?: @"";
     
     return (NSView *)tableCellView;
 }

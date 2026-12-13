@@ -231,7 +231,7 @@ Notes from the SVG spec -
                 {
                     NSComboBox * comboBox = (NSComboBox *)aSubview;
                     
-                    comboBox.stringValue = resultString;
+                    comboBox.stringValue = resultString ?: @"";
                     comboBox.target = self;
                     comboBox.action = @selector(tableCellChanged:);
                     
@@ -255,7 +255,7 @@ Notes from the SVG spec -
         }
         else
         {
-            tableCellView.textField.stringValue = resultString;
+            tableCellView.textField.stringValue = resultString ?: @"";
             tableCellView.textField.target = self;
             tableCellView.textField.action = @selector(tableCellChanged:);
             

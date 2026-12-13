@@ -445,7 +445,7 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
         }
     }
 
-    resultView.stringValue = resultString;
+    resultView.stringValue = resultString ?: @"";
 
     resultView.delegate = self;
     resultView.target = self;

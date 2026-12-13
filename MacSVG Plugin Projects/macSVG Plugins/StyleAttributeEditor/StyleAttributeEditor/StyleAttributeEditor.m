@@ -596,7 +596,7 @@
         resultString = @"";
     }
 
-    resultView.textField.stringValue = resultString;
+    resultView.textField.stringValue = resultString ?: @"";
     
     return resultView;
 }

@@ -562,7 +562,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
             NSXMLNode * colorStopIDNode = [colorStopElement attributeForName:@"id"];
             NSString * colorStopIDString = colorStopIDNode.stringValue;
             
-            cellView.textField.stringValue = colorStopIDString;
+            cellView.textField.stringValue = colorStopIDString ?: @"";
             
             resultView = cellView;
         }
@@ -611,7 +611,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
                 opacityString = @"";
             }
 
-            cellView.textField.stringValue = opacityString;
+            cellView.textField.stringValue = opacityString ?: @"";
 
             resultView = cellView;
         }

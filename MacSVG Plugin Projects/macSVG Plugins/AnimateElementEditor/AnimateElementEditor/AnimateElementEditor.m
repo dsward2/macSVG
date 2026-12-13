@@ -588,7 +588,7 @@
         }
     }
 
-    textField.stringValue = resultString;
+    textField.stringValue = resultString ?: @"";
     
     return tableCellView;
 }

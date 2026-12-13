@@ -77,7 +77,7 @@
         }
         else if ([tableColumnIdentifier isEqualToString:@"HTMLColorNameColumn"] == YES)
         {
-            tableCellView.textField.stringValue = resultString;
+            tableCellView.textField.stringValue = resultString ?: @"";
         }
     }
     

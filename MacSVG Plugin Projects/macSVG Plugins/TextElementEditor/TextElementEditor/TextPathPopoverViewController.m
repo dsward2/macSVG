@@ -844,7 +844,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         resultString = [self tableView:tableView objectValueForTableColumn:tableColumn row:row];
     }
     
-    tableCellView.textField.stringValue = resultString;
+    tableCellView.textField.stringValue = resultString ?: @"";
     
     return (NSView *)tableCellView;
 }
@@ -923,19 +923,19 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         
         NSXMLNode * beginAttributeNode = [animateElement attributeForName:@"begin"];
         NSString * beginAttributeString = beginAttributeNode.stringValue;
-        animateBeginValueTextField.stringValue = beginAttributeString;
+        animateBeginValueTextField.stringValue = beginAttributeString ?: @"";
 
         NSXMLNode * durAttributeNode = [animateElement attributeForName:@"dur"];
         NSString * durAttributeString = durAttributeNode.stringValue;
-        animateDurationValueTextField.stringValue = durAttributeString;
+        animateDurationValueTextField.stringValue = durAttributeString ?: @"";
 
         NSXMLNode * valuesAttributeNode = [animateElement attributeForName:@"values"];
         NSString * valuesAttributeString = valuesAttributeNode.stringValue;
-        animateStartOffsetValuesTextField.stringValue = valuesAttributeString;
+        animateStartOffsetValuesTextField.stringValue = valuesAttributeString ?: @"";
 
         NSXMLNode * fillAttributeNode = [animateElement attributeForName:@"fill"];
         NSString * fillAttributeString = fillAttributeNode.stringValue;
-        [animateFillPopUpButton selectItemWithTitle:fillAttributeString];
+        [animateFillPopUpButton selectItemWithTitle:fillAttributeString ?: @""];
     }
 }
 
@@ -1305,7 +1305,10 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         NSXMLNode * aPathStringNode = [aPathElement attributeForName:@"d"];
         NSString * aPathString = aPathStringNode.stringValue;
 
-        if (aPathString.length > 0)
+        // a textPath refers to its path by id, so a path without one cannot be chosen
+        NSString * aPathIDString = [aPathElement attributeForName:@"id"].stringValue;
+
+        if ((aPathString.length > 0) && (aPathIDString.length > 0))
         {
             [resultArray addObject:aPathElement];
         }
