@@ -134,6 +134,8 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
 {
     return @"Works with the SVG documents open in macSVG.\n"
             @"- Call list_documents first, then get_outline or get_selection to find elements.\n"
+            @"- For visual tasks in an open canvas, add content in small, meaningful stages so the user can "
+            @"watch the scene develop.\n"
             @"- Build a drawing in small steps, one part in each add_elements call, so that the user can "
             @"watch it take shape and can undo one step.\n"
             @"- Start a drawing with a simple background, before working out the details.\n"
