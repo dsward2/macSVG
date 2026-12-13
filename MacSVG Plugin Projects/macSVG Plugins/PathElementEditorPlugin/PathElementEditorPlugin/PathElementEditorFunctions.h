@@ -25,6 +25,10 @@
 @property (assign) BOOL multiVertexMode;
 @property (strong) NSMutableSet * selectedPointKeys;
 
+// center of rotation, scaling and skewing
+@property (strong) NSButton * pickCenterButton;
+@property (assign) BOOL pickingCenter;
+
 - (void)setInputFieldsForFunction;
 - (void)performPathFunction;
 
@@ -33,5 +37,7 @@
 - (void)webViewReloaded;
 - (void)handleMultiVertexEvent:(DOMEvent *)event;
 - (BOOL)isSelectingVertices;
+- (BOOL)isPickingCenter;
+- (void)handleCenterPickEvent:(DOMEvent *)event;
 
 @end

@@ -1354,6 +1354,12 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 -(void) handlePluginEvent:(DOMEvent *)event
 {
     // Our callback from WebKit
+    if ([self.pathFunctions isPickingCenter] == YES)
+    {
+        [self.pathFunctions handleCenterPickEvent:event];
+        return;
+    }
+
     if ([self.pathFunctions isSelectingVertices] == YES)
     {
         [self.pathFunctions handleMultiVertexEvent:event];

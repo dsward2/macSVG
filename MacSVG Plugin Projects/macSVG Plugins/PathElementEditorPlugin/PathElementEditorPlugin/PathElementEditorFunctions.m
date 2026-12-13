@@ -22,6 +22,7 @@
 
 static NSString * const SVGNamespace = @"http://www.w3.org/2000/svg";
 static NSString * const VertexGroupID = @"_macsvg_multiVertexGroup";
+static NSString * const CenterGroupID = @"_macsvg_rotationCenterGroup";
 
 static NSString * const OutputSeparate = @"Separate paths";
 static NSString * const OutputUse = @"<use> references";
@@ -114,6 +115,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSString * inputSetupKey;       // which inputs currently have their default values
     NSString * editingMacsvgid;     // element the vertex selection belongs to
     BOOL marqueeActive;
+    BOOL resumeSelecting;           // go back to selecting points after picking a center
     NSPoint marqueeStart;           // client coordinates
 }
 
@@ -241,32 +243,39 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 
     NSString * functionTitle = (self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem;
     
-    if ([functionTitle isEqualToString:@"Scale Path Coordinates"] == YES)
+    // these two older functions use all of the text fields; their defaults are set
+    // once, so that the values stay when the same function and element are shown again
+    BOOL scaleCoordinates = [functionTitle isEqualToString:@"Scale Path Coordinates"];
+    BOOL rotateCoordinates = [functionTitle isEqualToString:@"Rotate Path Coordinates"];
+
+    if (scaleCoordinates || rotateCoordinates)
     {
         hideValue1 = NO;
         hideValue2 = NO;
+        hideValue3 = scaleCoordinates;
 
-        self.pathElementEditor.pathFunctionLabel1.stringValue = @"Scale x:";
-        self.pathElementEditor.pathFunctionValue1.stringValue = @"1";
-        
-        self.pathElementEditor.pathFunctionLabel2.stringValue = @"Scale y:";
-        self.pathElementEditor.pathFunctionValue2.stringValue = @"1";
-    }
-
-    if ([functionTitle isEqualToString:@"Rotate Path Coordinates"] == YES)
-    {
-        hideValue1 = NO;
-        hideValue2 = NO;
-        hideValue3 = NO;
-
-        self.pathElementEditor.pathFunctionLabel1.stringValue = @"Center x:";
-        self.pathElementEditor.pathFunctionValue1.stringValue = @"1";
-        
-        self.pathElementEditor.pathFunctionLabel2.stringValue = @"Center y:";
-        self.pathElementEditor.pathFunctionValue2.stringValue = @"1";
-        
+        self.pathElementEditor.pathFunctionLabel1.stringValue = scaleCoordinates ? @"Scale x:" : @"Center x:";
+        self.pathElementEditor.pathFunctionLabel2.stringValue = scaleCoordinates ? @"Scale y:" : @"Center y:";
         self.pathElementEditor.pathFunctionLabel3.stringValue = @"Degrees:";
-        self.pathElementEditor.pathFunctionValue3.stringValue = @"0.0";
+
+        NSArray * fields = @[self.pathElementEditor.pathFunctionValue1,
+                self.pathElementEditor.pathFunctionValue2, self.pathElementEditor.pathFunctionValue3];
+        NSArray * defaults = scaleCoordinates ? @[@"1", @"1"] : @[@"1", @"1", @"0.0"];
+        NSString * setupKey = [NSString stringWithFormat:@"%@/%@", functionTitle, editingMacsvgid];
+
+        // if another function has used any of these fields, start them all again
+        BOOL reused = NO;
+        for (NSUInteger i = 0; i < defaults.count; i++)
+        {
+            reused = reused || ([((NSTextField *)fields[i]).identifier isEqualToString:setupKey] == NO);
+        }
+
+        for (NSUInteger i = 0; reused && (i < defaults.count); i++)
+        {
+            NSTextField * field = fields[i];
+            field.stringValue = defaults[i];
+            field.identifier = setupKey;
+        }
     }
 
     self.pathElementEditor.pathFunctionLabel1.hidden = hideValue1;
@@ -333,6 +342,12 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
             [self showRow:3 label:@"Skew y \u00b0:" value:@"0" key:key];
         }
 
+        if (([operation isEqualToString:@"Translate"] == NO) && ([operation isEqualToString:@"Apply"] == NO))
+        {
+            // left empty, the center of the affected points is used
+            [self showRow:4 label:@"Center x,y:" value:@"" key:[functionTitle stringByAppendingString:@"/center"]];
+        }
+
         if ([functionTitle isEqualToString:@"Transform Selected Path Points"] == YES)
         {
             [self updateStatus];
@@ -352,6 +367,8 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         [self showRow:2 label:@"Seconds:" value:@"3" key:functionTitle];
         [self showRow:3 label:@"Rotate:" value:@"auto" key:functionTitle];
     }
+
+    [self updateCenterControls];
 }
 
 //==================================================================================
@@ -497,11 +514,22 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     }
     else if (selected)
     {
-        text = (count > 0) ? countString : @"Select points first with Multi-Vertex Select.";
+        text = (count > 0) ? countString : @"Select points with Multi-Vertex Select.";
     }
+
+    // one line under the inputs of Transform Selected Path Points, more room otherwise
+    NSRect statusFrame = self.statusLabel.frame;
+    statusFrame.size.height = selected ? 16.0 : 42.0;
+    self.statusLabel.frame = statusFrame;
 
     self.statusLabel.stringValue = text;
     self.statusLabel.hidden = !(multiVertex || selected);
+
+    // the automatic center follows the selection
+    if (selected)
+    {
+        [self updateCenterMarker];
+    }
 }
 
 //==================================================================================
@@ -1003,17 +1031,14 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSInteger copies = self.pathElementEditor.pathFunctionValue2.integerValue;
     double sweep = self.pathElementEditor.pathFunctionValue3.doubleValue;
 
-    NSArray * centerParts = [[self.extraValue.stringValue stringByReplacingOccurrencesOfString:@" " withString:@","]
-            componentsSeparatedByString:@","];
-    centerParts = [centerParts filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]];
+    CGPoint center = CGPointZero;
+    BOOL validCenter = [self parsePoint:&center fromString:self.extraValue.stringValue];
 
-    if ((copies < 2) || (copies > 360) || (sweep == 0) || (centerParts.count != 2) || (parentElement.kind != NSXMLElementKind))
+    if ((copies < 2) || (copies > 360) || (sweep == 0) || (validCenter == NO) || (parentElement.kind != NSXMLElementKind))
     {
         [self showPathFunctionMessage:@"Enter 2 to 360 copies, a sweep angle other than zero, and the center as x, y."];
         return;
     }
-
-    CGPoint center = CGPointMake([centerParts[0] doubleValue], [centerParts[1] doubleValue]);
 
     // a full circle must not put the last copy on top of the first
     double step = (fabs(sweep) >= 360.0) ? sweep / copies : sweep / (copies - 1);
@@ -1117,6 +1142,14 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 
     NSRect bounds = [self boundsOfPointKeys:keys];
     CGPoint center = CGPointMake(NSMidX(bounds), NSMidY(bounds));
+
+    if ([self usesCenterField] && (self.extraValue.stringValue.length > 0)
+            && ([self parsePoint:&center fromString:self.extraValue.stringValue] == NO))
+    {
+        [self showPathFunctionMessage:@"Enter the center as x, y, or leave it empty."];
+        return;
+    }
+
     CGAffineTransform transform = CGAffineTransformIdentity;
 
     if ([operation isEqualToString:@"Translate"])
@@ -1352,22 +1385,35 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 
 - (void)endEditingElement
 {
+    self.pickingCenter = NO;
+    [[self selectionControlsManager] removeMacsvgTopGroupChildByID:CenterGroupID];
     [[self selectionControlsManager] removeMacsvgTopGroupChildByID:VertexGroupID];
 }
 
 - (void)webViewReloaded
 {
+    self.pickingCenter = NO;
+
     if ([self isSelectingVertices])
     {
         [self hideEditingHandles];
         [self drawVertexOverlay];
     }
+    [self updateCenterControls];
 }
 
 - (void)hideEditingHandles
 {
     [[self selectionControlsManager] removeDOMSelectionRectsAndHandles];
     [[self windowController].svgWebKitController.domMouseEventsController.svgPathEditor removePathHandles];
+}
+
+// the reverse of hideEditingHandles
+- (void)restoreEditingHandles
+{
+    [[self selectionControlsManager] makeDOMSelectionRects];
+    [[self selectionControlsManager] updateDOMSelectionRectsAndHandles];
+    [self updateCenterMarker];
 }
 
 //==================================================================================
@@ -1382,7 +1428,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         self.multiVertexMode = NO;
         [[self selectionControlsManager] removeMacsvgTopGroupChildByID:VertexGroupID];
         [self.pathElementEditor.macSVGPluginCallbacks setToolMode:toolModeArrowCursor];
-        [self.pathElementEditor.macSVGPluginCallbacks updateDOMSelectionRectsAndHandles];
+        [self restoreEditingHandles];
     }
     else
     {
@@ -1488,6 +1534,311 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 }
 
 //==================================================================================
+//	center of rotation, scaling and skewing
+//==================================================================================
+
+// "x, y" or "x y"
+- (BOOL)parsePoint:(CGPoint *)point fromString:(NSString *)string
+{
+    NSScanner * scanner = [NSScanner scannerWithString:
+            [string stringByReplacingOccurrencesOfString:@"," withString:@" "]];
+    scanner.locale = nil;
+
+    double x = 0, y = 0;
+    if (([scanner scanDouble:&x] == NO) || ([scanner scanDouble:&y] == NO) || (scanner.atEnd == NO))
+    {
+        return NO;
+    }
+    *point = CGPointMake(x, y);
+    return YES;
+}
+
+// the function uses the "Center x,y" field
+- (BOOL)usesCenterField
+{
+    NSString * functionTitle = (self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem;
+
+    if ([functionTitle isEqualToString:@"Radial Duplicate Path"])
+    {
+        return YES;
+    }
+
+    if ([functionTitle isEqualToString:@"Transform Path Points"]
+            || [functionTitle isEqualToString:@"Transform Selected Path Points"])
+    {
+        return [@[@"Scale", @"Rotate", @"Skew"] containsObject:self.choicePopUpButton.selectedItem.representedObject];
+    }
+
+    return NO;
+}
+
+// this older function has separate "Center x" and "Center y" fields
+- (BOOL)usesSeparateCenterFields
+{
+    return [(self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem
+            isEqualToString:@"Rotate Path Coordinates"];
+}
+
+// the center that the function would use now, in the path's coordinates
+- (BOOL)getCurrentCenter:(CGPoint *)center
+{
+    if ([self usesSeparateCenterFields])
+    {
+        *center = CGPointMake(self.pathElementEditor.pathFunctionValue1.doubleValue,
+                self.pathElementEditor.pathFunctionValue2.doubleValue);
+        return YES;
+    }
+
+    if ([self usesCenterField] == NO)
+    {
+        return NO;
+    }
+
+    if (self.extraValue.stringValue.length > 0)
+    {
+        return [self parsePoint:center fromString:self.extraValue.stringValue];
+    }
+
+    BOOL selectedOnly = [(self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem
+            isEqualToString:@"Transform Selected Path Points"];
+    if (selectedOnly && (self.selectedPointKeys.count == 0))
+    {
+        return NO;
+    }
+
+    NSRect bounds = [self boundsOfPointKeys:(selectedOnly ? self.selectedPointKeys : nil)];
+    *center = CGPointMake(NSMidX(bounds), NSMidY(bounds));
+    return YES;
+}
+
+- (void)updateCenterControls
+{
+    BOOL separate = [self usesSeparateCenterFields];
+    BOOL usesCenter = separate || [self usesCenterField];
+
+    if ((usesCenter == NO) && [self isPickingCenter])
+    {
+        [self finishPickingCenter];
+    }
+
+    if (usesCenter && (self.pickCenterButton == nil))
+    {
+        NSButton * button = [NSButton buttonWithTitle:@"\u2316" target:self action:@selector(pickCenterButtonAction:)];
+        button.bezelStyle = NSBezelStyleSmallSquare;
+        button.toolTip = @"Set the center by clicking on the canvas";
+        [button setAccessibilityLabel:@"Set center on canvas"];
+        [self.pathElementEditor.pathFunctionValue2.superview addSubview:button];
+        self.pickCenterButton = button;
+    }
+    self.pickCenterButton.hidden = !usesCenter;
+
+    if (usesCenter)
+    {
+        NSTextField * field = separate ? self.pathElementEditor.pathFunctionValue2 : self.extraValue;
+        NSRect frame = field.frame;
+        CGFloat x = MIN(NSMaxX(frame) + 3.0, field.superview.bounds.size.width - 24.0);
+        self.pickCenterButton.frame = NSMakeRect(x, frame.origin.y, 22.0, frame.size.height);
+        self.pickCenterButton.autoresizingMask = field.autoresizingMask;
+
+        // redraw the marker as the center is typed
+        NSArray * fields = separate
+                ? @[self.pathElementEditor.pathFunctionValue1, self.pathElementEditor.pathFunctionValue2]
+                : @[self.extraValue];
+        for (NSTextField * textField in fields)
+        {
+            [[NSNotificationCenter defaultCenter] removeObserver:self
+                    name:NSControlTextDidChangeNotification object:textField];
+            [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(centerTextDidChange:)
+                    name:NSControlTextDidChangeNotification object:textField];
+        }
+    }
+
+    [self updateCenterMarker];
+}
+
+- (void)centerTextDidChange:(NSNotification *)notification
+{
+    [self updateCenterMarker];
+}
+
+// a crosshair on the canvas at the center
+- (void)updateCenterMarker
+{
+    DOMSelectionControlsManager * manager = [self selectionControlsManager];
+    [manager removeMacsvgTopGroupChildByID:CenterGroupID];
+
+    NSXMLElement * pathElement = self.pathElementEditor.pluginTargetXMLElement;
+    BOOL separate = [self usesSeparateCenterFields];
+
+    if (pathElement == nil)
+    {
+        return;
+    }
+
+    if ([self usesCenterField])
+    {
+        NSRect bounds = [self boundsOfPointKeys:nil];
+        BOOL selectedOnly = [(self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem
+                isEqualToString:@"Transform Selected Path Points"];
+        if (selectedOnly)
+        {
+            bounds = [self boundsOfPointKeys:self.selectedPointKeys];
+        }
+        self.extraValue.placeholderString = (selectedOnly && (self.selectedPointKeys.count == 0)) ? @"auto"
+                : [NSString stringWithFormat:@"auto: %.0f, %.0f", NSMidX(bounds), NSMidY(bounds)];
+    }
+    else if (separate == NO)
+    {
+        return;
+    }
+
+    CGPoint center = CGPointZero;
+    if ([self getCurrentCenter:&center] == NO)
+    {
+        return;
+    }
+
+    NSString * chain = [self transformString:[self transformChainOfElement:pathElement]];
+    DOMElement * group = [self svgElementNamed:@"g" attributes:@{@"id": CenterGroupID, @"transform": chain,
+            @"pointer-events": @"none"}];
+    [manager setMacsvgTopGroupChild:group];
+
+    float scale = [self.pathElementEditor.macSVGPluginCallbacks maxScaleForDOMElementHandles:group];
+    double arm = 11.0 * scale;
+
+    [group appendChild:[self svgElementNamed:@"circle" attributes:@{@"cx": @(center.x), @"cy": @(center.y),
+            @"r": [self numberString:6.0 * scale], @"fill": @"none", @"stroke": @"#e000a0",
+            @"stroke-width": [self numberString:1.5 * scale]}]];
+    [group appendChild:[self svgElementNamed:@"line" attributes:@{@"x1": @(center.x - arm), @"y1": @(center.y),
+            @"x2": @(center.x + arm), @"y2": @(center.y), @"stroke": @"#e000a0",
+            @"stroke-width": [self numberString:scale]}]];
+    [group appendChild:[self svgElementNamed:@"line" attributes:@{@"x1": @(center.x), @"y1": @(center.y - arm),
+            @"x2": @(center.x), @"y2": @(center.y + arm), @"stroke": @"#e000a0",
+            @"stroke-width": [self numberString:scale]}]];
+}
+
+- (BOOL)isPickingCenter
+{
+    return self.pickingCenter && ([self.pathElementEditor.macSVGPluginCallbacks currentToolMode] == toolModePlugin);
+}
+
+- (void)pickCenterButtonAction:(id)sender
+{
+    if ([self isPickingCenter])
+    {
+        [self finishPickingCenter];
+        return;
+    }
+
+    resumeSelecting = [self isSelectingVertices];
+    [self.pathElementEditor.macSVGPluginCallbacks beginPluginEditorToolMode];
+    self.pickingCenter = YES;
+    if (resumeSelecting == NO)
+    {
+        [self hideEditingHandles];
+    }
+    [self updateCenterMarker];
+}
+
+- (void)finishPickingCenter
+{
+    self.pickingCenter = NO;
+
+    // go back to whatever the canvas was doing before
+    if (resumeSelecting)
+    {
+        [self drawVertexOverlay];
+    }
+    else
+    {
+        [self.pathElementEditor.macSVGPluginCallbacks setToolMode:toolModeArrowCursor];
+        [self restoreEditingHandles];
+    }
+}
+
+- (void)handleCenterPickEvent:(DOMEvent *)event
+{
+    NSString * type = event.type;
+    if (([type isEqualToString:@"mousedown"] || [type isEqualToString:@"mouseup"]) == NO)
+    {
+        return;
+    }
+    [event preventDefault];
+
+    // the point is taken on mouseup, so the whole click is used up here
+    DOMMouseEvent * mouseEvent = (DOMMouseEvent *)event;
+    if ([type isEqualToString:@"mousedown"] || (mouseEvent.button != 0))
+    {
+        return;
+    }
+
+    [self updateCenterMarker];
+    DOMElement * group = [[self selectionControlsManager] getMacsvgTopGroupChildByID:CenterGroupID createIfNew:NO];
+    if (group == nil)
+    {
+        // no center yet, so draw an empty group to get the matrix
+        NSString * chain = [self transformString:[self transformChainOfElement:self.pathElementEditor.pluginTargetXMLElement]];
+        group = [self svgElementNamed:@"g" attributes:@{@"id": CenterGroupID, @"transform": chain}];
+        [[self selectionControlsManager] setMacsvgTopGroupChild:group];
+    }
+
+    CGAffineTransform toClient;
+    if ([self getClientTransform:&toClient ofElement:group] == NO)
+    {
+        return;
+    }
+
+    NSPoint mouse = NSMakePoint(mouseEvent.clientX, mouseEvent.clientY);
+    CGPoint center = CGPointApplyAffineTransform(NSPointToCGPoint(mouse), CGAffineTransformInvert(toClient));
+
+    // a click near one of the path's points means that point exactly
+    double best = 8.0;
+    for (NSDictionary * point in [self.pathElementEditor.macSVGPluginCallbacks
+            pointsForPathSegmentsArray:[self pathSegmentsForElement:self.pathElementEditor.pluginTargetXMLElement]])
+    {
+        CGPoint location = CGPointMake([point[@"x"] doubleValue], [point[@"y"] doubleValue]);
+        CGPoint onScreen = CGPointApplyAffineTransform(location, toClient);
+        double distance = hypot(onScreen.x - mouse.x, onScreen.y - mouse.y);
+        if (distance <= best)
+        {
+            best = distance;
+            center = location;
+        }
+    }
+
+    NSString * xString = [self numberString:round(center.x * 100.0) / 100.0];
+    NSString * yString = [self numberString:round(center.y * 100.0) / 100.0];
+
+    if ([self usesSeparateCenterFields])
+    {
+        self.pathElementEditor.pathFunctionValue1.stringValue = xString;
+        self.pathElementEditor.pathFunctionValue2.stringValue = yString;
+    }
+    else
+    {
+        self.extraValue.stringValue = [NSString stringWithFormat:@"%@, %@", xString, yString];
+    }
+
+    [self finishPickingCenter];
+    [self updateCenterMarker];
+}
+
+// the matrix from an element's coordinates to the web view's client coordinates, including zoom
+- (BOOL)getClientTransform:(CGAffineTransform *)transform ofElement:(DOMElement *)element
+{
+    id matrix = [element callWebScriptMethod:@"getScreenCTM" withArguments:@[]];
+    if ([matrix isKindOfClass:NSClassFromString(@"WebScriptObject")] == NO)
+    {
+        return NO;
+    }
+    *transform = CGAffineTransformMake(
+            [[matrix valueForKey:@"a"] doubleValue], [[matrix valueForKey:@"b"] doubleValue],
+            [[matrix valueForKey:@"c"] doubleValue], [[matrix valueForKey:@"d"] doubleValue],
+            [[matrix valueForKey:@"e"] doubleValue], [[matrix valueForKey:@"f"] doubleValue]);
+    return YES;
+}
+
+//==================================================================================
 //	handleMultiVertexEvent:
 //==================================================================================
 
@@ -1517,16 +1868,11 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         group = [self drawVertexOverlay];
     }
 
-    // the matrix from the path's coordinates to the web view's client coordinates
-    id matrix = [group callWebScriptMethod:@"getScreenCTM" withArguments:@[]];
-    if ([matrix isKindOfClass:NSClassFromString(@"WebScriptObject")] == NO)
+    CGAffineTransform toClient;
+    if ([self getClientTransform:&toClient ofElement:group] == NO)
     {
         return;
     }
-    CGAffineTransform toClient = CGAffineTransformMake(
-            [[matrix valueForKey:@"a"] doubleValue], [[matrix valueForKey:@"b"] doubleValue],
-            [[matrix valueForKey:@"c"] doubleValue], [[matrix valueForKey:@"d"] doubleValue],
-            [[matrix valueForKey:@"e"] doubleValue], [[matrix valueForKey:@"f"] doubleValue]);
 
     // getScreenCTM already includes the canvas zoom, so client coordinates are used as they are
     NSPoint mouse = NSMakePoint(mouseEvent.clientX, mouseEvent.clientY);

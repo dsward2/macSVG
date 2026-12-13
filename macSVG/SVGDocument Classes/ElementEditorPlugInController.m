@@ -7,6 +7,7 @@
 //
 
 #import "ElementEditorPlugInController.h"
+#import "DOMSelectionControlsManager.h"
 #import "EditorUIFrameController.h"
 #import "MacSVGAppDelegate.h"
 #import "MacSVGPlugin/MacSVGPlugin.h"
@@ -87,6 +88,12 @@
     else
     {
         [elementEditorPlugInView removeFromSuperview];
+
+        // a hidden plug-in is not told to end editing, so clear what it drew on the canvas
+        DOMSelectionControlsManager * domSelectionControlsManager = editorUIFrameController
+                .macSVGDocumentWindowController.svgWebKitController.domSelectionControlsManager;
+        [domSelectionControlsManager removeMacsvgTopGroupChildByID:@"_macsvg_multiVertexGroup"];
+        [domSelectionControlsManager removeMacsvgTopGroupChildByID:@"_macsvg_rotationCenterGroup"];
     }
 }
 
