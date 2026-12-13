@@ -190,6 +190,8 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 
 - (void) svgWebViewReloaded:(NSNotification *)aNotification
 {
+    [self.pathFunctions webViewReloaded];
+
     // After Undo/Redo, the path element should be re-selected
     if ([self.svgXmlOutlineView selectedRow] == -1)
     {
@@ -621,7 +623,9 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 
     [self updateTotalLengthForPathElement:self.pluginTargetXMLElement];
 
-    // the list of paths to join depends on the element being edited
+    [self.pathFunctions beginEditingElement];
+
+    // the list of elements to choose from depends on the element being edited
     [self.pathFunctions setInputFieldsForFunction];
 }
 
@@ -676,6 +680,8 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 - (void)endEdit
 {
     [[NSNotificationCenter defaultCenter] removeObserver:self name:@"SVGWebViewReloaded" object:NULL];
+
+    [self.pathFunctions endEditingElement];
     
     [super endEdit];
 }
@@ -686,7 +692,11 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 
 - (IBAction)performPathFunctionButtonAction:(id)sender
 {
-    [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
+    // selecting points changes nothing, so it needs no undo step
+    if ([(self.pathFunctionsPopupButton).titleOfSelectedItem isEqualToString:@"Multi-Vertex Select"] == NO)
+    {
+        [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
+    }
     
     [self.pathFunctions performPathFunction];
 }
@@ -1344,6 +1354,12 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 -(void) handlePluginEvent:(DOMEvent *)event
 {
     // Our callback from WebKit
+    if ([self.pathFunctions isSelectingVertices] == YES)
+    {
+        [self.pathFunctions handleMultiVertexEvent:event];
+        return;
+    }
+
     NSString * eventType = event.type;
     
     DOMNode * targetNode = self.pluginTargetDOMElement;

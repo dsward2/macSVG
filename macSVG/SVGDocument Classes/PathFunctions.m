@@ -4123,6 +4123,191 @@ typedef struct
 }
 
 //==================================================================================
+//    pointsForPathSegmentsArray:
+//==================================================================================
+
+// The editable points of a path, in absolute coordinates.  Each dictionary has
+// "key" ("segmentIndex:kind"), "kind" (p, c1 or c2), "segment", "x" and "y".
+
+- (NSArray *)pointsForPathSegmentsArray:(NSArray *)pathSegmentsArray
+{
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * geometry = data.bytes;
+
+    NSMutableArray * points = [NSMutableArray array];
+
+    for (NSUInteger i = 0; i < pathSegmentsArray.count; i++)
+    {
+        unichar command = (unichar)toupper(((PathSegment *)pathSegmentsArray[i]).pathCommand);
+
+        void (^addPoint)(NSString *, NSPoint) = ^(NSString * kind, NSPoint point) {
+            [points addObject:@{@"key": [NSString stringWithFormat:@"%lu:%@", (unsigned long)i, kind],
+                    @"kind": kind, @"segment": @(i), @"x": @(point.x), @"y": @(point.y)}];
+        };
+
+        if (command == 'Z')
+        {
+            continue;
+        }
+        if ((command == 'C') || (command == 'S') || (command == 'Q') || (command == 'T'))
+        {
+            addPoint(@"c1", geometry[i].control1);
+        }
+        if ((command == 'C') || (command == 'S'))
+        {
+            addPoint(@"c2", geometry[i].control2);
+        }
+        addPoint(@"p", geometry[i].end);
+    }
+
+    return points;
+}
+
+//==================================================================================
+//    transformPathSegmentsArray:transform:selectedKeys:
+//==================================================================================
+
+// Apply an affine transform to the points named by selectedKeys, or to the whole
+// path when selectedKeys is nil.  A selected anchor carries its Bezier handles
+// with it.  The result uses absolute M, L, C, Q, A and Z commands.
+
+- (NSMutableArray *)transformPathSegmentsArray:(NSArray *)pathSegmentsArray
+        transform:(CGAffineTransform)transform selectedKeys:(NSSet *)selectedKeys
+{
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * geometry = data.bytes;
+    NSUInteger count = pathSegmentsArray.count;
+
+    NSMutableIndexSet * anchors = [NSMutableIndexSet indexSet];     // segments whose end point moves
+
+    for (NSUInteger i = 0; i < count; i++)
+    {
+        NSString * key = [NSString stringWithFormat:@"%lu:p", (unsigned long)i];
+        if ((selectedKeys == nil) || [selectedKeys containsObject:key])
+        {
+            [anchors addIndex:i];
+        }
+    }
+
+    // a closed subpath often ends on its starting point; keep those two together
+    NSUInteger subpathIndex = 0;
+    for (NSUInteger i = 0; i < count; i++)
+    {
+        unichar command = (unichar)toupper(((PathSegment *)pathSegmentsArray[i]).pathCommand);
+        if (command == 'M')
+        {
+            subpathIndex = i;
+        }
+        else if ((command == 'Z') && (i > 0) && NSEqualPoints(geometry[i - 1].end, geometry[subpathIndex].end))
+        {
+            if ([anchors containsIndex:i - 1] || [anchors containsIndex:subpathIndex])
+            {
+                [anchors addIndex:i - 1];
+                [anchors addIndex:subpathIndex];
+            }
+        }
+    }
+
+    NSMutableArray * result = [NSMutableArray array];
+    subpathIndex = 0;
+
+    for (NSUInteger i = 0; i < count; i++)
+    {
+        PathSegment * original = pathSegmentsArray[i];
+        unichar command = (unichar)toupper(original.pathCommand);
+        if (command == 'S') command = 'C';
+        if (command == 'T') command = 'Q';
+        if ((command == 'H') || (command == 'V')) command = 'L';
+
+        if (command == 'M')
+        {
+            subpathIndex = i;
+        }
+
+        PathSegment * segment = [self duplicatePathSegment:original];
+        segment.pathCommand = command;
+        [result addObject:segment];
+
+        if (command == 'Z')
+        {
+            continue;
+        }
+
+        BOOL endMoves = [anchors containsIndex:i];
+        BOOL startMoves = NO;
+        if ((i > 0) && (command != 'M'))
+        {
+            unichar previous = (unichar)toupper(((PathSegment *)pathSegmentsArray[i - 1]).pathCommand);
+            startMoves = [anchors containsIndex:(previous == 'Z') ? subpathIndex : i - 1];
+        }
+
+        NSPoint (^moved)(NSPoint, BOOL) = ^NSPoint(NSPoint point, BOOL move) {
+            return move ? NSPointFromCGPoint(CGPointApplyAffineTransform(NSPointToCGPoint(point), transform)) : point;
+        };
+        BOOL (^isSelected)(NSString *) = ^BOOL(NSString * kind) {
+            return (selectedKeys == nil) ||
+                    [selectedKeys containsObject:[NSString stringWithFormat:@"%lu:%@", (unsigned long)i, kind]];
+        };
+
+        NSPoint end = moved(geometry[i].end, endMoves);
+        segment.xString = [self pathNumberString:end.x];
+        segment.yString = [self pathNumberString:end.y];
+
+        if (command == 'C')
+        {
+            NSPoint control1 = moved(geometry[i].control1, startMoves || isSelected(@"c1"));
+            NSPoint control2 = moved(geometry[i].control2, endMoves || isSelected(@"c2"));
+            segment.x1String = [self pathNumberString:control1.x];
+            segment.y1String = [self pathNumberString:control1.y];
+            segment.x2String = [self pathNumberString:control2.x];
+            segment.y2String = [self pathNumberString:control2.y];
+        }
+        else if (command == 'Q')
+        {
+            NSPoint control1 = moved(geometry[i].control1, (startMoves && endMoves) || isSelected(@"c1"));
+            segment.x1String = [self pathNumberString:control1.x];
+            segment.y1String = [self pathNumberString:control1.y];
+        }
+        else if ((command == 'A') && startMoves && endMoves)
+        {
+            // map the ellipse's axes through the linear part of the transform
+            double phi = original.xAxisRotationString.doubleValue * M_PI / 180.0;
+            double rx = fabs(original.rxString.doubleValue);
+            double ry = fabs(original.ryString.doubleValue);
+
+            double ux = rx * cos(phi), uy = rx * sin(phi);
+            double vx = -ry * sin(phi), vy = ry * cos(phi);
+
+            double e = (transform.a * ux) + (transform.c * uy);
+            double f = (transform.a * vx) + (transform.c * vy);
+            double g = (transform.b * ux) + (transform.d * uy);
+            double h = (transform.b * vx) + (transform.d * vy);
+
+            double p = (e * e) + (f * f);
+            double q = (e * g) + (f * h);
+            double r = (g * g) + (h * h);
+
+            double middle = (p + r) / 2.0;
+            double spread = hypot((p - r) / 2.0, q);
+            double newRx = sqrt(MAX(middle + spread, 0.0));
+            double newRy = sqrt(MAX(middle - spread, 0.0));
+            double newPhi = (spread < (1e-9 * middle)) ? 0.0 : atan2(2.0 * q, p - r) / 2.0;
+
+            segment.rxString = [self pathNumberString:newRx];
+            segment.ryString = [self pathNumberString:newRy];
+            segment.xAxisRotationString = [self pathNumberString:newPhi * 180.0 / M_PI];
+
+            if (((transform.a * transform.d) - (transform.b * transform.c)) < 0)
+            {
+                segment.sweepFlagString = (original.sweepFlagString.intValue == 0) ? @"1" : @"0";
+            }
+        }
+    }
+
+    return result;
+}
+
+//==================================================================================
 //    pathSegmentsArrayDraws:
 //==================================================================================
 

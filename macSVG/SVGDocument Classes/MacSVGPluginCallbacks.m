@@ -564,6 +564,21 @@
 }
 
 
+- (NSArray *)pointsForPathSegmentsArray:(NSArray *)pathSegmentsArray
+{
+    id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
+    id pathFunctions = [macSVGDocumentWindowController pathFunctions];
+    return [pathFunctions pointsForPathSegmentsArray:pathSegmentsArray];
+}
+
+- (NSMutableArray *)transformPathSegmentsArray:(NSArray *)pathSegmentsArray
+        transform:(CGAffineTransform)transform selectedKeys:(NSSet *)selectedKeys
+{
+    id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
+    id pathFunctions = [macSVGDocumentWindowController pathFunctions];
+    return [pathFunctions transformPathSegmentsArray:pathSegmentsArray transform:transform selectedKeys:selectedKeys];
+}
+
 - (NSMutableArray *)joinPathSegmentsArray:(NSMutableArray *)pathSegmentsArray secondPathSegmentsArray:(NSMutableArray *)secondPathSegmentsArray
 {
     id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
@@ -691,7 +706,8 @@
 
 - (DOMElement *)domElementForMacsvgid:(NSString *)macsvgid
 {
-    id result = [self.macSVGDocument domElementForMacsvgid:macsvgid];
+    id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
+    id result = [[macSVGDocumentWindowController svgWebKitController] domElementForMacsvgid:macsvgid];
     return result;
 }
 
