@@ -305,6 +305,13 @@
     [findNextElementMenuItem setTarget:NULL];
     [findNextElementMenuItem setAction:NULL];
 
+    editMenu.delegate = NULL;
+
+    NSMenuItem * revealMenuItem = [editMenu itemWithTitle:@"Reveal Selected Items in Outline"];
+    [revealMenuItem setTarget:NULL];
+    [revealMenuItem setAction:NULL];
+    revealMenuItem.enabled = NO;
+
 
     NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Plug-Ins"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
@@ -382,6 +389,12 @@
     findNextElementMenuItem.action = @selector(findNextElement:);
     
     [self enableEditMenuItems];  // for cut/copy/paste elements
+
+    editMenu.delegate = (id)self;     // see menuNeedsUpdate:
+
+    NSMenuItem * revealMenuItem = [editMenu itemWithTitle:@"Reveal Selected Items in Outline"];
+    revealMenuItem.target = self;
+    revealMenuItem.action = @selector(revealSelectedItemsInOutline:);
 
     // Plugins menu items
     
@@ -607,6 +620,66 @@
 }
 
 //==================================================================================
+//	elementsFromPasteboardString:
+//==================================================================================
+
+- (NSArray *)elementsFromPasteboardString:(NSString *)aString
+{
+    // Parse the string inside a temporary wrapper element that declares the document's
+    // namespace prefixes, so that names such as xlink:href can be resolved.
+    // Only the wrapper's child elements are returned.
+
+    MacSVGDocument * macSVGDocument = self.document;
+
+    NSMutableDictionary * namespacesDictionary = [NSMutableDictionary dictionary];
+    namespacesDictionary[@"xlink"] = @"http://www.w3.org/1999/xlink";
+
+    for (NSXMLNode * aNamespace in [macSVGDocument.svgXmlDocument rootElement].namespaces)
+    {
+        NSString * prefix = aNamespace.name;
+        if ((prefix.length > 0) && ([prefix isEqualToString:@"xml"] == NO))
+        {
+            namespacesDictionary[prefix] = aNamespace.stringValue;
+        }
+    }
+
+    NSMutableString * wrapperString = [NSMutableString stringWithString:@"<g"];
+    for (NSString * prefix in namespacesDictionary)
+    {
+        NSXMLNode * attributeNode = [NSXMLNode attributeWithName:[@"xmlns:" stringByAppendingString:prefix]
+                stringValue:namespacesDictionary[prefix]];
+        [wrapperString appendFormat:@" %@", attributeNode.XMLString];    // XMLString escapes the value
+    }
+    [wrapperString appendFormat:@">%@</g>", aString];
+
+    NSMutableArray * elementsArray = [NSMutableArray array];
+
+    NSXMLElement * wrapperElement = [[NSXMLElement alloc] initWithXMLString:wrapperString error:NULL];
+    if (wrapperElement != NULL)
+    {
+        for (NSXMLNode * aChildNode in [wrapperElement.children copy])
+        {
+            if (aChildNode.kind == NSXMLElementKind)
+            {
+                [aChildNode detach];
+                [elementsArray addObject:aChildNode];
+            }
+        }
+    }
+    else
+    {
+        // a string with an XML declaration or DOCTYPE can not be wrapped
+        NSXMLElement * anElement = [[NSXMLElement alloc] initWithXMLString:aString error:NULL];
+        if (anElement != NULL)
+        {
+            [elementsArray addObject:anElement];
+        }
+    }
+
+    return elementsArray;
+}
+
+//==================================================================================
 //	paste:
 //==================================================================================
 
@@ -628,7 +701,8 @@
 
     if (pasteboardElementItems != nil)
     {
-        BOOL isKeyWindow = (self.window).keyWindow;
+        // a context menu command can be chosen while the window is not the key window
+        BOOL isKeyWindow = (self.window).keyWindow || self.pastingFromCanvasMenu;
         if (isKeyWindow == YES)
         {
             NSResponder * firstResponder = (self.window).firstResponder;
@@ -646,29 +720,7 @@
                 {
                     if ([aPasteboardElementItem isKindOfClass:[NSString class]] == YES)
                     {
-                        NSString * aPasteboardElementString = (NSString *)aPasteboardElementItem;
-                        NSError * xmlError = NULL;
-                        NSXMLElement * aElement = [[NSXMLElement alloc] initWithXMLString:aPasteboardElementString error:&xmlError];
-                        if (xmlError != NULL)
-                        {
-                            if (xmlError.code == 5)
-                            {
-                                // element text possibly contains multiple elements, so enclose it in a group
-                                NSString * groupedElementsDOMString = [NSString stringWithFormat:@"<g>%@</g>", aPasteboardElementString];
-                                aElement = [[NSXMLElement alloc] initWithXMLString:groupedElementsDOMString error:&xmlError];
-                                if (xmlError == NULL)
-                                {
-                                    aPasteboardElementString = groupedElementsDOMString;
-                                }
-                            }
-                        }
-                        if (xmlError == NULL)
-                        {
-                            if (aElement != NULL)
-                            {
-                                [xmlElementsArray addObject:aElement];
-                            }
-                        }
+                        [xmlElementsArray addObjectsFromArray:[self elementsFromPasteboardString:aPasteboardElementItem]];
                     }
                     else if ([aPasteboardElementItem isKindOfClass:[NSXMLElement class]] == YES)
                     {
@@ -1526,6 +1578,220 @@
         
         parentElement = (NSXMLElement *)parentElement.parent;
     }
+}
+
+//==================================================================================
+//	currentSelectionNodes
+//==================================================================================
+
+- (NSArray *)currentSelectionNodes
+{
+    // elements selected on the drawing, plus any nodes selected in the outline
+    MacSVGDocument * macSVGDocument = self.document;
+    NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
+    XMLOutlineView * xmlOutlineView = self.xmlOutlineController.xmlOutlineView;
+
+    NSMutableArray * nodesArray = [NSMutableArray array];
+
+    for (NSDictionary * elementDictionary in [self.svgXMLDOMSelectionManager.selectedElementsManager selectedElementsArray])
+    {
+        NSXMLNode * aNode = elementDictionary[@"xmlElement"];
+        if ((aNode.rootDocument == svgXmlDocument) && ([nodesArray indexOfObjectIdenticalTo:aNode] == NSNotFound))
+        {
+            [nodesArray addObject:aNode];
+        }
+    }
+
+    [xmlOutlineView.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop)
+    {
+        NSXMLNode * aNode = [xmlOutlineView itemAtRow:row];
+        if ((aNode != NULL) && ([nodesArray indexOfObjectIdenticalTo:aNode] == NSNotFound))
+        {
+            [nodesArray addObject:aNode];
+        }
+    }];
+
+    return nodesArray;
+}
+
+//==================================================================================
+//	expandOutlineToNodes:
+//==================================================================================
+
+- (void)expandOutlineToNodes:(NSArray *)nodesArray
+{
+    // expand the parents of the nodes, and make sure their rows are selected
+    XMLOutlineView * xmlOutlineView = self.xmlOutlineController.xmlOutlineView;
+
+    for (NSXMLNode * aNode in nodesArray)
+    {
+        NSMutableArray * ancestorsArray = [NSMutableArray array];
+
+        for (NSXMLNode * parentNode = aNode.parent; parentNode.kind == NSXMLElementKind; parentNode = parentNode.parent)
+        {
+            [ancestorsArray insertObject:parentNode atIndex:0];
+        }
+
+        for (NSXMLNode * ancestorNode in ancestorsArray)
+        {
+            [xmlOutlineView expandItem:ancestorNode];
+        }
+    }
+
+    NSMutableIndexSet * rowIndexSet = [xmlOutlineView.selectedRowIndexes mutableCopy];
+
+    for (NSXMLNode * aNode in nodesArray)
+    {
+        NSInteger row = [xmlOutlineView rowForItem:aNode];
+        if (row != -1)
+        {
+            [rowIndexSet addIndex:row];
+        }
+    }
+
+    if ([rowIndexSet isEqualToIndexSet:xmlOutlineView.selectedRowIndexes] == NO)
+    {
+        [xmlOutlineView selectRowIndexes:rowIndexSet byExtendingSelection:NO];
+    }
+}
+
+//==================================================================================
+//	revealSelectedItemsInOutline:
+//==================================================================================
+
+- (IBAction)revealSelectedItemsInOutline:(id)sender
+{
+    NSArray * nodesArray = [self currentSelectionNodes];
+
+    if (nodesArray.count == 0)
+    {
+        NSBeep();
+        return;
+    }
+
+    [self expandOutlineToNodes:nodesArray];
+
+    XMLOutlineView * xmlOutlineView = self.xmlOutlineController.xmlOutlineView;
+    NSUInteger firstRow = xmlOutlineView.selectedRowIndexes.firstIndex;
+
+    if (firstRow != NSNotFound)
+    {
+        [xmlOutlineView scrollRowToVisible:firstRow];
+    }
+}
+
+//==================================================================================
+//	menuNeedsUpdate:
+//==================================================================================
+
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+    // delegate of the Edit menu, which does not enable its items automatically
+    NSMenuItem * revealMenuItem = [menu itemWithTitle:@"Reveal Selected Items in Outline"];
+    revealMenuItem.enabled = ([self currentSelectionNodes].count > 0);
+}
+
+//==================================================================================
+//	pasteboardContainsElements
+//==================================================================================
+
+- (BOOL)pasteboardContainsElements
+{
+    NSArray * stringsArray = [[NSPasteboard generalPasteboard] readObjectsForClasses:@[[NSString class]] options:@{}];
+
+    for (NSString * aString in stringsArray)
+    {
+        NSString * trimmedString = [aString stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+
+        if ([trimmedString hasPrefix:@"<"] == YES)
+        {
+            if ([self elementsFromPasteboardString:trimmedString].count > 0)
+            {
+                return YES;
+            }
+        }
+    }
+
+    return NO;
+}
+
+//==================================================================================
+//	canvasContextMenuItems
+//==================================================================================
+
+- (NSMenuItem *)canvasMenuItemWithTitle:(NSString *)title action:(SEL)action enabled:(BOOL)enabled
+{
+    // an item with no action is shown disabled
+    NSMenuItem * menuItem = [[NSMenuItem alloc] initWithTitle:title action:(enabled ? action : NULL) keyEquivalent:@""];
+    menuItem.target = enabled ? self : NULL;
+    menuItem.enabled = enabled;
+    return menuItem;
+}
+
+- (NSArray *)canvasContextMenuItems
+{
+    // editing commands for the right-click menu of the drawing
+    MacSVGDocument * macSVGDocument = self.document;
+    NSXMLElement * rootElement = [macSVGDocument.svgXmlDocument rootElement];
+
+    NSArray * nodesArray = [self currentSelectionNodes];
+    BOOL hasSelection = (nodesArray.count > 0);
+    BOOL canRemove = hasSelection && ([nodesArray indexOfObjectIdenticalTo:rootElement] == NSNotFound);
+
+    return @[
+        [self canvasMenuItemWithTitle:@"Cut" action:@selector(cutFromCanvasMenu:) enabled:canRemove],
+        [self canvasMenuItemWithTitle:@"Copy" action:@selector(copyFromCanvasMenu:) enabled:hasSelection],
+        [self canvasMenuItemWithTitle:@"Paste" action:@selector(pasteFromCanvasMenu:) enabled:[self pasteboardContainsElements]],
+        [self canvasMenuItemWithTitle:@"Delete" action:@selector(deleteFromCanvasMenu:) enabled:canRemove],
+        [self canvasMenuItemWithTitle:@"Duplicate" action:@selector(duplicateFromCanvasMenu:) enabled:canRemove],
+        [NSMenuItem separatorItem],
+        [self canvasMenuItemWithTitle:@"Reveal in Outline" action:@selector(revealSelectedItemsInOutline:) enabled:hasSelection],
+    ];
+}
+
+//==================================================================================
+//	canvas context menu actions
+//==================================================================================
+
+- (void)prepareOutlineForCanvasMenuCommand
+{
+    // the existing editing actions work on the rows selected in the outline
+    [self.window makeKeyAndOrderFront:self];
+    [self expandOutlineToNodes:[self currentSelectionNodes]];
+    [self.window makeFirstResponder:self.xmlOutlineController.xmlOutlineView];
+}
+
+- (IBAction)cutFromCanvasMenu:(id)sender
+{
+    [self prepareOutlineForCanvasMenuCommand];
+    [self copyXMLElements:sender];
+    [self.xmlOutlineController deleteElementAction:sender];     // saves the undo state
+}
+
+- (IBAction)copyFromCanvasMenu:(id)sender
+{
+    [self prepareOutlineForCanvasMenuCommand];
+    [self copyXMLElements:sender];
+}
+
+- (IBAction)pasteFromCanvasMenu:(id)sender
+{
+    [self prepareOutlineForCanvasMenuCommand];
+    self.pastingFromCanvasMenu = YES;
+    [self paste:sender];
+    self.pastingFromCanvasMenu = NO;
+}
+
+- (IBAction)deleteFromCanvasMenu:(id)sender
+{
+    [self prepareOutlineForCanvasMenuCommand];
+    [self.xmlOutlineController deleteElementAction:sender];
+}
+
+- (IBAction)duplicateFromCanvasMenu:(id)sender
+{
+    [self prepareOutlineForCanvasMenuCommand];
+    [self.xmlOutlineController duplicateElementAction:sender];
 }
 
 // ================================================================
