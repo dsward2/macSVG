@@ -85,6 +85,7 @@
 
 @property(assign) NSUInteger currentToolMode;
 @property(assign) BOOL creatingNewElement;
+@property(assign) BOOL pastingFromCanvasMenu;
 
 @property(strong) NSMutableArray * pluginsArray;
 @property(strong) NSString * selectedPathMode;
@@ -322,6 +323,9 @@
 @property (readonly, copy) NSString *newMacsvgid;
 
 - (void) revealElementInXMLOutline:(NSXMLElement *)aElement;
+
+- (IBAction)revealSelectedItemsInOutline:(id)sender;
+- (NSArray *)canvasContextMenuItems;
 
 - (IBAction)showElementDocumentation:(id)sender;
 - (IBAction)showAttributeDocumentation:(id)sender;

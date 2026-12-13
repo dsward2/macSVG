@@ -290,6 +290,12 @@
                                     <action selector="selectNone:" target="530" id="lB0-xJ-asO"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Reveal Selected Items in Outline" id="Rv1-Ou-tLn">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="revealSelectedItemsInOutline:" target="-1" id="Rv2-Ac-tNn"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="214">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

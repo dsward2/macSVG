@@ -797,6 +797,13 @@
 {
     // Our callback from WebKit
     
+    if ([event.type isEqualToString:@"contextmenu"] == YES)
+    {
+        // remembered for the context menu, which is built after this event
+        self.contextMenuTargetNode = (DOMNode *)event.target;
+        return;
+    }
+    
     if (self.macSVGDocumentWindowController.currentToolMode == toolModePlugin)
     {
         /*
@@ -936,6 +943,7 @@
     [domDocument.documentElement addEventListener:@"keydown" listener:(id)self useCapture:NO];
     [domDocument.documentElement addEventListener:@"keypress" listener:(id)self useCapture:NO];
     [domDocument.documentElement addEventListener:@"keyup" listener:(id)self useCapture:NO];
+    [domDocument.documentElement addEventListener:@"contextmenu" listener:(id)self useCapture:NO];
 }
 
 //==================================================================================
@@ -1144,31 +1152,160 @@
     //NSNumber * webElementIsSelected = element[@"WebElementIsSelected"];
     //NSNumber * webElementLinkIsLive = element[@"WebElementLinkIsLive"];
     
+    // the DOM event target is the same element that a left click would hit
+    DOMNode * targetNode = self.contextMenuTargetNode;
+    if (targetNode == NULL)
+    {
+        targetNode = webElementDOMNode;
+    }
+    self.contextMenuTargetNode = NULL;
+
+    BOOL isInScrollBar = [webElementIsInScrollBar boolValue];
+
+    if (isInScrollBar == NO)
+    {
+        [self selectElementForContextMenuNode:targetNode];
+    }
+
     NSMutableArray * contextMenuItems = [self.macSVGDocumentWindowController contextMenuItemsForPlugin];
     
-    if (webElementDOMNode != NULL)
+    if (contextMenuItems == NULL)
     {
-        if ([webElementIsInScrollBar boolValue] == NO)
+        contextMenuItems = [NSMutableArray array];
+    }
+    
+    if (isInScrollBar == NO)
+    {
+        NSArray * editingItems = [self.macSVGDocumentWindowController canvasContextMenuItems];
+        
+        if (contextMenuItems.count > 0)
         {
-            //if ([webElementIsSelected boolValue] == YES)
-            if (YES)
+            [contextMenuItems addObject:[NSMenuItem separatorItem]];
+        }
+        [contextMenuItems addObjectsFromArray:editingItems];
+        
+        if (webElementDOMNode != NULL)
+        {
+            NSMutableArray * webKitItems = [NSMutableArray array];
+            
+            for (NSMenuItem * menuItem in defaultMenuItems)
             {
-                for (NSMenuItem * menuItem in defaultMenuItems)
+                if ([menuItem.title isEqualToString:@"Copy"])
                 {
-                    if ([menuItem.title isEqualToString:@"Copy"])
-                    {
-                        [contextMenuItems addObject:menuItem];
-                    }
-                    else if ([menuItem.title isEqualToString:@"Inspect Element"])
-                    {
-                        [contextMenuItems addObject:menuItem];
-                    }
+                    // WebKit's Copy is for highlighted text, not for elements
+                    menuItem.title = @"Copy Selected Text";
+                    [webKitItems addObject:menuItem];
                 }
+                else if ([menuItem.title isEqualToString:@"Inspect Element"])
+                {
+                    [webKitItems addObject:menuItem];
+                }
+            }
+            
+            if (webKitItems.count > 0)
+            {
+                [contextMenuItems addObject:[NSMenuItem separatorItem]];
+                [contextMenuItems addObjectsFromArray:webKitItems];
             }
         }
     }
     
     return contextMenuItems;
+}
+
+//==================================================================================
+//	xmlElementForContextMenuNode:
+//==================================================================================
+
+- (NSXMLElement *)xmlElementForContextMenuNode:(DOMNode *)domNode
+{
+    // returns NULL for the background, and for selection rectangles and handles
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    NSString * macsvgid = NULL;
+    NSString * foreignObjectMacsvgid = NULL;
+
+    for (DOMNode * aNode = domNode; aNode != NULL; aNode = aNode.parentNode)
+    {
+        if ([aNode isKindOfClass:[DOMElement class]] == NO)
+        {
+            continue;
+        }
+
+        DOMElement * aElement = (DOMElement *)aNode;
+
+        if (([aElement getAttribute:@"_macsvg_master_Macsvgid"].length > 0) ||
+                ([[aElement getAttribute:@"class"] hasPrefix:@"_macsvg_"] == YES) ||
+                ([[aElement getAttribute:@"id"] hasPrefix:@"_macsvg_"] == YES))
+        {
+            return NULL;
+        }
+
+        if (macsvgid.length == 0)
+        {
+            macsvgid = [aElement getAttribute:@"macsvgid"];
+        }
+
+        if ([aElement.tagName isEqualToString:@"foreignObject"] == YES)
+        {
+            foreignObjectMacsvgid = [aElement getAttribute:@"macsvgid"];
+        }
+    }
+
+    if (foreignObjectMacsvgid.length > 0)
+    {
+        macsvgid = foreignObjectMacsvgid;   // HTML content selects its foreignObject
+    }
+
+    if (macsvgid.length == 0)
+    {
+        return NULL;
+    }
+
+    NSXMLElement * xmlElement = [macSVGDocument xmlElementForMacsvgid:macsvgid];
+
+    if (xmlElement == [macSVGDocument.svgXmlDocument rootElement])
+    {
+        return NULL;
+    }
+
+    return xmlElement;
+}
+
+//==================================================================================
+//	selectElementForContextMenuNode:
+//==================================================================================
+
+- (void)selectElementForContextMenuNode:(DOMNode *)domNode
+{
+    // a right click on an element that is not selected selects it
+    if ((self.macSVGDocumentWindowController.currentToolMode == toolModePlugin) ||
+            (self.macSVGDocumentWindowController.creatingNewElement == YES))
+    {
+        return;     // don't disturb a plug-in editor or an unfinished drawing
+    }
+
+    NSXMLElement * xmlElement = [self xmlElementForContextMenuNode:domNode];
+
+    if (xmlElement == NULL)
+    {
+        return;
+    }
+
+    NSArray * selectedElementsArray =
+            [self.svgXMLDOMSelectionManager.selectedElementsManager selectedElementsArray];
+
+    for (NSXMLNode * aNode = xmlElement; aNode != NULL; aNode = aNode.parent)
+    {
+        for (NSDictionary * elementDictionary in selectedElementsArray)
+        {
+            if (elementDictionary[@"xmlElement"] == aNode)
+            {
+                return;     // the element, or a group containing it, is already selected
+            }
+        }
+    }
+
+    [self.svgXMLDOMSelectionManager selectXMLElement:xmlElement];
 }
 
 //==================================================================================
