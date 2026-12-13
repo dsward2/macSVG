@@ -98,7 +98,9 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
           @"annotations": readOnly},
         @{@"name": @"add_elements",
           @"description": @"Insert one or more SVG elements. Scripts, event handlers and links outside the document are "
-                  @"refused. The user can undo the whole call in one step. Look at render_preview afterwards.",
+                  @"refused. The user can undo the whole call in one step. Look at render_preview afterwards. "
+                  @"When drawing in steps, send one call at a time and wait for its result, so that the user sees "
+                  @"each part appear.",
           @"inputSchema": @{@"type": @"object",
                   @"properties": @{
                       @"document": documentProperty,
