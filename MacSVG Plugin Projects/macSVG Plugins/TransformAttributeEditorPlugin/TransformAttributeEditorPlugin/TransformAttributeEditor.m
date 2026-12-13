@@ -349,6 +349,33 @@ enum {
 }
 
 //==================================================================================
+//	refreshTargetDOMElement
+//==================================================================================
+
+// The web view can be reloaded while this editor is open (for example by Undo), which replaces
+// every DOM element. Point at the element in the page now showing, so edits are visible.
+- (void)refreshTargetDOMElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+
+    if (macsvgid.length == 0)
+    {
+        return;
+    }
+
+    MacSVGDocumentWindowController * macSVGDocumentWindowController =
+            [self.macSVGDocument macSVGDocumentWindowController];
+    id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
+
+    DOMElement * domElement = [svgWebKitController domElementForMacsvgid:macsvgid];
+
+    if (domElement != NULL)
+    {
+        self.pluginTargetDOMElement = domElement;
+    }
+}
+
+//==================================================================================
 //	setTransformAttribute
 //==================================================================================
 
@@ -434,6 +461,8 @@ enum {
     
     //NSLog(@"%@", newTransformString);
     //[self logStackSymbols:newTransformString];
+    
+    [self refreshTargetDOMElement];
     
     [self.pluginTargetDOMElement setAttribute:@"transform" value:newTransformString];
     
@@ -806,6 +835,11 @@ enum {
 
 -(void) beginTranslateTransform
 {
+    if (transformsTableView.selectedRow == -1)
+    {
+        [self selectExistingTransformRowForFunction:@"translate"];
+    }
+
     NSInteger selectedRow = transformsTableView.selectedRow;
     
     BOOL makeNewTranslateItem = NO;
@@ -925,6 +959,11 @@ enum {
 
 -(void) beginScaleTransform
 {
+    if (transformsTableView.selectedRow == -1)
+    {
+        [self selectExistingTransformRowForFunction:@"scale"];
+    }
+
     NSInteger selectedRow = transformsTableView.selectedRow;
     
     BOOL makeNewScaleItem = NO;
@@ -1139,6 +1178,11 @@ enum {
 
 -(void) beginRotateTransform
 {
+    if (transformsTableView.selectedRow == -1)
+    {
+        [self selectExistingTransformRowForFunction:@"rotate"];
+    }
+
     NSInteger selectedRow = transformsTableView.selectedRow;
     
     BOOL makeNewRotateItem = NO;
@@ -1286,6 +1330,11 @@ enum {
 
 -(void) beginSkewXTransform
 {
+    if (transformsTableView.selectedRow == -1)
+    {
+        [self selectExistingTransformRowForFunction:@"skewX"];
+    }
+
     NSInteger selectedRow = transformsTableView.selectedRow;
     
     BOOL makeNewSkewXItem = NO;
@@ -1405,6 +1454,11 @@ enum {
 
 -(void) beginSkewYTransform
 {
+    if (transformsTableView.selectedRow == -1)
+    {
+        [self selectExistingTransformRowForFunction:@"skewY"];
+    }
+
     NSInteger selectedRow = transformsTableView.selectedRow;
     
     BOOL makeNewSkewYItem = NO;
@@ -2073,6 +2127,8 @@ enum {
 
 -(void) handleMouseDownEvent:(DOMEvent *)event
 {
+    [self refreshTargetDOMElement];
+
     [self calculateViewingScale];
 
     MacSVGDocumentWindowController * macSVGDocumentWindowController =
@@ -2768,7 +2824,7 @@ enum {
     //NSLog(@"TransformAttributeEditor - tableViewSelectionDidChange");
 
 	id aTableView = aNotification.object;
-	if (aTableView == transformsTableView)
+	if ((aTableView == transformsTableView) && (selectingExistingRow == NO))
 	{
         NSUInteger rowCount = transformsTableView.numberOfRows;
         #pragma unused(rowCount)
@@ -2826,6 +2882,36 @@ enum {
 	}
 }
 
+
+//==================================================================================
+//	selectExistingTransformRowForFunction:
+//==================================================================================
+
+// Selects the first transform of this kind, so that the tools edit it instead of adding another one.
+// The selected row is left alone if it is already of this kind, or if there is none.
+- (void)selectExistingTransformRowForFunction:(NSString *)function
+{
+    NSInteger selectedRow = transformsTableView.selectedRow;
+
+    if ((selectedRow >= 0) && (selectedRow < self.transformsArray.count))
+    {
+        if ([(self.transformsArray)[selectedRow][@"function"] isEqualToString:function] == YES)
+        {
+            return;
+        }
+    }
+
+    for (NSUInteger row = 0; row < self.transformsArray.count; row++)
+    {
+        if ([(self.transformsArray)[row][@"function"] isEqualToString:function] == YES)
+        {
+            selectingExistingRow = YES;     // the caller sets up the tool for this row
+            [transformsTableView selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
+            selectingExistingRow = NO;
+            return;
+        }
+    }
+}
 
 //==================================================================================
 //	selectToolButton:
@@ -2934,6 +3020,15 @@ enum {
 // called by the host app's palette tool; 1 = translate, 2 = scale, 3 = rotate, 4 = skewX, 5 = skewY
 - (void)selectTransformToolMode:(NSInteger)mode
 {
+    // the palette tool edits an existing transform of the chosen kind, whichever row is selected.
+    // (The editor's own buttons still add one after a selected row of a different kind.)
+    NSArray * modeFunctions = @[@"translate", @"scale", @"rotate", @"skewX", @"skewY"];
+
+    if ((mode >= transformToolModeTranslate) && (mode <= transformToolModeSkewY))
+    {
+        [self selectExistingTransformRowForFunction:modeFunctions[mode - transformToolModeTranslate]];
+    }
+
     switch (mode)
     {
         case transformToolModeTranslate:

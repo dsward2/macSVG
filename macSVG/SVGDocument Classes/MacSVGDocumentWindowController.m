@@ -2044,8 +2044,9 @@
         [selectedElement addAttribute:transformAttributeNode];
     }
     
-    // refresh the views, then select the element again so the attributes table lists the new attribute
-    [self reloadAllViews];
+    // select the element again so the attributes table lists the new attribute. Don't reload the web view:
+    // it loads asynchronously, so the editor would be given an element from the page being replaced,
+    // and an empty transform attribute doesn't change the drawing anyway.
     [self.svgXMLDOMSelectionManager selectXMLElement:selectedElement];
     
     // selecting the transform row makes the Transform Attribute Editor appear in the editor panel
