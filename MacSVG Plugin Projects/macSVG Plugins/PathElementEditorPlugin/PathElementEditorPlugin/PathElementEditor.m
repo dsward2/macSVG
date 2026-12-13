@@ -25,6 +25,8 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
+static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEditorHighlightSelectedSegment";
+
 @implementation PathElementEditor
 
 //==================================================================================
@@ -85,6 +87,11 @@
 - (void)awakeFromNib 
 {
     [super awakeFromNib];
+
+    // segment highlighting is on unless the user has turned it off
+    NSNumber * highlightPreference = [NSUserDefaults.standardUserDefaults objectForKey:HighlightSelectedSegmentDefaultsKey];
+    highlightSelectedSegmentCheckbox.state = ((highlightPreference == NULL) || highlightPreference.boolValue) ?
+            NSControlStateValueOn : NSControlStateValueOff;
 
     [self.pathTableView registerForDraggedTypes:@[PathTableViewDataType]];
 
@@ -1032,6 +1039,9 @@
     id domMouseEventsController = [svgWebKitController domMouseEventsController];
     SVGPathEditor * svgPathEditor = [domMouseEventsController svgPathEditor];
     
+    // keeps the highlight when the path handles are redrawn, e.g. while dragging
+    svgPathEditor.highlightSelectedSegment = (highlightSelectedSegmentCheckbox.state == NSControlStateValueOn);
+    
     if (rowIndex >= 0)
     {
         if (highlightSelectedSegmentCheckbox.state == YES)
@@ -1403,6 +1413,9 @@
     SVGPathEditor * svgPathEditor = [domMouseEventsController svgPathEditor];
     
     svgPathEditor.highlightSelectedSegment = highlightSelectedSegmentCheckbox.state;
+
+    [NSUserDefaults.standardUserDefaults setBool:(highlightSelectedSegmentCheckbox.state == NSControlStateValueOn)
+            forKey:HighlightSelectedSegmentDefaultsKey];
     
     [self refreshSelectedRow];
 }
