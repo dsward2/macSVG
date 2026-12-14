@@ -417,6 +417,23 @@
                 isAnimationElement = YES;
             }
             
+            // An animation with an href animates that element, not its parent,
+            // so copying it to a selection control would be wrong
+            NSString * targetHref = [aChildElement getAttribute:@"xlink:href"];
+            if (targetHref.length == 0)
+            {
+                targetHref = [aChildElement getAttribute:@"href"];
+            }
+            if (targetHref.length > 0)
+            {
+                NSString * sourceID = [sourceElement getAttribute:@"id"];
+                NSString * sourceHref = [NSString stringWithFormat:@"#%@", sourceID];
+                if ((sourceID.length == 0) || ([targetHref isEqualToString:sourceHref] == NO))
+                {
+                    isAnimationElement = NO;
+                }
+            }
+            
             if (isAnimationElement == YES)
             {
                 // copy a matching animation element to the selection rectangle, hopefully in sync with original element
@@ -434,6 +451,15 @@
                     DOMNode * attributeNode = [attributesNodeMap item:a];
                     NSString * attributeName = [attributeNode.nodeName copy];
                     NSString * attributeValue = [attributeNode.nodeValue copy];
+                    
+                    // The control animates its own parent, so it takes no href. A prefixed
+                    // name such as xmlns:xlink raises a DOMException with a null namespace
+                    if (([attributeName isEqualToString:@"href"] == YES) ||
+                            ([attributeName isEqualToString:@"xmlns"] == YES) ||
+                            ([attributeName rangeOfString:@":"].location != NSNotFound))
+                    {
+                        continue;
+                    }
                     
                     if ([attributeName isEqualToString:@"begin"] == YES)
                     {

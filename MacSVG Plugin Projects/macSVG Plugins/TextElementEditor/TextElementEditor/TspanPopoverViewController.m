@@ -382,7 +382,7 @@
         resultString = [self tableView:tableView objectValueForTableColumn:tableColumn row:row];
     }
     
-    tableCellView.textField.stringValue = resultString;
+    tableCellView.textField.stringValue = resultString ?: @"";
     
     tableCellView.textField.target = self;
     tableCellView.textField.action = @selector(tableCellChanged:);

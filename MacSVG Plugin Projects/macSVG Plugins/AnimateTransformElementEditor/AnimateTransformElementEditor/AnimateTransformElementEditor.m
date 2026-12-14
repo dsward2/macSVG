@@ -961,7 +961,7 @@
         }
     }
 
-    textField.stringValue = resultString;
+    textField.stringValue = resultString ?: @"";
     
     return resultView;
 }
