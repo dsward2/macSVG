@@ -38,6 +38,7 @@
 @property (weak) IBOutlet NSButton * mcpAntigravitySetupButton;
 @property (unsafe_unretained) IBOutlet NSTextView * mcpInstructionsTextView;
 @property (weak) IBOutlet NSButton * restoreMCPInstructionsButton;
+@property (weak) IBOutlet NSPopUpButton * imageSourcePopUpButton;
 
 @property (strong) IBOutlet WebServerController * webServerController;
 @property (strong) MCPServerController * mcpServerController;

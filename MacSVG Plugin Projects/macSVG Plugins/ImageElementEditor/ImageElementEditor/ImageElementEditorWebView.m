@@ -183,6 +183,7 @@
     if ([pathExtension length] > 0)
     {
         [self.imageElementEditor.imageReferenceOptionMatrix selectCellAtRow:0 column:0];    // set link to image option
+        [self.imageElementEditor selectEmbedSettingForPathExtension:pathExtension];
 
         NSString * imageURLString = imageURL.absoluteString;
 
@@ -208,6 +209,7 @@
     if ([pathExtension length] > 0)
     {
         [self.imageElementEditor.imageReferenceOptionMatrix selectCellAtRow:0 column:0];    // set link to image option
+        [self.imageElementEditor selectEmbedSettingForPathExtension:pathExtension];
 
         NSString * imageURLString = imageURL.absoluteString;
 

@@ -241,7 +241,8 @@
             @"HTTPServerPort": [NSNumber numberWithInteger:8080],
             @"HTTPServerAllowLANAccess": [NSNumber numberWithBool:0],
             @"MCPServerEnabled": [NSNumber numberWithBool:0],
-            @"MCPServerAllowEditing": [NSNumber numberWithBool:0]};
+            @"MCPServerAllowEditing": [NSNumber numberWithBool:0],
+            @"NewImageSource": @"link"};
     
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaultsDictionary];
 }
@@ -265,6 +266,12 @@
     self.mcpServerPortTextField.integerValue = [MCPServerController port];
     self.allowMCPEditingCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowEditing"];
     self.mcpInstructionsTextView.string = [MCPServerController instructions];
+
+    // menu item tags: 0 link, 1 embed JPEG, 2 embed PNG
+    NSArray * imageSources = @[@"link", @"jpeg", @"png"];
+    NSUInteger imageSourceIndex = [imageSources indexOfObject:
+            [[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageSource"]];
+    [self.imageSourcePopUpButton selectItemWithTag:(imageSourceIndex == NSNotFound) ? 0 : imageSourceIndex];
 
     [self refreshMacSVGPreferences:self];
 
@@ -307,6 +314,8 @@
         [[NSUserDefaults standardUserDefaults] setInteger:self.mcpServerPortTextField.integerValue forKey:@"MCPServerPort"];
         [[NSUserDefaults standardUserDefaults] setBool:self.allowMCPEditingCheckboxButton.state forKey:@"MCPServerAllowEditing"];
         [MCPServerController setInstructions:self.mcpInstructionsTextView.string];
+        [[NSUserDefaults standardUserDefaults] setObject:imageSources[self.imageSourcePopUpButton.selectedTag]
+                forKey:@"NewImageSource"];
 
         [self enableHTTPServer];
         

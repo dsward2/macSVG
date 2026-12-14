@@ -171,6 +171,7 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
         {
             return @"Give the elements to insert, without an enclosing <svg> element.";
         }
+        [self expandSampleImagesIn:element];
         NSString * problem = [MCPSVGSanitizer problemWithElement:element];
         if (problem != nil)
         {
@@ -192,6 +193,54 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
         if (child.kind == NSXMLElementKind)
         {
             [self collectElements:(NSXMLElement *)child into:all];
+        }
+    }
+}
+
+// "macsvg:sample-image" stands for the bundled sample picture as embedded data, so
+// that an AI app does not have to write out the base64 text
++ (NSString *)sampleImageDataURI
+{
+    NSURL * url = [[NSBundle mainBundle] URLForResource:@"Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched"
+            withExtension:@"jpg"];
+    NSData * data = [NSData dataWithContentsOfURL:url];
+    NSString * type = @"jpeg";
+
+    if ([[[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageSource"] isEqualToString:@"png"])
+    {
+        NSBitmapImageRep * bitmap = [NSBitmapImageRep imageRepWithData:data];
+        data = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+        type = @"png";
+    }
+
+    return data.length ? [NSString stringWithFormat:@"data:image/%@;base64,%@", type,
+            [data base64EncodedStringWithOptions:0]] : nil;
+}
+
++ (BOOL)isSampleImageValue:(id)value forAttribute:(NSString *)name elementName:(NSString *)elementName
+{
+    return [value isEqual:@"macsvg:sample-image"] && [@[@"image", @"feImage"] containsObject:elementName]
+            && [@[@"href", @"xlink:href"] containsObject:name];
+}
+
++ (void)expandSampleImagesIn:(NSXMLElement *)element
+{
+    for (NSXMLNode * attribute in element.attributes)
+    {
+        if ([self isSampleImageValue:attribute.stringValue forAttribute:attribute.name elementName:element.name])
+        {
+            NSString * dataURI = [self sampleImageDataURI];
+            if (dataURI != nil)
+            {
+                attribute.stringValue = dataURI;
+            }
+        }
+    }
+    for (NSXMLNode * child in element.children)
+    {
+        if (child.kind == NSXMLElementKind)
+        {
+            [self expandSampleImagesIn:(NSXMLElement *)child];
         }
     }
 }
@@ -459,6 +508,16 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     {
         return @"The text contains control characters.";
     }
+
+    NSMutableDictionary * expanded = [NSMutableDictionary dictionaryWithDictionary:attributes ?: @{}];
+    for (NSString * name in attributes)
+    {
+        if ([self isSampleImageValue:attributes[name] forAttribute:name elementName:element.name])
+        {
+            expanded[name] = [self sampleImageDataURI] ?: attributes[name];
+        }
+    }
+    attributes = expanded;
 
     for (NSString * name in attributes)
     {

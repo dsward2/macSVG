@@ -1462,6 +1462,15 @@ style=\"zoom: 1;\">";
                 heightString = [self allocPxString:imageSize.height];
             }
             
+            // the New image elements setting: "jpeg" or "png" embed the data, otherwise unchanged
+            NSString * newImageSource = [[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageSource"];
+            if ((previewImage != NULL) && ([newImageSource isEqualToString:@"jpeg"] || [newImageSource isEqualToString:@"png"]))
+            {
+                // PNG images stay PNG to keep their transparency
+                BOOL usePNG = [newImageSource isEqualToString:@"png"] || [pathExtension.lowercaseString isEqualToString:@"png"];
+                imageReferenceOptionString = usePNG ? @"Embed PNG" : @"Embed JPEG";
+            }
+
             if ([pathExtension isEqualToString:@"svg"] == YES)
             {
                 imageReferenceOptionString = @"Link to Image";

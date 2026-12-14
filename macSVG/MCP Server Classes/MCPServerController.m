@@ -156,6 +156,23 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
     return custom.length ? custom : [self defaultInstructions];
 }
 
+// The instructions plus what follows from the New image elements setting.  These
+// lines are not part of the editable text, so custom instructions get them too.
++ (NSString *)instructionsForClients
+{
+    NSString * source = [[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageSource"];
+    NSString * text = [[self instructions] stringByAppendingString:
+            @"\n- For a sample picture, set xlink:href=\"macsvg:sample-image\" on <image> or <feImage>; "
+            @"macSVG replaces it with embedded Mona Lisa data."];
+
+    if ([source isEqualToString:@"jpeg"] || [source isEqualToString:@"png"])
+    {
+        text = [text stringByAppendingFormat:@"\n- The user wants new images embedded in the document, as %@.",
+                source.uppercaseString];
+    }
+    return text;
+}
+
 // blank or unchanged text is not saved, so that a later default is picked up
 + (void)setInstructions:(NSString *)instructions
 {
@@ -181,13 +198,13 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
     NSArray * legacyVersions = @[@"2025-11-25", @"2025-06-18", @"2025-03-26"];
     NSString * version = [legacyVersions containsObject:requestedVersion] ? requestedVersion : legacyVersions.firstObject;
     return @{@"protocolVersion": version, @"capabilities": [self capabilities],
-            @"serverInfo": [self serverInfo], @"instructions": [self instructions]};
+            @"serverInfo": [self serverInfo], @"instructions": [self instructionsForClients]};
 }
 
 + (NSDictionary *)discoverResult
 {
     return @{@"supportedVersions": @[kModernVersion], @"capabilities": [self capabilities],
-            @"instructions": [self instructions], @"ttlMs": @0, @"cacheScope": @"private"};
+            @"instructions": [self instructionsForClients], @"ttlMs": @0, @"cacheScope": @"private"};
 }
 
 - (BOOL)start
