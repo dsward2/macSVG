@@ -170,6 +170,12 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
         text = [text stringByAppendingFormat:@"\n- The user wants new images embedded in the document, as %@.",
                 source.uppercaseString];
     }
+    if ([[[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageStructure"] isEqualToString:@"defs"])
+    {
+        text = [text stringByAppendingString:
+                @"\n- The user wants new images kept in <defs> as <image id> without x or y, and shown with "
+                @"<use xlink:href=\"#id\" x y>. Reuse the same <image> for the same picture."];
+    }
     return text;
 }
 

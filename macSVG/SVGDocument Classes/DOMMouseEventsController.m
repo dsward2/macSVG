@@ -1661,6 +1661,72 @@
 }
 
 //==================================================================================
+//	dragHandleForImageUseElement:
+//==================================================================================
+
+// A <use> takes no size of its own for an image, so resizing one changes the <image>
+// it shows.  Every <use> of that image changes size with it.
+- (BOOL)dragHandleForImageUseElement:(DOMElement *)useDOMElement
+{
+    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+    NSXMLElement * useElement = [macSVGDocument xmlElementForMacsvgid:[useDOMElement getAttribute:@"macsvgid"]];
+    NSXMLElement * imageElement = [macSVGDocument imageElementShownByUseElement:useElement];
+    DOMElement * imageDOMElement = [macSVGDocumentWindowController.svgWebKitController
+            domElementForMacsvgid:[imageElement attributeForName:@"macsvgid"].stringValue];
+    if ((imageDOMElement == NULL) || (handle_orientation == NULL))
+    {
+        return NO;
+    }
+
+    float x = [useDOMElement getAttribute:@"x"].floatValue;
+    float y = [useDOMElement getAttribute:@"y"].floatValue;
+    float width = [imageDOMElement getAttribute:@"width"].floatValue;
+    float height = [imageDOMElement getAttribute:@"height"].floatValue;
+    float right = x + width;
+    float bottom = y + height;
+
+    NSPoint mouse = self.transformedCurrentMousePagePoint;
+    NSString * side = handle_orientation.lowercaseString;
+
+    if ([side hasSuffix:@"left"])
+    {
+        x = MIN(mouse.x, right);
+        width = right - x;
+    }
+    if ([side hasSuffix:@"right"])
+    {
+        width = MAX(mouse.x - x, 0);
+    }
+    if ([side hasPrefix:@"top"])
+    {
+        y = MIN(mouse.y, bottom);
+        height = bottom - y;
+    }
+    if ([side hasPrefix:@"bottom"])
+    {
+        height = MAX(mouse.y - y, 0);
+    }
+
+    [useDOMElement setAttribute:@"x" value:[self allocPxString:x]];
+    [useDOMElement setAttribute:@"y" value:[self allocPxString:y]];
+
+    for (NSString * name in @[@"width", @"height"])
+    {
+        NSString * value = [self allocPxString:([name isEqualToString:@"width"] ? width : height)];
+        [imageDOMElement setAttribute:name value:value];
+        NSXMLNode * attribute = [NSXMLNode attributeWithName:name stringValue:value];
+        [imageElement removeAttributeForName:name];
+        [imageElement addAttribute:attribute];
+    }
+
+    [self syncSelectedElementsToXMLDocument];
+
+    [macSVGDocumentWindowController reloadAttributesTableData];
+
+    return YES;
+}
+
+//==================================================================================
 //	dragHandleForDOMElement:
 //==================================================================================
 
@@ -1669,6 +1735,11 @@
     //NSLog(@"dragHandleForDOMElement:%@", aDomElement);
 
     NSString * tagName = aDomElement.tagName;
+    
+    if ([tagName isEqualToString:@"use"] && [self dragHandleForImageUseElement:aDomElement])
+    {
+        return;
+    }
     
     NSString * elementName = aDomElement.nodeName;
     if ((self.validElementsForTransformDictionary)[elementName] != NULL)
