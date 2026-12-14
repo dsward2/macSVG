@@ -53,6 +53,9 @@
 - (BOOL) dropElementsToXmlDocument:(id <NSDraggingInfo>)info 
         item:(id)item childIndex:(NSInteger)childIndex caller:(id)caller;
         
+// the <image> that a <use> element shows, or nil
+- (NSXMLElement *)imageElementShownByUseElement:(NSXMLElement *)useElement;
+
 - (NSString *) xmlStringForEmbeddedImageData:(NSData *)originalImageData outputFormat:(NSString *)outputFormat jpegCompressionNumber:(NSNumber *)jpegCompressionNumber;
 
 - (NSMutableDictionary *) elementsWithAttribute:(NSString *)attributeName;

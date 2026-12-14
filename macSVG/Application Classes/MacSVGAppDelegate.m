@@ -242,7 +242,8 @@
             @"HTTPServerAllowLANAccess": [NSNumber numberWithBool:0],
             @"MCPServerEnabled": [NSNumber numberWithBool:0],
             @"MCPServerAllowEditing": [NSNumber numberWithBool:0],
-            @"NewImageSource": @"link"};
+            @"NewImageSource": @"link",
+            @"NewImageStructure": @"inline"};
     
     [[NSUserDefaults standardUserDefaults] registerDefaults:defaultsDictionary];
 }
@@ -272,6 +273,10 @@
     NSUInteger imageSourceIndex = [imageSources indexOfObject:
             [[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageSource"]];
     [self.imageSourcePopUpButton selectItemWithTag:(imageSourceIndex == NSNotFound) ? 0 : imageSourceIndex];
+
+    // menu item tags: 0 image on the canvas, 1 image in <defs> with <use>
+    BOOL imageInDefs = [[[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageStructure"] isEqualToString:@"defs"];
+    [self.imageStructurePopUpButton selectItemWithTag:imageInDefs ? 1 : 0];
 
     [self refreshMacSVGPreferences:self];
 
@@ -316,6 +321,9 @@
         [MCPServerController setInstructions:self.mcpInstructionsTextView.string];
         [[NSUserDefaults standardUserDefaults] setObject:imageSources[self.imageSourcePopUpButton.selectedTag]
                 forKey:@"NewImageSource"];
+        [[NSUserDefaults standardUserDefaults]
+                setObject:(self.imageStructurePopUpButton.selectedTag == 1) ? @"defs" : @"inline"
+                forKey:@"NewImageStructure"];
 
         [self enableHTTPServer];
         

@@ -139,8 +139,36 @@
     {
         result = self.pluginName;
     }
+    else if ([elementName isEqualToString:@"use"] && ([self imageElementShownByUseElement:aElement] != NULL))
+    {
+        result = self.pluginName;
+    }
 
     return result;
+}
+
+//==================================================================================
+//	imageElementShownByUseElement:
+//==================================================================================
+
+- (NSXMLElement *)imageElementShownByUseElement:(NSXMLElement *)useElement
+{
+    NSString * href = [useElement attributeForName:@"xlink:href"].stringValue
+            ?: [useElement attributeForName:@"href"].stringValue;
+    if (![useElement.name isEqualToString:@"use"] || ![href hasPrefix:@"#"])
+    {
+        return NULL;
+    }
+    NSString * identifier = [href substringFromIndex:1];
+
+    for (NSXMLElement * image in [useElement.rootDocument nodesForXPath:@"//*[local-name()='image']" error:NULL])
+    {
+        if ([[image attributeForName:@"id"].stringValue isEqualToString:identifier])
+        {
+            return image;
+        }
+    }
+    return NULL;
 }
 
 //==================================================================================
@@ -187,6 +215,15 @@
 - (BOOL)beginEditForXMLElement:(NSXMLElement *)newPluginTargetXMLElement
         domElement:(DOMElement *)newPluginTargetElement
 {
+    // for a <use> of an image, edit the image it shows
+    NSXMLElement * shownImage = [self imageElementShownByUseElement:newPluginTargetXMLElement];
+    if (shownImage != NULL)
+    {
+        newPluginTargetXMLElement = shownImage;
+        newPluginTargetElement = [self.svgWebView.mainFrame.DOMDocument querySelector:
+                [NSString stringWithFormat:@"[macsvgid='%@']", [shownImage attributeForName:@"macsvgid"].stringValue]];
+    }
+
     BOOL result = [super beginEditForXMLElement:newPluginTargetXMLElement
             domElement:newPluginTargetElement];
     

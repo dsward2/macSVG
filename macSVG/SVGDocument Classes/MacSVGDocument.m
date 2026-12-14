@@ -1300,6 +1300,99 @@ style=\"zoom: 1;\">";
 }
 
 //==================================================================================
+//	imageElementShownByUseElement:
+//==================================================================================
+
+- (NSXMLElement *)imageElementShownByUseElement:(NSXMLElement *)useElement
+{
+    if (![useElement.name isEqualToString:@"use"])
+    {
+        return nil;
+    }
+    NSString * href = [useElement attributeForName:@"xlink:href"].stringValue
+            ?: [useElement attributeForName:@"href"].stringValue;
+    if (![href hasPrefix:@"#"])
+    {
+        return nil;
+    }
+    NSString * identifier = [href substringFromIndex:1];
+
+    for (NSXMLElement * image in [self.svgXmlDocument nodesForXPath:@"//*[local-name()='image']" error:NULL])
+    {
+        if ([[image attributeForName:@"id"].stringValue isEqualToString:identifier])
+        {
+            return image;
+        }
+    }
+    return nil;
+}
+
+//==================================================================================
+//	useElementForImageElement:x:y:
+//==================================================================================
+
+// Puts the new image into the root <defs>, or finds the same picture already there,
+// and returns a new <use> element that shows it.  Returns nil if that isn't possible.
+- (NSXMLElement *)useElementForImageElement:(NSXMLElement *)imageElement x:(NSString *)xString y:(NSString *)yString
+{
+    NSXMLElement * root = self.svgXmlDocument.rootElement;
+    if (![root.name isEqualToString:@"svg"])
+    {
+        return nil;
+    }
+
+    NSXMLElement * defs = [root elementsForName:@"defs"].firstObject;
+    if (defs == nil)
+    {
+        defs = [[NSXMLElement alloc] initWithName:@"defs"];
+        [defs setAttributesWithDictionary:@{@"id": [self uniqueIDForElementTagName:@"defs" pendingIDs:NULL]}];
+        [self assignNewMacsvgidsForNode:defs];
+        [root insertChild:defs atIndex:0];
+        [self.macSVGDocumentWindowController addDOMElementForXMLElement:defs];
+    }
+
+    // the position and transform belong to each <use>, not to the shared picture
+    for (NSString * name in @[@"x", @"y", @"transform"])
+    {
+        [imageElement removeAttributeForName:name];
+    }
+
+    NSXMLElement * sharedImage = nil;
+    for (NSXMLElement * candidate in [defs elementsForName:@"image"])
+    {
+        BOOL same = ([candidate attributeForName:@"id"] != nil);
+        for (NSString * name in @[@"xlink:href", @"width", @"height", @"preserveAspectRatio", @"x", @"y", @"transform"])
+        {
+            NSString * value = [candidate attributeForName:name].stringValue ?: @"";
+            NSString * newValue = [imageElement attributeForName:name].stringValue ?: @"";
+            same = same && [value isEqualToString:newValue];
+        }
+        if (same)
+        {
+            sharedImage = candidate;
+            break;
+        }
+    }
+
+    if (sharedImage == nil)
+    {
+        sharedImage = imageElement;
+        [defs addChild:sharedImage];
+        [self.macSVGDocumentWindowController addDOMElementForXMLElement:sharedImage];
+    }
+
+    NSXMLElement * useElement = [[NSXMLElement alloc] initWithName:@"use"];
+    [useElement setAttributesWithDictionary:@{
+            @"id": [self uniqueIDForElementTagName:@"use" pendingIDs:NULL],
+            @"x": xString,
+            @"y": yString,
+            @"transform": @"",
+            @"xlink:href": [@"#" stringByAppendingString:[sharedImage attributeForName:@"id"].stringValue]}];
+    [self assignNewMacsvgidsForNode:useElement];
+    return useElement;
+}
+
+//==================================================================================
 //	createElement:atPoint:
 //==================================================================================
 
@@ -1510,7 +1603,28 @@ style=\"zoom: 1;\">";
     
     [self assignNewMacsvgidsForNode:newElement];
     
+    // the Image placement setting: keep the image in <defs> and show it with a <use>
+    if ([tagName isEqualToString:@"image"] &&
+            [[[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageStructure"] isEqualToString:@"defs"])
+    {
+        newElement = [self useElementForImageElement:newElement x:xString y:yString] ?: newElement;
+    }
+    
     NSDictionary * parentDictionary = [self validParentForNewElement:newElement];
+    
+    // a <use> that shows an image from <defs> would be invisible inside <defs>
+    if ([newElement.name isEqualToString:@"use"])
+    {
+        for (NSXMLNode * node = parentDictionary[@"parentElement"]; node != nil; node = node.parent)
+        {
+            if ([node.name isEqualToString:@"defs"])
+            {
+                NSXMLElement * root = self.svgXmlDocument.rootElement;
+                parentDictionary = @{@"parentElement": root, @"insertIndex": @((unsigned int)root.childCount)};
+                break;
+            }
+        }
+    }
     
     if (parentDictionary != NULL)
     {

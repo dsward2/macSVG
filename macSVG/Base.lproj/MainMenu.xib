@@ -42,6 +42,7 @@
                 <outlet property="mcpGrokSetupButton" destination="Mcp-Gk-Btn" id="Mcp-Gk-Out"/>
                 <outlet property="mcpAntigravitySetupButton" destination="Mcp-Ag-Btn" id="Mcp-Ag-Out"/>
                 <outlet property="mcpInstructionsTextView" destination="Mcp-In-Txv" id="Mcp-In-Otv"/>
+                <outlet property="imageStructurePopUpButton" destination="Img-St-Pop" id="Img-St-Out"/>
                 <outlet property="imageSourcePopUpButton" destination="Img-Sr-Pop" id="Img-Sr-Out"/>
                 <outlet property="restoreMCPInstructionsButton" destination="Mcp-In-Btn" id="Mcp-In-Obt"/>
                 <outlet property="includeBackgroundRectCheckBoxButton" destination="iTh-jh-39A" id="dhv-a9-kRb"/>
@@ -2424,14 +2425,37 @@ Gw
         <window title="macSVG Preferences" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="Sl7-Oq-I1h" userLabel="MacSVG Preferences Window">
             <windowStyleMask key="styleMask" titled="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
-            <rect key="contentRect" x="196" y="240" width="440" height="722"/>
+            <rect key="contentRect" x="196" y="240" width="440" height="752"/>
             <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1057"/>
             <view key="contentView" id="scM-Ph-qdZ">
-                <rect key="frame" x="0.0" y="0.0" width="440" height="722"/>
+                <rect key="frame" x="0.0" y="0.0" width="440" height="752"/>
                 <autoresizingMask key="autoresizingMask"/>
                 <subviews>
-                    <textField verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Img-Sr-Lbl">
+                    <textField verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Img-St-Lbl">
                     <rect key="frame" x="18" y="687" width="140" height="17"/>
+                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                    <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Image placement:" id="Img-St-LbC">
+                        <font key="font" metaFont="system"/>
+                        <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+                        <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                    </textFieldCell>
+                </textField>
+                <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Img-St-Pop">
+                    <rect key="frame" x="161" y="682" width="262" height="25"/>
+                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                    <popUpButtonCell key="cell" type="push" title="Image on the canvas" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="Img-St-It0" id="Img-St-PoC">
+                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
+                        <font key="font" metaFont="menu"/>
+                        <menu key="menu" id="Img-St-Mnu">
+                            <items>
+                                <menuItem title="Image on the canvas" state="on" id="Img-St-It0"/>
+                                <menuItem title="Image in defs, shown by use" tag="1" id="Img-St-It1"/>
+                            </items>
+                        </menu>
+                    </popUpButtonCell>
+                </popUpButton>
+                <textField verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Img-Sr-Lbl">
+                    <rect key="frame" x="18" y="717" width="140" height="17"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="New image elements:" id="Img-Sr-LbC">
                         <font key="font" metaFont="system"/>
@@ -2440,7 +2464,7 @@ Gw
                     </textFieldCell>
                 </textField>
                 <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Img-Sr-Pop">
-                    <rect key="frame" x="161" y="682" width="212" height="25"/>
+                    <rect key="frame" x="161" y="712" width="262" height="25"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <popUpButtonCell key="cell" type="push" title="Link to web address" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="Img-Sr-It0" id="Img-Sr-PoC">
                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
