@@ -231,57 +231,53 @@
 - (void)reloadXML
 {
     //NSLog(@"reloadXML");
-    if (self.mainFrameIsLoading == NO)
+
+    // Load even if an earlier load is still in progress (a remote image can make one slow), as
+    // reloadXMLWithoutAnimation does. Skipping it left the canvas without the animation elements.
+    NSURL * baseURL = NULL;
+    
+    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
+    
+    NSString * fileName = macSVGDocument.lastComponentOfFileName;
+    
+    NSString * fileTypeExtension = fileName.pathExtension;
+    
+    NSString * fileType = @"svg";
+    if (fileTypeExtension != NULL)
     {
-        NSURL * baseURL = NULL;
-        
-        MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-        
-        NSString * fileName = macSVGDocument.lastComponentOfFileName;
-        
-        NSString * fileTypeExtension = fileName.pathExtension;
-        
-        NSString * fileType = @"svg";
-        if (fileTypeExtension != NULL)
+        if ([fileTypeExtension isEqualToString:@"svg"] == YES)
         {
-            if ([fileTypeExtension isEqualToString:@"svg"] == YES)
-            {
-                fileType = @"svg";
-            }
-            if ([fileTypeExtension isEqualToString:@"xhtml"] == YES)
-            {
-                fileType = @"xhtml";
-            }
+            fileType = @"svg";
         }
-        
-        NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-        
-        NSData * xmlData = svgXmlDocument.XMLData;
-
-        BOOL getXmlString = NO;
-        
-        NSString * mimeType = @"image/svg+xml";
-        if ([fileType isEqualToString:@"xhtml"] == YES)
+        if ([fileTypeExtension isEqualToString:@"xhtml"] == YES)
         {
-            mimeType = @"application/xhtml+xml";
-        }
-
-        [(self.svgWebView).mainFrame loadData:xmlData 
-                MIMEType:mimeType	
-                textEncodingName:@"UTF-8" 
-                baseURL:baseURL];
-        
-        [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
-
-        if (getXmlString == YES)
-        {
-            NSString * xmlString = [[NSString alloc] initWithData:xmlData encoding:NSUTF8StringEncoding];   // test
-            NSLog(@"reloadXML stringData = %@", xmlString);
+            fileType = @"xhtml";
         }
     }
-    else
+    
+    NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
+    
+    NSData * xmlData = svgXmlDocument.XMLData;
+
+    BOOL getXmlString = NO;
+    
+    NSString * mimeType = @"image/svg+xml";
+    if ([fileType isEqualToString:@"xhtml"] == YES)
     {
-        NSLog(@"SVGWebKitController - reloadXML skipped due to mainFrameIsLoading=YES");
+        mimeType = @"application/xhtml+xml";
+    }
+
+    [(self.svgWebView).mainFrame loadData:xmlData 
+            MIMEType:mimeType	
+            textEncodingName:@"UTF-8" 
+            baseURL:baseURL];
+    
+    [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
+
+    if (getXmlString == YES)
+    {
+        NSString * xmlString = [[NSString alloc] initWithData:xmlData encoding:NSUTF8StringEncoding];   // test
+        NSLog(@"reloadXML stringData = %@", xmlString);
     }
     
     [self.svgWebView setEditable:NO];
