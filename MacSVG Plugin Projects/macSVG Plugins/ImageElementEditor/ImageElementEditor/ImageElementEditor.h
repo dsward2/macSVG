@@ -38,6 +38,8 @@
 - (IBAction)updateImageSettings:(id)sender;
 - (IBAction)setXlinkHrefButtonAction:(id)sender;
 
+- (void)selectEmbedSettingForPathExtension:(NSString *)pathExtension;
+
 @end
 
 #pragma clang diagnostic pop

@@ -73,10 +73,38 @@
             
     self.imageDictionary = newImageDictionary;
 
+    [self selectEmbedSettingForPathExtension:pathExtension];
+    newImageDictionary[@"imageReferenceOption"] = [self.imageReferenceOptionMatrix.selectedCell title];
+
     NSURLRequest * defaultImageRequest = [NSURLRequest requestWithURL:requestURL];
     [imageWebView.mainFrame loadRequest:defaultImageRequest];
 }
 
+
+//==================================================================================
+//	selectEmbedSettingForPathExtension:
+//==================================================================================
+
+// Applies the New image elements setting to the radio buttons.  A "link" setting
+// leaves them as they are, and SVG images are always linked.
+- (void)selectEmbedSettingForPathExtension:(NSString *)pathExtension
+{
+    NSString * newImageSource = [[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageSource"];
+    NSString * extension = pathExtension.lowercaseString;
+
+    if (![newImageSource isEqualToString:@"jpeg"] && ![newImageSource isEqualToString:@"png"])
+    {
+        return;
+    }
+    if ([extension isEqualToString:@"svg"] || [extension isEqualToString:@"svgz"])
+    {
+        return;
+    }
+
+    // PNG images stay PNG to keep their transparency
+    BOOL usePNG = [newImageSource isEqualToString:@"png"] || [extension isEqualToString:@"png"];
+    [self.imageReferenceOptionMatrix selectCellAtRow:(usePNG ? 1 : 2) column:0];
+}
 
 //==================================================================================
 //	pluginName
@@ -631,13 +659,19 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
                         useURLReference = YES;
                     }
                     
-                    if (useURLReference == YES)
+                    // Only the Get button chooses here.  Other callers have already set the
+                    // buttons, for example to match an element whose data is embedded.
+                    if (sender != self)
                     {
-                        [self.imageReferenceOptionMatrix selectCellAtRow:0 column:0];    // set Link to image option
-                    }
-                    else
-                    {
-                        [self.imageReferenceOptionMatrix selectCellAtRow:1 column:0];    // set PNG image embed option
+                        if (useURLReference == YES)
+                        {
+                            [self.imageReferenceOptionMatrix selectCellAtRow:0 column:0];    // set Link to image option
+                            [self selectEmbedSettingForPathExtension:imageURL.pathExtension];
+                        }
+                        else
+                        {
+                            [self.imageReferenceOptionMatrix selectCellAtRow:1 column:0];    // set PNG image embed option
+                        }
                     }
                 }
                 else
@@ -746,6 +780,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
                 {
                     [self.imageReferenceOptionMatrix selectCellAtRow:2 column:0];    // set JPEG image embed option
                 }
+                [self selectEmbedSettingForPathExtension:pathExtension];
             }
             else
             {
@@ -777,6 +812,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
         NSData * pngImageData = [bits representationUsingType:NSBitmapImageFileTypePNG properties:propertiesDictionary];
 
         [self.imageReferenceOptionMatrix selectCellAtRow:2 column:0];    // for clipboard, set JPEG image embed option
+        [self selectEmbedSettingForPathExtension:@""];
         
         [imageWebView.mainFrame loadData:pngImageData MIMEType:@"image/png" textEncodingName:nil baseURL:nil];
 
@@ -791,6 +827,17 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 - (IBAction)updateImageSettings:(id)sender
 {
     [self updateDocumentImageDictionary];
+}
+
+// ================================================================
+
+- (void)setXlinkRole:(NSString *)roleString
+{
+    NSXMLNode * roleNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
+    roleNode.name = @"xlink:role";
+    roleNode.stringValue = roleString;
+    [self.pluginTargetXMLElement removeAttributeForName:@"xlink:role"];
+    [self.pluginTargetXMLElement addAttribute:roleNode];
 }
 
 // ================================================================
@@ -884,12 +931,13 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     }
     
     NSString * imageURLTextFieldString = self.imageURLTextField.stringValue;
-    if ([imageReferenceOptionString isEqualToString:@"Link to Image"] == YES)
+    BOOL textFieldHasURL = [imageURLTextFieldString hasPrefix:@"http://"] ||
+            [imageURLTextFieldString hasPrefix:@"https://"] || [imageURLTextFieldString hasPrefix:@"file://"];
+    BOOL linkOption = [imageReferenceOptionString isEqualToString:@"Link to Image"];
+
+    if ((linkOption && ([imageURLTextFieldString length] > 0)) || textFieldHasURL)
     {
-        if ([imageURLTextFieldString length] > 0)
-        {
-            requestURL = imageURLTextFieldString;
-        }
+        requestURL = imageURLTextFieldString;
     }
 
     if ([requestURL length] > 0)
@@ -1062,11 +1110,15 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     }
     else if ([imageReferenceOptionString isEqualToString:@"Embed PNG"] == YES)
     {
-        if ([requestURL length] > 0)
+        if (([requestURL length] > 0) || (previewImage != NULL))
         {
             [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
             
-            if (xlinkRoleAttributeString == NULL)
+            if (textFieldHasURL)
+            {
+                [self setXlinkRole:imageURLTextFieldString];
+            }
+            else if (xlinkRoleAttributeString == NULL)
             {
                 if (xlinkHrefAttributeString != NULL)
                 {
@@ -1091,11 +1143,15 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     }
     else if ([imageReferenceOptionString isEqualToString:@"Embed JPEG"] == YES)
     {
-        if ([requestURL length] > 0)
+        if (([requestURL length] > 0) || (previewImage != NULL))
         {
             [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
 
-            if (xlinkRoleAttributeString == NULL)
+            if (textFieldHasURL)
+            {
+                [self setXlinkRole:imageURLTextFieldString];
+            }
+            else if (xlinkRoleAttributeString == NULL)
             {
                 if (xlinkHrefAttributeString != NULL)
                 {
