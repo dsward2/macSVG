@@ -164,7 +164,8 @@
                 
                 NSString * currentTimeString = [[NSString alloc] initWithFormat:@"%.2f", currentTime];
                 
-                (self.currentTimeTextField).stringValue = currentTimeString;
+                (self.currentTimeTextField).stringValue =
+                        [self.macSVGDocumentWindowController.animationTimelineView timeDisplayStringForSeconds:currentTime];
                 
                 self.macSVGDocumentWindowController.currentTimeString = currentTimeString;
                 
@@ -178,7 +179,8 @@
     }
     else
     {
-        (self.currentTimeTextField).stringValue = @"0.00";
+        (self.currentTimeTextField).stringValue =
+                [self.macSVGDocumentWindowController.animationTimelineView timeDisplayStringForSeconds:0.0f];
     }
 }
 

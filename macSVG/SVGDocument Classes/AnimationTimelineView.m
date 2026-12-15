@@ -16,6 +16,7 @@
 #import "TimelineLabelsTableViewDelegate.h"
 #import "ElementIDController.h"
 #import "AnimationLoopEstimator.h"
+#import "SVGWebKitController.h"
 #import "MCPDocumentEditor.h"
 #import "XMLOutlineController.h"
 #import "NSOutlineView_Extensions.h"
@@ -1187,6 +1188,9 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
     [self setTimelineViewSize];
 
     [self.timelineLabelsTableViewDelegate reloadView];
+
+    [self refreshDisplayedExportLength];
+    [self updateTimeDisplay];
    
     [self setNeedsDisplay:YES];
 }
@@ -1400,6 +1404,57 @@ static const CGFloat kExportMarkerGrab = 5.0;
     [label drawAtPoint:NSMakePoint(flag.origin.x + 4, flag.origin.y + 1) withAttributes:attributes];
 }
 
+// the length shown beside the current time: the stored export length, else the estimated loop
+- (void)refreshDisplayedExportLength
+{
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    NSXMLElement * root = macSVGDocument.svgXmlDocument.rootElement;
+    double stored = [AnimationLoopEstimator storedExportSecondsForRootElement:root];
+    if (stored > 0)
+    {
+        self.displayedExportSeconds = stored;
+        self.displayedExportIsStored = YES;
+    }
+    else
+    {
+        self.displayedExportSeconds = [AnimationLoopEstimator estimateForRootElement:root].seconds;
+        self.displayedExportIsStored = NO;
+    }
+}
+
+// "15.37" or "15.37/20.4" with the export length
+- (NSString *)timeDisplayStringForSeconds:(float)seconds
+{
+    double exportSeconds = self.exportMarkerDragging ? self.exportMarkerDragSeconds : self.displayedExportSeconds;
+    NSString * current = [NSString stringWithFormat:@"%.2f", seconds];
+    if (exportSeconds > 0)
+    {
+        return [NSString stringWithFormat:@"%@/%@", current, [AnimationLoopEstimator stringForSeconds:exportSeconds]];
+    }
+    return current;
+}
+
+// rewrites the current time field, after the export length changes
+- (void)updateTimeDisplay
+{
+    NSTextField * field = self.macSVGDocumentWindowController.svgWebKitController.currentTimeTextField;
+    if ((field == nil) || [field.stringValue isEqualToString:@"N/A"])
+    {
+        return;
+    }
+    field.stringValue = [self timeDisplayStringForSeconds:self.timeValue];
+    BOOL dragging = self.exportMarkerDragging;
+    if (self.displayedExportSeconds > 0 || dragging)
+    {
+        field.toolTip = (self.displayedExportIsStored || dragging) ?
+                @"Current time / export length" : @"Current time / estimated loop length for export";
+    }
+    else
+    {
+        field.toolTip = @"Current time";
+    }
+}
+
 - (void)commitExportSeconds:(double)seconds
 {
     MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
@@ -1462,6 +1517,7 @@ static const CGFloat kExportMarkerGrab = 5.0;
         double seconds = round(point.x / self.pixelsPerSecond * 10.0) / 10.0;
         seconds = MAX(0.1, MIN(seconds, self.timelineMaxSeconds));
         self.exportMarkerDragSeconds = seconds;
+        [self updateTimeDisplay];
         [self setNeedsDisplay:YES];
         [self autoscroll:event];
         return;
@@ -1561,8 +1617,14 @@ static const CGFloat kExportMarkerGrab = 5.0;
 - (NSMenu *)menuForEvent:(NSEvent *)event
 {
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
-    NSInteger rowIndex = [self rowIndexAtPoint:point];
+    double clickSeconds = round(point.x / self.pixelsPerSecond * 10.0) / 10.0;
+    return [self contextMenuForRow:[self rowIndexAtPoint:point] clickSeconds:clickSeconds];
+}
 
+// The menu for a row of the timeline or of the list of elements beside it.
+// clickSeconds is where the user clicked, or negative when the click was not on the time axis.
+- (NSMenu *)contextMenuForRow:(NSInteger)rowIndex clickSeconds:(double)clickSeconds
+{
     NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Timeline"];
     menu.autoenablesItems = NO;
 
@@ -1626,7 +1688,6 @@ static const CGFloat kExportMarkerGrab = 5.0;
     item = [menu addItemWithTitle:header action:NULL keyEquivalent:@""];
     item.enabled = NO;
 
-    double clickSeconds = round(point.x / self.pixelsPerSecond * 10.0) / 10.0;
     if (clickSeconds >= 0.1 && clickSeconds <= self.timelineMaxSeconds)
     {
         item = [menu addItemWithTitle:[NSString stringWithFormat:@"Set Export Length Here (%@ s)",

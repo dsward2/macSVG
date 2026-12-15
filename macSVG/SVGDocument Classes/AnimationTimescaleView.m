@@ -284,7 +284,8 @@
             
             NSString * currentTimeString = [[NSString alloc] initWithFormat:@"%.2f", newTimeValue];
             
-            (macSVGDocumentWindowController.svgWebKitController.currentTimeTextField).stringValue = currentTimeString;
+            (macSVGDocumentWindowController.svgWebKitController.currentTimeTextField).stringValue =
+                    [macSVGDocumentWindowController.animationTimelineView timeDisplayStringForSeconds:newTimeValue];
             
             macSVGDocumentWindowController.currentTimeString = currentTimeString;
             
