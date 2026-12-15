@@ -414,7 +414,9 @@ static NSString * nextUniqueID(NSString * base, NSMutableSet * used)
     stack.spacing = 14;
     stack.edgeInsets = NSEdgeInsetsMake(20, 20, 20, 20);
     [stack setCustomSpacing:18 afterView:self.statusField];
-    [buttons.widthAnchor constraintEqualToAnchor:grid.widthAnchor multiplier:1.0 constant:140].active = YES;
+    // keep the buttons row as wide as the sheet's content, so Apply sits at the right margin
+    [buttons.trailingAnchor constraintEqualToAnchor:stack.trailingAnchor constant:-20].active = YES;
+    [buttons.widthAnchor constraintGreaterThanOrEqualToAnchor:grid.widthAnchor].active = YES;
 
     self.sheetPanel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 480, 260)
             styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
