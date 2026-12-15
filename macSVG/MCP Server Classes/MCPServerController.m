@@ -149,6 +149,9 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             @"the document that is already open (list_documents, or get_outline) and pass them to new_document, "
             @"so the new drawing has the same size. With no document open, or if the user asks for a size, "
             @"use that size or the default.\n"
+            @"- For an animation that repeats, give every repeating cycle a length that divides evenly into one "
+            @"loop (for example 4, 8 and 16 seconds in a 16 second loop), then call set_export_duration with "
+            @"the loop length, so video and GIF exports loop seamlessly.\n"
             @"- save_document asks the user; do not say a file is saved until list_documents shows it.\n"
             @"- Changes work only if the user has allowed them.";
 }

@@ -297,6 +297,7 @@
 - (IBAction)generateHTML5Video:(id)sender;
 - (IBAction)generateAnimatedGIF:(id)sender;
 - (IBAction)showElementIDTools:(id)sender;
+- (void)applyDefaultExportLengthToField:(NSTextField *)field;
 - (IBAction)cancelGeneratingVideoButtonAction:(id)sender;
 
 @property (readonly, copy) NSString *strokeColorString;

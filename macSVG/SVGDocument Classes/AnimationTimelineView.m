@@ -15,6 +15,8 @@
 #import "SynchroScrollView.h"
 #import "TimelineLabelsTableViewDelegate.h"
 #import "ElementIDController.h"
+#import "AnimationLoopEstimator.h"
+#import "MCPDocumentEditor.h"
 #import "XMLOutlineController.h"
 #import "NSOutlineView_Extensions.h"
 
@@ -1318,6 +1320,7 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
 //==================================================================================
 
 static const CGFloat kTimelineDragThreshold = 3.0;
+static const CGFloat kExportMarkerGrab = 5.0;
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event
 {
@@ -1326,7 +1329,92 @@ static const CGFloat kTimelineDragThreshold = 3.0;
 
 - (void)resetCursorRects
 {
-    [self addCursorRect:self.visibleRect cursor:[NSCursor openHandCursor]];
+    NSRect visible = self.visibleRect;
+    double markerSeconds = [self exportMarkerSeconds];
+    if (markerSeconds > 0)
+    {
+        CGFloat markerX = markerSeconds * self.pixelsPerSecond;
+        NSRect left = NSMakeRect(visible.origin.x, visible.origin.y, MAX(0, markerX - kExportMarkerGrab - visible.origin.x), visible.size.height);
+        NSRect strip = NSMakeRect(markerX - kExportMarkerGrab, visible.origin.y, kExportMarkerGrab * 2, visible.size.height);
+        NSRect right = NSMakeRect(markerX + kExportMarkerGrab, visible.origin.y, MAX(0, NSMaxX(visible) - markerX - kExportMarkerGrab), visible.size.height);
+        [self addCursorRect:NSIntersectionRect(left, visible) cursor:[NSCursor openHandCursor]];
+        [self addCursorRect:NSIntersectionRect(strip, visible) cursor:[NSCursor resizeLeftRightCursor]];
+        [self addCursorRect:NSIntersectionRect(right, visible) cursor:[NSCursor openHandCursor]];
+    }
+    else
+    {
+        [self addCursorRect:visible cursor:[NSCursor openHandCursor]];
+    }
+}
+
+// the chosen export length, in seconds, or 0 if none; follows the mouse while the marker is dragged
+- (double)exportMarkerSeconds
+{
+    if (self.exportMarkerDragging)
+    {
+        return self.exportMarkerDragSeconds;
+    }
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    return [AnimationLoopEstimator storedExportSecondsForRootElement:macSVGDocument.svgXmlDocument.rootElement];
+}
+
+- (BOOL)point:(NSPoint)point isOnExportMarker:(double)markerSeconds
+{
+    if (markerSeconds <= 0)
+    {
+        return NO;
+    }
+    return fabs(point.x - markerSeconds * self.pixelsPerSecond) <= kExportMarkerGrab;
+}
+
+- (void)drawExportMarker
+{
+    double seconds = [self exportMarkerSeconds];
+    if (seconds <= 0)
+    {
+        return;
+    }
+    CGFloat x = round(seconds * self.pixelsPerSecond) + 0.5;
+    NSRect visible = self.visibleRect;
+
+    NSBezierPath * line = [NSBezierPath bezierPath];
+    [line moveToPoint:NSMakePoint(x, NSMinY(self.bounds))];
+    [line lineToPoint:NSMakePoint(x, NSMaxY(self.bounds))];
+    line.lineWidth = 2.0;
+    CGFloat dash[2] = {6.0, 3.0};
+    [line setLineDash:dash count:2 phase:0];
+    [[NSColor colorWithCalibratedRed:0.85 green:0.1 blue:0.1 alpha:0.9] set];
+    [line stroke];
+
+    NSString * label = [NSString stringWithFormat:@"Export end %@ s", [AnimationLoopEstimator stringForSeconds:seconds]];
+    NSDictionary * attributes = @{NSFontAttributeName: [NSFont systemFontOfSize:10 weight:NSFontWeightSemibold],
+            NSForegroundColorAttributeName: NSColor.whiteColor};
+    NSSize size = [label sizeWithAttributes:attributes];
+    NSRect flag = NSMakeRect(x - size.width - 10, visible.origin.y + 2, size.width + 8, size.height + 2);
+    if (flag.origin.x < visible.origin.x)
+    {
+        flag.origin.x = x + 4;
+    }
+    [[NSColor colorWithCalibratedRed:0.85 green:0.1 blue:0.1 alpha:0.95] set];
+    [[NSBezierPath bezierPathWithRoundedRect:flag xRadius:3 yRadius:3] fill];
+    [label drawAtPoint:NSMakePoint(flag.origin.x + 4, flag.origin.y + 1) withAttributes:attributes];
+}
+
+- (void)commitExportSeconds:(double)seconds
+{
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    NSXMLElement * root = macSVGDocument.svgXmlDocument.rootElement;
+    double old = [AnimationLoopEstimator storedExportSecondsForRootElement:root];
+    if ((old <= 0 && seconds <= 0) || (fabs(old - seconds) < 0.0005))
+    {
+        return;
+    }
+    [MCPDocumentEditor changeDocument:macSVGDocument actionName:@"Set Export Length" block:^{
+        [AnimationLoopEstimator setStoredExportSeconds:seconds
+                onRootElement:macSVGDocument.svgXmlDocument.rootElement];
+    }];
+    [self.window invalidateCursorRectsForView:self];
+    [self setNeedsDisplay:YES];
 }
 
 - (NSScrollView *)scrollViewForPanning
@@ -1350,6 +1438,16 @@ static const CGFloat kTimelineDragThreshold = 3.0;
 
 - (void)mouseDown:(NSEvent *)event
 {
+    NSPoint clickPoint = [self convertPoint:event.locationInWindow fromView:nil];
+    double markerSeconds = [self exportMarkerSeconds];
+    if ([self point:clickPoint isOnExportMarker:markerSeconds])
+    {
+        self.exportMarkerDragging = YES;
+        self.exportMarkerDragSeconds = markerSeconds;
+        [[NSCursor resizeLeftRightCursor] push];
+        return;
+    }
+
     NSScrollView * scrollView = [self scrollViewForPanning];
     self.dragStartWindowPoint = event.locationInWindow;
     self.dragStartOrigin = scrollView.contentView.bounds.origin;
@@ -1358,6 +1456,17 @@ static const CGFloat kTimelineDragThreshold = 3.0;
 
 - (void)mouseDragged:(NSEvent *)event
 {
+    if (self.exportMarkerDragging)
+    {
+        NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+        double seconds = round(point.x / self.pixelsPerSecond * 10.0) / 10.0;
+        seconds = MAX(0.1, MIN(seconds, self.timelineMaxSeconds));
+        self.exportMarkerDragSeconds = seconds;
+        [self setNeedsDisplay:YES];
+        [self autoscroll:event];
+        return;
+    }
+
     NSScrollView * scrollView = [self scrollViewForPanning];
     NSClipView * clipView = scrollView.contentView;
 
@@ -1387,6 +1496,17 @@ static const CGFloat kTimelineDragThreshold = 3.0;
 
 - (void)mouseUp:(NSEvent *)event
 {
+    if (self.exportMarkerDragging)
+    {
+        double seconds = self.exportMarkerDragSeconds;
+        self.exportMarkerDragging = NO;
+        [NSCursor pop];
+        [self commitExportSeconds:seconds];
+        [self.window invalidateCursorRectsForView:self];
+        [self setNeedsDisplay:YES];
+        return;
+    }
+
     if (self.timelineDragged == YES)
     {
         [NSCursor pop];
@@ -1493,6 +1613,51 @@ static const CGFloat kTimelineDragThreshold = 3.0;
     item.target = self;
     item.enabled = YES;
 
+    [menu addItem:[NSMenuItem separatorItem]];
+
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    NSXMLElement * root = macSVGDocument.svgXmlDocument.rootElement;
+    double stored = [AnimationLoopEstimator storedExportSecondsForRootElement:root];
+    AnimationLoopEstimate * estimate = [AnimationLoopEstimator estimateForRootElement:root];
+
+    NSString * header = (stored > 0) ?
+            [NSString stringWithFormat:@"Export length: %@ s", [AnimationLoopEstimator stringForSeconds:stored]] :
+            @"Export length: not set";
+    item = [menu addItemWithTitle:header action:NULL keyEquivalent:@""];
+    item.enabled = NO;
+
+    double clickSeconds = round(point.x / self.pixelsPerSecond * 10.0) / 10.0;
+    if (clickSeconds >= 0.1 && clickSeconds <= self.timelineMaxSeconds)
+    {
+        item = [menu addItemWithTitle:[NSString stringWithFormat:@"Set Export Length Here (%@ s)",
+                [AnimationLoopEstimator stringForSeconds:clickSeconds]]
+                action:@selector(timelineSetExportLength:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = @(clickSeconds);
+        item.enabled = YES;
+    }
+
+    if (estimate.seconds > 0)
+    {
+        item = [menu addItemWithTitle:[NSString stringWithFormat:@"Set Export Length to %@ Loop (%@ s)",
+                estimate.seamless ? @"Seamless" : @"Estimated",
+                [AnimationLoopEstimator stringForSeconds:estimate.seconds]]
+                action:@selector(timelineSetExportLength:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = @(estimate.seconds);
+        item.toolTip = estimate.explanation;
+        item.enabled = YES;
+    }
+
+    item = [menu addItemWithTitle:@"Set Export Length…" action:@selector(timelinePromptExportLength:) keyEquivalent:@""];
+    item.target = self;
+    item.enabled = YES;
+
+    item = [menu addItemWithTitle:@"Clear Export Length" action:@selector(timelineSetExportLength:) keyEquivalent:@""];
+    item.target = self;
+    item.representedObject = @0;
+    item.enabled = (stored > 0);
+
     return menu;
 }
 
@@ -1531,6 +1696,43 @@ static const CGFloat kTimelineDragThreshold = 3.0;
     [self assignIDToElementWithMacsvgid:timelineElement.parentMacsvgid];
 }
 
+- (void)timelineSetExportLength:(NSMenuItem *)sender
+{
+    [self commitExportSeconds:[sender.representedObject doubleValue]];
+}
+
+- (void)timelinePromptExportLength:(id)sender
+{
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    double current = [AnimationLoopEstimator defaultExportSecondsForDocument:macSVGDocument note:NULL];
+
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = @"Export Length";
+    alert.informativeText = @"How many seconds of the animation should video and animated GIF exports include? "
+            @"The length is saved in the document.";
+    NSTextField * field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 120, 24)];
+    field.stringValue = [AnimationLoopEstimator stringForSeconds:current];
+    alert.accessoryView = field;
+    [alert addButtonWithTitle:@"Set"];
+    [alert addButtonWithTitle:@"Cancel"];
+    alert.window.initialFirstResponder = field;
+
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse response) {
+        if (response == NSAlertFirstButtonReturn)
+        {
+            double seconds = field.doubleValue;
+            if (seconds > 0)
+            {
+                [self commitExportSeconds:seconds];
+            }
+            else
+            {
+                NSBeep();
+            }
+        }
+    }];
+}
+
 - (void)timelineScrollToStart:(id)sender
 {
     NSScrollView * scrollView = [self scrollViewForPanning];
@@ -1551,6 +1753,8 @@ static const CGFloat kTimelineDragThreshold = 3.0;
     [self drawTimelineScale:dirtyRect];
     
     [self drawTimelineElements:dirtyRect];
+
+    [self drawExportMarker];
 }
 
 @end
