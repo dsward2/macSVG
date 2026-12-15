@@ -14,6 +14,9 @@
 #import "MacSVGDocument.h"
 #import "SynchroScrollView.h"
 #import "TimelineLabelsTableViewDelegate.h"
+#import "ElementIDController.h"
+#import "XMLOutlineController.h"
+#import "NSOutlineView_Extensions.h"
 
 //#import "SMILTime.h"
 //#import "SMILTimeContainer.h"
@@ -1308,6 +1311,232 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
 - (BOOL) isFlipped
 {
     return YES;
+}
+
+//==================================================================================
+//	mouse handling - click and drag to scroll, click to select, right-click for a menu
+//==================================================================================
+
+static const CGFloat kTimelineDragThreshold = 3.0;
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+    return YES;
+}
+
+- (void)resetCursorRects
+{
+    [self addCursorRect:self.visibleRect cursor:[NSCursor openHandCursor]];
+}
+
+- (NSScrollView *)scrollViewForPanning
+{
+    return self.timelineScrollView ?: self.enclosingScrollView;
+}
+
+- (NSInteger)rowIndexAtPoint:(NSPoint)point
+{
+    if (point.y < 0)
+    {
+        return -1;
+    }
+    NSInteger rowIndex = (NSInteger)(point.y / timelineItemHeight);
+    if (rowIndex >= (NSInteger)self.timelineElementsArray.count)
+    {
+        return -1;
+    }
+    return rowIndex;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    NSScrollView * scrollView = [self scrollViewForPanning];
+    self.dragStartWindowPoint = event.locationInWindow;
+    self.dragStartOrigin = scrollView.contentView.bounds.origin;
+    self.timelineDragged = NO;
+}
+
+- (void)mouseDragged:(NSEvent *)event
+{
+    NSScrollView * scrollView = [self scrollViewForPanning];
+    NSClipView * clipView = scrollView.contentView;
+
+    NSPoint current = event.locationInWindow;
+    CGFloat deltaX = current.x - self.dragStartWindowPoint.x;
+    CGFloat deltaY = current.y - self.dragStartWindowPoint.y;
+
+    if ((self.timelineDragged == NO) && (fabs(deltaX) < kTimelineDragThreshold) && (fabs(deltaY) < kTimelineDragThreshold))
+    {
+        return;
+    }
+    if (self.timelineDragged == NO)
+    {
+        self.timelineDragged = YES;
+        [[NSCursor closedHandCursor] push];
+    }
+
+    // the content follows the mouse, like the hand tool in a web view; this view is flipped
+    NSPoint newOrigin = NSMakePoint(self.dragStartOrigin.x - deltaX, self.dragStartOrigin.y + deltaY);
+    NSRect proposed = clipView.bounds;
+    proposed.origin = newOrigin;
+    newOrigin = [clipView constrainBoundsRect:proposed].origin;
+
+    [clipView scrollToPoint:newOrigin];
+    [scrollView reflectScrolledClipView:clipView];
+}
+
+- (void)mouseUp:(NSEvent *)event
+{
+    if (self.timelineDragged == YES)
+    {
+        [NSCursor pop];
+        self.timelineDragged = NO;
+        [self.window invalidateCursorRectsForView:self];
+        return;
+    }
+
+    // a click without a drag selects the animation element in that row
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSInteger rowIndex = [self rowIndexAtPoint:point];
+    if (rowIndex >= 0)
+    {
+        [self.timelineLabelsTableViewDelegate selectTimelineRow:rowIndex];
+    }
+}
+
+- (void)selectXMLElementWithMacsvgid:(NSString *)macsvgid
+{
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    NSXMLElement * xmlElement = [macSVGDocument xmlElementForMacsvgid:macsvgid];
+    if (xmlElement == nil)
+    {
+        NSBeep();
+        return;
+    }
+
+    XMLOutlineController * outlineController = self.macSVGDocumentWindowController.xmlOutlineController;
+    NSXMLNode * ancestor = xmlElement.parent;
+    NSMutableArray * chain = [NSMutableArray array];
+    while (ancestor != nil)
+    {
+        [chain insertObject:ancestor atIndex:0];
+        ancestor = ancestor.parent;
+    }
+    for (NSXMLNode * node in chain)
+    {
+        if (node.kind == NSXMLElementKind)
+        {
+            [outlineController.xmlOutlineView expandItem:node];
+        }
+    }
+    [outlineController selectElement:xmlElement];
+
+    NSInteger outlineRow = outlineController.xmlOutlineView.selectedRow;
+    if (outlineRow != -1)
+    {
+        [outlineController.xmlOutlineView scrollRowToVisible:outlineRow];
+    }
+}
+
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    NSInteger rowIndex = [self rowIndexAtPoint:point];
+
+    NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Timeline"];
+    menu.autoenablesItems = NO;
+
+    if (rowIndex >= 0)
+    {
+        [self.timelineLabelsTableViewDelegate selectTimelineRow:rowIndex];
+        AnimationTimelineElement * timelineElement = self.timelineElementsArray[rowIndex];
+
+        NSMenuItem * item = [menu addItemWithTitle:
+                [NSString stringWithFormat:@"Select %@ Element", timelineElement.tagName]
+                action:@selector(timelineSelectAnimationElement:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = timelineElement;
+        item.enabled = YES;
+
+        if (timelineElement.parentMacsvgid.length > 0)
+        {
+            item = [menu addItemWithTitle:
+                    [NSString stringWithFormat:@"Select Target Element %@", timelineElement.parentID ?: @""]
+                    action:@selector(timelineSelectTargetElement:) keyEquivalent:@""];
+            item.target = self;
+            item.representedObject = timelineElement;
+            item.enabled = YES;
+        }
+
+        [menu addItem:[NSMenuItem separatorItem]];
+
+        item = [menu addItemWithTitle:@"Assign Unique ID to Animation Element"
+                action:@selector(timelineAssignID:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = timelineElement;
+        item.enabled = (timelineElement.elementID.length == 0);
+
+        if (timelineElement.parentMacsvgid.length > 0)
+        {
+            BOOL targetHasID = ([timelineElement.parentID hasPrefix:@"("] == NO) && (timelineElement.parentID.length > 0);
+            item = [menu addItemWithTitle:@"Assign Unique ID to Target Element"
+                    action:@selector(timelineAssignTargetID:) keyEquivalent:@""];
+            item.target = self;
+            item.representedObject = timelineElement;
+            item.enabled = (targetHasID == NO);
+        }
+
+        [menu addItem:[NSMenuItem separatorItem]];
+    }
+
+    NSMenuItem * item = [menu addItemWithTitle:@"Scroll to Start" action:@selector(timelineScrollToStart:) keyEquivalent:@""];
+    item.target = self;
+    item.enabled = YES;
+
+    return menu;
+}
+
+- (void)timelineSelectAnimationElement:(NSMenuItem *)sender
+{
+    AnimationTimelineElement * timelineElement = sender.representedObject;
+    [self selectXMLElementWithMacsvgid:timelineElement.macsvgid];
+}
+
+- (void)timelineSelectTargetElement:(NSMenuItem *)sender
+{
+    AnimationTimelineElement * timelineElement = sender.representedObject;
+    [self selectXMLElementWithMacsvgid:timelineElement.parentMacsvgid];
+}
+
+- (void)assignIDToElementWithMacsvgid:(NSString *)macsvgid
+{
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    NSXMLElement * xmlElement = [macSVGDocument xmlElementForMacsvgid:macsvgid];
+    if (xmlElement != nil)
+    {
+        [ElementIDController assignMissingIDsToElements:@[xmlElement]
+                windowController:self.macSVGDocumentWindowController];
+    }
+}
+
+- (void)timelineAssignID:(NSMenuItem *)sender
+{
+    AnimationTimelineElement * timelineElement = sender.representedObject;
+    [self assignIDToElementWithMacsvgid:timelineElement.macsvgid];
+}
+
+- (void)timelineAssignTargetID:(NSMenuItem *)sender
+{
+    AnimationTimelineElement * timelineElement = sender.representedObject;
+    [self assignIDToElementWithMacsvgid:timelineElement.parentMacsvgid];
+}
+
+- (void)timelineScrollToStart:(id)sender
+{
+    NSScrollView * scrollView = [self scrollViewForPanning];
+    NSClipView * clipView = scrollView.contentView;
+    [clipView scrollToPoint:NSMakePoint(0, clipView.bounds.origin.y)];
+    [scrollView reflectScrolledClipView:clipView];
 }
 
 //==================================================================================

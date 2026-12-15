@@ -117,6 +117,7 @@
 - (IBAction)exportImages:(id)sender;
 - (IBAction)generateHTML5Video:(id)sender;
 - (IBAction)generateAnimatedGIF:(id)sender;
+- (IBAction)showElementIDTools:(id)sender;
 - (IBAction)generateCoreGraphicsCode:(id)sender;
 
 - (IBAction)loadUntitledSVGExample:(id)sender;

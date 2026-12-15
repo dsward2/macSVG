@@ -27,6 +27,9 @@
 + (NSString *)setAttributes:(NSDictionary *)attributes text:(NSString *)text onElement:(NSXMLElement *)element
         document:(MacSVGDocument *)document;
 
+// runs a change as one Undo step, then refreshes the window and keeps the selection
++ (void)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName block:(void (^)(void))change;
+
 + (NSString *)deleteElements:(NSArray *)elements document:(MacSVGDocument *)document;
 
 @end

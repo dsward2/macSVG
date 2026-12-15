@@ -18,5 +18,6 @@
 
 - (void)reloadData;
 - (void)reloadView;
+- (void)selectTimelineRow:(NSInteger)rowIndex;
 
 @end

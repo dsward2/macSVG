@@ -1332,6 +1332,16 @@
 }
 
 //==================================================================================
+// showElementIDTools:
+//==================================================================================
+
+- (IBAction)showElementIDTools:(id)sender
+{
+    MacSVGDocumentWindowController * aMacSVGDocumentWindowController = [self findFrontmostMacSVGWindowController];
+    [aMacSVGDocumentWindowController showElementIDTools:sender];
+}
+
+//==================================================================================
 // exportImages:
 //==================================================================================
 
