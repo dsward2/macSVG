@@ -153,7 +153,9 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                   @"openWorldHint": @NO}},
         @{@"name": @"new_document",
           @"description": @"Open a new untitled SVG document, as File > New does. It may start with a background "
-                  @"rectangle and a sample text element, which you can delete. Returns its handle and outline.",
+                  @"rectangle and a sample text element, which you can delete. Returns its handle and outline. "
+                  @"When another document is open, give the width and height of its svg element (list_documents "
+                  @"shows them), so that the new drawing has the same size.",
           @"inputSchema": @{@"type": @"object",
                   @"properties": @{
                       @"width": @{@"type": @"integer", @"minimum": @1, @"maximum": @10000,

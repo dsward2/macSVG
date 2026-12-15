@@ -381,7 +381,9 @@ on a small screen.
   the window shows the same state. It changes only the view, so viewing access is
   enough. `list_documents` reports `animation` and `has_file`.
 - `new_document` takes optional `width` and `height`; without them it uses the New
-  dialog's values. The sample text of the Untitled prototype is left in, as with
+  dialog's values. The default instructions tell the AI app to read the size of the
+  document that is already open (`list_documents` reports `width` and `height`) and pass
+  it, so that a new drawing, for example the next scene of an animation, matches it. The sample text of the Untitled prototype is left in, as with
   File > New. It replies after the window's web view has loaded.
 - `save_document` never writes by itself. A document with a file gets a
   confirmation sheet; a new one gets the standard Save panel, which is also how the
