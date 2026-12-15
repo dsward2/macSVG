@@ -7,6 +7,7 @@
 #import "MCPSnapshotRenderer.h"
 #import "MCPPreviewPanel.h"
 #import "MCPDocumentEditor.h"
+#import "AnimationLoopEstimator.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
 #import "SVGXMLDOMSelectionManager.h"
@@ -149,6 +150,20 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                       @"document": documentProperty,
                       @"state": @{@"type": @"string", @"enum": @[@"playing", @"paused", @"off"]}},
                   @"required": @[@"document", @"state"]},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @NO, @"idempotentHint": @YES,
+                  @"openWorldHint": @NO}},
+        @{@"name": @"set_export_duration",
+          @"description": @"Set how many seconds of the animation macSVG's video and animated GIF exports include. "
+                  @"Saved in the document as one Undo step. For a seamless loop, give the length of one loop: a time "
+                  @"in which every repeating animation completes whole cycles (for example 16 for cycles of 4, 8 and "
+                  @"16 seconds). Give 0 to remove it, then exports use an estimate. list_documents shows the stored "
+                  @"value and macSVG's estimate.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{
+                      @"document": documentProperty,
+                      @"seconds": @{@"type": @"number", @"minimum": @0, @"maximum": @3600,
+                              @"description": @"Export length in seconds; 0 removes it"}},
+                  @"required": @[@"document", @"seconds"]},
           @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @NO, @"idempotentHint": @YES,
                   @"openWorldHint": @NO}},
         @{@"name": @"new_document",
@@ -515,6 +530,53 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 #pragma mark - the app
 
 // nil, or why a tool that changes things may not run
+// the stored export length and the estimate, for list_documents
+- (NSDictionary *)exportDurationInfoOfDocument:(MacSVGDocument *)document
+{
+    NSXMLElement * root = document.svgXmlDocument.rootElement;
+    double stored = [AnimationLoopEstimator storedExportSecondsForRootElement:root];
+    AnimationLoopEstimate * estimate = [AnimationLoopEstimator estimateForRootElement:root];
+    NSMutableDictionary * info = [NSMutableDictionary dictionary];
+    info[@"stored_seconds"] = (stored > 0) ? @(stored) : [NSNull null];
+    if (estimate.seconds > 0)
+    {
+        info[@"estimated_seconds"] = @(estimate.seconds);
+        info[@"estimate_is_seamless_loop"] = @(estimate.seamless);
+        info[@"estimate_note"] = estimate.explanation;
+    }
+    return info;
+}
+
+- (void)setExportDurationOfDocument:(MacSVGDocument *)document arguments:(NSDictionary *)arguments
+        completion:(void (^)(NSArray * content, BOOL isError))completion
+{
+    NSString * refusal = [self editingRefusal];
+    if (refusal != nil)
+    {
+        completion([self textContent:refusal], YES);
+        return;
+    }
+    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    if (busy != nil)
+    {
+        completion([self textContent:busy], YES);
+        return;
+    }
+    NSNumber * secondsNumber = [arguments[@"seconds"] isKindOfClass:[NSNumber class]] ? arguments[@"seconds"] : nil;
+    if (secondsNumber == nil || secondsNumber.doubleValue < 0 || secondsNumber.doubleValue > 3600)
+    {
+        completion([self textContent:@"seconds must be a number from 0 to 3600."], YES);
+        return;
+    }
+    double seconds = secondsNumber.doubleValue;
+    [MCPDocumentEditor changeDocument:document actionName:@"Set Export Length" block:^{
+        [AnimationLoopEstimator setStoredExportSeconds:seconds onRootElement:document.svgXmlDocument.rootElement];
+    }];
+    completion([self textContent:(seconds > 0) ?
+            [NSString stringWithFormat:@"Export length set to %@ seconds.", [AnimationLoopEstimator stringForSeconds:seconds]] :
+            @"Export length removed. Exports will use an estimate."], NO);
+}
+
 - (NSString *)editingRefusal
 {
     if (![[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowEditing"])
@@ -861,7 +923,8 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                     @"width": @(size.width), @"height": @(size.height),
                     @"unsaved_changes": document.documentEdited ? @YES : @NO,
                     @"has_file": document.fileURL ? @YES : @NO,
-                    @"animation": [self animationStateOfDocument:document]}];
+                    @"animation": [self animationStateOfDocument:document],
+                    @"export_duration": [self exportDurationInfoOfDocument:document]}];
         }
         NSData * data = [NSJSONSerialization dataWithJSONObject:@{@"documents": list}
                 options:NSJSONWritingPrettyPrinted error:NULL];
@@ -893,6 +956,12 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     if ([name isEqualToString:@"set_animation_state"])
     {
         [self setAnimationState:arguments[@"state"] document:target completion:completion];
+        return;
+    }
+
+    if ([name isEqualToString:@"set_export_duration"])
+    {
+        [self setExportDurationOfDocument:target arguments:arguments completion:completion];
         return;
     }
 

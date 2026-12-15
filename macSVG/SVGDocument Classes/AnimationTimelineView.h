@@ -53,6 +53,8 @@
 @property(assign) NSPoint dragStartWindowPoint;
 @property(assign) NSPoint dragStartOrigin;
 @property(assign) BOOL timelineDragged;
+@property(assign) BOOL exportMarkerDragging;
+@property(assign) double exportMarkerDragSeconds;
 
 - (void)setPlayHeadPosition:(float)newTimeValue;
 

@@ -26,6 +26,7 @@
 #import "HorizontalRulerView.h"
 #import "AnimationTimelineView.h"
 #import "ElementIDController.h"
+#import "AnimationLoopEstimator.h"
 #import "MacSVGAppDelegate.h"
 #import "SelectedElementsManager.h"
 #import "MacSVGIconButton.h"
@@ -3924,7 +3925,7 @@
     self.exportImagesHeightTextField.stringValue = imageHeightString;
     
     self.exportImagesStartTimeTextField.stringValue = @"0.0";
-    self.exportImagesEndTimeTextField.stringValue = @"5.0";
+    [self applyDefaultExportLengthToField:self.exportImagesEndTimeTextField];
     
     self.exportImagesFramesPerSecondTextField.stringValue = @"30";
     
@@ -4285,6 +4286,34 @@
     [self showVideoExportSheetForAnimatedGIF:NO];
 }
 
+// Fills an End Time field with the export length stored in the document, else an estimate of
+// the length of one loop, else 5 seconds; a small note beside the field says which
+- (void)applyDefaultExportLengthToField:(NSTextField *)field
+{
+    NSString * note = nil;
+    double seconds = [AnimationLoopEstimator defaultExportSecondsForDocument:self.document note:&note];
+    field.stringValue = [AnimationLoopEstimator stringForSeconds:seconds];
+    field.toolTip = note;
+
+    NSView * container = field.superview;
+    const NSInteger hintTag = 7731;
+    [[container viewWithTag:hintTag] removeFromSuperview];
+
+    CGFloat left = NSMaxX(field.frame) + 8;
+    CGFloat width = NSWidth(container.bounds) - left - 10;
+    if ((note.length == 0) || (width < 90))
+    {
+        return;
+    }
+    NSTextField * hint = [NSTextField wrappingLabelWithString:note];
+    hint.tag = hintTag;
+    hint.font = [NSFont systemFontOfSize:10];
+    hint.textColor = NSColor.secondaryLabelColor;
+    hint.translatesAutoresizingMaskIntoConstraints = YES;
+    hint.frame = NSMakeRect(left, field.frame.origin.y - 14, width, 40);
+    [container addSubview:hint];
+}
+
 - (IBAction)showElementIDTools:(id)sender
 {
     [ElementIDController showSheetForWindowController:self];
@@ -4321,7 +4350,7 @@
     self.videoHeightTextField.stringValue = movieHeightString;
     
     self.videoStartTimeTextField.stringValue = @"0.0";
-    self.videoEndTimeTextField.stringValue = @"5.0";
+    [self applyDefaultExportLengthToField:self.videoEndTimeTextField];
     
     self.videoFramesPerSecondTextField.stringValue = animatedGIF ? @"25" : @"30";
 

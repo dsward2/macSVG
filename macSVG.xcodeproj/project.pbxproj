@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */; };
 		0E1D0C01270000010001A003 /* ElementIDController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C01270000010001A002 /* ElementIDController.m */; };
 		4D4350000000000000000403 /* MCPDocumentEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000402 /* MCPDocumentEditor.m */; };
 		4D4350000000000000000303 /* MCPSVGSanitizer.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000302 /* MCPSVGSanitizer.m */; };
@@ -1720,6 +1721,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0E1D0C01270000010001A011 /* AnimationLoopEstimator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AnimationLoopEstimator.h; sourceTree = "<group>"; };
+		0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AnimationLoopEstimator.m; sourceTree = "<group>"; };
 		0E1D0C01270000010001A001 /* ElementIDController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ElementIDController.h; sourceTree = "<group>"; };
 		0E1D0C01270000010001A002 /* ElementIDController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ElementIDController.m; sourceTree = "<group>"; };
 		4D4350000000000000000401 /* MCPDocumentEditor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MCPDocumentEditor.h; sourceTree = "<group>"; };
@@ -4559,6 +4562,8 @@
 				0EA9DF27149D6CFF001672D1 /* AnimationTimescaleView.m */,
 				0E1D0C01270000010001A001 /* ElementIDController.h */,
 				0E1D0C01270000010001A002 /* ElementIDController.m */,
+				0E1D0C01270000010001A011 /* AnimationLoopEstimator.h */,
+				0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */,
 				0E7967C814A425080070B099 /* TimelineLabelsTableViewDelegate.h */,
 				0E7967C914A425080070B099 /* TimelineLabelsTableViewDelegate.m */,
 			);
@@ -6525,6 +6530,7 @@
 				0EA9DF25149D3100001672D1 /* AnimationTimelineView.m in Sources */,
 				0EA9DF28149D6CFF001672D1 /* AnimationTimescaleView.m in Sources */,
 				0E1D0C01270000010001A003 /* ElementIDController.m in Sources */,
+				0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */,
 				0EE22BC617FC3FE100B58D6D /* SFTPMkdir.m in Sources */,
 				0E4DAF2117DDEFAE00E5BAEB /* DOMSelectionControlsManager.m in Sources */,
 				0EC7C1A224299D8A00C16DFD /* GCDWebServer.m in Sources */,
