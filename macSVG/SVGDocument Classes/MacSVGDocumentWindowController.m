@@ -25,6 +25,7 @@
 #import "VerticalRulerView.h"
 #import "HorizontalRulerView.h"
 #import "AnimationTimelineView.h"
+#import "ElementIDController.h"
 #import "MacSVGAppDelegate.h"
 #import "SelectedElementsManager.h"
 #import "MacSVGIconButton.h"
@@ -4282,6 +4283,11 @@
 - (IBAction)generateHTML5Video:(id)sender
 {
     [self showVideoExportSheetForAnimatedGIF:NO];
+}
+
+- (IBAction)showElementIDTools:(id)sender
+{
+    [ElementIDController showSheetForWindowController:self];
 }
 
 - (IBAction)generateAnimatedGIF:(id)sender

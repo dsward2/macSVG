@@ -125,6 +125,19 @@
 }
 
 //==================================================================================
+//	selectTimelineRow:
+//==================================================================================
+
+- (void)selectTimelineRow:(NSInteger)rowIndex
+{
+    if ((rowIndex >= 0) && (rowIndex < timelineLabelsTableView.numberOfRows))
+    {
+        [timelineLabelsTableView selectRowIndexes:[NSIndexSet indexSetWithIndex:rowIndex] byExtendingSelection:NO];
+        [timelineLabelsTableView scrollRowToVisible:rowIndex];
+    }
+}
+
+//==================================================================================
 //	syncToElementSelection
 //==================================================================================
 

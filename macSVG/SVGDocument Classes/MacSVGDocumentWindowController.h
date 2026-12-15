@@ -296,6 +296,7 @@
 - (IBAction)generateCoreGraphicsCode:(id)sender;
 - (IBAction)generateHTML5Video:(id)sender;
 - (IBAction)generateAnimatedGIF:(id)sender;
+- (IBAction)showElementIDTools:(id)sender;
 - (IBAction)cancelGeneratingVideoButtonAction:(id)sender;
 
 @property (readonly, copy) NSString *strokeColorString;

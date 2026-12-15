@@ -473,6 +473,12 @@
                             <menuItem title="Group Elements" id="555">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                             </menuItem>
+                            <menuItem title="Element ID Tools…" id="eId-Tl-001">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="showElementIDTools:" target="530" id="eId-Tl-002"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="544"/>
                             <menuItem title="Show SVG XML Text" id="536">
                                 <modifierMask key="keyEquivalentModifierMask"/>

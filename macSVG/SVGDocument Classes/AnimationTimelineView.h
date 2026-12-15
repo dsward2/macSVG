@@ -49,6 +49,11 @@
 @property(strong) NSCharacterSet * separationSet;
 @property(strong) NSCharacterSet * whitespaceSet;
 
+// click-and-drag scrolling state
+@property(assign) NSPoint dragStartWindowPoint;
+@property(assign) NSPoint dragStartOrigin;
+@property(assign) BOOL timelineDragged;
+
 - (void)setPlayHeadPosition:(float)newTimeValue;
 
 - (void)reloadData;
