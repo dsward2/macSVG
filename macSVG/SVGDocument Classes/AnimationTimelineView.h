@@ -59,5 +59,7 @@
 - (void)setPlayHeadPosition:(float)newTimeValue;
 
 - (void)reloadData;
+- (void)commitExportSeconds:(double)seconds;
+- (void)timelinePromptExportLength:(id)sender;
 
 @end

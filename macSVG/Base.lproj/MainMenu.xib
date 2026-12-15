@@ -508,6 +508,24 @@
                                     <action selector="generateAnimatedGIF:" target="530" id="gIf-Ac-t02"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Set Export Length…" id="eLn-Mn-01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="setExportLength:" target="530" id="eLn-Ac-01"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Set Export Length to Estimated Loop" id="eLn-Mn-02">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="setExportLengthToEstimatedLoop:" target="530" id="eLn-Ac-02"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Clear Export Length" id="eLn-Mn-03">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="clearExportLength:" target="530" id="eLn-Ac-03"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Generate Core Graphics Code" id="SjM-UU-hor">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>

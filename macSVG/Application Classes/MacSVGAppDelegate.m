@@ -7,6 +7,7 @@
 //
 
 #import "MacSVGAppDelegate.h"
+#import "AnimationLoopEstimator.h"
 #import "MacSVGDocumentController.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
@@ -1332,6 +1333,25 @@
 }
 
 //==================================================================================
+// export length commands
+//==================================================================================
+
+- (IBAction)setExportLength:(id)sender
+{
+    [[self findFrontmostMacSVGWindowController] setExportLength:sender];
+}
+
+- (IBAction)setExportLengthToEstimatedLoop:(id)sender
+{
+    [[self findFrontmostMacSVGWindowController] setExportLengthToEstimatedLoop:sender];
+}
+
+- (IBAction)clearExportLength:(id)sender
+{
+    [[self findFrontmostMacSVGWindowController] clearExportLength:sender];
+}
+
+//==================================================================================
 // showElementIDTools:
 //==================================================================================
 
@@ -2039,6 +2059,29 @@
     }   
     */
     
+    SEL action = menuItem.action;
+    BOOL isExportLengthCommand = (action == @selector(setExportLength:)) ||
+            (action == @selector(setExportLengthToEstimatedLoop:)) || (action == @selector(clearExportLength:));
+    if (isExportLengthCommand == NO)
+    {
+        return YES;
+    }
+
+    MacSVGDocumentWindowController * windowController = [self findFrontmostMacSVGWindowController];
+    MacSVGDocument * document = windowController.document;
+    if (document == nil)
+    {
+        return NO;
+    }
+    NSXMLElement * root = document.svgXmlDocument.rootElement;
+    if (action == @selector(setExportLengthToEstimatedLoop:))
+    {
+        return [AnimationLoopEstimator estimateForRootElement:root].seconds > 0;
+    }
+    if (action == @selector(clearExportLength:))
+    {
+        return [AnimationLoopEstimator storedExportSecondsForRootElement:root] > 0;
+    }
     return YES;
 }
 
