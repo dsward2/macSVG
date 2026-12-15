@@ -35,6 +35,7 @@
                 <outlet property="mcpServerPortTextField" destination="Mcp-Pt-Fld" id="Mcp-Pt-Out"/>
                 <outlet property="mcpSetupCommandButton" destination="Mcp-Cp-Btn" id="Mcp-Cp-Out"/>
                 <outlet property="allowMCPEditingCheckboxButton" destination="Mcp-Ed-Chk" id="Mcp-Ed-Out"/>
+                <outlet property="showPreviewPanelCheckboxButton" destination="Mcp-Pv-Chk" id="Mcp-Pv-Out"/>
                 <outlet property="resetMCPTokenButton" destination="Mcp-Rs-Btn" id="Mcp-Rs-Out"/>
                 <outlet property="mcpDesktopSetupButton" destination="Mcp-Dt-Btn" id="Mcp-Dt-Out"/>
                 <outlet property="mcpVSCodeSetupButton" destination="Mcp-Vs-Btn" id="Mcp-Vs-Out"/>
@@ -2560,6 +2561,14 @@ Gw
                         <rect key="frame" x="36" y="305" width="296" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Allow AI apps to change documents" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Mcp-Ed-Cel">
+                            <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                            <font key="font" metaFont="system"/>
+                        </buttonCell>
+                    </button>
+                    <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Opens a small floating window, “Claude’s view”, that shows each picture an AI app asks macSVG to preview, with a strip of the recent ones." id="Mcp-Pv-Chk">
+                        <rect key="frame" x="36" y="152" width="383" height="18"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                        <buttonCell key="cell" type="check" title="Show what AI apps preview in a floating window" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Mcp-Pv-Cel">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                             <font key="font" metaFont="system"/>
                         </buttonCell>

@@ -371,6 +371,12 @@ on a small screen.
 | `new_document` | a new untitled SVG, as File > New | no | yes |
 | `save_document` | asks the user to save | only if the user agrees | yes |
 
+- "Claude's view" (`MCPPreviewPanel`): an optional floating panel, off by default (Settings,
+  "Show what AI apps preview in a floating window", default `MCPShowPreviewPanel`). After each
+  `render_preview` it shows copies of the PNGs the AI app received, with the document name, the
+  time into the animation and the pixel size, and a strip of the last 18 pictures to click
+  through. The pictures still come from the offscreen renderer, so the panel never touches the
+  document windows or their animation state. It does not take focus.
 - `set_animation_state` drives the Animate checkbox and the play/pause button, so
   the window shows the same state. It changes only the view, so viewing access is
   enough. `list_documents` reports `animation` and `has_file`.

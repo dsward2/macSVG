@@ -21,6 +21,7 @@
 #import "ToolSettingsPopoverViewController.h"
 #import "WebServerController.h"
 #import "MCPServerController.h"
+#import "MCPPreviewPanel.h"
 #import "MCPClientSetup.h"
 #import <pwd.h>
 
@@ -242,6 +243,7 @@
             @"HTTPServerAllowLANAccess": [NSNumber numberWithBool:0],
             @"MCPServerEnabled": [NSNumber numberWithBool:0],
             @"MCPServerAllowEditing": [NSNumber numberWithBool:0],
+            @"MCPShowPreviewPanel": [NSNumber numberWithBool:0],
             @"NewImageSource": @"link",
             @"NewImageStructure": @"inline"};
     
@@ -266,6 +268,7 @@
     self.enableMCPServerCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerEnabled"];
     self.mcpServerPortTextField.integerValue = [MCPServerController port];
     self.allowMCPEditingCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowEditing"];
+    self.showPreviewPanelCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:MCPShowPreviewPanelKey];
     self.mcpInstructionsTextView.string = [MCPServerController instructions];
 
     // menu item tags: 0 link, 1 embed JPEG, 2 embed PNG
@@ -318,6 +321,11 @@
         [[NSUserDefaults standardUserDefaults] setBool:self.enableMCPServerCheckboxButton.state forKey:@"MCPServerEnabled"];
         [[NSUserDefaults standardUserDefaults] setInteger:self.mcpServerPortTextField.integerValue forKey:@"MCPServerPort"];
         [[NSUserDefaults standardUserDefaults] setBool:self.allowMCPEditingCheckboxButton.state forKey:@"MCPServerAllowEditing"];
+        [[NSUserDefaults standardUserDefaults] setBool:self.showPreviewPanelCheckboxButton.state forKey:MCPShowPreviewPanelKey];
+        if (self.showPreviewPanelCheckboxButton.state != NSControlStateValueOn)
+        {
+            [[MCPPreviewPanel sharedPanel] closeAndForget];
+        }
         [MCPServerController setInstructions:self.mcpInstructionsTextView.string];
         [[NSUserDefaults standardUserDefaults] setObject:imageSources[self.imageSourcePopUpButton.selectedTag]
                 forKey:@"NewImageSource"];
@@ -353,6 +361,7 @@
     self.mcpGrokSetupButton.enabled = enableMCP;
     self.mcpAntigravitySetupButton.enabled = enableMCP;
     self.allowMCPEditingCheckboxButton.enabled = enableMCP;
+    self.showPreviewPanelCheckboxButton.enabled = enableMCP;
     self.resetMCPTokenButton.enabled = enableMCP;
     self.restoreMCPInstructionsButton.enabled = enableMCP;
     self.mcpInstructionsTextView.editable = enableMCP;
