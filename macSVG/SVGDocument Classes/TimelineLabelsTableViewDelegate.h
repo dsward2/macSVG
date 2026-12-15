@@ -9,7 +9,7 @@
 @class AnimationTimelineView;
 @class MacSVGDocumentWindowController;
 
-@interface TimelineLabelsTableViewDelegate : NSObject <NSTableViewDelegate, NSTableViewDataSource>
+@interface TimelineLabelsTableViewDelegate : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSMenuDelegate>
 {
     IBOutlet NSTableView * timelineLabelsTableView;
     IBOutlet AnimationTimelineView * animationTimelineView;

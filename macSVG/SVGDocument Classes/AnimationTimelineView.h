@@ -55,10 +55,14 @@
 @property(assign) BOOL timelineDragged;
 @property(assign) BOOL exportMarkerDragging;
 @property(assign) double exportMarkerDragSeconds;
+@property(assign) double displayedExportSeconds;
+@property(assign) BOOL displayedExportIsStored;
 
 - (void)setPlayHeadPosition:(float)newTimeValue;
 
 - (void)reloadData;
+- (NSString *)timeDisplayStringForSeconds:(float)seconds;
+- (NSMenu *)contextMenuForRow:(NSInteger)rowIndex clickSeconds:(double)clickSeconds;
 - (void)commitExportSeconds:(double)seconds;
 - (void)timelinePromptExportLength:(id)sender;
 

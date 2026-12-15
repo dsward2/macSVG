@@ -40,6 +40,38 @@
 }
 
 //==================================================================================
+//	awakeFromNib
+//==================================================================================
+
+- (void)awakeFromNib
+{
+    // the same right-click commands as on the same row of the timeline
+    NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Timeline Element"];
+    menu.autoenablesItems = NO;
+    menu.delegate = self;
+    timelineLabelsTableView.menu = menu;
+}
+
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+    [menu removeAllItems];
+
+    NSInteger rowIndex = timelineLabelsTableView.clickedRow;
+    if (rowIndex >= 0)
+    {
+        [self selectTimelineRow:rowIndex];
+    }
+
+    NSMenu * source = [animationTimelineView contextMenuForRow:rowIndex clickSeconds:-1.0];
+    NSArray * items = [source.itemArray copy];
+    for (NSMenuItem * item in items)
+    {
+        [source removeItem:item];
+        [menu addItem:item];
+    }
+}
+
+//==================================================================================
 //	reloadData
 //==================================================================================
 
