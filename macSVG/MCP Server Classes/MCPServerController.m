@@ -143,8 +143,8 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             @"sent together all appear at once.\n"
             @"- After changing something, call render_preview, look at it and correct what is wrong.\n"
             @"- render_preview shows time zero unless you give a time, so check animations at a few times.\n"
-            @"- After adding animation elements, offer to play them with set_animation_state, and set it to "
-            @"off again before more editing.\n"
+            @"- After adding animation elements and checking them, start them at once with "
+            @"set_animation_state playing, without asking first. Set it to off again before more editing.\n"
             @"- Use new_document for a new drawing. save_document asks the user; do not say a file is saved "
             @"until list_documents shows it.\n"
             @"- Changes work only if the user has allowed them.";
