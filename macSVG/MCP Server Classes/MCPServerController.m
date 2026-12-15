@@ -145,8 +145,11 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             @"- render_preview shows time zero unless you give a time, so check animations at a few times.\n"
             @"- After adding animation elements and checking them, start them at once with "
             @"set_animation_state playing, without asking first. Set it to off again before more editing.\n"
-            @"- Use new_document for a new drawing. save_document asks the user; do not say a file is saved "
-            @"until list_documents shows it.\n"
+            @"- Use new_document for a new drawing. First read the width and height of the svg element of "
+            @"the document that is already open (list_documents, or get_outline) and pass them to new_document, "
+            @"so the new drawing has the same size. With no document open, or if the user asks for a size, "
+            @"use that size or the default.\n"
+            @"- save_document asks the user; do not say a file is saved until list_documents shows it.\n"
             @"- Changes work only if the user has allowed them.";
 }
 
