@@ -5,6 +5,7 @@
 
 #import "MCPDocumentTools.h"
 #import "MCPSnapshotRenderer.h"
+#import "MCPPreviewPanel.h"
 #import "MCPDocumentEditor.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
@@ -1031,6 +1032,10 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
             completion([self textContent:errorMessage ?: @"The preview could not be rendered."], YES);
             return;
         }
+        // optional "Claude's view" panel: a copy of what the AI app is about to see
+        [[MCPPreviewPanel sharedPanel] showPNGImages:images times:times documentName:target.displayName
+                pixelSize:pixelSize];
+
         NSMutableArray * content = [NSMutableArray array];
         for (NSUInteger i = 0; i < images.count; i++)
         {
