@@ -4314,6 +4314,30 @@
     [container addSubview:hint];
 }
 
+- (IBAction)setExportLength:(id)sender
+{
+    [self.animationTimelineView timelinePromptExportLength:sender];
+}
+
+- (IBAction)setExportLengthToEstimatedLoop:(id)sender
+{
+    MacSVGDocument * macSVGDocument = self.document;
+    AnimationLoopEstimate * estimate = [AnimationLoopEstimator estimateForRootElement:macSVGDocument.svgXmlDocument.rootElement];
+    if (estimate.seconds > 0)
+    {
+        [self.animationTimelineView commitExportSeconds:estimate.seconds];
+    }
+    else
+    {
+        NSBeep();
+    }
+}
+
+- (IBAction)clearExportLength:(id)sender
+{
+    [self.animationTimelineView commitExportSeconds:0];
+}
+
 - (IBAction)showElementIDTools:(id)sender
 {
     [ElementIDController showSheetForWindowController:self];

@@ -118,6 +118,9 @@
 - (IBAction)generateHTML5Video:(id)sender;
 - (IBAction)generateAnimatedGIF:(id)sender;
 - (IBAction)showElementIDTools:(id)sender;
+- (IBAction)setExportLength:(id)sender;
+- (IBAction)setExportLengthToEstimatedLoop:(id)sender;
+- (IBAction)clearExportLength:(id)sender;
 - (IBAction)generateCoreGraphicsCode:(id)sender;
 
 - (IBAction)loadUntitledSVGExample:(id)sender;
