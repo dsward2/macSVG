@@ -4683,7 +4683,7 @@
     NSSharingServicePicker *sharingServicePicker = [[NSSharingServicePicker alloc] initWithItems:[NSArray arrayWithObjects:url, nil]];
     sharingServicePicker.delegate = self;
 
-    [sharingServicePicker showRelativeToRect:[shareWebPreviewURLButton frame]
+    [sharingServicePicker showRelativeToRect:shareWebPreviewURLButton.bounds
                                       ofView:shareWebPreviewURLButton
                                preferredEdge:NSMinYEdge];
 }
