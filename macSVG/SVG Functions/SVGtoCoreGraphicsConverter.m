@@ -62,7 +62,7 @@
 
     [resultString appendString:@"\t// ============================================\n"];
     [resultString appendString:@"\t// Common settings\n"];
-    [resultString appendString:@"\tBOOL flipImage = NO;\n"];
+    [resultString appendString:@"\tBOOL flipImage = !self.isFlipped;\t// SVG y coordinates increase downward\n"];
     [resultString appendString:@"\tBOOL centerImage = NO;\n"];
     [resultString appendString:@"\tCGFloat translateX = 0.0f;\n"];
     [resultString appendString:@"\tCGFloat translateY = 0.0f;\n"];
@@ -71,17 +71,8 @@
     [resultString appendString:@"\tNSRect cellFrame = self.frame;\n"];
     [resultString appendString:@"\t// ============================================\n"];
 
-    NSString * rectPathVar = [self indexVarName:@"rectPath"];
-    [resultString appendFormat:@"\tNSBezierPath * %@ = [NSBezierPath bezierPathWithRect:cellBounds];\n", rectPathVar];
-    
-    NSString * rectColorVar = [self indexVarName:@"rectColor"];
-    [resultString appendFormat:@"\tNSColor * %@ = [NSColor orangeColor];\n", rectColorVar];
-    
-    [resultString appendFormat:@"\t[%@ set];\n", rectColorVar];
-    [resultString appendFormat:@"\t[%@ stroke];\n", rectPathVar];
-
     [resultString appendString:@"\tNSGraphicsContext * nsctx = [NSGraphicsContext currentContext];\n"];
-    [resultString appendString:@"\tCGContextRef context = (CGContextRef)[nsctx graphicsPort];\n"];
+    [resultString appendString:@"\tCGContextRef context = nsctx.CGContext;\n"];
     
 
     self.processedElementsSet = [NSMutableSet set];
@@ -233,6 +224,13 @@
         [self insertSeparatorLine:resultString];
 
         NSString * svgElementXmlString = svgElement.XMLString;
+        NSRange tagEnd = [svgElementXmlString rangeOfString:@">"];
+        if (tagEnd.location != NSNotFound)
+        {
+            svgElementXmlString = [svgElementXmlString substringToIndex:NSMaxRange(tagEnd)];
+        }
+        svgElementXmlString = [[svgElementXmlString componentsSeparatedByCharactersInSet:
+                NSCharacterSet.newlineCharacterSet] componentsJoinedByString:@" "];
         NSString * commentString = [NSString stringWithFormat:@"\t// SVG element: %@\n", svgElementXmlString];
         [resultString appendString:commentString];
 
@@ -307,22 +305,26 @@
         {
             [self convertPathElement:svgElement currentTransformVar:currenTransformVar resultString:resultString];
         }
-        else if ([svgElementName isEqualToString:@"image"] == YES)
-        {
-        }
         else if ([svgElementName isEqualToString:@"text"] == YES)
         {
+            [self convertTextElement:svgElement currentTransformVar:currenTransformVar resultString:resultString];
         }
-        else if ([svgElementName isEqualToString:@"g"] == YES)
+        else if (([svgElementName isEqualToString:@"image"] == YES) || ([svgElementName isEqualToString:@"use"] == YES))
         {
-        }
-        else if ([svgElementName isEqualToString:@"use"] == YES)
-        {
+            [resultString appendFormat:@"\t// Not converted: <%@> elements are not supported\n", svgElementName];
         }
         
         NSArray * childElementsArray = svgElement.children;
 
         [resultString appendString:@"\tCGContextRestoreGState(context);\n"];
+        
+        // definitions are drawn only where they are referenced; text handles its own children
+        NSSet * skipChildrenOf = [NSSet setWithObjects:@"defs", @"clipPath", @"mask", @"pattern",
+                @"marker", @"symbol", @"text", nil];
+        if ([skipChildrenOf containsObject:svgElementName])
+        {
+            childElementsArray = @[];
+        }
         
         for (NSXMLNode * childNode in childElementsArray)
         {
@@ -394,12 +396,6 @@
     [resultString appendString:linetoString];
 
 
-
-    [self setStrokeWidthForElement:svgElement resultString:resultString pathVar:linePathVar];
-    
-    [self setStrokeColorForElement:svgElement resultString:resultString];
-    
-    [self setFillColorForElement:svgElement resultString:resultString];
     
     [self drawTransformedPath:svgElement pathVar:linePathVar currentTransformVar:currentTransformVar resultString:resultString];
     
@@ -507,12 +503,6 @@
         [resultString appendFormat:@"\tCGPathAddArc(%@, NULL, %@.origin.x + %@, %@.origin.y + %@, %@, -M_PI / 2, M_PI, 1);\n",
                 rectPathVar, rectVar, radiusVarName, rectVar, radiusVarName, radiusVarName];
     }
-
-    [self setStrokeWidthForElement:svgElement resultString:resultString pathVar:rectPathVar];
-    
-    [self setStrokeColorForElement:svgElement resultString:resultString];
-    
-    [self setFillColorForElement:svgElement resultString:resultString];
     
     [self drawTransformedPath:svgElement pathVar:rectPathVar currentTransformVar:currentTransformVar resultString:resultString];
     
@@ -561,12 +551,6 @@
     [resultString appendFormat:@"\tCGPathAddEllipseInRect(%@, NULL, %@);\n",
             circlePathVar, circleRectVar];
 
-
-    [self setStrokeWidthForElement:svgElement resultString:resultString pathVar:circlePathVar];
-    
-    [self setStrokeColorForElement:svgElement resultString:resultString];
-    
-    [self setFillColorForElement:svgElement resultString:resultString];
     
     [self drawTransformedPath:svgElement pathVar:circlePathVar
             currentTransformVar:currentTransformVar resultString:resultString];
@@ -626,12 +610,6 @@
 
     [resultString appendFormat:@"\tCGPathAddEllipseInRect(%@, NULL, %@);\n",
             ellipsePathVar, ellipseRectVar];
-
-    [self setStrokeWidthForElement:svgElement resultString:resultString pathVar:ellipsePathVar];
-    
-    [self setStrokeColorForElement:svgElement resultString:resultString];
-    
-    [self setFillColorForElement:svgElement resultString:resultString];
     
     [self drawTransformedPath:svgElement pathVar:ellipsePathVar
             currentTransformVar:currentTransformVar resultString:resultString];
@@ -679,12 +657,6 @@
             }
         }
     }
-
-    [self setStrokeWidthForElement:svgElement resultString:resultString pathVar:polylinePathVar];
-    
-    [self setStrokeColorForElement:svgElement resultString:resultString];
-    
-    [self setFillColorForElement:svgElement resultString:resultString];
     
     [self drawTransformedPath:svgElement pathVar:polylinePathVar
             currentTransformVar:currentTransformVar resultString:resultString];
@@ -748,12 +720,6 @@
             [resultString appendString:linetoString];
         }
     }
-
-    [self setStrokeWidthForElement:svgElement resultString:resultString pathVar:polygonPathVar];
-    
-    [self setStrokeColorForElement:svgElement resultString:resultString];
-    
-    [self setFillColorForElement:svgElement resultString:resultString];
     
     [self drawTransformedPath:svgElement pathVar:polygonPathVar currentTransformVar:currentTransformVar resultString:resultString];
     
@@ -783,409 +749,81 @@
     NSString * pathVar = [self indexVarName:@"path"];
     [resultString appendFormat:@"\tCGMutablePathRef %@ = CGPathCreateMutable();\n", pathVar];
 
+    CGPoint current = CGPointZero;
+    CGPoint subpathStart = CGPointZero;
+    CGPoint lastCubicControl = CGPointZero;
+    CGPoint lastQuadControl = CGPointZero;
+    unichar previousCommand = 0;
+
+    // PathSegment supplies absolute coordinates for both the absolute and relative forms
     for (PathSegment * pathSegment in pathSegmentsArray)
     {
-        unichar commandCharacter = pathSegment.pathCommand;
+        unichar command = toupper(pathSegment.pathCommand);
+        CGPoint end = CGPointMake(pathSegment.absoluteXFloat, pathSegment.absoluteYFloat);
         
-        switch (commandCharacter)
+        switch (command)
         {
-            case 'M':     // moveto
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-                
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathMoveToPoint(%@, NULL, %@, %@);\n", pathVar, xString, yString];
-                
-                [resultString appendString:segmentString];
-                
+            case 'M':
+                [resultString appendFormat:@"\tCGPathMoveToPoint(%@, NULL, %f, %f);\n", pathVar, end.x, end.y];
+                subpathStart = end;
                 break;
-            }
-            case 'm':     // moveto
-            {
-                CGFloat absoluteX = pathSegment.absoluteXFloat;
-                CGFloat absoluteY = pathSegment.absoluteYFloat;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathMoveToPoint(%@, NULL, %f, %f);\n", pathVar, absoluteX, absoluteY];
-
-                [resultString appendString:segmentString];
-                
+            case 'L':
+            case 'H':
+            case 'V':
+                [resultString appendFormat:@"\tCGPathAddLineToPoint(%@, NULL, %f, %f);\n", pathVar, end.x, end.y];
                 break;
-            }
-            case 'L':     // lineto
+            case 'C':
+            case 'S':
             {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddLineToPoint(%@, NULL, %@, %@);\n", pathVar, xString, yString];
-                [resultString appendString:segmentString];
-                
-                break;
-            }
-            case 'l':     // lineto
-            {
-                CGFloat absoluteX = pathSegment.absoluteXFloat;
-                CGFloat absoluteY = pathSegment.absoluteYFloat;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddLineToPoint(%@, NULL, %f, %f);\n", pathVar, absoluteX, absoluteY];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'H':     // horizontal lineto
-            {
-                NSString * xString = pathSegment.xString;
-                CGFloat yString = pathSegment.absoluteYFloat;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddLineToPoint(%@, NULL, %@, %f);\n", pathVar, xString, yString];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'h':     // horizontal lineto
-            {
-                CGFloat absoluteX = pathSegment.absoluteXFloat;
-                CGFloat absoluteY = pathSegment.absoluteYFloat;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddLineToPoint(%@, NULL, %f, %f);\n", pathVar, absoluteX, absoluteY];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'V':     // vertical lineto
-            {
-                CGFloat absoluteX = pathSegment.absoluteXFloat;
-                NSString * yString = pathSegment.yString;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddLineToPoint(%@, NULL, %f, %@);\n", pathVar, absoluteX, yString];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'v':     // vertical lineto
-            {
-                CGFloat absoluteX = pathSegment.absoluteXFloat;
-                CGFloat absoluteY = pathSegment.absoluteYFloat;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddLineToPoint(%@, NULL, %f, %f);\n", pathVar, absoluteX, absoluteY];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'C':     // curveto
-            {
-                NSString * x1String = pathSegment.x1String;
-                NSString * y1String = pathSegment.y1String;
-
-                NSString * x2String = pathSegment.x2String;
-                NSString * y2String = pathSegment.y2String;
-
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-                
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddCurveToPoint(%@, NULL, %@, %@, %@, %@, %@, %@);\n",
-                        pathVar, x1String, y1String, x2String, y2String, xString, yString];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'c':     // curveto
-            {
-                CGFloat absoluteX1 = pathSegment.absoluteX1Float;
-                CGFloat absoluteY1 = pathSegment.absoluteY1Float;
-
-                CGFloat absoluteX2 = pathSegment.absoluteX2Float;
-                CGFloat absoluteY2 = pathSegment.absoluteY2Float;
-
-                CGFloat absoluteX = pathSegment.absoluteXFloat;
-                CGFloat absoluteY = pathSegment.absoluteYFloat;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddCurveToPoint(%@, NULL, %f, %f, %f, %f, %f, %f);\n",
-                        pathVar, absoluteX1, absoluteY1, absoluteX2, absoluteY2, absoluteX, absoluteY];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'S':     // smooth curveto
-            {
-                NSString * x2String = pathSegment.x2String;
-                NSString * y2String = pathSegment.y2String;
-
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-                
-                NSInteger currentSegmentIndex = [pathSegmentsArray indexOfObject:pathSegment];
-                
-                if (currentSegmentIndex > 0)
+                CGPoint control1 = CGPointMake(pathSegment.absoluteX1Float, pathSegment.absoluteY1Float);
+                if (command == 'S')
                 {
-                    NSString * previousX2String = pathSegment.x2String;
-                    NSString * previousY2String = pathSegment.y2String;
-                    
-                    CGFloat previousX2 = previousX2String.floatValue;
-                    CGFloat previousY2 = previousY2String.floatValue;
-                    
-                    CGFloat x = xString.floatValue;
-                    CGFloat y = yString.floatValue;
-                    
-                    CGFloat x1 = x - previousX2;
-                    CGFloat y1 = y - previousY2;
-                    
-                    NSString * x1String = [NSString stringWithFormat:@"%f", x1];
-                    NSString * y1String = [NSString stringWithFormat:@"%f", y1];
-
-                    NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddCurveToPoint(%@, NULL, %@, %@, %@, %@, %@, %@);\n",
-                            pathVar, x1String, y1String, x2String, y2String, xString, yString];
-                    [resultString appendString:segmentString];
+                    // reflection of the previous curve's second control point
+                    control1 = ((previousCommand == 'C') || (previousCommand == 'S'))
+                            ? CGPointMake(2 * current.x - lastCubicControl.x, 2 * current.y - lastCubicControl.y)
+                            : current;
                 }
-                
+                lastCubicControl = CGPointMake(pathSegment.absoluteX2Float, pathSegment.absoluteY2Float);
+                [resultString appendFormat:@"\tCGPathAddCurveToPoint(%@, NULL, %f, %f, %f, %f, %f, %f);\n",
+                        pathVar, control1.x, control1.y, lastCubicControl.x, lastCubicControl.y, end.x, end.y];
                 break;
             }
-            case 's':     // smooth curveto
+            case 'Q':
+            case 'T':
             {
-                NSString * x2String = pathSegment.x2String;
-                NSString * y2String = pathSegment.y2String;
-
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-
-                NSInteger currentSegmentIndex = [pathSegmentsArray indexOfObject:pathSegment];
-
-                if (currentSegmentIndex > 0)
+                if (command == 'Q')
                 {
-                    NSString * previousX2String = pathSegment.x2String;
-                    NSString * previousY2String = pathSegment.y2String;
-                    
-                    CGFloat previousX2 = previousX2String.floatValue;
-                    CGFloat previousY2 = previousY2String.floatValue;
-                    
-                    CGFloat x = xString.floatValue;
-                    CGFloat y = yString.floatValue;
-                    
-                    CGFloat x1 = x - previousX2;
-                    CGFloat y1 = y - previousY2;
-                    
-                    NSString * x1String = [NSString stringWithFormat:@"%f", x1];
-                    NSString * y1String = [NSString stringWithFormat:@"%f", y1];
-
-                    NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddCurveToPoint(%@, NULL, %@, %@, %@, %@, %@, %@);\n",
-                            pathVar, x1String, y1String, x2String, y2String, xString, yString];
-                    [resultString appendString:segmentString];
+                    lastQuadControl = CGPointMake(pathSegment.absoluteX1Float, pathSegment.absoluteY1Float);
                 }
-
-                break;
-            }
-            case 'Q':     // quadratic Bezier curve
-            {
-                NSString * x1String = pathSegment.x1String;
-                NSString * y1String = pathSegment.y1String;
-
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddQuadCurveToPoint(%@, NULL, %@, %@, %@, %@);\n",
-                        pathVar, x1String, y1String, xString, yString];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'q':     // quadratic Bezier curve
-            {
-                CGFloat absoluteX1 = pathSegment.absoluteX1Float;
-                CGFloat absoluteY1 = pathSegment.absoluteY1Float;
-
-                CGFloat absoluteX = pathSegment.absoluteXFloat;
-                CGFloat absoluteY = pathSegment.absoluteYFloat;
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddQuadCurveToPoint(%@, NULL, %f, %f, %f, %f);\n",
-                        pathVar, absoluteX1, absoluteY1, absoluteX, absoluteY];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'T':     // smooth quadratic Bezier curve
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-
-                NSInteger currentSegmentIndex = [pathSegmentsArray indexOfObject:pathSegment];
-
-                if (currentSegmentIndex > 0)
+                else if ((previousCommand == 'Q') || (previousCommand == 'T'))
                 {
-                    NSString * previousX2String = pathSegment.x2String;
-                    NSString * previousY2String = pathSegment.y2String;
-                    
-                    CGFloat previousX2 = previousX2String.floatValue;
-                    CGFloat previousY2 = previousY2String.floatValue;
-                    
-                    CGFloat x = xString.floatValue;
-                    CGFloat y = yString.floatValue;
-                    
-                    CGFloat x1 = x - previousX2;
-                    CGFloat y1 = y - previousY2;
-                    
-                    NSString * x1String = [NSString stringWithFormat:@"%f", x1];
-                    NSString * y1String = [NSString stringWithFormat:@"%f", y1];
-
-                    NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddQuadCurveToPoint(%@, NULL, %@, %@, %@, %@);\n",
-                            pathVar, x1String, y1String, xString, yString];
-                    [resultString appendString:segmentString];
+                    lastQuadControl = CGPointMake(2 * current.x - lastQuadControl.x, 2 * current.y - lastQuadControl.y);
                 }
-                
-                break;
-            }
-            case 't':     // smooth quadratic Bezier curve
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-
-                NSInteger currentSegmentIndex = [pathSegmentsArray indexOfObject:pathSegment];
-
-                if (currentSegmentIndex > 0)
+                else
                 {
-                    NSString * previousX2String = pathSegment.x2String;
-                    NSString * previousY2String = pathSegment.y2String;
-                    
-                    CGFloat previousX2 = previousX2String.floatValue;
-                    CGFloat previousY2 = previousY2String.floatValue;
-                    
-                    CGFloat x = xString.floatValue;
-                    CGFloat y = yString.floatValue;
-                    
-                    CGFloat x1 = x - previousX2;
-                    CGFloat y1 = y - previousY2;
-                    
-                    NSString * x1String = [NSString stringWithFormat:@"%f", x1];
-                    NSString * y1String = [NSString stringWithFormat:@"%f", y1];
-
-                    NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddQuadCurveToPoint(%@, NULL, %@, %@, %@, %@);\n",
-                            pathVar, x1String, y1String, xString, yString];
-                    [resultString appendString:segmentString];
+                    lastQuadControl = current;
                 }
-
+                [resultString appendFormat:@"\tCGPathAddQuadCurveToPoint(%@, NULL, %f, %f, %f, %f);\n",
+                        pathVar, lastQuadControl.x, lastQuadControl.y, end.x, end.y];
                 break;
             }
-            case 'A':     // elliptical arc
-            {
-                NSString * rxString = pathSegment.rxString;
-                NSString * ryString = pathSegment.ryString;
-                
-                NSString * dataXAxisRotationString = pathSegment.xAxisRotationString;
-                
-                NSString * largeArcString = pathSegment.largeArcFlagString;
-                
-                NSString * sweepString = pathSegment.sweepFlagString;
-                
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-
-                CGFloat absoluteStartX = pathSegment.absoluteStartXFloat;
-                CGFloat absoluteStartY = pathSegment.absoluteStartYFloat;
-
-                //CGContextAddArcToPoint (context, x1, y1, x2, y2, radius)
-                
-                /*
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddArcToPoint(%@, NULL, %@, %@, %@, %@, %@);\n",
-                        pathVar, startXString, startYString, xString, yString, rxString];
-                [resultString appendString:segmentString];
-                */
-                
-                CGPoint curPoint = CGPointMake(absoluteStartX, absoluteStartY);
-                CGFloat xRadius = rxString.floatValue;
-                CGFloat yRadius = ryString.floatValue;
-                double dataXAxisRotation = dataXAxisRotationString.doubleValue;
-                BOOL largeArcFlag = largeArcString.boolValue;
-                BOOL sweepFlag = sweepString.boolValue;
-                CGFloat endPointX = xString.floatValue;
-                CGFloat endPointY = yString.floatValue;
-                
-                [self addSVGArcToPathVar:pathVar curPoint:curPoint xRadius:xRadius yRadius:yRadius
-                        xAxisRotationDegrees:dataXAxisRotation largeArcFlag:largeArcFlag sweepFlag:sweepFlag
-                        endPointX:endPointX endPointY:endPointY resultString:resultString];
-
+            case 'A':
+                [self addSVGArcToPathVar:pathVar curPoint:current
+                        xRadius:pathSegment.rxString.floatValue yRadius:pathSegment.ryString.floatValue
+                        xAxisRotationDegrees:pathSegment.xAxisRotationString.doubleValue
+                        largeArcFlag:pathSegment.largeArcFlagString.boolValue
+                        sweepFlag:pathSegment.sweepFlagString.boolValue
+                        endPointX:end.x endPointY:end.y resultString:resultString];
                 break;
-            }
-            case 'a':     // elliptical arc
-            {
-                NSString * rxString = pathSegment.rxString;
-                NSString * ryString = pathSegment.ryString;   // CoreGraphics does not support rx/ry, so we just use rx
-                #pragma unused(ryString)
-                
-                NSString * dataXAxisRotationString = pathSegment.xAxisRotationString;   // not sure how to handle these yet
-                NSString * largeArcString = pathSegment.largeArcFlagString;
-                NSString * sweepString = pathSegment.sweepFlagString;
-
-                #pragma unused(dataXAxisRotationString)
-                #pragma unused(largeArcString)
-                #pragma unused(sweepString)
-                
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-
-                CGFloat absoluteStartX = pathSegment.absoluteStartXFloat;
-                CGFloat absoluteStartY = pathSegment.absoluteStartYFloat;
-
-                //CGContextAddArcToPoint (context, x1, y1, x2, y2, radius)
-                
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddArcToPoint(%@, NULL, %f, %f, %@, %@, %@);\n",
-                        pathVar, absoluteStartX, absoluteStartY, xString, yString, rxString];
-                [resultString appendString:segmentString];
-
+            case 'Z':
+                [resultString appendFormat:@"\tCGPathCloseSubpath(%@);\n", pathVar];
+                end = subpathStart;
                 break;
-            }
-            case 'Z':     // closepath
-            {
-                //[resultString appendFormat:@"CGPathClosePath(%@);\n", pathVar];
-
-                PathSegment * firstPathSegment = pathSegmentsArray.firstObject;
-
-                NSString * firstXString = firstPathSegment.xString;
-                NSString * firstYString = firstPathSegment.yString;
-
-                if (firstXString == NULL)
-                {
-                    firstXString = @"0";
-                }
-                if (firstYString == NULL)
-                {
-                    firstYString = @"0";
-                }
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddLineToPoint(%@, NULL, %@, %@);\n", pathVar, firstXString, firstYString];
-                [resultString appendString:segmentString];
-
-                break;
-            }
-            case 'z':     // closepath
-            {
-                //[resultString appendFormat:@"CGPathClosePath(%@);\n", pathVar];
-
-                PathSegment * firstPathSegment = pathSegmentsArray.firstObject;
-
-                NSString * firstXString = firstPathSegment.xString;
-                NSString * firstYString = firstPathSegment.yString;
-                
-                if (firstXString == NULL)
-                {
-                    firstXString = @"0";
-                }
-                if (firstYString == NULL)
-                {
-                    firstYString = @"0";
-                }
-
-                NSString * segmentString = [NSString stringWithFormat:@"\tCGPathAddLineToPoint(%@, NULL, %@, %@);\n", pathVar, firstXString, firstYString];
-                [resultString appendString:segmentString];
-
-                break;
-            }
         }
+        
+        current = end;
+        previousCommand = command;
     }
-    
-
-    [self setStrokeWidthForElement:svgElement resultString:resultString pathVar:pathVar];
-    
-    [self setStrokeColorForElement:svgElement resultString:resultString];
-    
-    [self setFillColorForElement:svgElement resultString:resultString];
     
     [self drawTransformedPath:svgElement pathVar:pathVar currentTransformVar:currentTransformVar resultString:resultString];
     
@@ -1193,313 +831,466 @@
 }
 
 //==================================================================================
-//	drawTransformedPath:drawTransformedPath:pathVar:
+//	propertyValue:forElement:inherited:
+//==================================================================================
+
+// The value of a presentation property: the style attribute wins over the attribute of the
+// same name, and inherited properties are also looked for on the ancestor elements
+- (NSString *)propertyValue:(NSString *)name forElement:(NSXMLElement *)element inherited:(BOOL)inherited
+{
+    NSXMLNode * node = element;
+    while ([node isKindOfClass:[NSXMLElement class]])
+    {
+        NSXMLElement * anElement = (NSXMLElement *)node;
+        NSString * value = nil;
+        for (NSString * declaration in [[anElement attributeForName:@"style"].stringValue componentsSeparatedByString:@";"])
+        {
+            NSRange colon = [declaration rangeOfString:@":"];
+            if (colon.location == NSNotFound) continue;
+            NSString * property = [[declaration substringToIndex:colon.location]
+                    stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            if ([property isEqualToString:name])
+            {
+                value = [declaration substringFromIndex:NSMaxRange(colon)];
+            }
+        }
+        if (value == nil)
+        {
+            value = [anElement attributeForName:name].stringValue;
+        }
+        value = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if ((value.length > 0) && ([value isEqualToString:@"inherit"] == NO))
+        {
+            return value;
+        }
+        if (inherited == NO) return nil;
+        node = node.parent;
+    }
+    return nil;
+}
+
+- (CGFloat)numberFromString:(NSString *)string defaultValue:(CGFloat)defaultValue
+{
+    if (string.length == 0) return defaultValue;
+    CGFloat number = string.doubleValue;
+    if ([string hasSuffix:@"%"]) number /= 100.0;
+    return number;
+}
+
+// opacity of the element and of the groups around it
+- (CGFloat)groupOpacityForElement:(NSXMLElement *)element
+{
+    CGFloat opacity = 1.0;
+    for (NSXMLNode * node = element; [node isKindOfClass:[NSXMLElement class]]; node = node.parent)
+    {
+        NSString * value = [self propertyValue:@"opacity" forElement:(NSXMLElement *)node inherited:NO];
+        opacity *= [self numberFromString:value defaultValue:1.0];
+    }
+    return opacity;
+}
+
+// "r, g, b" components from 0 to 1, or nil when the color is not understood
+- (NSString *)rgbComponentsForColor:(NSString *)color
+{
+    NSString * value = color.lowercaseString;
+    if ([value hasPrefix:@"rgb("])
+    {
+        NSArray * parts = [[value substringFromIndex:4] componentsSeparatedByString:@","];
+        if (parts.count != 3) return nil;
+        CGFloat rgb[3];
+        for (NSInteger i = 0; i < 3; i++)
+        {
+            NSString * part = parts[i];
+            BOOL percent = [part rangeOfString:@"%"].location != NSNotFound;
+            rgb[i] = part.doubleValue / (percent ? 100.0 : 255.0);
+        }
+        return [NSString stringWithFormat:@"%f, %f, %f", rgb[0], rgb[1], rgb[2]];
+    }
+    NSString * hex = [self hexColorForColorName:value];
+    if ((hex.length != 7) || ([hex characterAtIndex:0] != '#')) return nil;
+    CGFloat rgb[3];
+    for (NSInteger i = 0; i < 3; i++)
+    {
+        rgb[i] = [self getDecimalValueWithHex:[hex substringWithRange:NSMakeRange(1 + i * 2, 2)]].integerValue / 255.0;
+    }
+    return [NSString stringWithFormat:@"%f, %f, %f", rgb[0], rgb[1], rgb[2]];
+}
+
+// "r, g, b" components as the arguments of +[NSColor colorWithSRGBRed:green:blue:alpha:]
+- (NSString *)srgbArguments:(NSString *)rgb
+{
+    NSArray * parts = [rgb componentsSeparatedByString:@", "];
+    return [NSString stringWithFormat:@"%@ green:%@ blue:%@", parts[0], parts[1], parts[2]];
+}
+
+- (NSXMLElement *)elementWithID:(NSString *)elementID
+{
+    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
+    NSString * query = [NSString stringWithFormat:@".//*[@id=\"%@\"]", elementID];
+    NSArray * results = [macSVGDocument.svgXmlDocument.rootElement nodesForXPath:query error:NULL];
+    return results.firstObject;
+}
+
+// the element referenced by a paint value such as url(#name)
+- (NSXMLElement *)elementForPaintURL:(NSString *)paint
+{
+    NSRange hash = [paint rangeOfString:@"#"];
+    NSRange close = [paint rangeOfString:@")"];
+    if ((hash.location == NSNotFound) || (close.location == NSNotFound) || (close.location < NSMaxRange(hash))) return nil;
+    NSString * elementID = [paint substringWithRange:NSMakeRange(NSMaxRange(hash), close.location - NSMaxRange(hash))];
+    elementID = [elementID stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\"' "]];
+    return [self elementWithID:elementID];
+}
+
+//==================================================================================
+//	drawTransformedPath:pathVar:currentTransformVar:resultString:
 //==================================================================================
 
 - (void)drawTransformedPath:(NSXMLElement *)svgElement pathVar:(NSString *)pathVar
         currentTransformVar:(NSString *)currentTransformVar resultString:(NSMutableString *)resultString
 {
-    [resultString appendFormat:@"\tif (flipImage == YES) { // flip image vertically\n"];
-    NSString * flipVar = [self indexVarName:@"flip"];
-    [resultString appendFormat:@"\t\tCGAffineTransform %@ = CGAffineTransformMake(1, 0, 0, -1, 0, webBBox.size.height);\n", flipVar];
-    [resultString appendFormat:@"\t\t%@ = CGAffineTransformConcat(%@, %@);\n", currentTransformVar, currentTransformVar, flipVar];
-    [resultString appendFormat:@"\t}\n"];
+    // move the drawing to the origin, flip and center it as requested, then scale to the view
+    NSString * originVar = [self indexVarName:@"originShift"];
+    [resultString appendFormat:@"\tCGAffineTransform %@ = CGAffineTransformMakeTranslation(-webBBox.origin.x, -webBBox.origin.y);\n", originVar];
+    [resultString appendFormat:@"\t%@ = CGAffineTransformConcat(%@, %@);\n", currentTransformVar, currentTransformVar, originVar];
 
-    [resultString appendFormat:@"\tif (centerImage == YES) { // center image\n"];
-    NSString * boundsRectVar = [self indexVarName:@"boundsRect"];
-    [resultString appendFormat:@"\t\tNSRect %@ = cellBounds;\n", boundsRectVar];
-    NSString * boundsMidXVar = [self indexVarName:@"boundsMidX"];
-    [resultString appendFormat:@"\t\tCGFloat %@ = NSMidX(%@) * (1.0f / viewScale);\n", boundsMidXVar, boundsRectVar];
-    NSString * boundsMidYVar = [self indexVarName:@"boundsMidY"];
-    [resultString appendFormat:@"\t\tCGFloat %@ = NSMidY(%@) * (1.0f / viewScale);\n", boundsMidYVar, boundsRectVar];
-    
-    NSString * imageMidXVar = [self indexVarName:@"imageMidX"];
-    [resultString appendFormat:@"\t\tCGFloat %@ = NSMidX(webBBox);\n", imageMidXVar];
+    [resultString appendString:@"\tif (flipImage == YES) { // flip image vertically\n"];
+    [resultString appendFormat:@"\t\t%@ = CGAffineTransformConcat(%@, CGAffineTransformMake(1, 0, 0, -1, 0, webBBox.size.height));\n",
+            currentTransformVar, currentTransformVar];
+    [resultString appendString:@"\t}\n"];
 
-    NSString * imageMidYVar = [self indexVarName:@"imageMidY"];
-    [resultString appendFormat:@"\t\tCGFloat %@ = NSMidY(webBBox);\n", imageMidYVar];
+    [resultString appendString:@"\tif (centerImage == YES) { // center image\n"];
+    [resultString appendFormat:@"\t\t%@ = CGAffineTransformConcat(%@, CGAffineTransformMakeTranslation("
+            "(NSMidX(cellBounds) / viewScale) - (webBBox.size.width / 2), (NSMidY(cellBounds) / viewScale) - (webBBox.size.height / 2)));\n",
+            currentTransformVar, currentTransformVar];
+    [resultString appendString:@"\t}\n"];
 
-    NSString * xTranslationVar = [self indexVarName:@"xTranslation"];
-    [resultString appendFormat:@"\t\tCGFloat %@ = %@ - %@;\n", xTranslationVar, boundsMidXVar, imageMidXVar];
+    [resultString appendFormat:@"\t%@ = CGAffineTransformConcat(%@, CGAffineTransformMakeTranslation(translateX, translateY));\n",
+            currentTransformVar, currentTransformVar];
+    [resultString appendFormat:@"\t%@ = CGAffineTransformConcat(%@, CGAffineTransformMakeScale(viewScale, viewScale));\n",
+            currentTransformVar, currentTransformVar];
 
-    NSString * yTranslationVar = [self indexVarName:@"yTranslation"];
-    [resultString appendFormat:@"\t\tCGFloat %@ = %@ - %@;\n", yTranslationVar, boundsMidYVar, imageMidYVar];
-    
-    NSString * centerTranslationVar = [self indexVarName:@"centerTranslation"];
-	[resultString appendFormat:@"\t\tCGAffineTransform %@ = CGAffineTransformMakeTranslation(%@, %@);\n",
-            centerTranslationVar, xTranslationVar, yTranslationVar];
-    
-	[resultString appendFormat:@"\t\t%@ = CGAffineTransformConcat(%@, %@);\n",
-            currentTransformVar, currentTransformVar, centerTranslationVar];
-    
-    [resultString appendFormat:@"\t}\n"];
-    
-    NSString * translateVar = [self indexVarName:@"translate"];
-    [resultString appendFormat:@"\tCGAffineTransform %@ = CGAffineTransformMakeTranslation(0, webBBox.origin.y + 1);\n", translateVar];
-    [resultString appendFormat:@"\t%@ = CGAffineTransformConcat(%@, %@);\n", currentTransformVar, currentTransformVar, translateVar];
-
-    NSString * translateXYVar = [self indexVarName:@"translateXY"];
-    [resultString appendFormat:@"\tCGAffineTransform %@ = CGAffineTransformMakeTranslation(translateX, translateY);\n", translateXYVar];
-    [resultString appendFormat:@"\t%@ = CGAffineTransformConcat(%@, %@);\n", currentTransformVar, currentTransformVar, translateXYVar];
-
-    NSString * scaleVar = [self indexVarName:@"scale"];
-    [resultString appendFormat:@"\tCGAffineTransform %@ = CGAffineTransformMakeScale(viewScale, viewScale);\n", scaleVar];
-    [resultString appendFormat:@"\t%@ = CGAffineTransformConcat(%@, %@);\n", currentTransformVar, currentTransformVar, scaleVar];
-    
     NSString * finalPathVar = [self indexVarName:@"finalPath"];
     [resultString appendFormat:@"\tCGPathRef %@ = CGPathCreateCopyByTransformingPath(%@, &%@);\n", finalPathVar, pathVar, currentTransformVar];
 
-    NSString * pathMode = @"kCGPathStroke";
-    NSXMLNode * fillAttributeNode = [svgElement attributeForName:@"fill"];
-    if (fillAttributeNode != NULL)
+    CGFloat opacity = [self groupOpacityForElement:svgElement];
+    BOOL evenOdd = [[self propertyValue:@"fill-rule" forElement:svgElement inherited:YES] isEqualToString:@"evenodd"];
+
+    NSString * fill = [self propertyValue:@"fill" forElement:svgElement inherited:YES];
+    if (fill == nil) fill = @"black";
+    CGFloat fillOpacity = opacity * [self numberFromString:
+            [self propertyValue:@"fill-opacity" forElement:svgElement inherited:YES] defaultValue:1.0];
+
+    if (([fill isEqualToString:@"none"] == NO) && ([svgElement.name isEqualToString:@"line"] == NO))
     {
-        NSString * fillString = fillAttributeNode.stringValue;
-        if ([fillString isEqualToString:@"none"] == NO)
+        if ([fill hasPrefix:@"url("])
         {
-            pathMode = @"kCGPathFillStroke";
-        }
-        
-        NSRange urlRange = [fillString rangeOfString:@"url(#"];
-        if (urlRange.location != NSNotFound)
-        {
-            NSCharacterSet * parenthesesCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@"()"];
-            NSArray * fillURLArray = [fillString componentsSeparatedByCharactersInSet:parenthesesCharacterSet];
-            
-            if (fillURLArray.count >= 2)
+            NSXMLElement * gradient = [self elementForPaintURL:fill];
+            if ([gradient.name isEqualToString:@"linearGradient"] || [gradient.name isEqualToString:@"radialGradient"])
             {
-                NSCharacterSet * whitespaceSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-                
-                NSString * urlString = fillURLArray[1];
-                urlString = [urlString stringByTrimmingCharactersInSet:whitespaceSet];
-                
-                if (urlString.length > 1)
-                {
-                    unichar firstChar = [urlString characterAtIndex:0];
-                    
-                    if (firstChar == '#')   // URL id symbol
-                    {
-                        NSString * elementIDString = [urlString substringFromIndex:1];
-                        
-                        MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-                        NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-                        
-                        NSXMLElement * rootElement = [svgXmlDocument rootElement];
-                        
-                        NSString * xpathQuery = [[NSString alloc] initWithFormat:@".//*[@id=\"%@\"]", elementIDString];
-                        
-                        NSError * error = NULL;
-                        NSArray * resultArray = [rootElement nodesForXPath:xpathQuery error:&error];
-                        
-                        if (resultArray.count > 0)
-                        {
-                            NSXMLNode * firstResultNode = resultArray.firstObject;
-                            
-                            if (firstResultNode.kind == NSXMLElementKind)
-                            {
-                                NSXMLElement * firstResultElement = (NSXMLElement *)firstResultNode;
-                                
-                                NSString * firstResultElementName = firstResultElement.name;
-                                
-                                if ([firstResultElementName isEqualToString:@"linearGradient"] == YES)
-                                {
-                                    [self addLinearGradient:firstResultElement pathVar:finalPathVar resultString:resultString];
-                                }
-                            }
-                        }
-                    
-                        pathMode = @"kCGPathStroke";
-                    }
-                }
+                [self addGradient:gradient pathVar:pathVar finalPathVar:finalPathVar transformVar:currentTransformVar
+                        opacity:fillOpacity evenOdd:evenOdd resultString:resultString];
             }
+            else
+            {
+                [resultString appendFormat:@"\t// Not converted: fill %@ (only gradients are supported)\n", fill];
+            }
+        }
+        else
+        {
+            NSString * rgb = [self rgbComponentsForColor:fill];
+            if (rgb == nil) rgb = @"0, 0, 0";
+            [resultString appendFormat:@"\tCGContextSetFillColorWithColor(context, [NSColor colorWithSRGBRed:%@ alpha:%f].CGColor);\n", [self srgbArguments:rgb], fillOpacity];
+            [resultString appendFormat:@"\tCGContextAddPath(context, %@);\n", finalPathVar];
+            [resultString appendFormat:@"\tCGContextDrawPath(context, %@);\n", evenOdd ? @"kCGPathEOFill" : @"kCGPathFill"];
         }
     }
 
-    [resultString appendString:@"\tCGContextBeginPath(context);\n"];
-    [resultString appendFormat:@"\tCGContextAddPath(context, %@);\n", finalPathVar];
-    
-    [resultString appendFormat:@"\tCGContextDrawPath(context, %@);\n", pathMode];
+    // SVG draws no stroke unless one is given
+    NSString * stroke = [self propertyValue:@"stroke" forElement:svgElement inherited:YES];
+    if ((stroke != nil) && ([stroke isEqualToString:@"none"] == NO))
+    {
+        NSString * rgb = [self rgbComponentsForColor:stroke];
+        if (rgb == nil)
+        {
+            [resultString appendFormat:@"\t// Not converted: stroke %@\n", stroke];
+        }
+        else
+        {
+            CGFloat strokeOpacity = opacity * [self numberFromString:
+                    [self propertyValue:@"stroke-opacity" forElement:svgElement inherited:YES] defaultValue:1.0];
+            CGFloat strokeWidth = [self numberFromString:
+                    [self propertyValue:@"stroke-width" forElement:svgElement inherited:YES] defaultValue:1.0];
+            [resultString appendFormat:@"\tCGContextSetStrokeColorWithColor(context, [NSColor colorWithSRGBRed:%@ alpha:%f].CGColor);\n", [self srgbArguments:rgb], strokeOpacity];
+            // the width grows and shrinks with the element's transform
+            [resultString appendFormat:@"\tCGContextSetLineWidth(context, %f * sqrt(fabs(%@.a * %@.d - %@.b * %@.c)));\n",
+                    strokeWidth, currentTransformVar, currentTransformVar, currentTransformVar, currentTransformVar];
+            [resultString appendFormat:@"\tCGContextAddPath(context, %@);\n", finalPathVar];
+            [resultString appendString:@"\tCGContextDrawPath(context, kCGPathStroke);\n"];
+        }
+    }
     
     [resultString appendFormat:@"\tCGPathRelease(%@);\n", finalPathVar];
 }
 
-
 //==================================================================================
-//	addLinearGradient:pathVar:resultString
+//	addGradient:pathVar:finalPathVar:transformVar:opacity:evenOdd:resultString:
 //==================================================================================
 
-- (void)addLinearGradient:(NSXMLElement *)linearGradientElement pathVar:(NSString *)pathVar
+- (void)addGradient:(NSXMLElement *)gradient pathVar:(NSString *)pathVar finalPathVar:(NSString *)finalPathVar
+        transformVar:(NSString *)transformVar opacity:(CGFloat)opacity evenOdd:(BOOL)evenOdd
         resultString:(NSMutableString *)resultString
 {
-    NSString * linearGradientColorSpaceVar = [self indexVarName:@"linearGradientColorSpace"];
-    [resultString appendFormat:@"\tCGColorSpaceRef %@ = CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB);\n", linearGradientColorSpaceVar];
+    // a gradient may take its stops and coordinates from another one named by href
+    NSMutableArray * chain = [NSMutableArray array];
+    NSXMLElement * next = gradient;
+    while ((next != nil) && ([chain containsObject:next] == NO))
+    {
+        [chain addObject:next];
+        NSString * href = [next attributeForName:@"xlink:href"].stringValue;
+        if (href == nil) href = [next attributeForName:@"href"].stringValue;
+        next = [href hasPrefix:@"#"] ? [self elementWithID:[href substringFromIndex:1]] : nil;
+    }
 
-    NSXMLNode * x1AttributeNode = [linearGradientElement attributeForName:@"x1"];
-    NSXMLNode * y1AttributeNode = [linearGradientElement attributeForName:@"y1"];
-    NSXMLNode * x2AttributeNode = [linearGradientElement attributeForName:@"x2"];
-    NSXMLNode * y2AttributeNode = [linearGradientElement attributeForName:@"y2"];
-    
-    NSString * x1String = x1AttributeNode.stringValue;
-    NSString * y1String = y1AttributeNode.stringValue;
-    NSString * x2String = x2AttributeNode.stringValue;
-    NSString * y2String = y2AttributeNode.stringValue;
-    
-    NSString * opacityString = @"1.0";
-    NSXMLNode * linearGradientElementOpacityAttributeNode = [linearGradientElement attributeForName:@"opacity"];
-    if (linearGradientElementOpacityAttributeNode != NULL)
-    {
-        opacityString = linearGradientElementOpacityAttributeNode.stringValue;
-    }
-    
-    NSRange percentSignRange = [x1String rangeOfString:@"%"];
-    if (percentSignRange.location != NSNotFound)
-    {
-        CGFloat percentFloat = x1String.floatValue;
-        percentFloat /= 100.0f;
-        x1String = [self allocFloatString:percentFloat];
-    }
-    percentSignRange = [y1String rangeOfString:@"%"];
-    if (percentSignRange.location != NSNotFound)
-    {
-        CGFloat percentFloat = y1String.floatValue;
-        percentFloat /= 100.0f;
-        y1String = [self allocFloatString:percentFloat];
-    }
-    percentSignRange = [x2String rangeOfString:@"%"];
-    if (percentSignRange.location != NSNotFound)
-    {
-        CGFloat percentFloat = x2String.floatValue;
-        percentFloat /= 100.0f;
-        x2String = [self allocFloatString:percentFloat];
-    }
-    percentSignRange = [y2String rangeOfString:@"%"];
-    if (percentSignRange.location != NSNotFound)
-    {
-        CGFloat percentFloat = y2String.floatValue;
-        percentFloat /= 100.0f;
-        y2String = [self allocFloatString:percentFloat];
-    }
-    
-    NSMutableString * gradientStopLocationsString = [NSMutableString string];
-    NSMutableString * gradientColorsString = [NSMutableString string];
-    NSMutableString * releaseGradientColorsString = [NSMutableString string];
-    
-    NSArray * childNodes = linearGradientElement.children;
-    for (NSXMLNode * aChildNode in childNodes)
-    {
-        if (aChildNode.kind == NSXMLElementKind)
+    NSString * (^gradientAttribute)(NSString *) = ^NSString *(NSString * name) {
+        for (NSXMLElement * element in chain)
         {
-            NSXMLElement * childElement = (NSXMLElement *)aChildNode;
-            
-            NSString * childElementName = childElement.name;
-            
-            if ([childElementName isEqualToString:@"stop"] == YES)
-            {
-                NSXMLNode * offsetAttributeNode = [childElement attributeForName:@"offset"];
-                NSXMLNode * stopColorAttributeNode = [childElement attributeForName:@"stop-color"];
-                
-                NSString * offsetString = offsetAttributeNode.stringValue;
-                NSString * stopColorString = stopColorAttributeNode.stringValue;
-                
-                stopColorString = [self hexColorForColorName:stopColorString];
-                
-                NSString * gradientRGBString = [self gradientColorStringForHexColor:stopColorString opacity:opacityString];
+            NSString * value = [element attributeForName:name].stringValue;
+            if (value != nil) return value;
+        }
+        return nil;
+    };
 
-                NSString * linearGradientColorArrayVar = [self indexVarName:@"linearGradientColorArray"];
-                [resultString appendFormat:@"\tCGFloat %@[4] = {%@};\n", linearGradientColorArrayVar, gradientRGBString];
+    NSMutableArray * components = [NSMutableArray array];
+    NSMutableArray * locations = [NSMutableArray array];
+    for (NSXMLElement * element in chain)
+    {
+        for (NSXMLElement * stop in [element elementsForName:@"stop"])
+        {
+            NSString * rgb = [self rgbComponentsForColor:
+                    [self propertyValue:@"stop-color" forElement:stop inherited:NO] ?: @"black"] ?: @"0, 0, 0";
+            CGFloat stopOpacity = [self numberFromString:
+                    [self propertyValue:@"stop-opacity" forElement:stop inherited:NO] defaultValue:1.0];
+            [components addObject:[NSString stringWithFormat:@"%@, %f", rgb, stopOpacity * opacity]];
+            [locations addObject:[NSString stringWithFormat:@"%f",
+                    [self numberFromString:[stop attributeForName:@"offset"].stringValue defaultValue:0.0]]];
+        }
+        if (locations.count > 0) break;
+    }
+    if (locations.count == 0) return;
 
-                NSString * linearGradientColorVar = [self indexVarName:@"linearGradientColor"];
-                [resultString appendFormat:@"\tCGColorRef %@ = CGColorCreate(%@, %@);\n",
-                        linearGradientColorVar, linearGradientColorSpaceVar, linearGradientColorArrayVar];
-                
-                if (gradientStopLocationsString.length > 0)
-                {
-                    [gradientStopLocationsString appendString:@", "];
-                }
-                
-                NSRange percentSignRange = [offsetString rangeOfString:@"\%"];
-                if (percentSignRange.location != NSNotFound)
-                {
-                    CGFloat percentFloat = offsetString.floatValue;
-                    percentFloat /= 100.0f;
-                    offsetString = [NSString stringWithFormat:@"%f", percentFloat];
-                }
-                
-                [gradientStopLocationsString appendString:offsetString];
+    NSString * spaceVar = [self indexVarName:@"gradientColorSpace"];
+    NSString * componentsVar = [self indexVarName:@"gradientComponents"];
+    NSString * locationsVar = [self indexVarName:@"gradientLocations"];
+    NSString * gradientVar = [self indexVarName:@"gradient"];
+    [resultString appendFormat:@"\tCGColorSpaceRef %@ = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);\n", spaceVar];
+    [resultString appendFormat:@"\tCGFloat %@[] = {%@};\n", componentsVar, [components componentsJoinedByString:@", "]];
+    [resultString appendFormat:@"\tCGFloat %@[] = {%@};\n", locationsVar, [locations componentsJoinedByString:@", "]];
+    [resultString appendFormat:@"\tCGGradientRef %@ = CGGradientCreateWithColorComponents(%@, %@, %@, %ld);\n",
+            gradientVar, spaceVar, componentsVar, locationsVar, (long)locations.count];
 
+    [resultString appendString:@"\tCGContextSaveGState(context);\n"];
+    [resultString appendFormat:@"\tCGContextAddPath(context, %@);\n", finalPathVar];
+    [resultString appendString:evenOdd ? @"\tCGContextEOClip(context);\n" : @"\tCGContextClip(context);\n"];
+    [resultString appendFormat:@"\tCGContextConcatCTM(context, %@);\n", transformVar];
 
-                
-                if (gradientColorsString.length > 0)
-                {
-                    [gradientColorsString appendString:@", "];
-                }
-                
-                NSString * aColorString = [NSString stringWithFormat:@"(__bridge id) %@", linearGradientColorVar];
-                
-                [gradientColorsString appendString:aColorString];
-                
-                [releaseGradientColorsString appendFormat:@"\tCGColorRelease(%@);\n", linearGradientColorVar];
-            }
+    BOOL userSpace = [gradientAttribute(@"gradientUnits") isEqualToString:@"userSpaceOnUse"];
+    if (userSpace == NO)
+    {
+        // coordinates are fractions of the shape's bounding box
+        NSString * boundsVar = [self indexVarName:@"gradientBounds"];
+        [resultString appendFormat:@"\tCGRect %@ = CGPathGetPathBoundingBox(%@);\n", boundsVar, pathVar];
+        [resultString appendFormat:@"\tCGContextTranslateCTM(context, %@.origin.x, %@.origin.y);\n", boundsVar, boundsVar];
+        [resultString appendFormat:@"\tCGContextScaleCTM(context, %@.size.width, %@.size.height);\n", boundsVar, boundsVar];
+    }
+    if (gradientAttribute(@"gradientTransform") != nil)
+    {
+        [resultString appendString:@"\t// Not converted: gradientTransform\n"];
+    }
+
+    CGFloat (^coordinate)(NSString *, CGFloat) = ^CGFloat(NSString * name, CGFloat defaultValue) {
+        return [self numberFromString:gradientAttribute(name) defaultValue:defaultValue];
+    };
+    NSString * options = @"kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation";
+    if ([gradient.name isEqualToString:@"linearGradient"])
+    {
+        [resultString appendFormat:@"\tCGContextDrawLinearGradient(context, %@, CGPointMake(%f, %f), CGPointMake(%f, %f), %@);\n",
+                gradientVar, coordinate(@"x1", 0.0), coordinate(@"y1", 0.0),
+                coordinate(@"x2", 1.0), coordinate(@"y2", 0.0), options];
+    }
+    else
+    {
+        CGFloat cx = coordinate(@"cx", 0.5);
+        CGFloat cy = coordinate(@"cy", 0.5);
+        [resultString appendFormat:@"\tCGContextDrawRadialGradient(context, %@, CGPointMake(%f, %f), 0, CGPointMake(%f, %f), %f, %@);\n",
+                gradientVar, coordinate(@"fx", cx), coordinate(@"fy", cy), cx, cy, coordinate(@"r", 0.5), options];
+    }
+
+    [resultString appendString:@"\tCGContextRestoreGState(context);\n"];
+    [resultString appendFormat:@"\tCGGradientRelease(%@);\n", gradientVar];
+    [resultString appendFormat:@"\tCGColorSpaceRelease(%@);\n", spaceVar];
+}
+
+//==================================================================================
+//	convertTextElement:currentTransformVar:resultString:
+//==================================================================================
+
+// Text becomes a path made of its glyph outlines, so it is painted like any other shape
+- (void)convertTextElement:(NSXMLElement *)svgElement
+        currentTransformVar:(NSString *)currentTransformVar resultString:(NSMutableString *)resultString
+{
+    // the element's own text and its tspan children, in document order
+    NSMutableArray * runs = [NSMutableArray array];
+    [self collectTextRuns:svgElement intoArray:runs];
+
+    // as in SVG, white space collapses to single spaces and is trimmed at both ends
+    BOOL previousWasSpace = YES;
+    for (NSMutableDictionary * run in runs)
+    {
+        NSString * text = [run[@"text"] stringByReplacingOccurrencesOfString:@"\\s+" withString:@" "
+                options:NSRegularExpressionSearch range:NSMakeRange(0, [run[@"text"] length])];
+        if (previousWasSpace && [text hasPrefix:@" "]) text = [text substringFromIndex:1];
+        if (text.length > 0) previousWasSpace = [text hasSuffix:@" "];
+        run[@"text"] = text;
+    }
+    for (NSMutableDictionary * run in runs.reverseObjectEnumerator)
+    {
+        NSString * text = run[@"text"];
+        if ([text hasSuffix:@" "]) run[@"text"] = [text substringToIndex:text.length - 1];
+        if ([run[@"text"] length] > 0) break;
+    }
+    [runs filterUsingPredicate:[NSPredicate predicateWithFormat:@"text.length > 0"]];
+
+    NSString * textPathVar = [self indexVarName:@"textPath"];
+    NSString * chunkVar = [self indexVarName:@"chunkPath"];
+    NSString * penVar = [self indexVarName:@"pen"];
+    NSString * chunkStartVar = [self indexVarName:@"chunkStart"];
+    [resultString appendFormat:@"\tCGMutablePathRef %@ = CGPathCreateMutable();\n", textPathVar];
+    [resultString appendFormat:@"\tCGMutablePathRef %@ = CGPathCreateMutable();\n", chunkVar];
+    [resultString appendFormat:@"\tCGPoint %@ = CGPointMake(%f, %f);\n", penVar,
+            [svgElement attributeForName:@"x"].stringValue.doubleValue,
+            [svgElement attributeForName:@"y"].stringValue.doubleValue];
+    [resultString appendFormat:@"\tCGFloat %@ = %@.x;\n", chunkStartVar, penVar];
+
+    __block CGFloat anchor = 0.0;
+    void (^endChunk)(void) = ^{
+        NSString * shiftVar = [self indexVarName:@"anchorShift"];
+        [resultString appendFormat:@"\tCGAffineTransform %@ = CGAffineTransformMakeTranslation(-%f * (%@.x - %@), 0);\n",
+                shiftVar, anchor, penVar, chunkStartVar];
+        [resultString appendFormat:@"\tCGPathAddPath(%@, &%@, %@);\n", textPathVar, shiftVar, chunkVar];
+        [resultString appendFormat:@"\tCGPathRelease(%@);\n", chunkVar];
+    };
+
+    BOOL firstRun = YES;
+    for (NSDictionary * run in runs)
+    {
+        NSXMLElement * element = run[@"element"];
+        BOOL startsElement = [run[@"first"] boolValue] && (element != svgElement);
+        NSString * x = startsElement ? [element attributeForName:@"x"].stringValue : nil;
+        NSString * y = startsElement ? [element attributeForName:@"y"].stringValue : nil;
+
+        if ((firstRun == NO) && ((x != nil) || (y != nil)))
+        {
+            // an absolute position starts a new text chunk
+            endChunk();
+            [resultString appendFormat:@"\t%@ = CGPathCreateMutable();\n", chunkVar];
+        }
+        if (x != nil) [resultString appendFormat:@"\t%@.x = %f;\n", penVar, x.doubleValue];
+        if (y != nil) [resultString appendFormat:@"\t%@.y = %f;\n", penVar, y.doubleValue];
+        if (startsElement)
+        {
+            [resultString appendFormat:@"\t%@.x += %f;\n\t%@.y += %f;\n",
+                    penVar, [element attributeForName:@"dx"].stringValue.doubleValue,
+                    penVar, [element attributeForName:@"dy"].stringValue.doubleValue];
+        }
+        if (firstRun || (x != nil) || (y != nil))
+        {
+            [resultString appendFormat:@"\t%@ = %@.x;\n", chunkStartVar, penVar];
+            NSString * textAnchor = [self propertyValue:@"text-anchor" forElement:element inherited:YES];
+            anchor = [textAnchor isEqualToString:@"middle"] ? 0.5 : ([textAnchor isEqualToString:@"end"] ? 1.0 : 0.0);
+        }
+        firstRun = NO;
+
+        [self addTextRun:run[@"text"] element:element chunkVar:chunkVar penVar:penVar resultString:resultString];
+    }
+    endChunk();
+
+    [self drawTransformedPath:svgElement pathVar:textPathVar
+            currentTransformVar:currentTransformVar resultString:resultString];
+    [resultString appendFormat:@"\tCGPathRelease(%@);\n", textPathVar];
+}
+
+- (void)collectTextRuns:(NSXMLElement *)element intoArray:(NSMutableArray *)runs
+{
+    BOOL first = YES;
+    for (NSXMLNode * child in element.children)
+    {
+        if (child.kind == NSXMLTextKind)
+        {
+            [runs addObject:[@{@"element": element, @"text": child.stringValue ?: @"", @"first": @(first)} mutableCopy]];
+            first = NO;
+        }
+        else if ((child.kind == NSXMLElementKind) && [child.name isEqualToString:@"tspan"])
+        {
+            [self collectTextRuns:(NSXMLElement *)child intoArray:runs];
         }
     }
-    
-    NSString * locationsArrayVar = [self indexVarName:@"locationsArray"];
-    [resultString appendFormat:@"\tCGFloat %@[] = {%@};\n", locationsArrayVar, gradientStopLocationsString];
-    
-    NSString * colorsArrayVar = [self indexVarName:@"colorsArray"];
-    [resultString appendFormat:@"\tNSArray * %@ = @[%@];\n", colorsArrayVar, gradientColorsString];
+}
 
-    NSString * linearGradientVar = [self indexVarName:@"linearGradient"];
-    [resultString appendFormat:@"\tCGGradientRef %@ = CGGradientCreateWithColors(%@, (__bridge CFArrayRef) %@, %@);\n",
-            linearGradientVar, linearGradientColorSpaceVar, colorsArrayVar, locationsArrayVar];
+// appends code that adds one run of glyph outlines to the chunk path and advances the pen
+- (void)addTextRun:(NSString *)text element:(NSXMLElement *)element chunkVar:(NSString *)chunkVar
+        penVar:(NSString *)penVar resultString:(NSMutableString *)resultString
+{
+    CGFloat fontSize = [self numberFromString:
+            [self propertyValue:@"font-size" forElement:element inherited:YES] defaultValue:16.0];
 
-    NSString * pathBoundsVar = [self indexVarName:@"pathBounds"];
-    [resultString appendFormat:@"\tCGRect %@ = CGPathGetPathBoundingBox(%@);\n", pathBoundsVar, pathVar];
-    
-    NSString * linearGradientStartPointVar = [self indexVarName:@"linearGradientStartPoint"];
-    [resultString appendFormat:@"\tCGPoint %@ = CGPointMake(CGRectGetMidX(%@), CGRectGetMinY(%@));\n",
-            linearGradientStartPointVar, pathBoundsVar, pathBoundsVar];
-    
-    NSString * linearGradientEndPointVar = [self indexVarName:@"linearGradientEndPoint"];
-    [resultString appendFormat:@"\tCGPoint %@ = CGPointMake(CGRectGetMidX(%@), CGRectGetMaxY(%@));\n",
-            linearGradientEndPointVar, pathBoundsVar, pathBoundsVar];
-    
-    [resultString appendString:@"\tCGContextBeginPath(context);\n"];
+    NSString * family = [self propertyValue:@"font-family" forElement:element inherited:YES];
+    family = [family componentsSeparatedByString:@","].firstObject;
+    family = [family stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\"' "]];
+    NSDictionary * genericFamilies = @{@"serif": @"Times", @"sans-serif": @"Helvetica", @"monospace": @"Courier"};
+    family = genericFamilies[family.lowercaseString] ?: family;
+    if (family.length == 0) family = @"Times";
 
-    [resultString appendFormat:@"\tCGContextAddPath(context, %@);\n", pathVar];
+    NSString * weight = [self propertyValue:@"font-weight" forElement:element inherited:YES];
+    NSString * style = [self propertyValue:@"font-style" forElement:element inherited:YES];
+    BOOL bold = [weight hasPrefix:@"bold"] || (weight.integerValue >= 600);
+    BOOL italic = [style isEqualToString:@"italic"] || [style isEqualToString:@"oblique"];
+    NSString * traits = bold ? (italic ? @"NSBoldFontMask | NSItalicFontMask" : @"NSBoldFontMask")
+            : (italic ? @"NSItalicFontMask" : @"0");
 
-    [resultString appendString:@"\tCGContextClip(context);\n"];
+    NSString * (^literal)(NSString *) = ^NSString *(NSString * string) {
+        string = [string stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
+        return [string stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+    };
 
-    [resultString appendFormat:@"\tCGContextDrawLinearGradient(context, %@, %@, %@, 0);\n",
-            linearGradientVar, linearGradientStartPointVar, linearGradientEndPointVar];
-    
-    [resultString appendFormat:@"\tCGGradientRelease(%@);\n", linearGradientVar];
-    
-    [resultString appendString:releaseGradientColorsString];
-    
-    [resultString appendFormat:@"\tCGColorSpaceRelease(%@);\n", linearGradientColorSpaceVar];
-    
-    /*
-    //CGColorSpaceRef gradientColorSpaceRef = CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB);
-    //CGFloat startColorArray[4] = {0.94117647f, 0.86666667f, 0.60392157f, 1.0f};      // 240, 221, 154
-    //CGFloat endColorArray[4] = {0.85490196f, 0.64705882f, 0.12549020, 1};        // 218, 165, 32
-    //CGColorRef startColor = CGColorCreate(gradientColorSpaceRef, startColorArray);
-    //CGColorRef endColor = CGColorCreate(gradientColorSpaceRef, endColorArray);
-    //CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
-    //CGFloat locations[] = { 0.0, 1.0 };
-    NSArray *colors = @[(__bridge id) startColor, (__bridge id) endColor];
-    CGGradientRef gradient = CGGradientCreateWithColors(colorSpace, (__bridge CFArrayRef) colors, locations);
-    CGRect pathBounds = CGPathGetPathBoundingBox(finalPath53);
-    CGPoint startPoint = CGPointMake(CGRectGetMidX(pathBounds), CGRectGetMinY(pathBounds));
-    CGPoint endPoint = CGPointMake(CGRectGetMidX(pathBounds), CGRectGetMaxY(pathBounds));
-    CGContextBeginPath(context);
-    CGContextAddPath(context, finalPath53);
-    CGContextClip(context);
-    CGContextDrawLinearGradient(context, gradient, startPoint, endPoint, 0);
-    CGGradientRelease(gradient);
-    CGColorRelease(startColor);
-    CGColorRelease(endColor);
-    //CGColorSpaceRelease(gradientColorSpaceRef);
-    */
+    NSString * fontVar = [self indexVarName:@"font"];
+    NSString * lineVar = [self indexVarName:@"textLine"];
+    [resultString appendFormat:@"\tNSFont * %@ = [[NSFontManager sharedFontManager] fontWithFamily:@\"%@\" traits:%@ weight:%d size:%f];\n",
+            fontVar, literal(family), traits, bold ? 9 : 5, fontSize];
+    [resultString appendFormat:@"\tif (%@ == nil) { %@ = [NSFont systemFontOfSize:%f]; }\n", fontVar, fontVar, fontSize];
+    [resultString appendFormat:@"\tCTLineRef %@ = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)"
+            "[[NSAttributedString alloc] initWithString:@\"%@\" attributes:@{NSFontAttributeName: %@}]);\n",
+            lineVar, literal(text), fontVar];
+    [resultString appendFormat:
+            @"\tfor (id run in (__bridge NSArray *)CTLineGetGlyphRuns(%@)) {\n"
+             "\t\tCTRunRef glyphRun = (__bridge CTRunRef)run;\n"
+             "\t\tCTFontRef runFont = (CTFontRef)CFDictionaryGetValue(CTRunGetAttributes(glyphRun), kCTFontAttributeName);\n"
+             "\t\tfor (CFIndex i = 0; i < CTRunGetGlyphCount(glyphRun); i++) {\n"
+             "\t\t\tCGGlyph glyph;\n"
+             "\t\t\tCGPoint position;\n"
+             "\t\t\tCTRunGetGlyphs(glyphRun, CFRangeMake(i, 1), &glyph);\n"
+             "\t\t\tCTRunGetPositions(glyphRun, CFRangeMake(i, 1), &position);\n"
+             "\t\t\tCGAffineTransform place = CGAffineTransformMake(1, 0, 0, -1, %@.x + position.x, %@.y - position.y);\n"
+             "\t\t\tCGPathRef glyphPath = CTFontCreatePathForGlyph(runFont, glyph, &place);\n"
+             "\t\t\tif (glyphPath != NULL) {\n"
+             "\t\t\t\tCGPathAddPath(%@, NULL, glyphPath);\n"
+             "\t\t\t\tCGPathRelease(glyphPath);\n"
+             "\t\t\t}\n"
+             "\t\t}\n"
+             "\t}\n",
+            lineVar, penVar, penVar, chunkVar];
+    [resultString appendFormat:@"\t%@.x += CTLineGetTypographicBounds(%@, NULL, NULL, NULL);\n", penVar, lineVar];
+    [resultString appendFormat:@"\tCFRelease(%@);\n", lineVar];
 }
 
 //==================================================================================
@@ -1668,7 +1459,7 @@ CGFloat CalculateVectorAngle(CGPoint	vector1, CGPoint vector2)
 {
 	CGFloat	vectorRatio = CalculateVectorRatio(vector1, vector2);
 	
-	CGFloat	result = acosf(vectorRatio);
+	CGFloat	result = acosf(fmax(-1.0, fmin(1.0, vectorRatio)));
 	
 	if((vector1.x*vector2.y) < (vector1.y*vector2.x))
 	{
@@ -1686,202 +1477,6 @@ CGFloat CalculateVectorMagnitude(CGPoint aVector)
 	return result;
 }
 
-
-//==================================================================================
-//	setStrokeWidthForElement:resultString:
-//==================================================================================
-
-- (void)setStrokeWidthForElement:(NSXMLElement *)svgElement resultString:(NSMutableString *)resultString pathVar:(NSString *)pathVar
-{
-    NSString * strokeWidthString = @"1";
-    
-    NSXMLNode * strokeWidthNode = [svgElement attributeForName:@"stroke-width"];
-    if (strokeWidthNode != NULL)
-    {
-        strokeWidthString = strokeWidthNode.stringValue;
-        
-        NSMutableString * copyStrokeWidthString = [NSMutableString string];
-        NSInteger strokeWidthStringLength = strokeWidthString.length;
-        for (NSInteger i = 0; i < strokeWidthStringLength; i++)
-        {
-            unichar aChar = [strokeWidthString characterAtIndex:i];
-            
-            if (((aChar >= '0') && (aChar <= '9')) || (aChar == '.'))
-            {
-                [copyStrokeWidthString appendFormat:@"%C", aChar];
-            }
-        }
-        
-        strokeWidthString = copyStrokeWidthString;
-    }
-
-    NSString * strokeWidthVar = [self indexVarName:@"strokeWidth"];
-    [resultString appendFormat:@"\tCGFloat %@ = %@;\n", strokeWidthVar, strokeWidthString];
-
-    if (pathVar != NULL)
-    {
-        NSString * pathBoundingBoxVar = [self indexVarName:@"pathBoundingBox"];
-        [resultString appendFormat:@"\tCGRect %@ = CGPathGetBoundingBox(%@);\n", pathBoundingBoxVar, pathVar];
-        [resultString appendFormat:@"\t%@ = NSInsetRect(%@, -%@, -%@);\n", pathBoundingBoxVar, pathBoundingBoxVar, strokeWidthVar, strokeWidthVar];
-    }
-    
-    NSString * scaledStrokeWidthVar = [self indexVarName:@"scaledStrokeWidth"];
-    [resultString appendFormat:@"\tCGFloat %@ = %@ * viewScale;\n", scaledStrokeWidthVar, strokeWidthString];
-    [resultString appendFormat:@"\tCGContextSetLineWidth(context, %@);\n", scaledStrokeWidthVar];
-}
-
-//==================================================================================
-//	setStrokeColorForElement:resultString:
-//==================================================================================
-
-- (void)setStrokeColorForElement:(NSXMLElement *)svgElement resultString:(NSMutableString *)resultString
-{
-    // set stroke color
-    NSString * opacityString = @"1";
-    
-    NSXMLNode * opacityNode = [svgElement attributeForName:@"opacity"];
-    if (opacityNode != NULL)
-    {
-        opacityString = opacityNode.stringValue;
-    }
-
-    NSString * strokeColorString = @"#000000";
-    NSXMLNode * strokeColorNode = [svgElement attributeForName:@"stroke"];
-    if (strokeColorNode != NULL)
-    {
-        strokeColorString = strokeColorNode.stringValue;
-    }
-    if (strokeColorString.length == 0)
-    {
-        strokeColorString = @"#000000";
-    }
-    strokeColorString = [self hexColorForColorName:strokeColorString];
-    
-    NSString * strokeNSColorString = [self colorStringForHexColor:strokeColorString opacity:opacityString];
-    
-    NSString * strokeColorVar = [self indexVarName:@"strokeColor"];
-    [resultString appendFormat:@"\tNSColor * %@ = %@;\n", strokeColorVar, strokeNSColorString];
-    
-    [resultString appendFormat:@"\tCGContextSetStrokeColorWithColor(context, [%@ CGColor]);\n", strokeColorVar];
-}
-
-//==================================================================================
-//	setFillColorForElement:resultString:
-//==================================================================================
-
-- (void)setFillColorForElement:(NSXMLElement *)svgElement resultString:(NSMutableString *)resultString
-{
-    // set fill color
-
-    NSString * opacityString = @"1";
-    
-    NSXMLNode * opacityNode = [svgElement attributeForName:@"opacity"];
-    if (opacityNode != NULL)
-    {
-        opacityString = opacityNode.stringValue;
-    }
-    NSString * fillColorString = @"#000000";
-    NSXMLNode * fillColorNode = [svgElement attributeForName:@"fill"];
-    if (fillColorNode != NULL)
-    {
-        fillColorString = fillColorNode.stringValue;
-    }
-    if (fillColorString.length == 0)
-    {
-        fillColorString = @"#000000";
-    }
-    fillColorString = [self hexColorForColorName:fillColorString];
-    
-    NSString * fillNSColorString = [self colorStringForHexColor:fillColorString opacity:opacityString];
-    
-    NSString * fillColorVar = [self indexVarName:@"fillColor"];
-    [resultString appendFormat:@"\tNSColor * %@ = %@;\n", fillColorVar, fillNSColorString];
-    [resultString appendFormat:@"\tCGContextSetFillColorWithColor(context, [%@ CGColor]);\n", fillColorVar];
-}
-
-//==================================================================================
-//	gradientColorStringForHexColor:
-//==================================================================================
-
-- (NSString *)gradientColorStringForHexColor:(NSString *)hexColor opacity:(NSString *)opacity
-{
-    NSString * resultString = @"[NSColor colorWithRed:0 green:0 blue:0 alpha:1]";
-    
-    if (hexColor.length == 7)
-    {
-        unichar firstChar = [hexColor characterAtIndex:0];
-        
-        if (firstChar == '#')
-        {
-            NSString * redHex = [hexColor substringWithRange:NSMakeRange(1, 2)];
-            NSString * greenHex = [hexColor substringWithRange:NSMakeRange(3, 2)];
-            NSString * blueHex = [hexColor substringWithRange:NSMakeRange(5, 2)];
-            
-            NSString * redDecimalString = [self getDecimalValueWithHex:redHex];
-            NSString * greenDecimalString = [self getDecimalValueWithHex:greenHex];
-            NSString * blueDecimalString = [self getDecimalValueWithHex:blueHex];
-            
-            NSInteger redInteger = redDecimalString.integerValue;
-            NSInteger greenInteger = greenDecimalString.integerValue;
-            NSInteger blueInteger = blueDecimalString.integerValue;
-            
-            CGFloat redFloat = (CGFloat)redInteger / 255.0f;
-            CGFloat greenFloat = (CGFloat)greenInteger / 255.0f;
-            CGFloat blueFloat = (CGFloat)blueInteger / 255.0f;
-            
-            NSString * redFloatString = [self allocFloatString:redFloat];
-            NSString * greenFloatString = [self allocFloatString:greenFloat];
-            NSString * blueFloatString = [self allocFloatString:blueFloat];
-            
-            resultString = [NSString stringWithFormat:@"%@, %@, %@, %@",
-                    redFloatString, greenFloatString, blueFloatString, opacity];
-        }
-    }
-    
-    return resultString;
-}
-
-//==================================================================================
-//	colorStringForHexColor:
-//==================================================================================
-
-- (NSString *)colorStringForHexColor:(NSString *)hexColor opacity:(NSString *)opacity
-{
-    NSString * resultString = @"[NSColor colorWithRed:0 green:0 blue:0 alpha:1]";
-    
-    if (hexColor.length == 7)
-    {
-        unichar firstChar = [hexColor characterAtIndex:0];
-        
-        if (firstChar == '#')
-        {
-            NSString * redHex = [hexColor substringWithRange:NSMakeRange(1, 2)];
-            NSString * greenHex = [hexColor substringWithRange:NSMakeRange(3, 2)];
-            NSString * blueHex = [hexColor substringWithRange:NSMakeRange(5, 2)];
-            
-            NSString * redDecimalString = [self getDecimalValueWithHex:redHex];
-            NSString * greenDecimalString = [self getDecimalValueWithHex:greenHex];
-            NSString * blueDecimalString = [self getDecimalValueWithHex:blueHex];
-            
-            NSInteger redInteger = redDecimalString.integerValue;
-            NSInteger greenInteger = greenDecimalString.integerValue;
-            NSInteger blueInteger = blueDecimalString.integerValue;
-            
-            CGFloat redFloat = (CGFloat)redInteger / 255.0f;
-            CGFloat greenFloat = (CGFloat)greenInteger / 255.0f;
-            CGFloat blueFloat = (CGFloat)blueInteger / 255.0f;
-            
-            NSString * redFloatString = [self allocFloatString:redFloat];
-            NSString * greenFloatString = [self allocFloatString:greenFloat];
-            NSString * blueFloatString = [self allocFloatString:blueFloat];
-            
-            resultString = [NSString stringWithFormat:@"[NSColor colorWithRed:%@ green:%@ blue:%@ alpha:%@]",
-                    redFloatString, greenFloatString, blueFloatString, opacity];
-        }
-    }
-    
-    return resultString;
-}
 
 //==================================================================================
 //	getDecimalValueWithHex:
