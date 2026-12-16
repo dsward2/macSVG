@@ -1,5 +1,40 @@
 # macSVG Release Notes
 
+## macSVG v1.3 - December 2026
+
+**macSVG 1.3 requires macOS 14.6 or later.** It runs natively on Apple Silicon and Intel Macs. For older versions of macOS, use macSVG 1.2.
+
+### New
+
+* AI apps (Claude, Codex, VS Code, Grok, Antigravity and others) can view and edit your documents through a built-in MCP server, with one-click setup in the Settings window. It is off until you allow it.
+* Magnifier, hand, freehand and transform tools in the tool palette.
+* Path Element Editor: split, join, close and linearly duplicate paths, convert to relative coordinates, transform points, set the center of rotation, and use a path as a clip path or motion path.
+* Polygon Generator plug-in.
+* Animated GIF export.
+* Export length for video and GIF: stored in the document, estimated from the animations as a seamless loop, set in the timeline or the SVG menu.
+* Animation timeline: drag to scroll, click to select, and right-click menus.
+* Element ID Tools: assign missing ids, rename duplicate ids, or replace every id.
+* Jump to a referenced element (href, url(#id), animation timing) from the outline, the drawing or the attributes table.
+* Right-click menus for the drawing and the Elements outline, Reveal Selected Items in Outline, and Reveal in Finder.
+* Settings for new image elements: link or embed the picture, and keep it in defs with use elements.
+* A setting to allow or block other devices from the built-in HTTP server.
+* The SVG 2 href and paint-order attributes are recognized.
+
+### Fixed
+
+* Selection handles for use elements, animated text and lines, animateMotion with mpath, transformed elements and selected groups.
+* Dragged elements and transform handles follow the mouse under transforms.
+* Closed paths losing their closing segment, and translating paths with arcs or relative commands.
+* Drag reordering in the Elements outline.
+* Negative positions in the Coordinates Attribute Editor, and units lost from negative values.
+* Pasting elements that use xlink:href.
+* Scaling in exported HTML5 video.
+* Crashes opening some animation durations, selecting some animated elements and editing text paths.
+* A save failure caused by a repeated namespace declaration.
+* The Image Element Editor showing "Link to Image" for embedded pictures.
+* Placement of new pie charts, and the layout of the web color table.
+* The default image link and the embedded video and iframe examples.
+
 ## macSVG v1.2 - July 16, 2022
 
 This release of macSVG 1.2 adds support for Macs with Apple Silicon M1/M2 processors.
