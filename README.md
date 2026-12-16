@@ -14,7 +14,7 @@ macSVG can produce dynamic, high-quality graphics and animation for HTML5 web vi
 
 macSVG uses the standard macOS WebKit framework for interactive editing and rendering of SVG documents, in addition to several Cocoa plug-in bundles for editing SVG elements and attributes.
 
-**The latest version of macSVG.app – code-signed with a registered Apple ID from the developer – is available for download at the Github project release page:** 
+**The latest version of macSVG.app – signed with a Developer ID and notarized by Apple – is available for download at the Github project release page:** 
 
 **[https://github.com/dsward2/macSVG/releases](https://github.com/dsward2/macSVG/releases)**
 
