@@ -1,5 +1,16 @@
 # macSVG Release Notes
 
+## macSVG v1.3.1 - December 2026
+
+A maintenance release. macSVG 1.3.1 requires macOS 14.6 or later.
+
+### Fixed
+
+* Generate Core Graphics Code: paths with arcs, smooth curves and closed subpaths, paint set by style or inherited from a group, opacity, linear and radial gradients, stroke widths under transforms, and text are now generated correctly, and the contents of defs are no longer drawn.
+* Spaces in text, such as those around entities, are kept when opening SVG files.
+* The Transform Attribute Editor places new operations in the order translate, rotate, skew, scale, and its buttons are in the same order.
+* The share button beside the preview server address opens the share menu.
+
 ## macSVG v1.3 - December 2026
 
 **macSVG 1.3 requires macOS 14.6 or later.** It runs natively on Apple Silicon and Intel Macs. For older versions of macOS, use macSVG 1.2.
