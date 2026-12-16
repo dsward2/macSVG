@@ -499,7 +499,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 - (NSString *)svgString:(MacSVGDocument *)document showingOnly:(NSXMLElement *)element
 {
     NSXMLDocument * copy = [[NSXMLDocument alloc] initWithData:document.svgXmlDocument.XMLData
-            options:NSXMLNodePreserveCDATA error:NULL];
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace error:NULL];
     NSXMLElement * current = [self findMacsvgid:[element attributeForName:@"macsvgid"].stringValue
             under:copy.rootElement];
 
