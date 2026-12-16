@@ -318,7 +318,7 @@
                             </scroller>
                         </scrollView>
                         <button toolTip="SkewY Tool" fixedFrame="YES" tag="17" translatesAutoresizingMaskIntoConstraints="NO" id="76" customClass="MacSVGIconButton">
-                            <rect key="frame" x="124" y="254" width="32" height="32"/>
+                            <rect key="frame" x="93" y="254" width="32" height="32"/>
                             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                             <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="skewY" imagePosition="only" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="77">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -329,7 +329,7 @@
                             </connections>
                         </button>
                         <button toolTip="Rotate Tool" fixedFrame="YES" tag="15" translatesAutoresizingMaskIntoConstraints="NO" id="5" customClass="MacSVGIconButton">
-                            <rect key="frame" x="62" y="254" width="32" height="32"/>
+                            <rect key="frame" x="31" y="254" width="32" height="32"/>
                             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                             <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="rotate" imagePosition="only" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="8">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -351,7 +351,7 @@
                             </connections>
                         </button>
                         <button toolTip="Scale Tool" fixedFrame="YES" tag="14" translatesAutoresizingMaskIntoConstraints="NO" id="4" customClass="MacSVGIconButton">
-                            <rect key="frame" x="31" y="254" width="32" height="32"/>
+                            <rect key="frame" x="124" y="254" width="32" height="32"/>
                             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                             <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="scale" imagePosition="only" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="9">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
@@ -362,7 +362,7 @@
                             </connections>
                         </button>
                         <button toolTip="SkewX Tool" fixedFrame="YES" tag="16" translatesAutoresizingMaskIntoConstraints="NO" id="6" customClass="MacSVGIconButton">
-                            <rect key="frame" x="93" y="254" width="32" height="32"/>
+                            <rect key="frame" x="62" y="254" width="32" height="32"/>
                             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                             <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="skewX" imagePosition="only" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="7">
                                 <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
