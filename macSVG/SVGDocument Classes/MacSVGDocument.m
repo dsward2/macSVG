@@ -662,7 +662,8 @@ style=\"zoom: 1;\">";
     NSData * originalXmlData = [self.svgXmlDocument XMLDataWithOptions:NSXMLNodePreserveCDATA];
     
     NSError * xmlError;
-    NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:originalXmlData options:NSXMLNodePreserveCDATA error:&xmlError];
+    NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:originalXmlData
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace error:&xmlError];
     
     [self removeMacsvgidAtElement:[tempXMLDocument rootElement]];
 
@@ -968,53 +969,72 @@ style=\"zoom: 1;\">";
 - (NSXMLDocument *)createXMLDocumentFromURL:(NSURL *)url
         contentKind:(NSXMLDocumentContentKind)contentKind
 {
-    NSXMLDocument * xmlDoc;
-	NSError * err = NULL;
+    NSError * err = NULL;
+    NSData * data = [NSData dataWithContentsOfURL:url options:0 error:&err];
     
-    if (contentKind == NSXMLDocumentXMLKind)
+    if (data == nil)
     {
-        NSUInteger xmlOptions = NSXMLDocumentTidyXML;
-        
-        xmlDoc = [[NSXMLDocument alloc] initWithContentsOfURL:url
-                options:xmlOptions
-                error:&err];
-
-        xmlDoc.documentContentKind = contentKind;
-    }
-    else if (contentKind == NSXMLDocumentXHTMLKind)
-    {
-        NSUInteger xmlOptions = NSXMLDocumentTidyXML;
-        
-        xmlDoc = [[NSXMLDocument alloc] initWithContentsOfURL:url
-                options:xmlOptions
-                error:&err];
-
-        xmlDoc.documentContentKind = contentKind;
-    }
-    else if (contentKind == NSXMLDocumentHTMLKind)
-    {
-        NSUInteger xmlOptions = NSXMLDocumentTidyXML;
-        
-        xmlDoc = [[NSXMLDocument alloc] initWithContentsOfURL:url
-                options:xmlOptions
-                error:&err];
-
-        xmlDoc.documentContentKind = NSXMLDocumentXHTMLKind; // change to XHTML
-        //[xmlDoc setDocumentContentKind:contentKind];
-    }
-    
-    [xmlDoc setStandalone:YES];     // No DTD in current implementation
-
-    if (err)
-	{
         [self handleError:err];
+        return nil;
     }
+    
+    return [self createXMLDocumentFromData:data contentKind:contentKind];
+}
 
-    // add some attributes
-    NSXMLElement * rootElement = [xmlDoc rootElement];
-    [self assignMacsvgidsForNode:rootElement];
-	
-	return xmlDoc;
+// ================================================================
+
+// Well-formed files are read strictly, which keeps their text as written. The tidy option is
+// only for files that need repair: it also removes spaces next to entities and child elements
+// inside text, and turns CDATA sections into plain text.
+- (NSXMLDocument *)parseXMLData:(NSData *)data contentKind:(NSXMLDocumentContentKind)contentKind
+        error:(NSError **)error
+{
+    if (contentKind != NSXMLDocumentHTMLKind)
+    {
+        NSUInteger options = NSXMLNodePreserveCDATA | NSXMLNodeLoadExternalEntitiesNever;
+        NSXMLDocument * document = [[NSXMLDocument alloc] initWithData:data options:options error:NULL];
+        
+        if (document.rootElement != nil)
+        {
+            [self restoreTextWhitespaceInDocument:document data:data options:options];
+            return document;
+        }
+    }
+    
+    return [[NSXMLDocument alloc] initWithData:data options:NSXMLDocumentTidyXML error:error];
+}
+
+// ================================================================
+
+// A space that is alone between two <tspan> elements is only kept when all white space is,
+// which would also keep the file's indentation. So it is taken from a second reading, for
+// the contents of <text> elements only.
+- (void)restoreTextWhitespaceInDocument:(NSXMLDocument *)document data:(NSData *)data options:(NSUInteger)options
+{
+    NSString * textElements = @"//*[local-name()='text']";
+    NSArray * targets = [document nodesForXPath:textElements error:NULL];
+    if (targets.count == 0)
+    {
+        return;
+    }
+    
+    NSXMLDocument * preserved = [[NSXMLDocument alloc] initWithData:data
+            options:options | NSXMLNodePreserveWhitespace error:NULL];
+    NSArray * sources = [preserved nodesForXPath:textElements error:NULL];
+    if (sources.count != targets.count)
+    {
+        return;
+    }
+    
+    for (NSUInteger i = 0; i < targets.count; i++)
+    {
+        NSArray * children = [[sources[i] children] copy];
+        for (NSXMLNode * child in children)
+        {
+            [child detach];
+        }
+        [(NSXMLElement *)targets[i] setChildren:children];
+    }
 }
 
 // ================================================================
@@ -1022,39 +1042,12 @@ style=\"zoom: 1;\">";
 - (NSXMLDocument *)createXMLDocumentFromData:(NSData *)data
         contentKind:(NSXMLDocumentContentKind)contentKind
 {
-    NSXMLDocument * xmlDoc;
 	NSError * err = NULL;
     
-    if (contentKind == NSXMLDocumentXMLKind)
-    {
-        NSUInteger xmlOptions = NSXMLDocumentTidyXML;
-        
-        xmlDoc = [[NSXMLDocument alloc] initWithData:data
-                options:xmlOptions
-                error:&err];
-
-        xmlDoc.documentContentKind = contentKind;
-    }
-    else if (contentKind == NSXMLDocumentXHTMLKind)
-    {
-        NSUInteger xmlOptions = NSXMLDocumentTidyXML;
-        
-        xmlDoc = [[NSXMLDocument alloc] initWithData:data
-                options:xmlOptions
-                error:&err];
-
-        xmlDoc.documentContentKind = contentKind;
-    }
-    else if (contentKind == NSXMLDocumentHTMLKind)
-    {
-        NSUInteger xmlOptions = NSXMLDocumentTidyXML;
-        
-        xmlDoc = [[NSXMLDocument alloc] initWithData:data
-                options:xmlOptions
-                error:&err];
-
-        xmlDoc.documentContentKind = NSXMLDocumentXHTMLKind; // change to XHTML
-    }
+    NSXMLDocument * xmlDoc = [self parseXMLData:data contentKind:contentKind error:&err];
+    
+    // HTML is changed to XHTML
+    xmlDoc.documentContentKind = (contentKind == NSXMLDocumentHTMLKind) ? NSXMLDocumentXHTMLKind : contentKind;
     
     [xmlDoc setStandalone:YES];     // No DTD in current implementation
  
@@ -1696,7 +1689,11 @@ style=\"zoom: 1;\">";
     [self.macSVGDocumentWindowController beginArrowToolMode];
 
     NSError * error;
-    NSXMLElement * newRootElement = [[NSXMLElement alloc] initWithXMLString:xmlDocumentString error:&error];
+    // parsed as a document so that white space between <tspan> elements survives
+    NSXMLDocument * newDocument = [[NSXMLDocument alloc] initWithXMLString:xmlDocumentString
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace error:&error];
+    NSXMLElement * newRootElement = newDocument.rootElement;
+    [newRootElement detach];
     
     if (error == NULL)
     {
