@@ -1730,6 +1730,114 @@
     return menuItem;
 }
 
+//==================================================================================
+//	jump to referenced elements
+//==================================================================================
+
+- (NSArray<NSString *> *)referencedIDsInAttribute:(NSXMLNode *)attributeNode
+{
+    // the ids that one attribute refers to: url(#id), href="#id", begin="id.end"
+    NSString * name = attributeNode.name;
+    NSString * value = attributeNode.stringValue;
+    if (value.length == 0)
+    {
+        return @[];
+    }
+
+    NSString * pattern = @"url\\(\\s*['\"]?#([^)'\"\\s]+)";
+    if ([name isEqualToString:@"href"] || [name isEqualToString:@"xlink:href"])
+    {
+        pattern = @"^\\s*#(\\S+)";
+    }
+    else if ([name isEqualToString:@"begin"] || [name isEqualToString:@"end"])
+    {
+        pattern = @"(?:^|;)\\s*([A-Za-z_][\\w\\-]*)\\.[A-Za-z]";
+    }
+
+    NSRegularExpression * regex = [NSRegularExpression regularExpressionWithPattern:pattern options:0 error:NULL];
+    NSMutableArray * result = [NSMutableArray array];
+    for (NSTextCheckingResult * match in [regex matchesInString:value options:0 range:NSMakeRange(0, value.length)])
+    {
+        [result addObject:[value substringWithRange:[match rangeAtIndex:1]]];
+    }
+    return result;
+}
+
+- (NSXMLElement *)xmlElementWithID:(NSString *)elementID inElement:(NSXMLElement *)element
+{
+    if ([[element attributeForName:@"id"].stringValue isEqualToString:elementID] ||
+            [[element attributeForName:@"xml:id"].stringValue isEqualToString:elementID])
+    {
+        return element;
+    }
+    for (NSXMLNode * childNode in element.children)
+    {
+        if (childNode.kind == NSXMLElementKind)
+        {
+            NSXMLElement * found = [self xmlElementWithID:elementID inElement:(NSXMLElement *)childNode];
+            if (found != NULL)
+            {
+                return found;
+            }
+        }
+    }
+    return NULL;
+}
+
+// menu items which select the elements referred to by the attributes
+- (NSArray<NSMenuItem *> *)referenceMenuItemsForAttributes:(NSArray<NSXMLNode *> *)attributeNodes
+{
+    MacSVGDocument * macSVGDocument = self.document;
+    NSXMLElement * rootElement = [macSVGDocument.svgXmlDocument rootElement];
+
+    NSMutableArray * menuItems = [NSMutableArray array];
+    NSMutableSet * listedIDs = [NSMutableSet set];
+
+    for (NSXMLNode * attributeNode in attributeNodes)
+    {
+        for (NSString * elementID in [self referencedIDsInAttribute:attributeNode])
+        {
+            NSXMLElement * target = [self xmlElementWithID:elementID inElement:rootElement];
+            if ((target == NULL) || [listedIDs containsObject:elementID])
+            {
+                continue;
+            }
+            [listedIDs addObject:elementID];
+
+            NSString * title = [NSString stringWithFormat:@"Go to #%@ (%@)", elementID, target.name];
+            NSMenuItem * menuItem = [self canvasMenuItemWithTitle:title
+                    action:@selector(jumpToReferencedElement:) enabled:YES];
+            menuItem.representedObject = target;
+            [menuItems addObject:menuItem];
+        }
+    }
+
+    return menuItems;
+}
+
+- (IBAction)jumpToReferencedElement:(id)sender
+{
+    NSXMLElement * target = ((NSMenuItem *)sender).representedObject;
+    NSOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
+
+    [self.window makeKeyAndOrderFront:self];
+    [self expandElementInOutline:target];
+    [self.window makeFirstResponder:outlineView];
+
+    NSInteger row = [outlineView rowForItem:target];
+    if (row < 0)
+    {
+        NSBeep();
+        return;
+    }
+
+    // select the element as a click on its row would
+    NSIndexSet * rowIndexes = [self.xmlOutlineController outlineView:outlineView
+            selectionIndexesForProposedSelection:[NSIndexSet indexSetWithIndex:row]];
+    [outlineView selectRowIndexes:rowIndexes byExtendingSelection:NO];
+    [outlineView scrollRowToVisible:row];
+}
+
 - (NSArray *)canvasContextMenuItems
 {
     // editing commands for the right-click menu of the drawing

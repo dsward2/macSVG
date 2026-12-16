@@ -50,22 +50,28 @@
 {
     [super awakeFromNib];
 
-    [stepper1 setMinValue:FLT_MIN];
+    [stepper1 setMinValue:-FLT_MAX];
+    [stepper1 setValueWraps:NO];
     [stepper1 setMaxValue:FLT_MAX];
     
-    [stepper2 setMinValue:FLT_MIN];
+    [stepper2 setMinValue:-FLT_MAX];
+    [stepper2 setValueWraps:NO];
     [stepper2 setMaxValue:FLT_MAX];
     
-    [stepper3 setMinValue:FLT_MIN];
+    [stepper3 setMinValue:-FLT_MAX];
+    [stepper3 setValueWraps:NO];
     [stepper3 setMaxValue:FLT_MAX];
     
-    [stepper4 setMinValue:FLT_MIN];
+    [stepper4 setMinValue:-FLT_MAX];
+    [stepper4 setValueWraps:NO];
     [stepper4 setMaxValue:FLT_MAX];
     
-    [stepper5 setMinValue:FLT_MIN];
+    [stepper5 setMinValue:-FLT_MAX];
+    [stepper5 setValueWraps:NO];
     [stepper5 setMaxValue:FLT_MAX];
     
-    [stepper6 setMinValue:FLT_MIN];
+    [stepper6 setMinValue:-FLT_MAX];
+    [stepper6 setValueWraps:NO];
     [stepper6 setMaxValue:FLT_MAX];
     
     self.previousValue1 = @"";
@@ -967,7 +973,8 @@
                 
                 if ((valueChar < '0') || (valueChar > '9'))
                 {
-                    if (valueChar != '.')
+                    BOOL isLeadingSign = ((i == 0) && ((valueChar == '-') || (valueChar == '+')));
+                    if ((valueChar != '.') && (isLeadingSign == NO))
                     {
                         allNumericValue = NO;
                         break;
@@ -1102,6 +1109,12 @@
     
     NSString * elementName = newPluginTargetXMLElement.name;
     
+    NSArray * steppers = @[stepper1, stepper2, stepper3, stepper4, stepper5, stepper6];
+    for (NSStepper * aStepper in steppers)
+    {
+        aStepper.minValue = -FLT_MAX;
+    }
+    
     if ([elementName isEqualToString:@"rect"] == YES)
     {
         [self setRectAttributes:newPluginTargetXMLElement];
@@ -1144,6 +1157,16 @@
     if ([elementName isEqualToString:@"foreignObject"] == YES)
     {
         [self setUseAttributes:newPluginTargetXMLElement];
+    }
+    
+    NSArray * labels = @[label1, label2, label3, label4, label5, label6];
+    NSSet * nonNegativeNames = [NSSet setWithObjects:@"width", @"height", @"r", @"rx", @"ry", nil];
+    for (NSUInteger i = 0; i < steppers.count; i++)
+    {
+        if ([nonNegativeNames containsObject:[labels[i] stringValue]] == YES)
+        {
+            ((NSStepper *)steppers[i]).minValue = 0;
+        }
     }
     
     [self retainPreviousValues];

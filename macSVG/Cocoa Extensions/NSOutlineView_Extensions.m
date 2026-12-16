@@ -311,6 +311,26 @@
     addItem(@"Duplicate", @selector(duplicateElementAction:), xmlOutlineController, isSingleSubtree && !includesRoot);
     addItem(@"Group", @selector(addGroupElementAction:), xmlOutlineController, firstIsElement && !includesRoot);
     addItem(@"Delete", @selector(deleteElementAction:), xmlOutlineController, hasSelection && !includesRoot);
+    // jump to elements referred to by the clicked element, or by the clicked attribute
+    if (clickedRow != -1)
+    {
+        NSXMLNode * clickedNode = [self itemAtRow:clickedRow];
+        NSArray * attributeNodes = @[clickedNode];
+        if (clickedNode.kind == NSXMLElementKind)
+        {
+            attributeNodes = ((NSXMLElement *)clickedNode).attributes;
+        }
+        NSArray * referenceItems = [windowController referenceMenuItemsForAttributes:attributeNodes];
+        if (referenceItems.count > 0)
+        {
+            [menu addItem:[NSMenuItem separatorItem]];
+            for (NSMenuItem * referenceItem in referenceItems)
+            {
+                [menu addItem:referenceItem];
+            }
+        }
+    }
+
     [menu addItem:[NSMenuItem separatorItem]];
     addItem(@"Element Documentation", @selector(showElementDocumentation:), windowController, firstIsElement);
 
