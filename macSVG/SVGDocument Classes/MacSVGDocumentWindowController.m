@@ -1747,7 +1747,8 @@
     NSString * pattern = @"url\\(\\s*['\"]?#([^)'\"\\s]+)";
     if ([name isEqualToString:@"href"] || [name isEqualToString:@"xlink:href"])
     {
-        pattern = @"^\\s*#(\\S+)";
+        // url(#id) is not valid here, but offer the jump so the mistake can be found
+        pattern = @"^\\s*(?:url\\(\\s*['\"]?)?#([^)'\"\\s]+)";
     }
     else if ([name isEqualToString:@"begin"] || [name isEqualToString:@"end"])
     {
@@ -1805,6 +1806,10 @@
             [listedIDs addObject:elementID];
 
             NSString * title = [NSString stringWithFormat:@"Go to #%@ (%@)", elementID, target.name];
+            if ([attributeNode.name hasSuffix:@"href"] && [attributeNode.stringValue containsString:@"url("])
+            {
+                title = [title stringByAppendingFormat:@" \u2013 invalid %@, use #%@", attributeNode.name, elementID];
+            }
             NSMenuItem * menuItem = [self canvasMenuItemWithTitle:title
                     action:@selector(jumpToReferencedElement:) enabled:YES];
             menuItem.representedObject = target;
