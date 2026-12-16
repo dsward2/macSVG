@@ -1,6 +1,8 @@
-# macSVG 1.3
+# macSVG 1.3.1
 
 <img src="https://cdn.rawgit.com/dsward2/macSVG/7cf2b09884673e1bb65a0a9ab5df184741bb7c65/README_images/macsvg-logo-animation.svg?sanitize=true" width="660" height="105">
+
+**December 16, 2026 – macSVG 1.3.1 fixes Generate Core Graphics Code, keeps spaces in text when opening files, improves the order of transform operations, and fixes the share button.**
 
 **December 16, 2026  – The new release of macSVG 1.3 adds support for A.I. agents such as Claude Code, OpenAI Codex, Google Antigravity, Grok Build, Microsoft VSCode, and other agents that conform to Model Context Protocol (MCP).  Many UI enhancements and bug fixes are also included.**
 
