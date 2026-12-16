@@ -8,6 +8,7 @@
 
 #import "XMLAttributesTableView.h"
 #import "XMLAttributesTableController.h"
+#import "MacSVGDocumentWindowController.h"
 
 @implementation XMLAttributesTableView
 
@@ -23,6 +24,38 @@
     }
     
     return self;
+}
+
+// right-click on a row whose value refers to another element
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+    NSPoint localPoint = [self convertPoint:event.locationInWindow fromView:nil];
+    NSInteger clickedRow = [self rowAtPoint:localPoint];
+
+    if ((clickedRow < 0) || (clickedRow >= (NSInteger)xmlAttributesTableController.xmlAttributesArray.count))
+    {
+        return [super menuForEvent:event];
+    }
+
+    NSDictionary * attributeRecord = xmlAttributesTableController.xmlAttributesArray[clickedRow];
+    NSXMLNode * attributeNode = [NSXMLNode attributeWithName:attributeRecord[@"name"]
+            stringValue:attributeRecord[@"value"]];
+
+    MacSVGDocumentWindowController * windowController = self.window.windowController;
+    NSArray * referenceItems = [windowController referenceMenuItemsForAttributes:@[attributeNode]];
+
+    if (referenceItems.count == 0)
+    {
+        return [super menuForEvent:event];
+    }
+
+    NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Attribute"];
+    menu.autoenablesItems = NO;
+    for (NSMenuItem * referenceItem in referenceItems)
+    {
+        [menu addItem:referenceItem];
+    }
+    return menu;
 }
 
 /*
