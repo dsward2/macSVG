@@ -331,6 +331,7 @@
 
 - (IBAction)revealSelectedItemsInOutline:(id)sender;
 - (NSArray *)canvasContextMenuItems;
+- (NSArray<NSMenuItem *> *)referenceMenuItemsForAttributes:(NSArray<NSXMLNode *> *)attributeNodes;
 
 - (IBAction)showElementDocumentation:(id)sender;
 - (IBAction)showAttributeDocumentation:(id)sender;

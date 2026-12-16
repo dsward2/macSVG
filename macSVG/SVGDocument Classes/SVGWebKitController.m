@@ -1182,6 +1182,19 @@
         }
         [contextMenuItems addObjectsFromArray:editingItems];
         
+        // references made by the clicked element and by the groups around it
+        NSMutableArray * attributeNodes = [NSMutableArray array];
+        for (NSXMLNode * aNode = [self xmlElementForContextMenuNode:targetNode]; aNode.kind == NSXMLElementKind; aNode = aNode.parent)
+        {
+            [attributeNodes addObjectsFromArray:((NSXMLElement *)aNode).attributes];
+        }
+        NSArray * referenceItems = [self.macSVGDocumentWindowController referenceMenuItemsForAttributes:attributeNodes];
+        if (referenceItems.count > 0)
+        {
+            [contextMenuItems addObject:[NSMenuItem separatorItem]];
+            [contextMenuItems addObjectsFromArray:referenceItems];
+        }
+        
         if (webElementDOMNode != NULL)
         {
             NSMutableArray * webKitItems = [NSMutableArray array];
