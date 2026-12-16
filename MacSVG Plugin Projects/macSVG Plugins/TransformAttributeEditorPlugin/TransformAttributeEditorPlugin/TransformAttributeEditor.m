@@ -879,7 +879,7 @@ enum {
         newTransformDictionary[@"x"] = xString;
         newTransformDictionary[@"y"] = yString;
         
-        selectedRow++;
+        selectedRow = [self insertionRowForFunction:@"translate"];
         
         //[transformsArray addObject:newTransformDictionary];
         [self.transformsArray insertObject:newTransformDictionary atIndex:selectedRow];
@@ -1027,7 +1027,7 @@ enum {
         newTransformDictionary[@"x"] = xString;
         newTransformDictionary[@"y"] = yString;
         
-        selectedRow++;
+        selectedRow = [self insertionRowForFunction:@"scale"];
         
         //[transformsArray addObject:newTransformDictionary];
         [self.transformsArray insertObject:newTransformDictionary atIndex:selectedRow];
@@ -1234,7 +1234,8 @@ enum {
         
         // the new operation is not in the array yet, so the operations which will
         // follow it are those after the selected row
-        NSPoint center = [self rotationCenterForRow:selectedRow];
+        NSInteger insertionRow = [self insertionRowForFunction:@"rotate"];
+        NSPoint center = [self rotationCenterForRow:insertionRow - 1];
         
         NSString * centerXString = [self allocFloatString:center.x];
         NSString * centerYString = [self allocFloatString:center.y];
@@ -1247,7 +1248,7 @@ enum {
         xString = centerXString;
         yString = centerYString;
         
-        selectedRow++;
+        selectedRow = insertionRow;
         
         [self.transformsArray insertObject:rotateTransformDictionary atIndex:selectedRow];
 
@@ -1373,7 +1374,7 @@ enum {
         skewXTransformDictionary[@"function"] = @"skewX";
         skewXTransformDictionary[@"degrees"] = degreesString;
         
-        selectedRow++;
+        selectedRow = [self insertionRowForFunction:@"skewX"];
         
         //[transformsArray addObject:skewXTransformDictionary];
         [self.transformsArray insertObject:skewXTransformDictionary atIndex:selectedRow];
@@ -1497,7 +1498,7 @@ enum {
         skewYTransformDictionary[@"function"] = @"skewY";
         skewYTransformDictionary[@"degrees"] = degreesString;
         
-        selectedRow++;
+        selectedRow = [self insertionRowForFunction:@"skewY"];
         
         [self.transformsArray insertObject:skewYTransformDictionary atIndex:selectedRow];
 
@@ -1729,6 +1730,30 @@ enum {
     }
 
     return bounds;
+}
+
+//==================================================================================
+//	insertionRowForFunction:
+//==================================================================================
+
+// Where a new operation goes, so that the list reads translate, rotate, skew, scale whatever
+// order the tools are used in: before the first operation that belongs after it. A new
+// operation has no effect yet, so it can go anywhere without moving the element.
+- (NSInteger)insertionRowForFunction:(NSString *)function
+{
+    NSDictionary * ranks = @{@"translate": @1, @"rotate": @2, @"skewX": @3, @"skewY": @3, @"scale": @4};
+    NSInteger rank = [ranks[function] integerValue];
+
+    for (NSUInteger row = 0; row < self.transformsArray.count; row++)
+    {
+        // a matrix has no rank, so it does not affect the position
+        if ([ranks[(self.transformsArray)[row][@"function"]] integerValue] > rank)
+        {
+            return row;
+        }
+    }
+
+    return self.transformsArray.count;
 }
 
 //==================================================================================
