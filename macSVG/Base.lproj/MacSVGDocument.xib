@@ -791,7 +791,7 @@
                                                                 </connections>
                                                             </button>
                                                             <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100268">
-                                                                <rect key="frame" x="114" y="136" width="76" height="14"/>
+                                                                <rect key="frame" x="114" y="135" width="76" height="14"/>
                                                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                                                                 <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="0.00" id="100269">
                                                                     <font key="font" metaFont="label" size="10"/>
