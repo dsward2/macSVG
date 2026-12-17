@@ -756,7 +756,7 @@
                                                         <autoresizingMask key="autoresizingMask"/>
                                                         <subviews>
                                                             <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100350">
-                                                                <rect key="frame" x="2" y="128.5" width="28" height="32"/>
+                                                                <rect key="frame" x="0" y="128.5" width="28" height="32"/>
                                                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                                                                 <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="NSRefreshTemplate" imagePosition="overlaps" alignment="center" controlSize="small" imageScaling="proportionallyDown" inset="2" id="100351">
                                                                     <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
@@ -768,7 +768,7 @@
                                                                 </connections>
                                                             </button>
                                                             <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100352">
-                                                                <rect key="frame" x="30" y="128" width="28" height="32"/>
+                                                                <rect key="frame" x="25" y="128" width="28" height="32"/>
                                                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                                                                 <buttonCell key="cell" type="square" bezelStyle="shadowlessSquare" image="Pause16" imagePosition="only" alignment="center" controlSize="small" imageScaling="proportionallyDown" inset="2" id="100353">
                                                                     <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
@@ -780,7 +780,7 @@
                                                                 </connections>
                                                             </button>
                                                             <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100722">
-                                                                <rect key="frame" x="58" y="134" width="62" height="18"/>
+                                                                <rect key="frame" x="52" y="134" width="62" height="18"/>
                                                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                                                                 <buttonCell key="cell" type="check" title="Animate" bezelStyle="regularSquare" imagePosition="left" alignment="left" controlSize="small" inset="2" id="100723">
                                                                     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -791,7 +791,7 @@
                                                                 </connections>
                                                             </button>
                                                             <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100268">
-                                                                <rect key="frame" x="121" y="136" width="67" height="14"/>
+                                                                <rect key="frame" x="114" y="136" width="76" height="14"/>
                                                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                                                                 <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="0.00" id="100269">
                                                                     <font key="font" metaFont="label" size="10"/>

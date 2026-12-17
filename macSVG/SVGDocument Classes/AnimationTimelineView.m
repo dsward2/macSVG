@@ -1422,14 +1422,14 @@ static const CGFloat kExportMarkerGrab = 5.0;
     }
 }
 
-// "15.37" or "15.37/20.4" with the export length
+// "15.37" or "15.37 -/- 20.4" with the export length
 - (NSString *)timeDisplayStringForSeconds:(float)seconds
 {
     double exportSeconds = self.exportMarkerDragging ? self.exportMarkerDragSeconds : self.displayedExportSeconds;
     NSString * current = [NSString stringWithFormat:@"%.2f", seconds];
     if (exportSeconds > 0)
     {
-        return [NSString stringWithFormat:@"%@/%@", current, [AnimationLoopEstimator stringForSeconds:exportSeconds]];
+        return [NSString stringWithFormat:@"%@ -/- %@", current, [AnimationLoopEstimator stringForSeconds:exportSeconds]];
     }
     return current;
 }
