@@ -57,6 +57,7 @@
 @property (strong) NSTextField * windowPositionTextField;
 @property (strong) NSTextField * windowSyntaxTextField;
 @property (strong) NSTextField * windowStatusTextField;
+@property (assign) CGFloat windowMessagesTop;   // y of the first message row in the editor window
 @property (strong) NSArray * bracketHighlightRanges;
 @property (assign) BOOL windowObserversAdded;
 @property (strong) NSFont * codeFont;       // the font of the code, in the panel or the window

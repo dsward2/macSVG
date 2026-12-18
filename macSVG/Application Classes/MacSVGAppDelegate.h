@@ -78,6 +78,8 @@
 @property (strong) NSMutableArray * filteredSvgExamplesArray;
 
 @property (weak) IBOutlet NSWindow * createNewDocumentWindow;
+@property (strong) NSPopUpButton * openRecentPopUpButton;      // added in code, Open Recent in the new document window
+@property (strong) NSURL * recentDocumentURLToOpen;
 @property (weak) IBOutlet NSPopUpButton * documentKindPopUpButton;
 @property (weak) IBOutlet NSPopUpButton * presetSizesPopUpButton;
 @property (weak) IBOutlet NSTextField * widthTextField;
@@ -131,6 +133,8 @@
 - (IBAction)createNewMacSVGDocument:(id)sender;
 - (IBAction)cancelCreateNewDocumentButtonAction:(id)sender;
 - (IBAction)createNewDocumentButtonAction:(id)sender;
+- (void)openRecentFromNewDocumentWindow:(id)sender;
+- (void)openOtherFromNewDocumentWindow:(id)sender;
 - (IBAction)presetSizesPopUpButtonAction:(id)sender;
 - (void)applyNewSVGDocumentSettings:(NSXMLDocument *)svgXmlDocument;
 

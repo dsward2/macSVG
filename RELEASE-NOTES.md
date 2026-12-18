@@ -8,6 +8,8 @@
 * Script Element Editor window: open the code in its own resizable window with line numbers, wrap lines, text size, go to line, matching bracket highlight, auto-indent, indent and outdent, comment and uncomment, and find.
 * Script Element Editor shows run-time errors from the script, such as a misspelled library method, after Apply, Run Again or selecting the script.
 * Script Element Editor window: Debug in WebKit Inspector opens the Inspector with its debugger on and lists each inline script by name in Sources, with its own line numbers, to pause at errors and breakpoints.
+* The Create New MacSVG Document window has an Open Recent button (the same list as File > Open Recent, plus Open Other…), so you can reopen a document instead of creating one.
+* Script Element Editor: the message lines in the panel and the editor window wrap to fit their width instead of being cut off.
 * The buttons below the Elements outline (add, delete, duplicate, edit XML text, info) are dimmed when no element is selected.
 
 ### Fixed
