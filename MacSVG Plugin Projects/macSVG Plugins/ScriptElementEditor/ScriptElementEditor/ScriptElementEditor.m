@@ -742,6 +742,17 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 // Stacks the panel's controls from the top, so the buttons and menus stay in the
 // small visible area and only the code view or the library fields fill the rest.
 
+// the height a wrapping label needs for its text at the given width, never less than minimum
+- (CGFloat)heightForLabel:(NSTextField *)label width:(CGFloat)width minimum:(CGFloat)minimum
+{
+    if (label.stringValue.length == 0)
+    {
+        return minimum;
+    }
+    CGFloat height = ceil([label.cell cellSizeForBounds:NSMakeRect(0, 0, width, 10000.0)].height);
+    return MAX(height, minimum);
+}
+
 - (void)layoutPanel
 {
     NSView * containerView = self.pluginView;
@@ -750,6 +761,8 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     {
         return;
     }
+
+    [self ensureMessageObservers];
 
     CGFloat margin = 8.0;
     CGFloat width = containerView.bounds.size.width;
@@ -762,8 +775,9 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     if (libraryMode == YES)
     {
-        self.infoTextField.frame = NSMakeRect(margin, y, contentWidth, 30);
-        y += 34.0;
+        CGFloat infoHeight = [self heightForLabel:self.infoTextField width:contentWidth minimum:30.0];
+        self.infoTextField.frame = NSMakeRect(margin, y, contentWidth, infoHeight);
+        y += infoHeight + 4.0;
     }
 
     self.applyButton.frame = NSMakeRect(margin, y, 60, 22);
@@ -785,18 +799,21 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
         y += 28.0;
     }
 
-    self.statusTextField.frame = NSMakeRect(margin, y, contentWidth, 16);
-    y += 20.0;
+    CGFloat statusHeight = [self heightForLabel:self.statusTextField width:contentWidth minimum:16.0];
+    self.statusTextField.frame = NSMakeRect(margin, y, contentWidth, statusHeight);
+    y += statusHeight + 4.0;
 
     if (libraryMode == NO)
     {
-        self.syntaxTextField.frame = NSMakeRect(margin, y, contentWidth, 30);
-        y += 34.0;
+        CGFloat syntaxHeight = [self heightForLabel:self.syntaxTextField width:contentWidth minimum:16.0];
+        self.syntaxTextField.frame = NSMakeRect(margin, y, contentWidth, syntaxHeight);
+        y += syntaxHeight + 4.0;
 
         if (windowOpen)
         {
-            self.windowPlaceholderTextField.frame = NSMakeRect(margin, y, contentWidth, 44);
-            y += 52.0;
+            CGFloat placeholderHeight = [self heightForLabel:self.windowPlaceholderTextField width:contentWidth minimum:44.0];
+            self.windowPlaceholderTextField.frame = NSMakeRect(margin, y, contentWidth, placeholderHeight);
+            y += placeholderHeight + 8.0;
         }
         else
         {
@@ -1135,7 +1152,8 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     [content addSubview:self.windowPositionTextField];
     y += 26.0;
 
-    // row 3: messages
+    // row 3: messages (they wrap, and layoutWindowMessages sizes them and the code view)
+    self.windowMessagesTop = y;
     self.windowSyntaxTextField = [self makeLabelWithString:self.syntaxTextField.stringValue fontSize:11
             color:self.syntaxTextField.textColor ?: [NSColor secondaryLabelColor]
             frame:NSMakeRect(margin, y, width - (margin * 2.0), 16)];
@@ -1146,6 +1164,8 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
             color:[NSColor secondaryLabelColor] frame:NSMakeRect(margin, y, width - (margin * 2.0), 16)];
     [content addSubview:self.windowStatusTextField];
     y += 22.0;
+    self.windowSyntaxTextField.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+    self.windowStatusTextField.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
 
     // code view with line numbers, sharing the panel's text storage
     NSScrollView * scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, y, width, frame.size.height - y)];
@@ -1198,12 +1218,12 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     self.editorWindow = window;
     [self applyWrapSetting];
+    [self layoutWindowMessages];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(layoutWindowMessages)
+            name:NSWindowDidResizeNotification object:window];
 
     // mirror the panel's messages in the window
-    [self.statusTextField addObserver:self forKeyPath:@"stringValue" options:NSKeyValueObservingOptionNew context:NULL];
-    [self.syntaxTextField addObserver:self forKeyPath:@"stringValue" options:NSKeyValueObservingOptionNew context:NULL];
-    [self.syntaxTextField addObserver:self forKeyPath:@"textColor" options:NSKeyValueObservingOptionNew context:NULL];
-    self.windowObserversAdded = YES;
+    [self ensureMessageObservers];
 
     // close the window together with the document it belongs to
     NSWindow * documentWindow = self.svgWebView.window;
@@ -1212,6 +1232,21 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(documentWindowWillClose:)
                 name:NSWindowWillCloseNotification object:documentWindow];
     }
+}
+
+// Watches the panel's message labels, to mirror them in the editor window and to re-wrap the panel.
+// Added once.
+
+- (void)ensureMessageObservers
+{
+    if (self.windowObserversAdded)
+    {
+        return;
+    }
+    [self.statusTextField addObserver:self forKeyPath:@"stringValue" options:NSKeyValueObservingOptionNew context:NULL];
+    [self.syntaxTextField addObserver:self forKeyPath:@"stringValue" options:NSKeyValueObservingOptionNew context:NULL];
+    [self.syntaxTextField addObserver:self forKeyPath:@"textColor" options:NSKeyValueObservingOptionNew context:NULL];
+    self.windowObserversAdded = YES;
 }
 
 - (void)dealloc
@@ -1225,17 +1260,52 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+// Sizes the two message rows to their wrapped text (empty rows take no room) and fits the
+// code view below them.
+
+- (void)layoutWindowMessages
+{
+    NSView * content = self.editorWindow.contentView;
+    if ((content == NULL) || (self.windowScrollView == NULL))
+    {
+        return;
+    }
+
+    CGFloat margin = 10.0;
+    CGFloat width = content.bounds.size.width - (margin * 2.0);
+    CGFloat y = self.windowMessagesTop;
+
+    for (NSTextField * label in @[self.windowSyntaxTextField, self.windowStatusTextField])
+    {
+        CGFloat height = 0.0;
+        if (label.stringValue.length > 0)
+        {
+            height = ceil([label.cell cellSizeForBounds:NSMakeRect(0, 0, width, 10000.0)].height);
+            height = MAX(height, 16.0);
+        }
+        label.hidden = (height == 0.0);
+        label.frame = NSMakeRect(margin, y, width, height);
+        y += (height > 0.0) ? (height + 3.0) : 0.0;
+    }
+    y += 4.0;
+
+    self.windowScrollView.frame = NSMakeRect(0, y, content.bounds.size.width, MAX(content.bounds.size.height - y, 60.0));
+}
+
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
 {
     if (object == self.statusTextField)
     {
         self.windowStatusTextField.stringValue = self.statusTextField.stringValue;
+        [self layoutPanel];
     }
     else if (object == self.syntaxTextField)
     {
         self.windowSyntaxTextField.stringValue = self.syntaxTextField.stringValue;
         self.windowSyntaxTextField.textColor = self.syntaxTextField.textColor;
+        [self layoutPanel];
     }
+    [self layoutWindowMessages];
 }
 
 - (void)documentWindowWillClose:(NSNotification *)notification
@@ -1371,7 +1441,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     self.statusTextField.stringValue = self.codeIsEdited
             ? @"Inspector opened. It debugs the applied script, so press Apply for your edits."
-            : @"Inspector opened with the debugger on. In the Sources tab, open the script named macsvg-<id>.js under Extra Scripts, set a breakpoint, then press Run Again.";
+            : @"Inspector opened with the debugger on. In its Sources tab, click By Path and open the script named macsvg-<id>.js. Click a line number to set a breakpoint, then press Run Again here.";
 }
 
 //==================================================================================

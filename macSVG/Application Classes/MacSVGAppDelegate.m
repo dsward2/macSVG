@@ -2087,11 +2087,77 @@
 
 
 //==================================================================================
+//	configureOpenRecentPopUpInNewDocumentWindow
+//==================================================================================
+
+// Adds (once) and refreshes an Open Recent pull-down button at the bottom left of the Create New
+// MacSVG Document window, listing the same documents as the File > Open Recent menu.
+
+- (void)configureOpenRecentPopUpInNewDocumentWindow
+{
+    NSView * contentView = self.createNewDocumentWindow.contentView;
+    if (contentView == NULL)
+    {
+        return;
+    }
+
+    NSPopUpButton * popUp = self.openRecentPopUpButton;
+    if (popUp == NULL)
+    {
+        popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(18, 17, 150, 26) pullsDown:YES];
+        popUp.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+        popUp.toolTip = @"Open an existing document instead of creating a new one";
+        [contentView addSubview:popUp];
+        self.openRecentPopUpButton = popUp;
+    }
+
+    [popUp removeAllItems];
+    [popUp addItemWithTitle:@"Open Recent"];     // title row of a pull-down
+
+    NSArray * recentURLs = [NSDocumentController sharedDocumentController].recentDocumentURLs;
+    for (NSURL * recentURL in recentURLs)
+    {
+        NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:recentURL.lastPathComponent
+                action:@selector(openRecentFromNewDocumentWindow:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = recentURL;
+        item.toolTip = recentURL.path;
+        [popUp.menu addItem:item];
+    }
+    if (recentURLs.count == 0)
+    {
+        NSMenuItem * noneItem = [[NSMenuItem alloc] initWithTitle:@"No Recent Documents" action:NULL keyEquivalent:@""];
+        noneItem.enabled = NO;
+        [popUp.menu addItem:noneItem];
+    }
+
+    [popUp.menu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem * openItem = [[NSMenuItem alloc] initWithTitle:@"Open Other…"
+            action:@selector(openOtherFromNewDocumentWindow:) keyEquivalent:@""];
+    openItem.target = self;
+    [popUp.menu addItem:openItem];
+}
+
+- (void)openRecentFromNewDocumentWindow:(id)sender
+{
+    self.recentDocumentURLToOpen = ((NSMenuItem *)sender).representedObject;
+    [NSApp stopModalWithCode:2];
+}
+
+- (void)openOtherFromNewDocumentWindow:(id)sender
+{
+    [NSApp stopModalWithCode:3];
+}
+
+//==================================================================================
 //	createNewMacSVGDocument:
 //==================================================================================
 
 - (IBAction)createNewMacSVGDocument:(id)sender
 {
+    [self configureOpenRecentPopUpInNewDocumentWindow];
+    self.recentDocumentURLToOpen = NULL;
+
     NSModalSession modalSession = [NSApp beginModalSessionForWindow:self.createNewDocumentWindow];
     NSInteger resultCode = [NSApp runModalForWindow: self.createNewDocumentWindow];
     
@@ -2100,7 +2166,33 @@
 
     NSString * documentKindString = (self.documentKindPopUpButton).titleOfSelectedItem;
     
-    if (resultCode == 1)
+    if (resultCode == 2)
+    {
+        // a document chosen from the Open Recent button of the new document window
+        NSURL * urlToOpen = self.recentDocumentURLToOpen;
+        self.recentDocumentURLToOpen = NULL;
+        if (urlToOpen != NULL)
+        {
+            [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:urlToOpen display:YES
+                    completionHandler:^(NSDocument * document, BOOL documentWasAlreadyOpen, NSError * error)
+            {
+                if (document == NULL)
+                {
+                    NSLog(@"Open Recent failed: %@", error);
+                    if (error != NULL)
+                    {
+                        [NSApp presentError:error];
+                    }
+                }
+            }];
+        }
+    }
+    else if (resultCode == 3)
+    {
+        // Open... from the new document window
+        [[NSDocumentController sharedDocumentController] openDocument:self];
+    }
+    else if (resultCode == 1)
     {
         if ([documentKindString isEqualToString:@"SVG XML"] == YES)
         {
