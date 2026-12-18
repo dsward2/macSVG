@@ -1389,6 +1389,212 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 }
 
 //==================================================================================
+//	Right-click documentation lookup
+//==================================================================================
+
+// The libraries the editor can insert, with how to find each one's documentation.  searchSite is
+// a site (with path) to search for a word; pageURL is opened as is when the site has no usable
+// search (the Anime.js site now documents version 4, so its 3.2.2 documentation is on GitHub).
+// hrefPattern and codePattern are regular expressions that tell whether a script uses the library.
+
+- (NSArray *)documentationLibraries
+{
+    return @[
+        @{@"name": @"SVG.js 3.2", @"searchSite": @"svgjs.dev/docs/3.2",
+          @"hrefPattern": @"svg(\\.min)?\\.js|svgjs", @"codePattern": @"\\bSVG\\s*\\("},
+        @{@"name": @"GSAP 3", @"searchSite": @"gsap.com/docs/v3",
+          @"hrefPattern": @"gsap", @"codePattern": @"\\bgsap\\.|\\bTweenMax\\b|\\bTweenLite\\b"},
+        @{@"name": @"D3", @"searchSite": @"d3js.org",
+          @"hrefPattern": @"d3(\\.min)?\\.js|/d3@", @"codePattern": @"\\bd3\\."},
+        @{@"name": @"Anime.js 3.2", @"pageURL": @"https://github.com/juliangarnier/anime/tree/v3.2.2/documentation",
+          @"hrefPattern": @"anime", @"codePattern": @"\\banime\\s*\\(|\\banime\\."},
+        @{@"name": @"Snap.svg", @"searchSite": @"snapsvg.io/docs",
+          @"hrefPattern": @"snap\\.svg|snapsvg", @"codePattern": @"\\bSnap\\s*\\("}
+    ];
+}
+
+// all script text and script addresses in the document, plus the code being edited
+- (NSString *)allScriptTextForLibraryDetection:(NSString *)currentCode
+{
+    NSMutableString * text = [NSMutableString stringWithString:currentCode ?: @""];
+    NSXMLDocument * xmlDocument = NULL;
+    @try { xmlDocument = [self.macSVGDocument svgXmlDocument]; } @catch (NSException * e) { }
+    NSArray * scripts = [xmlDocument nodesForXPath:@"//*[local-name()='script']" error:NULL];
+    for (NSXMLElement * script in scripts)
+    {
+        [text appendFormat:@"\n%@", script.stringValue ?: @""];
+        NSString * href = [[script attributeForName:@"href"] stringValue] ?: [[script attributeForName:@"xlink:href"] stringValue];
+        if (href.length > 0)
+        {
+            [text appendFormat:@"\nHREF:%@", href];
+        }
+    }
+    return text;
+}
+
+- (BOOL)text:(NSString *)text matchesPattern:(NSString *)pattern
+{
+    NSRegularExpression * expression = [NSRegularExpression regularExpressionWithPattern:pattern
+            options:NSRegularExpressionCaseInsensitive error:NULL];
+    return (expression != NULL) && ([expression firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != NULL);
+}
+
+// the word to look up: the selection if it is a single identifier, otherwise the identifier at the
+// clicked position (a right-click selects a whole run such as "ball.animate", so the click position
+// is what says which part is meant)
+- (NSString *)lookupWordInTextView:(NSTextView *)textView atIndex:(NSUInteger)charIndex
+{
+    NSString * string = textView.string;
+    NSCharacterSet * wordCharacters = [NSCharacterSet characterSetWithCharactersInString:
+            @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$"];
+
+    NSRange selected = textView.selectedRange;
+    if ((selected.length > 0) && (selected.length <= 60) && (NSMaxRange(selected) <= string.length))
+    {
+        NSString * selectedText = [string substringWithRange:selected];
+        if ([selectedText rangeOfCharacterFromSet:[wordCharacters invertedSet]].location == NSNotFound)
+        {
+            return selectedText;
+        }
+    }
+
+    if (charIndex >= string.length)
+    {
+        return NULL;
+    }
+    NSUInteger start = charIndex;
+    NSUInteger end = charIndex;
+    while ((start > 0) && [wordCharacters characterIsMember:[string characterAtIndex:start - 1]])
+    {
+        start--;
+    }
+    while ((end < string.length) && [wordCharacters characterIsMember:[string characterAtIndex:end]])
+    {
+        end++;
+    }
+    if ((end == start) || ((end - start) > 60))
+    {
+        return NULL;
+    }
+    return [string substringWithRange:NSMakeRange(start, end - start)];
+}
+
+- (NSMenu *)textView:(NSTextView *)view menu:(NSMenu *)menu forEvent:(NSEvent *)event atIndex:(NSUInteger)charIndex
+{
+    NSString * word = [self lookupWordInTextView:view atIndex:charIndex];
+    if (word == NULL)
+    {
+        return menu;
+    }
+
+    NSString * encodedWord = [word stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
+    NSString * scriptText = [self allScriptTextForLibraryDetection:view.string];
+
+    NSMutableArray * inUseItems = [NSMutableArray array];
+    NSMutableArray * otherItems = [NSMutableArray array];
+
+    for (NSDictionary * library in [self documentationLibraries])
+    {
+        NSString * name = library[@"name"];
+        NSString * urlString = library[@"pageURL"];
+        NSString * title = NULL;
+        if (urlString == NULL)
+        {
+            NSString * query = [[NSString stringWithFormat:@"site:%@ %@", library[@"searchSite"], word]
+                    stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
+            urlString = [@"https://duckduckgo.com/?q=" stringByAppendingString:query];
+            title = [NSString stringWithFormat:@"Search %@ documentation", name];
+        }
+        else
+        {
+            title = [NSString stringWithFormat:@"Open %@ documentation page", name];
+        }
+
+        BOOL inUse = [self text:scriptText matchesPattern:library[@"codePattern"]] ||
+                [self text:scriptText matchesPattern:[@"HREF:[^\\n]*(" stringByAppendingString:[library[@"hrefPattern"] stringByAppendingString:@")"]]];
+
+        NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:inUse ? [title stringByAppendingString:@"  (used here)"] : title
+                action:@selector(lookUpDocumentationAction:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = urlString;
+        item.toolTip = urlString;
+        [(inUse ? inUseItems : otherItems) addObject:item];
+    }
+
+    NSMenu * submenu = [[NSMenu alloc] initWithTitle:@"Look Up"];
+    for (NSMenuItem * item in inUseItems)
+    {
+        [submenu addItem:item];
+    }
+    if ((inUseItems.count > 0) && (otherItems.count > 0))
+    {
+        [submenu addItem:[NSMenuItem separatorItem]];
+    }
+    for (NSMenuItem * item in otherItems)
+    {
+        [submenu addItem:item];
+    }
+
+    // plain JavaScript and the DOM
+    [submenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem * mdnItem = [[NSMenuItem alloc] initWithTitle:@"Search MDN JavaScript and Web API documentation"
+            action:@selector(lookUpDocumentationAction:) keyEquivalent:@""];
+    mdnItem.target = self;
+    mdnItem.representedObject = [@"https://developer.mozilla.org/en-US/search?q=" stringByAppendingString:encodedWord];
+    [submenu addItem:mdnItem];
+
+    // the SVG element or attribute of the same name
+    NSMutableArray * svgItems = [NSMutableArray array];
+    if (self.elementsDictionary[word] != NULL)
+    {
+        NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"SVG element <%@> (MDN)", word]
+                action:@selector(lookUpDocumentationAction:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = [@"https://developer.mozilla.org/en-US/docs/Web/SVG/Element/" stringByAppendingString:encodedWord];
+        [svgItems addObject:item];
+    }
+    BOOL isAttribute = NO;
+    for (NSString * elementName in self.elementsDictionary)
+    {
+        NSDictionary * attributes = self.elementsDictionary[elementName][@"attributes"];
+        if ([attributes isKindOfClass:[NSDictionary class]] && (attributes[word] != NULL))
+        {
+            isAttribute = YES;
+            break;
+        }
+    }
+    if (isAttribute)
+    {
+        NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"SVG attribute \u201c%@\u201d (MDN)", word]
+                action:@selector(lookUpDocumentationAction:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = [@"https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/" stringByAppendingString:encodedWord];
+        [svgItems addObject:item];
+    }
+    for (NSMenuItem * item in svgItems)
+    {
+        [submenu addItem:item];
+    }
+
+    NSMenuItem * lookUpItem = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"Look Up \u201c%@\u201d", word]
+            action:NULL keyEquivalent:@""];
+    lookUpItem.submenu = submenu;
+    [menu insertItem:lookUpItem atIndex:0];
+    [menu insertItem:[NSMenuItem separatorItem] atIndex:1];
+    return menu;
+}
+
+- (void)lookUpDocumentationAction:(id)sender
+{
+    NSString * urlString = [(NSMenuItem *)sender representedObject];
+    NSURL * url = (urlString.length > 0) ? [NSURL URLWithString:urlString] : NULL;
+    if (url != NULL)
+    {
+        [[NSWorkspace sharedWorkspace] openURL:url];
+    }
+}
+
+//==================================================================================
 //	debugInInspectorAction:
 //==================================================================================
 
