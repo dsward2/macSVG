@@ -373,9 +373,23 @@ Checked in a Debug build: the button opens the Web Inspector window. With a scri
 "Exception with thrown value: TypeError…" and a call stack, which also froze the app window
 until resumed (normal for a paused debugger).
 
-Limits found: the Inspector opens on its Elements tab, not Sources. The document itself shows
-"An error occurred trying to load the resource" in Sources, so the inline script text is not
-shown as a file there, and line numbers have to come from the call stack. The plug-in's own
-syntax and error checks appear as anonymous "Extra Scripts". Possible follow-ups: load the
-drawing from a URL the Inspector can read, or name inline scripts with `//# sourceURL=` while
-debugging.
+Follow-up fix (same day): the Inspector could not show the drawing itself ("An error occurred
+trying to load the resource"), because it is loaded from memory with no address and the Inspector
+does not display an SVG document as a page. Tried and rejected: a `//# sourceURL=` comment inside
+the inline script (the Inspector ignores it for inline script in a document), and loading the
+drawing from a temporary file (the Inspector still failed on the SVG main resource).
+
+What works: while the button's flag `SVGWebKitController.debugNamesForScripts` is on,
+`dataByNamingInlineScripts:` rewrites the copy of the XML sent to the web view (both
+`reloadXML` and `reloadXMLWithoutAnimation`; never the saved document). Each inline script
+(no href) becomes `(0, eval)(<code as a JSON string> + "\n//# sourceURL=macsvg-<id>.js");`. A
+global eval keeps var and function declarations global, as in a plain script, and eval code with
+a sourceURL is listed by the Inspector as its own file. Checked in a Debug build: Sources, By Path
+lists `macsvg-animation-script.js` with its text and lines from 1; with `ball.rotat(360)` the
+failing line is marked "Line 2:12 ball.rotat is not a function"; the animation still runs.
+
+Limits: the file appears under By Path, not under By Type > Extra Scripts. The flag stays on for
+the window controller until the document closes. A syntax error in the script now surfaces when
+the eval runs, not when the page loads. Not verified: setting a breakpoint by clicking the gutter
+(my click did not register in the test tool), pausing at a breakpoint, scripts with `]]>` or
+non-ASCII text, scripts in XHTML documents.

@@ -227,6 +227,71 @@
 }
 
 //==================================================================================
+//	dataByNamingInlineScripts:
+//==================================================================================
+
+// The WebKit Inspector cannot show this drawing's own source: it is loaded from memory with no
+// address, and the Inspector cannot display an SVG document as a page.  So while debugging is on,
+// the copy sent to the web view (never the saved document) runs each inline script through a
+// global eval that carries a sourceURL name.  The Inspector then lists each script by name under
+// Sources, with its text, its own line numbers (from 1) and working breakpoints.
+
+- (NSData *)dataByNamingInlineScripts:(NSData *)xmlData
+{
+    if (self.debugNamesForScripts == NO)
+    {
+        return xmlData;
+    }
+
+    NSError * xmlError = NULL;
+    NSXMLDocument * tempDocument = [[NSXMLDocument alloc] initWithData:xmlData options:0 error:&xmlError];
+    if (tempDocument == NULL)
+    {
+        return xmlData;
+    }
+
+    NSArray * scriptElements = [tempDocument nodesForXPath:@"//*[local-name()='script']" error:&xmlError];
+    NSInteger scriptIndex = 0;
+    for (NSXMLElement * scriptElement in scriptElements)
+    {
+        scriptIndex++;
+        if (([scriptElement attributeForName:@"href"] != NULL) || ([scriptElement attributeForName:@"xlink:href"] != NULL))
+        {
+            continue;
+        }
+        NSString * code = scriptElement.stringValue;
+        if (code.length == 0)
+        {
+            continue;
+        }
+
+        NSString * idValue = [[scriptElement attributeForName:@"id"] stringValue];
+        NSString * name = (idValue.length > 0) ? idValue : [NSString stringWithFormat:@"script-%ld", (long)scriptIndex];
+        NSMutableString * safeName = [NSMutableString string];
+        for (NSUInteger i = 0; i < name.length; i++)
+        {
+            unichar c = [name characterAtIndex:i];
+            BOOL keep = [[NSCharacterSet alphanumericCharacterSet] characterIsMember:c] || (c == '-') || (c == '_');
+            [safeName appendFormat:@"%C", keep ? c : (unichar)'_'];
+        }
+
+        // the code as a JavaScript string literal (a JSON array holds it, then the brackets are removed)
+        NSData * jsonData = [NSJSONSerialization dataWithJSONObject:@[code] options:0 error:&xmlError];
+        if (jsonData == NULL)
+        {
+            continue;
+        }
+        NSString * jsonArray = [[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding];
+        NSString * literal = [jsonArray substringWithRange:NSMakeRange(1, jsonArray.length - 2)];
+
+        scriptElement.stringValue = [NSString stringWithFormat:
+                @"(0, eval)(%@ + \"\\n//# sourceURL=macsvg-%@.js\");", literal, safeName];
+    }
+
+    return tempDocument.XMLData;
+}
+
+//==================================================================================
 //	reloadXML
 //==================================================================================
 
@@ -259,7 +324,7 @@
     
     NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
     
-    NSData * xmlData = svgXmlDocument.XMLData;
+    NSData * xmlData = [self dataByNamingInlineScripts:svgXmlDocument.XMLData];
 
     BOOL getXmlString = NO;
     
@@ -269,9 +334,9 @@
         mimeType = @"application/xhtml+xml";
     }
 
-    [(self.svgWebView).mainFrame loadData:xmlData 
-            MIMEType:mimeType	
-            textEncodingName:@"UTF-8" 
+    [(self.svgWebView).mainFrame loadData:xmlData
+            MIMEType:mimeType
+            textEncodingName:@"UTF-8"
             baseURL:baseURL];
     
     [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
@@ -363,7 +428,7 @@
     
     [self removeXMLAnimationElements:[tempXMLDocument rootElement]];
 
-    NSData * finalXmlData = tempXMLDocument.XMLData;    // the svg document with animation elements filtered out
+    NSData * finalXmlData = [self dataByNamingInlineScripts:tempXMLDocument.XMLData];    // the svg document with animation elements filtered out
 
     NSString * mimeType = @"image/svg+xml";
     if ([fileType isEqualToString:@"xhtml"] == YES)
@@ -371,9 +436,9 @@
         mimeType = @"application/xhtml+xml";
     }
 
-    [(self.svgWebView).mainFrame loadData:finalXmlData 
-            MIMEType:mimeType	
-            textEncodingName:@"UTF-8" 
+    [(self.svgWebView).mainFrame loadData:finalXmlData
+            MIMEType:mimeType
+            textEncodingName:@"UTF-8"
             baseURL:baseURL];
 
     [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
