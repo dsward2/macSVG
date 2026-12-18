@@ -135,6 +135,8 @@
 
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification 
 {
+    [self addLibraryDocumentationMenu];
+
     //NSString * localizedName = [[NSHost currentHost] localizedName];
     [self enableHTTPServer];
 
@@ -1044,6 +1046,73 @@
     else
     {
         self.documentationDictionary = tempDictionary;
+    }
+}
+
+// -------------------------------------------------------------------------------
+//  addLibraryDocumentationMenu
+// -------------------------------------------------------------------------------
+
+// Adds a "JavaScript Library Documentation" submenu to the Help menu, with the official
+// documentation of the libraries the Script Element Editor can insert.  The links are pinned to
+// the library versions the editor inserts where the library's site has versioned documentation
+// (SVG.js 3.2, Anime.js 3.2.2; the Anime.js site itself now documents version 4).
+
+- (void)addLibraryDocumentationMenu
+{
+    NSMenu * helpMenu = NSApp.helpMenu;
+    if (helpMenu == NULL)
+    {
+        return;
+    }
+    if ([helpMenu itemWithTitle:@"JavaScript Library Documentation"] != NULL)
+    {
+        return;
+    }
+
+    NSArray * entries = @[
+        @[@"SVG.js 3.2 Documentation", @"https://svgjs.dev/docs/3.2/"],
+        @[@"GSAP 3 Documentation", @"https://gsap.com/docs/v3/"],
+        @[@"D3 Documentation", @"https://d3js.org/"],
+        @[@"Anime.js 3.2 Documentation (GitHub)", @"https://github.com/juliangarnier/anime/tree/v3.2.2/documentation"],
+        @[@"Snap.svg Documentation", @"http://snapsvg.io/docs/"],
+        @[@"-", @""],
+        @[@"MDN JavaScript Reference", @"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference"],
+        @[@"MDN SVG Reference", @"https://developer.mozilla.org/en-US/docs/Web/SVG"]
+    ];
+
+    NSMenu * submenu = [[NSMenu alloc] initWithTitle:@"JavaScript Library Documentation"];
+    for (NSArray * entry in entries)
+    {
+        if ([entry[0] isEqualToString:@"-"])
+        {
+            [submenu addItem:[NSMenuItem separatorItem]];
+            continue;
+        }
+        NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:entry[0]
+                action:@selector(launchLibraryDocumentation:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = entry[1];
+        item.toolTip = entry[1];
+        [submenu addItem:item];
+    }
+
+    NSMenuItem * parentItem = [[NSMenuItem alloc] initWithTitle:@"JavaScript Library Documentation" action:NULL keyEquivalent:@""];
+    parentItem.submenu = submenu;
+
+    // put it after "SRU.edu SVG Animation with Javascript" (the last scripting link), else at the end
+    NSInteger insertIndex = [helpMenu indexOfItemWithTitle:@"SRU.edu SVG Animation with Javascript"];
+    insertIndex = (insertIndex >= 0) ? (insertIndex + 1) : helpMenu.numberOfItems;
+    [helpMenu insertItem:parentItem atIndex:insertIndex];
+}
+
+- (void)launchLibraryDocumentation:(id)sender
+{
+    NSString * urlString = [(NSMenuItem *)sender representedObject];
+    NSURL * url = (urlString.length > 0) ? [NSURL URLWithString:urlString] : NULL;
+    if (url != NULL)
+    {
+        [[NSWorkspace sharedWorkspace] openURL:url];
     }
 }
 
