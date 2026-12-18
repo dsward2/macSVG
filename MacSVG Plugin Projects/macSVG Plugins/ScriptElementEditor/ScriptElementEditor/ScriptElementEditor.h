@@ -9,16 +9,27 @@
 #import <MacSVGPlugin/MacSVGPlugin.h>
 
 // Element editor for <script>.  Phase 1 of SCRIPT-EDITOR-DESIGN.md: a code view
-// with Apply, Revert and Run Again.  The panel is built in code, so there is no xib.
+// with Apply, Revert and Run Again.  Phase 2: library link mode, with library and
+// version pickers, a URL field and a check that the library loaded.
+// The panel is built in code, so there is no xib.
 
-@interface ScriptElementEditor : MacSVGPlugin <NSTextViewDelegate>
+@interface ScriptElementEditor : MacSVGPlugin <NSTextViewDelegate, NSTextFieldDelegate>
 
+@property (strong) NSSegmentedControl * modeControl;
 @property (strong) NSTextView * codeTextView;
+@property (strong) NSScrollView * codeScrollView;
+@property (strong) NSView * libraryView;
+@property (strong) NSPopUpButton * libraryPopUp;
+@property (strong) NSPopUpButton * versionPopUp;
+@property (strong) NSTextField * urlTextField;
+@property (strong) NSTextField * checkTextField;
 @property (strong) NSTextField * statusTextField;
 @property (strong) NSTextField * infoTextField;
 @property (strong) NSButton * applyButton;
 @property (strong) NSButton * revertButton;
 @property (strong) NSButton * runAgainButton;
+@property (strong) NSButton * checkButton;
+@property (strong) NSArray * knownLibraries;
 @property (assign) BOOL codeIsEdited;
 @property (assign) BOOL loadingCode;
 @property (strong) NSXMLElement * loadedElement;
