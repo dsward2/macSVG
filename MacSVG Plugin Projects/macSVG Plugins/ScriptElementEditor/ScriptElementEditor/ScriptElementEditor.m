@@ -14,6 +14,7 @@
 
 // A view whose origin is at the top left, so the panel can be laid out from the top.
 @interface ScriptEditorFlippedView : NSView
+@property (copy) void (^widthChangedBlock)(void);
 @end
 
 @implementation ScriptEditorFlippedView
@@ -21,7 +22,210 @@
 {
     return YES;
 }
+
+- (void)setFrameSize:(NSSize)newSize
+{
+    CGFloat oldWidth = self.frame.size.width;
+    [super setFrameSize:newSize];
+
+    if ((oldWidth != newSize.width) && (self.widthChangedBlock != NULL))
+    {
+        self.widthChangedBlock();
+    }
+}
 @end
+
+// Line numbers beside a text view, drawn in a ruler.
+@interface ScriptLineNumberRulerView : NSRulerView
+@end
+
+@implementation ScriptLineNumberRulerView
+
+- (instancetype)initWithScrollView:(NSScrollView *)scrollView textView:(NSTextView *)textView
+{
+    self = [super initWithScrollView:scrollView orientation:NSVerticalRuler];
+    if (self != NULL)
+    {
+        self.clientView = textView;
+        self.ruleThickness = 36.0;
+
+        scrollView.contentView.postsBoundsChangedNotifications = YES;
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(contentChanged:)
+                name:NSViewBoundsDidChangeNotification object:scrollView.contentView];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(contentChanged:)
+                name:NSTextDidChangeNotification object:textView];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(contentChanged:)
+                name:NSTextViewDidChangeSelectionNotification object:textView];
+    }
+    return self;
+}
+
+- (void)dealloc
+{
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)contentChanged:(NSNotification *)notification
+{
+    NSTextView * textView = (NSTextView *)self.clientView;
+    NSUInteger lineCount = 1;
+    NSString * text = textView.string;
+    NSUInteger index = 0;
+    while (index < text.length)
+    {
+        NSRange found = [text rangeOfString:@"\n" options:0 range:NSMakeRange(index, text.length - index)];
+        if (found.location == NSNotFound)
+        {
+            break;
+        }
+        lineCount++;
+        index = NSMaxRange(found);
+    }
+
+    CGFloat digits = [[NSString stringWithFormat:@"%lu", (unsigned long)lineCount] length];
+    CGFloat thickness = MAX(32.0, digits * 8.0 + 18.0);
+    if (thickness != self.ruleThickness)
+    {
+        self.ruleThickness = thickness;
+    }
+    [self setNeedsDisplay:YES];
+}
+
+- (void)drawHashMarksAndLabelsInRect:(NSRect)rect
+{
+    NSTextView * textView = (NSTextView *)self.clientView;
+    NSLayoutManager * layoutManager = textView.layoutManager;
+    NSString * text = textView.string;
+
+    [[NSColor colorWithWhite:0.5 alpha:0.08] setFill];
+    NSRectFill(self.bounds);
+    [[NSColor separatorColor] setFill];
+    NSRectFill(NSMakeRect(NSMaxX(self.bounds) - 1.0, NSMinY(self.bounds), 1.0, NSHeight(self.bounds)));
+
+    NSDictionary * attributes = @{
+        NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:10 weight:NSFontWeightRegular],
+        NSForegroundColorAttributeName: [NSColor secondaryLabelColor]
+    };
+
+    NSRange selection = textView.selectedRange;
+    NSUInteger selectedLineStart = [text lineRangeForRange:NSMakeRange(MIN(selection.location, text.length), 0)].location;
+
+    NSRect visibleRect = self.scrollView.contentView.bounds;
+    NSPoint containerOrigin = textView.textContainerOrigin;
+    NSRange glyphRange = [layoutManager glyphRangeForBoundingRect:visibleRect inTextContainer:textView.textContainer];
+    NSRange charRange = [layoutManager characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
+
+    // number of the first visible line
+    NSUInteger lineNumber = 1;
+    NSUInteger firstLineStart = [text lineRangeForRange:NSMakeRange(MIN(charRange.location, text.length), 0)].location;
+    NSUInteger scan = 0;
+    while (scan < firstLineStart)
+    {
+        NSRange found = [text rangeOfString:@"\n" options:0 range:NSMakeRange(scan, firstLineStart - scan)];
+        if (found.location == NSNotFound)
+        {
+            break;
+        }
+        lineNumber++;
+        scan = NSMaxRange(found);
+    }
+
+    NSUInteger index = firstLineStart;
+
+    while (index < text.length)
+    {
+        NSRange lineRange = [text lineRangeForRange:NSMakeRange(index, 0)];
+        NSUInteger glyphIndex = [layoutManager glyphIndexForCharacterAtIndex:index];
+        NSRect fragmentRect = [layoutManager lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:NULL];
+        [self drawNumber:lineNumber atFragmentRect:fragmentRect origin:containerOrigin attributes:attributes
+                highlighted:(index == selectedLineStart)];
+
+        index = NSMaxRange(lineRange);
+        lineNumber++;
+
+        if (index > NSMaxRange(charRange))
+        {
+            break;
+        }
+    }
+
+    // the empty last line after a final newline
+    if ((index >= text.length) && ((text.length == 0) || ([text characterAtIndex:text.length - 1] == '\n')))
+    {
+        NSRect extraRect = layoutManager.extraLineFragmentRect;
+        if (NSIsEmptyRect(extraRect) == NO)
+        {
+            [self drawNumber:lineNumber atFragmentRect:extraRect origin:containerOrigin attributes:attributes
+                    highlighted:(selectedLineStart >= text.length)];
+        }
+    }
+}
+
+- (void)drawNumber:(NSUInteger)number atFragmentRect:(NSRect)fragmentRect origin:(NSPoint)origin
+        attributes:(NSDictionary *)attributes highlighted:(BOOL)highlighted
+{
+    NSString * label = [NSString stringWithFormat:@"%lu", (unsigned long)number];
+    NSPoint point = [self convertPoint:NSMakePoint(0, fragmentRect.origin.y + origin.y) fromView:self.clientView];
+    NSSize size = [label sizeWithAttributes:attributes];
+
+    NSDictionary * drawAttributes = attributes;
+    if (highlighted)
+    {
+        drawAttributes = @{NSFontAttributeName: attributes[NSFontAttributeName],
+                NSForegroundColorAttributeName: [NSColor labelColor]};
+    }
+
+    [label drawAtPoint:NSMakePoint(NSMaxX(self.bounds) - size.width - 6.0,
+            point.y + (fragmentRect.size.height - size.height) / 2.0) withAttributes:drawAttributes];
+}
+
+@end
+
+// The text view of the separate editor window: passes editor shortcuts to its owner.
+@interface ScriptCodeTextView : NSTextView
+@property (weak) id commandOwner;
+@end
+
+@implementation ScriptCodeTextView
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event
+{
+    NSEventModifierFlags flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+
+    if ((flags == NSEventModifierFlagCommand) && (self.window.firstResponder == self))
+    {
+        NSString * key = event.charactersIgnoringModifiers;
+
+        if ([key isEqualToString:@"/"])
+        {
+            [self.commandOwner performSelector:@selector(toggleCommentAction:) withObject:self];
+            return YES;
+        }
+        if ([key isEqualToString:@"]"])
+        {
+            [self.commandOwner performSelector:@selector(indentSelectionAction:) withObject:self];
+            return YES;
+        }
+        if ([key isEqualToString:@"["])
+        {
+            [self.commandOwner performSelector:@selector(outdentSelectionAction:) withObject:self];
+            return YES;
+        }
+        if ([key isEqualToString:@"l"])
+        {
+            [self.commandOwner performSelector:@selector(goToLineAction:) withObject:self];
+            return YES;
+        }
+    }
+
+    return [super performKeyEquivalent:event];
+}
+
+@end
+
+static NSString * const kEditorWindowFontSizeKey = @"ScriptElementEditorWindowFontSize";
+static NSString * const kEditorWindowWrapKey = @"ScriptElementEditorWindowWrap";
+static NSString * const kEditorIndentUnit = @"  ";
 
 static NSString * const kOtherURLTitle = @"Other URL…";
 static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
@@ -315,8 +519,12 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     CGFloat contentWidth = width - (margin * 2.0);
     CGFloat y = 8.0;
 
-    NSView * containerView = [[ScriptEditorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, width, 580)];
+    ScriptEditorFlippedView * containerView = [[ScriptEditorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, width, 580)];
     containerView.autoresizingMask = NSViewWidthSizable;
+
+    // lay the controls out again when the panel is resized, so side-by-side menus do not overlap
+    __weak ScriptElementEditor * weakSelf = self;
+    containerView.widthChangedBlock = ^{ [weakSelf layoutPanel]; };
 
     // mode: inline code or library link
     NSSegmentedControl * modeControl = [NSSegmentedControl segmentedControlWithLabels:@[@"Inline code", @"Library link"]
@@ -347,6 +555,17 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
             frame:NSMakeRect(margin + 132, y, 80, 22)];
     [containerView addSubview:self.runAgainButton];
     y += 30.0;
+
+    self.openWindowButton = [self makeButtonWithTitle:@"Open in Window" action:@selector(openEditorWindowAction:)
+            frame:NSMakeRect(margin, y, 110, 22)];
+    [containerView addSubview:self.openWindowButton];
+    y += 28.0;
+
+    self.windowPlaceholderTextField = [self makeLabelWithString:
+            @"This script is open in its own editor window. Edits there appear here when the window is closed."
+            fontSize:11 color:[NSColor secondaryLabelColor] frame:NSMakeRect(margin, y, contentWidth, 44)];
+    self.windowPlaceholderTextField.hidden = YES;
+    [containerView addSubview:self.windowPlaceholderTextField];
 
     self.statusTextField = [self makeLabelWithString:@"" fontSize:11 color:[NSColor secondaryLabelColor]
             frame:NSMakeRect(margin, y, contentWidth, 16)];
@@ -381,6 +600,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     textView.continuousSpellCheckingEnabled = NO;
     textView.grammarCheckingEnabled = NO;
     textView.font = [NSFont fontWithName:@"Menlo" size:11] ?: [NSFont userFixedPitchFontOfSize:11];
+    self.codeFont = textView.font;
     textView.textColor = [NSColor textColor];
     textView.backgroundColor = [NSColor textBackgroundColor];
     textView.delegate = self;
@@ -520,8 +740,14 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     self.runAgainButton.frame = NSMakeRect(margin + 132, y, 80, 22);
     y += 28.0;
 
+    BOOL windowOpen = (self.editorWindow.isVisible == YES);
+
     if (libraryMode == NO)
     {
+        self.openWindowButton.frame = NSMakeRect(margin, y, 130, 22);
+        self.openWindowButton.title = windowOpen ? @"Show Editor Window" : @"Open in Window";
+        y += 28.0;
+
         CGFloat halfWidth = (contentWidth - 6.0) / 2.0;
         self.snippetPopUp.frame = NSMakeRect(margin, y, halfWidth, 22);
         self.idPopUp.frame = NSMakeRect(margin + halfWidth + 6.0, y, halfWidth, 22);
@@ -536,8 +762,16 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
         self.syntaxTextField.frame = NSMakeRect(margin, y, contentWidth, 30);
         y += 34.0;
 
-        self.codeScrollView.frame = NSMakeRect(margin, y, contentWidth, 220);
-        y += 228.0;
+        if (windowOpen)
+        {
+            self.windowPlaceholderTextField.frame = NSMakeRect(margin, y, contentWidth, 44);
+            y += 52.0;
+        }
+        else
+        {
+            self.codeScrollView.frame = NSMakeRect(margin, y, contentWidth, 220);
+            y += 228.0;
+        }
     }
     else
     {
@@ -556,7 +790,14 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 {
     self.modeControl.selectedSegment = libraryMode ? 1 : 0;
     self.libraryView.hidden = !libraryMode;
-    self.codeScrollView.hidden = libraryMode;
+    BOOL windowOpen = (self.editorWindow.isVisible == YES);
+    self.codeScrollView.hidden = libraryMode || windowOpen;
+    self.windowPlaceholderTextField.hidden = libraryMode || !windowOpen;
+    self.openWindowButton.hidden = libraryMode;
+    if (libraryMode)
+    {
+        [self.editorWindow close];
+    }
     self.snippetPopUp.hidden = libraryMode;
     self.idPopUp.hidden = libraryMode;
     self.syntaxTextField.hidden = libraryMode;
@@ -664,6 +905,12 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     // an embedded library is tens of kilobytes of minified code: keep it out of the code view
     self.codeTextView.string = (embeddedName != NULL) ? @"" : scriptCode;
+    if (embeddedName != NULL)
+    {
+        [self.editorWindow close];
+    }
+    self.openWindowButton.enabled = (embeddedName == NULL);
+    [self updateEditorWindowTitle];
     [self.modeControl setEnabled:(embeddedName == NULL) forSegment:0];
 
     NSString * href = [self hrefAttributeNodeForElement:scriptElement].stringValue;
@@ -714,7 +961,762 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     _codeIsEdited = edited;
     self.applyButton.enabled = edited;
     self.revertButton.enabled = edited;
+    self.windowApplyButton.enabled = edited;
+    self.windowRevertButton.enabled = edited;
     self.statusTextField.stringValue = edited ? @"Edited, not applied yet." : @"";
+}
+
+//==================================================================================
+//	openEditorWindowAction:
+//==================================================================================
+
+// Opens the code in a separate, resizable window with line numbers.  The window's text view
+// shares the panel's text storage, so the code is the same text in both places.
+
+- (IBAction)openEditorWindowAction:(id)sender
+{
+    if (self.editorWindow.isVisible == YES)
+    {
+        [self.editorWindow makeKeyAndOrderFront:self];
+        return;
+    }
+
+    if (self.editorWindow == NULL)
+    {
+        [self buildEditorWindow];
+    }
+
+    // a saved font size applies to the shared text, so the panel is restored when the window closes
+    CGFloat fontSize = [[NSUserDefaults standardUserDefaults] doubleForKey:kEditorWindowFontSizeKey];
+    [self setEditorFontSize:(fontSize >= 8.0) ? fontSize : 13.0];
+
+    [self.editorWindow makeKeyAndOrderFront:self];
+    [self.editorWindow makeFirstResponder:self.windowTextView];
+
+    [self applySyntaxColoring];
+    [self updateEditorWindowTitle];
+    [self updateWindowPosition];
+    [self showModeLibrary:NO];
+    [self runSyntaxCheck];
+}
+
+//==================================================================================
+//	buildEditorWindow
+//==================================================================================
+
+- (void)buildEditorWindow
+{
+    NSRect frame = NSMakeRect(0, 0, 820, 660);
+    NSWindow * window = [[NSWindow alloc] initWithContentRect:frame
+            styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
+            backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    window.minSize = NSMakeSize(520, 320);
+    window.delegate = (id)self;
+    [window center];
+    [window setFrameAutosaveName:@"ScriptElementEditorWindow"];
+
+    NSView * content = [[ScriptEditorFlippedView alloc] initWithFrame:frame];
+    window.contentView = content;
+
+    CGFloat margin = 10.0;
+    CGFloat width = frame.size.width;
+    CGFloat y = 10.0;
+
+    // row 1: apply, revert, run again, insert menus
+    self.windowApplyButton = [self makeButtonWithTitle:@"Apply" action:@selector(applyAction:)
+            frame:NSMakeRect(margin, y, 64, 24)];
+    self.windowApplyButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    self.windowApplyButton.enabled = self.codeIsEdited;
+    [content addSubview:self.windowApplyButton];
+
+    self.windowRevertButton = [self makeButtonWithTitle:@"Revert" action:@selector(revertAction:)
+            frame:NSMakeRect(margin + 70, y, 64, 24)];
+    self.windowRevertButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    self.windowRevertButton.enabled = self.codeIsEdited;
+    [content addSubview:self.windowRevertButton];
+
+    NSButton * runButton = [self makeButtonWithTitle:@"Run Again" action:@selector(runAgainAction:)
+            frame:NSMakeRect(margin + 140, y, 84, 24)];
+    runButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    [content addSubview:runButton];
+
+    NSPopUpButton * snippetPopUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(margin + 236, y, 150, 24) pullsDown:NO];
+    snippetPopUp.controlSize = NSControlSizeSmall;
+    snippetPopUp.font = [NSFont systemFontOfSize:11];
+    snippetPopUp.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    snippetPopUp.menu.delegate = self;
+    [snippetPopUp addItemWithTitle:@"Insert Snippet"];
+    self.windowSnippetPopUp = snippetPopUp;
+    [content addSubview:snippetPopUp];
+
+    NSPopUpButton * idPopUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(margin + 392, y, 150, 24) pullsDown:NO];
+    idPopUp.controlSize = NSControlSizeSmall;
+    idPopUp.font = [NSFont systemFontOfSize:11];
+    idPopUp.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    idPopUp.menu.delegate = self;
+    [idPopUp addItemWithTitle:@"Insert Element ID"];
+    self.windowIDPopUp = idPopUp;
+    [content addSubview:idPopUp];
+    y += 32.0;
+
+    // row 2: view options and the caret position
+    NSButton * wrapCheckBox = [NSButton checkboxWithTitle:@"Wrap lines" target:self action:@selector(wrapAction:)];
+    wrapCheckBox.controlSize = NSControlSizeSmall;
+    wrapCheckBox.font = [NSFont systemFontOfSize:11];
+    wrapCheckBox.frame = NSMakeRect(margin, y, 90, 20);
+    wrapCheckBox.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    BOOL wrap = [[NSUserDefaults standardUserDefaults] objectForKey:kEditorWindowWrapKey]
+            ? [[NSUserDefaults standardUserDefaults] boolForKey:kEditorWindowWrapKey] : YES;
+    wrapCheckBox.state = wrap ? NSControlStateValueOn : NSControlStateValueOff;
+    self.windowWrapCheckBox = wrapCheckBox;
+    [content addSubview:wrapCheckBox];
+
+    NSButton * smallerButton = [self makeButtonWithTitle:@"A−" action:@selector(smallerFontAction:)
+            frame:NSMakeRect(margin + 96, y - 1, 36, 22)];
+    smallerButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    smallerButton.toolTip = @"Smaller text";
+    [content addSubview:smallerButton];
+
+    NSButton * largerButton = [self makeButtonWithTitle:@"A+" action:@selector(largerFontAction:)
+            frame:NSMakeRect(margin + 136, y - 1, 36, 22)];
+    largerButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    largerButton.toolTip = @"Larger text";
+    [content addSubview:largerButton];
+
+    NSButton * goButton = [self makeButtonWithTitle:@"Go to Line…" action:@selector(goToLineAction:)
+            frame:NSMakeRect(margin + 180, y - 1, 90, 22)];
+    goButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    goButton.toolTip = @"Go to a line number (⌘L)";
+    [content addSubview:goButton];
+
+    self.windowPositionTextField = [self makeLabelWithString:@"" fontSize:11 color:[NSColor secondaryLabelColor]
+            frame:NSMakeRect(width - margin - 200, y + 1, 200, 16)];
+    self.windowPositionTextField.alignment = NSTextAlignmentRight;
+    self.windowPositionTextField.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
+    [content addSubview:self.windowPositionTextField];
+    y += 26.0;
+
+    // row 3: messages
+    self.windowSyntaxTextField = [self makeLabelWithString:self.syntaxTextField.stringValue fontSize:11
+            color:self.syntaxTextField.textColor ?: [NSColor secondaryLabelColor]
+            frame:NSMakeRect(margin, y, width - (margin * 2.0), 16)];
+    [content addSubview:self.windowSyntaxTextField];
+    y += 18.0;
+
+    self.windowStatusTextField = [self makeLabelWithString:self.statusTextField.stringValue fontSize:11
+            color:[NSColor secondaryLabelColor] frame:NSMakeRect(margin, y, width - (margin * 2.0), 16)];
+    [content addSubview:self.windowStatusTextField];
+    y += 22.0;
+
+    // code view with line numbers, sharing the panel's text storage
+    NSScrollView * scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, y, width, frame.size.height - y)];
+    scrollView.hasVerticalScroller = YES;
+    scrollView.hasHorizontalScroller = YES;
+    scrollView.autohidesScrollers = YES;
+    scrollView.borderType = NSNoBorder;
+    scrollView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+
+    NSLayoutManager * layoutManager = [[NSLayoutManager alloc] init];
+    [self.codeTextView.textStorage addLayoutManager:layoutManager];
+    NSTextContainer * textContainer = [[NSTextContainer alloc] initWithSize:NSMakeSize(scrollView.contentSize.width, FLT_MAX)];
+    [layoutManager addTextContainer:textContainer];
+
+    ScriptCodeTextView * textView = [[ScriptCodeTextView alloc] initWithFrame:
+            NSMakeRect(0, 0, scrollView.contentSize.width, scrollView.contentSize.height) textContainer:textContainer];
+    textView.commandOwner = self;
+    textView.minSize = NSMakeSize(0, scrollView.contentSize.height);
+    textView.maxSize = NSMakeSize(FLT_MAX, FLT_MAX);
+    textView.verticallyResizable = YES;
+    textView.autoresizingMask = NSViewWidthSizable;
+    textView.richText = NO;
+    textView.importsGraphics = NO;
+    textView.allowsUndo = YES;
+    textView.usesFindBar = YES;
+    textView.incrementalSearchingEnabled = YES;
+    textView.automaticQuoteSubstitutionEnabled = NO;
+    textView.automaticDashSubstitutionEnabled = NO;
+    textView.automaticTextReplacementEnabled = NO;
+    textView.automaticSpellingCorrectionEnabled = NO;
+    textView.automaticLinkDetectionEnabled = NO;
+    textView.continuousSpellCheckingEnabled = NO;
+    textView.grammarCheckingEnabled = NO;
+    textView.textColor = [NSColor textColor];
+    textView.backgroundColor = [NSColor textBackgroundColor];
+    textView.insertionPointColor = [NSColor textColor];
+    textView.textContainerInset = NSMakeSize(4, 6);
+    textView.delegate = self;
+    scrollView.documentView = textView;
+
+    self.windowTextView = textView;
+    self.windowScrollView = scrollView;
+    [content addSubview:scrollView];
+
+    scrollView.hasVerticalRuler = YES;
+    scrollView.verticalRulerView = [[ScriptLineNumberRulerView alloc] initWithScrollView:scrollView textView:textView];
+    scrollView.rulersVisible = YES;
+    scrollView.clipsToBounds = YES;
+    scrollView.verticalRulerView.clipsToBounds = YES;
+
+    self.editorWindow = window;
+    [self applyWrapSetting];
+
+    // mirror the panel's messages in the window
+    [self.statusTextField addObserver:self forKeyPath:@"stringValue" options:NSKeyValueObservingOptionNew context:NULL];
+    [self.syntaxTextField addObserver:self forKeyPath:@"stringValue" options:NSKeyValueObservingOptionNew context:NULL];
+    [self.syntaxTextField addObserver:self forKeyPath:@"textColor" options:NSKeyValueObservingOptionNew context:NULL];
+    self.windowObserversAdded = YES;
+
+    // close the window together with the document it belongs to
+    NSWindow * documentWindow = self.svgWebView.window;
+    if (documentWindow != NULL)
+    {
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(documentWindowWillClose:)
+                name:NSWindowWillCloseNotification object:documentWindow];
+    }
+}
+
+- (void)dealloc
+{
+    if (self.windowObserversAdded)
+    {
+        [self.statusTextField removeObserver:self forKeyPath:@"stringValue"];
+        [self.syntaxTextField removeObserver:self forKeyPath:@"stringValue"];
+        [self.syntaxTextField removeObserver:self forKeyPath:@"textColor"];
+    }
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context
+{
+    if (object == self.statusTextField)
+    {
+        self.windowStatusTextField.stringValue = self.statusTextField.stringValue;
+    }
+    else if (object == self.syntaxTextField)
+    {
+        self.windowSyntaxTextField.stringValue = self.syntaxTextField.stringValue;
+        self.windowSyntaxTextField.textColor = self.syntaxTextField.textColor;
+    }
+}
+
+- (void)documentWindowWillClose:(NSNotification *)notification
+{
+    [self.editorWindow close];
+}
+
+//==================================================================================
+//	windowWillClose:
+//==================================================================================
+
+// Closing the window gives the code back to the panel, which was hidden while it was open.
+
+- (void)windowWillClose:(NSNotification *)notification
+{
+    if (notification.object != self.editorWindow)
+    {
+        return;
+    }
+
+    [self clearBracketHighlight];
+
+    [self applyCodeFont:[NSFont fontWithName:@"Menlo" size:11] ?: [NSFont userFixedPitchFontOfSize:11]];
+    [self applySyntaxColoring];
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self showModeLibrary:[self isLibraryMode]];
+    });
+}
+
+//==================================================================================
+//	updateEditorWindowTitle
+//==================================================================================
+
+- (void)updateEditorWindowTitle
+{
+    if (self.editorWindow == NULL)
+    {
+        return;
+    }
+
+    NSString * identifier = [self.loadedElement attributeForName:@"id"].stringValue;
+    NSString * name = identifier.length > 0 ? [NSString stringWithFormat:@"script id=\"%@\"", identifier] : @"script";
+    NSString * documentName = self.svgWebView.window.title;
+
+    self.editorWindow.title = (documentName.length > 0)
+            ? [NSString stringWithFormat:@"%@ – %@", name, documentName] : name;
+}
+
+//==================================================================================
+//	view options
+//==================================================================================
+
+- (void)applyWrapSetting
+{
+    BOOL wrap = (self.windowWrapCheckBox.state == NSControlStateValueOn);
+    NSTextView * textView = self.windowTextView;
+    NSScrollView * scrollView = self.windowScrollView;
+
+    scrollView.hasHorizontalScroller = !wrap;
+    textView.horizontallyResizable = !wrap;
+    textView.textContainer.widthTracksTextView = wrap;
+
+    if (wrap)
+    {
+        textView.textContainer.containerSize = NSMakeSize(scrollView.contentSize.width, FLT_MAX);
+        textView.frame = NSMakeRect(0, 0, scrollView.contentSize.width, textView.frame.size.height);
+    }
+    else
+    {
+        textView.textContainer.containerSize = NSMakeSize(FLT_MAX, FLT_MAX);
+    }
+}
+
+- (IBAction)wrapAction:(id)sender
+{
+    [[NSUserDefaults standardUserDefaults] setBool:(self.windowWrapCheckBox.state == NSControlStateValueOn)
+            forKey:kEditorWindowWrapKey];
+    [self applyWrapSetting];
+}
+
+- (void)setEditorFontSize:(CGFloat)size
+{
+    size = MAX(8.0, MIN(36.0, size));
+    [[NSUserDefaults standardUserDefaults] setDouble:size forKey:kEditorWindowFontSizeKey];
+    [self applyCodeFont:[NSFont fontWithName:@"Menlo" size:size] ?: [NSFont userFixedPitchFontOfSize:size]];
+    [self.windowScrollView.verticalRulerView setNeedsDisplay:YES];
+}
+
+// Sets the font of the shared text and of text typed or inserted later, in both text views.
+- (void)applyCodeFont:(NSFont *)font
+{
+    self.codeFont = font;
+
+    for (NSTextView * textView in @[self.codeTextView, self.windowTextView])
+    {
+        if (textView == NULL)
+        {
+            continue;
+        }
+        textView.font = font;
+        NSMutableDictionary * attributes = [textView.typingAttributes mutableCopy];
+        attributes[NSFontAttributeName] = font;
+        attributes[NSForegroundColorAttributeName] = [NSColor textColor];
+        textView.typingAttributes = attributes;
+    }
+}
+
+- (IBAction)smallerFontAction:(id)sender
+{
+    [self setEditorFontSize:self.windowTextView.font.pointSize - 1.0];
+}
+
+- (IBAction)largerFontAction:(id)sender
+{
+    [self setEditorFontSize:self.windowTextView.font.pointSize + 1.0];
+}
+
+//==================================================================================
+//	caret position and bracket matching
+//==================================================================================
+
+- (void)updateWindowPosition
+{
+    NSTextView * textView = self.windowTextView;
+
+    if ((textView == NULL) || (self.editorWindow.isVisible == NO))
+    {
+        return;
+    }
+
+    NSString * text = textView.string;
+    NSUInteger location = MIN(textView.selectedRange.location, text.length);
+    NSUInteger line = 1;
+    NSUInteger lineStart = 0;
+    NSUInteger index = 0;
+
+    while (index < location)
+    {
+        NSRange found = [text rangeOfString:@"\n" options:0 range:NSMakeRange(index, location - index)];
+        if (found.location == NSNotFound)
+        {
+            break;
+        }
+        line++;
+        lineStart = NSMaxRange(found);
+        index = lineStart;
+    }
+
+    NSUInteger totalLines = 1;
+    index = 0;
+    while (index < text.length)
+    {
+        NSRange found = [text rangeOfString:@"\n" options:0 range:NSMakeRange(index, text.length - index)];
+        if (found.location == NSNotFound)
+        {
+            break;
+        }
+        totalLines++;
+        index = NSMaxRange(found);
+    }
+
+    self.windowPositionTextField.stringValue = [NSString stringWithFormat:@"Line %lu of %lu, column %lu",
+            (unsigned long)line, (unsigned long)totalLines, (unsigned long)(location - lineStart + 1)];
+}
+
+- (void)clearBracketHighlight
+{
+    NSLayoutManager * layoutManager = self.windowTextView.layoutManager;
+    NSUInteger length = self.windowTextView.string.length;
+
+    for (NSValue * value in self.bracketHighlightRanges)
+    {
+        NSRange range = value.rangeValue;
+        if (NSMaxRange(range) <= length)
+        {
+            [layoutManager removeTemporaryAttribute:NSBackgroundColorAttributeName forCharacterRange:range];
+        }
+    }
+    self.bracketHighlightRanges = NULL;
+}
+
+- (void)highlightMatchingBracket
+{
+    [self clearBracketHighlight];
+
+    NSTextView * textView = self.windowTextView;
+    NSString * text = textView.string;
+    NSRange selection = textView.selectedRange;
+
+    if ((selection.length != 0) || (text.length == 0))
+    {
+        return;
+    }
+
+    NSString * openers = @"([{";
+    NSString * closers = @")]}";
+
+    // the bracket before the caret, else the one after it
+    NSUInteger candidates[2] = {selection.location - 1, selection.location};
+    for (int pass = 0; pass < 2; pass++)
+    {
+        if ((pass == 0) && (selection.location == 0))
+        {
+            continue;
+        }
+        NSUInteger position = candidates[pass];
+        if (position >= text.length)
+        {
+            continue;
+        }
+
+        unichar character = [text characterAtIndex:position];
+        NSRange openIndex = [openers rangeOfString:[NSString stringWithCharacters:&character length:1]];
+        NSRange closeIndex = [closers rangeOfString:[NSString stringWithCharacters:&character length:1]];
+
+        if ((openIndex.location == NSNotFound) && (closeIndex.location == NSNotFound))
+        {
+            continue;
+        }
+
+        BOOL forward = (openIndex.location != NSNotFound);
+        unichar partner = forward ? [closers characterAtIndex:openIndex.location] : [openers characterAtIndex:closeIndex.location];
+        NSInteger depth = 0;
+        NSInteger step = forward ? 1 : -1;
+        NSInteger limit = 50000;
+
+        for (NSInteger scan = (NSInteger)position; (scan >= 0) && (scan < (NSInteger)text.length) && (limit-- > 0); scan += step)
+        {
+            unichar current = [text characterAtIndex:scan];
+            if (current == character)
+            {
+                depth++;
+            }
+            else if (current == partner)
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    NSColor * color = [[NSColor systemYellowColor] colorWithAlphaComponent:0.45];
+                    NSRange first = NSMakeRange(position, 1);
+                    NSRange second = NSMakeRange((NSUInteger)scan, 1);
+                    [textView.layoutManager addTemporaryAttribute:NSBackgroundColorAttributeName value:color forCharacterRange:first];
+                    [textView.layoutManager addTemporaryAttribute:NSBackgroundColorAttributeName value:color forCharacterRange:second];
+                    self.bracketHighlightRanges = @[[NSValue valueWithRange:first], [NSValue valueWithRange:second]];
+                    return;
+                }
+            }
+        }
+        return;
+    }
+}
+
+- (void)textViewDidChangeSelection:(NSNotification *)notification
+{
+    if (notification.object == self.windowTextView)
+    {
+        [self updateWindowPosition];
+        [self highlightMatchingBracket];
+    }
+}
+
+//==================================================================================
+//	go to line
+//==================================================================================
+
+- (IBAction)goToLineAction:(id)sender
+{
+    NSTextView * textView = self.windowTextView;
+
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = @"Go to Line";
+    [alert addButtonWithTitle:@"Go"];
+    [alert addButtonWithTitle:@"Cancel"];
+
+    NSTextField * field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 120, 24)];
+    field.placeholderString = @"Line number";
+    alert.accessoryView = field;
+    alert.window.initialFirstResponder = field;
+
+    [alert beginSheetModalForWindow:self.editorWindow completionHandler:^(NSModalResponse response) {
+        if (response != NSAlertFirstButtonReturn)
+        {
+            return;
+        }
+
+        NSInteger target = field.integerValue;
+        NSString * text = textView.string;
+        NSUInteger index = 0;
+        NSInteger line = 1;
+
+        while ((line < target) && (index < text.length))
+        {
+            NSRange found = [text rangeOfString:@"\n" options:0 range:NSMakeRange(index, text.length - index)];
+            if (found.location == NSNotFound)
+            {
+                index = text.length;
+                break;
+            }
+            index = NSMaxRange(found);
+            line++;
+        }
+
+        textView.selectedRange = NSMakeRange(index, 0);
+        [textView scrollRangeToVisible:NSMakeRange(index, 0)];
+        [self.editorWindow makeFirstResponder:textView];
+    }];
+}
+
+//==================================================================================
+//	line editing: auto-indent, indent, outdent, comment
+//==================================================================================
+
+// Replaces the whole lines touched by the selection with transformed text.
+
+- (void)transformSelectedLinesInTextView:(NSTextView *)textView withBlock:(NSString *(^)(NSString * line))block
+{
+    NSString * text = textView.string;
+    NSRange selection = textView.selectedRange;
+    NSRange lineRange = [text lineRangeForRange:selection];
+
+    // a selection that ends just after a newline does not include the next line
+    if ((selection.length > 0) && ([text characterAtIndex:NSMaxRange(selection) - 1] == '\n'))
+    {
+        lineRange = [text lineRangeForRange:NSMakeRange(selection.location, selection.length - 1)];
+    }
+
+    NSString * original = [text substringWithRange:lineRange];
+    NSMutableString * result = [NSMutableString string];
+
+    [original enumerateSubstringsInRange:NSMakeRange(0, original.length) options:NSStringEnumerationByLines | NSStringEnumerationSubstringNotRequired
+            usingBlock:^(NSString * substring, NSRange substringRange, NSRange enclosingRange, BOOL * stop) {
+        NSString * line = [original substringWithRange:enclosingRange];
+        BOOL hasNewline = [line hasSuffix:@"\n"];
+        NSString * body = hasNewline ? [line substringToIndex:line.length - 1] : line;
+        [result appendString:block(body)];
+        if (hasNewline)
+        {
+            [result appendString:@"\n"];
+        }
+    }];
+
+    if ([result isEqualToString:original])
+    {
+        return;
+    }
+
+    if ([textView shouldChangeTextInRange:lineRange replacementString:result])
+    {
+        [textView replaceCharactersInRange:lineRange withString:result];
+        [textView didChangeText];
+        textView.selectedRange = NSMakeRange(lineRange.location, result.length);
+    }
+}
+
+- (IBAction)indentSelectionAction:(id)sender
+{
+    [self transformSelectedLinesInTextView:self.windowTextView withBlock:^NSString *(NSString * line) {
+        return (line.length > 0) ? [kEditorIndentUnit stringByAppendingString:line] : line;
+    }];
+}
+
+- (IBAction)outdentSelectionAction:(id)sender
+{
+    [self transformSelectedLinesInTextView:self.windowTextView withBlock:^NSString *(NSString * line) {
+        if ([line hasPrefix:kEditorIndentUnit])
+        {
+            return [line substringFromIndex:kEditorIndentUnit.length];
+        }
+        if ([line hasPrefix:@"\t"] || [line hasPrefix:@" "])
+        {
+            return [line substringFromIndex:1];
+        }
+        return line;
+    }];
+}
+
+- (IBAction)toggleCommentAction:(id)sender
+{
+    NSTextView * textView = self.windowTextView;
+    NSString * text = textView.string;
+    NSRange lineRange = [text lineRangeForRange:textView.selectedRange];
+    NSString * selectedLines = [text substringWithRange:lineRange];
+
+    BOOL allCommented = YES;
+    BOOL anyText = NO;
+
+    for (NSString * line in [selectedLines componentsSeparatedByString:@"\n"])
+    {
+        NSString * trimmed = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if (trimmed.length == 0)
+        {
+            continue;
+        }
+        anyText = YES;
+        if ([trimmed hasPrefix:@"//"] == NO)
+        {
+            allCommented = NO;
+        }
+    }
+
+    BOOL removing = (anyText && allCommented);
+
+    [self transformSelectedLinesInTextView:textView withBlock:^NSString *(NSString * line) {
+        NSUInteger indentLength = 0;
+        while ((indentLength < line.length) && ([line characterAtIndex:indentLength] == ' ' || [line characterAtIndex:indentLength] == '\t'))
+        {
+            indentLength++;
+        }
+        NSString * indent = [line substringToIndex:indentLength];
+        NSString * rest = [line substringFromIndex:indentLength];
+
+        if (rest.length == 0)
+        {
+            return line;
+        }
+        if (removing)
+        {
+            if ([rest hasPrefix:@"// "])
+            {
+                rest = [rest substringFromIndex:3];
+            }
+            else if ([rest hasPrefix:@"//"])
+            {
+                rest = [rest substringFromIndex:2];
+            }
+            return [indent stringByAppendingString:rest];
+        }
+        return [[indent stringByAppendingString:@"// "] stringByAppendingString:rest];
+    }];
+}
+
+// the window's text view only: Return keeps the indent, Tab and Shift-Tab indent and outdent
+- (BOOL)textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector
+{
+    if (textView != self.windowTextView)
+    {
+        return NO;
+    }
+
+    if (commandSelector == @selector(insertNewline:))
+    {
+        NSString * text = textView.string;
+        NSRange selection = textView.selectedRange;
+        NSRange lineRange = [text lineRangeForRange:NSMakeRange(selection.location, 0)];
+
+        NSUInteger indentLength = 0;
+        while ((lineRange.location + indentLength < selection.location)
+                && ([text characterAtIndex:lineRange.location + indentLength] == ' '
+                || [text characterAtIndex:lineRange.location + indentLength] == '\t'))
+        {
+            indentLength++;
+        }
+        NSString * indent = [text substringWithRange:NSMakeRange(lineRange.location, indentLength)];
+
+        unichar before = 0;
+        NSInteger back = (NSInteger)selection.location - 1;
+        while ((back >= (NSInteger)lineRange.location) && ([text characterAtIndex:back] == ' '))
+        {
+            back--;
+        }
+        if (back >= (NSInteger)lineRange.location)
+        {
+            before = [text characterAtIndex:back];
+        }
+
+        unichar after = (NSMaxRange(selection) < text.length) ? [text characterAtIndex:NSMaxRange(selection)] : 0;
+        BOOL opens = (before == '{') || (before == '(') || (before == '[');
+        BOOL closesNext = (after == '}') || (after == ')') || (after == ']');
+
+        NSString * insertion;
+        NSUInteger caretOffset;
+
+        if (opens && closesNext)
+        {
+            NSString * inner = [NSString stringWithFormat:@"\n%@%@", indent, kEditorIndentUnit];
+            insertion = [NSString stringWithFormat:@"%@\n%@", inner, indent];
+            caretOffset = inner.length;
+        }
+        else
+        {
+            insertion = [NSString stringWithFormat:@"\n%@%@", indent, opens ? kEditorIndentUnit : @""];
+            caretOffset = insertion.length;
+        }
+
+        if ([textView shouldChangeTextInRange:selection replacementString:insertion])
+        {
+            [textView replaceCharactersInRange:selection withString:insertion];
+            [textView didChangeText];
+            textView.selectedRange = NSMakeRange(selection.location + caretOffset, 0);
+            [textView scrollRangeToVisible:textView.selectedRange];
+        }
+        return YES;
+    }
+
+    if (commandSelector == @selector(insertTab:))
+    {
+        NSRange selection = textView.selectedRange;
+        BOOL multiLine = (selection.length > 0)
+                && ([[textView.string substringWithRange:selection] rangeOfString:@"\n"].location != NSNotFound);
+
+        if (multiLine)
+        {
+            [self indentSelectionAction:textView];
+        }
+        else
+        {
+            [textView insertText:kEditorIndentUnit replacementRange:selection];
+        }
+        return YES;
+    }
+
+    if (commandSelector == @selector(insertBacktab:))
+    {
+        [self outdentSelectionAction:textView];
+        return YES;
+    }
+
+    return NO;
 }
 
 //==================================================================================
@@ -735,6 +1737,23 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
 - (void)textDidChange:(NSNotification *)notification
 {
+    // text inserted by other means (paste, dictation, accessibility) may carry another font
+    NSTextStorage * storage = self.codeTextView.textStorage;
+    NSFont * codeFont = self.codeFont;
+    if ((codeFont != NULL) && (storage.length > 0))
+    {
+        NSRange effective;
+        NSFont * firstFont = [storage attribute:NSFontAttributeName atIndex:0 effectiveRange:&effective];
+        if ((effective.length != storage.length) || (firstFont.pointSize != codeFont.pointSize) || ([firstFont.fontName isEqualToString:codeFont.fontName] == NO))
+        {
+            NSRange selection = ((NSTextView *)notification.object).selectedRange;
+            [storage addAttribute:NSFontAttributeName value:codeFont range:NSMakeRange(0, storage.length)];
+            [storage addAttribute:NSForegroundColorAttributeName value:[NSColor textColor] range:NSMakeRange(0, storage.length)];
+            ((NSTextView *)notification.object).selectedRange = selection;
+        }
+    }
+
+    [self updateWindowPosition];
     [self applySyntaxColoring];
     [self scheduleSyntaxCheck];
     [self markEdited];
@@ -995,11 +2014,14 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     });
 
     NSTextView * textView = self.codeTextView;
-    NSLayoutManager * layoutManager = textView.layoutManager;
+    NSArray * layoutManagers = textView.textStorage.layoutManagers;
     NSString * text = textView.string;
     NSRange fullRange = NSMakeRange(0, text.length);
 
-    [layoutManager removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:fullRange];
+    for (NSLayoutManager * layoutManager in layoutManagers)
+    {
+        [layoutManager removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:fullRange];
+    }
 
     if (tokenExpression == NULL)
     {
@@ -1024,8 +2046,11 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
             NSRange groupRange = [match rangeAtIndex:group];
             if (groupRange.location != NSNotFound)
             {
-                [layoutManager addTemporaryAttribute:NSForegroundColorAttributeName
-                        value:groupColors[group - 1] forCharacterRange:groupRange];
+                for (NSLayoutManager * layoutManager in layoutManagers)
+                {
+                    [layoutManager addTemporaryAttribute:NSForegroundColorAttributeName
+                            value:groupColors[group - 1] forCharacterRange:groupRange];
+                }
                 break;
             }
         }
@@ -1216,7 +2241,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
-    if (menu == self.idPopUp.menu)
+    if ((menu == self.idPopUp.menu) || (menu == self.windowIDPopUp.menu))
     {
         while (menu.numberOfItems > 1)
         {
@@ -1239,7 +2264,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
             item.representedObject = entry[@"id"];
         }
     }
-    else if (menu == self.snippetPopUp.menu)
+    else if ((menu == self.snippetPopUp.menu) || (menu == self.windowSnippetPopUp.menu))
     {
         while (menu.numberOfItems > 1)
         {
@@ -1271,14 +2296,14 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
 - (void)insertTextAtCaret:(NSString *)text
 {
-    NSTextView * textView = self.codeTextView;
+    NSTextView * textView = (self.editorWindow.isVisible == YES) ? self.windowTextView : self.codeTextView;
     NSRange range = textView.selectedRange;
 
     if ([textView shouldChangeTextInRange:range replacementString:text])
     {
         [textView replaceCharactersInRange:range withString:text];
         [textView didChangeText];
-        [self.codeTextView.window makeFirstResponder:textView];
+        [textView.window makeFirstResponder:textView];
     }
 }
 
@@ -1297,6 +2322,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     [self insertTextAtCaret:text];
     [self.idPopUp selectItemAtIndex:0];
+    [self.windowIDPopUp selectItemAtIndex:0];
 }
 
 //==================================================================================
@@ -1312,6 +2338,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     [self insertTextAtCaret:code];
     [self.snippetPopUp selectItemAtIndex:0];
+    [self.windowSnippetPopUp selectItemAtIndex:0];
 }
 
 //==================================================================================

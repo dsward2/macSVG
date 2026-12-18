@@ -309,3 +309,32 @@ the file shows the embedded D3 copy; unticking Embed and Apply restores an
 `xlink:href` link. Not tested: a failed download, a fingerprint mismatch, a
 selection change during a download, the other libraries' embeds, and opening a
 file with several embedded libraries.
+
+## Editor window result (2026-12-18)
+
+Added after phase 4, at the user's request: **Open in Window** in the panel opens
+the code in its own resizable window.
+
+- The window's text view and the panel's share one `NSTextStorage` through a second
+  layout manager, so the text is the same in both. The panel's small view is hidden
+  while the window is open, and its font is restored when the window closes. Syntax
+  colors are applied to every layout manager of the storage.
+- Line numbers come from a small `NSRulerView` subclass (`ScriptLineNumberRulerView`).
+- The window repeats Apply, Revert, Run Again and the two Insert menus, and mirrors the
+  panel's status and syntax messages with KVO on the panel's text fields.
+- Editor features: wrap lines, font size (remembered), go to line, caret position,
+  matching bracket highlight, auto-indent, Tab and Shift-Tab, comment toggle, find bar.
+- The window closes when the script becomes an embedded or linked library, or when
+  its document closes.
+
+Found and fixed while testing: a method named `setCodeFont:` shadowed the `codeFont`
+property setter and recursed until the app crashed; text inserted by accessibility
+arrived in the wrong font, so the code font is now applied to typing attributes and
+re-applied after each change.
+
+Checked in a Debug build: window opens with the title and line numbers; Apply from the
+window updates the document and the messages; typing keeps the code font; bracket
+highlight shows; closing returns the code to the panel. Not tested (the test tool can
+only insert text, not send these keys to a background app): Return auto-indent,
+Tab/Shift-Tab, ⌘/ ⌘[ ⌘], ⌘L and the Go to Line sheet, font size buttons, Wrap off,
+the find bar, and undo inside the window.
