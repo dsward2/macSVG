@@ -1362,13 +1362,16 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
         [webKitController performSelector:debugSelector withObject:self];
     }
 
+    // run the inline scripts by name in the web view's copy, so the Inspector can show them
+    @try { [webKitController setValue:@YES forKey:@"debugNamesForScripts"]; } @catch (NSException * e) { }
+
     // run the applied script again, now that the debugger is on
     [self updateDocumentViews];
     [self scheduleRuntimeCheck];
 
     self.statusTextField.stringValue = self.codeIsEdited
-            ? @"Inspector opened. It debugs the applied script, so press Apply for your edits. Its line numbers count the whole document."
-            : @"Inspector opened with the debugger on. Set a breakpoint in the Sources tab, then press Run Again. Its line numbers count the whole document.";
+            ? @"Inspector opened. It debugs the applied script, so press Apply for your edits."
+            : @"Inspector opened with the debugger on. In the Sources tab, open the script named macsvg-<id>.js under Extra Scripts, set a breakpoint, then press Run Again.";
 }
 
 //==================================================================================

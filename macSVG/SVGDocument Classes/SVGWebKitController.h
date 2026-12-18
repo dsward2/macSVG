@@ -41,6 +41,7 @@
 @property (assign) time_t lastLoadFinishedTime;
 
 @property (assign) BOOL webKitInspectorIsOpen;
+@property (assign) BOOL debugNamesForScripts;   // YES: the web view's copy runs each inline script by name so the WebKit Inspector can show it
 @property (assign) BOOL webKitInspectorIsAttached;
 @property (assign) BOOL javaScriptIsDisabled;
 
