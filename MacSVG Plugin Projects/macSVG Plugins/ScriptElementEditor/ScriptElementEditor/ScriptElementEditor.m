@@ -192,9 +192,39 @@
 {
     NSEventModifierFlags flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
 
+    if ((flags == (NSEventModifierFlagCommand | NSEventModifierFlagShift)) && (self.window.firstResponder == self)
+            && [event.charactersIgnoringModifiers.lowercaseString isEqualToString:@"z"])
+    {
+        [self.undoManager redo];
+        return YES;
+    }
+
     if ((flags == NSEventModifierFlagCommand) && (self.window.firstResponder == self))
     {
         NSString * key = event.charactersIgnoringModifiers;
+
+        // The document window turns the Edit menu's Cut and Copy into element commands
+        // that ignore this window, so the standard editing keys are handled here.
+        if ([key isEqualToString:@"x"] && (self.selectedRange.length > 0))
+        {
+            [self cut:self];
+            return YES;
+        }
+        if ([key isEqualToString:@"c"] && (self.selectedRange.length > 0))
+        {
+            [self copy:self];
+            return YES;
+        }
+        if ([key isEqualToString:@"v"])
+        {
+            [self paste:self];
+            return YES;
+        }
+        if ([key isEqualToString:@"z"])
+        {
+            [self.undoManager undo];
+            return YES;
+        }
 
         if ([key isEqualToString:@"/"])
         {
@@ -1203,6 +1233,39 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 - (void)documentWindowWillClose:(NSNotification *)notification
 {
     [self.editorWindow close];
+}
+
+//==================================================================================
+//	windowDidBecomeKey:
+//==================================================================================
+
+// The document window points the Edit menu's Cut and Copy at its element commands, or disables
+// them, so they do nothing in this window.  Make them standard (first responder) commands again.
+
+- (void)windowDidBecomeKey:(NSNotification *)notification
+{
+    if (notification.object != self.editorWindow)
+    {
+        return;
+    }
+
+    NSMenu * mainMenu = NSApp.mainMenu;
+    NSInteger editIndex = [mainMenu indexOfItemWithTitle:@"Edit"];
+    if (editIndex < 0)
+    {
+        return;
+    }
+
+    NSMenu * editMenu = [mainMenu itemAtIndex:editIndex].submenu;
+    NSDictionary * actions = @{@"Cut": @"cut:", @"Copy": @"copy:", @"Paste": @"paste:"};
+
+    for (NSString * title in actions)
+    {
+        NSMenuItem * item = [editMenu itemWithTitle:title];
+        item.target = NULL;
+        item.action = NSSelectorFromString(actions[title]);
+        item.enabled = YES;
+    }
 }
 
 //==================================================================================
