@@ -1,5 +1,17 @@
 # macSVG Release Notes
 
+## Next release (unreleased)
+
+### New
+
+* Script Element Editor plug-in for `script` elements. Edit JavaScript with syntax colors and a syntax check, insert snippets and element ids, link a library (SVG.js, D3, GSAP, Anime.js, Snap.svg or another URL) by name and version, check that it loaded, and embed a verified copy of it in the file for offline use.
+* Script Element Editor window: open the code in its own resizable window with line numbers, wrap lines, text size, go to line, matching bracket highlight, auto-indent, indent and outdent, comment and uncomment, and find.
+* The buttons below the Elements outline (add, delete, duplicate, edit XML text, info) are dimmed when no element is selected.
+
+### Fixed
+
+* The Script Element Editor's menus no longer overlap when the editor panel is resized.
+
 ## macSVG v1.3.1 - December 2026
 
 A maintenance release. macSVG 1.3.1 requires macOS 14.6 or later.

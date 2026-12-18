@@ -43,4 +43,22 @@
 @property (assign) BOOL loadingCode;
 @property (strong) NSXMLElement * loadedElement;
 
+// the separate editor window (see openEditorWindowAction:)
+@property (strong) NSWindow * editorWindow;
+@property (strong) NSTextView * windowTextView;
+@property (strong) NSScrollView * windowScrollView;
+@property (strong) NSButton * openWindowButton;
+@property (strong) NSTextField * windowPlaceholderTextField;
+@property (strong) NSButton * windowApplyButton;
+@property (strong) NSButton * windowRevertButton;
+@property (strong) NSPopUpButton * windowSnippetPopUp;
+@property (strong) NSPopUpButton * windowIDPopUp;
+@property (strong) NSButton * windowWrapCheckBox;
+@property (strong) NSTextField * windowPositionTextField;
+@property (strong) NSTextField * windowSyntaxTextField;
+@property (strong) NSTextField * windowStatusTextField;
+@property (strong) NSArray * bracketHighlightRanges;
+@property (assign) BOOL windowObserversAdded;
+@property (strong) NSFont * codeFont;       // the font of the code, in the panel or the window
+
 @end
