@@ -24,6 +24,9 @@
 
 static NSString * const kOtherURLTitle = @"Other URL…";
 
+// Lines the Function constructor adds before the code in the engine's line count.
+#define SYNTAX_CHECK_LINE_OFFSET 2
+
 @implementation ScriptElementEditor
 
 //==================================================================================
@@ -285,7 +288,7 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     CGFloat contentWidth = width - (margin * 2.0);
     CGFloat y = 8.0;
 
-    NSView * containerView = [[ScriptEditorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, width, 500)];
+    NSView * containerView = [[ScriptEditorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, width, 580)];
     containerView.autoresizingMask = NSViewWidthSizable;
 
     // mode: inline code or library link
@@ -324,7 +327,7 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     y += 22.0;
 
     // code view (inline mode)
-    NSScrollView * codeScrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(margin, y, contentWidth, 260)];
+    NSScrollView * codeScrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(margin, y, contentWidth, 220)];
     codeScrollView.hasVerticalScroller = YES;
     codeScrollView.hasHorizontalScroller = NO;
     codeScrollView.borderType = NSBezelBorder;
@@ -363,7 +366,31 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     self.libraryView = [self buildLibraryViewWithFrame:NSMakeRect(margin, y, contentWidth, 260)];
     self.libraryView.hidden = YES;
     [containerView addSubview:self.libraryView];
-    y += 268.0;
+
+    // editing aids (inline mode): the menus and the syntax message are placed by layoutPanel
+    NSPopUpButton * snippetPopUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(margin, 0, 100, 22) pullsDown:NO];
+    snippetPopUp.controlSize = NSControlSizeSmall;
+    snippetPopUp.font = [NSFont systemFontOfSize:11];
+    snippetPopUp.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+    snippetPopUp.menu.delegate = self;
+    [snippetPopUp addItemWithTitle:@"Insert Snippet"];
+    self.snippetPopUp = snippetPopUp;
+    [containerView addSubview:snippetPopUp];
+
+    NSPopUpButton * idPopUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(margin, 0, 100, 22) pullsDown:NO];
+    idPopUp.controlSize = NSControlSizeSmall;
+    idPopUp.font = [NSFont systemFontOfSize:11];
+    idPopUp.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+    idPopUp.menu.delegate = self;
+    [idPopUp addItemWithTitle:@"Insert Element ID"];
+    self.idPopUp = idPopUp;
+    [containerView addSubview:idPopUp];
+
+    self.syntaxTextField = [self makeLabelWithString:@"" fontSize:11 color:[NSColor secondaryLabelColor]
+            frame:NSMakeRect(margin, 0, contentWidth, 30)];
+    [containerView addSubview:self.syntaxTextField];
+
+    y += 306.0;
 
     NSTextField * noteTextField = [self makeLabelWithString:
             @"Scripted SVG runs in macSVG and in web pages. Many other places that accept SVG remove scripts "
@@ -371,8 +398,10 @@ static NSString * const kOtherURLTitle = @"Other URL…";
             "A library link needs an internet connection when the file is opened."
             fontSize:10 color:[NSColor tertiaryLabelColor] frame:NSMakeRect(margin, y, contentWidth, 84)];
     [containerView addSubview:noteTextField];
+    self.noteTextField = noteTextField;
 
     self.pluginView = containerView;
+    [self layoutPanel];
 }
 
 //==================================================================================
@@ -429,6 +458,70 @@ static NSString * const kOtherURLTitle = @"Other URL…";
 }
 
 //==================================================================================
+//	layoutPanel
+//==================================================================================
+
+// Stacks the panel's controls from the top, so the buttons and menus stay in the
+// small visible area and only the code view or the library fields fill the rest.
+
+- (void)layoutPanel
+{
+    NSView * containerView = self.pluginView;
+
+    if (containerView == NULL)
+    {
+        return;
+    }
+
+    CGFloat margin = 8.0;
+    CGFloat width = containerView.bounds.size.width;
+    CGFloat contentWidth = width - (margin * 2.0);
+    BOOL libraryMode = [self isLibraryMode];
+    CGFloat y = 8.0;
+
+    self.modeControl.frame = NSMakeRect(margin, y, contentWidth, 22);
+    y += 28.0;
+
+    if (libraryMode == YES)
+    {
+        self.infoTextField.frame = NSMakeRect(margin, y, contentWidth, 30);
+        y += 34.0;
+    }
+
+    self.applyButton.frame = NSMakeRect(margin, y, 60, 22);
+    self.revertButton.frame = NSMakeRect(margin + 66, y, 60, 22);
+    self.runAgainButton.frame = NSMakeRect(margin + 132, y, 80, 22);
+    y += 28.0;
+
+    if (libraryMode == NO)
+    {
+        CGFloat halfWidth = (contentWidth - 6.0) / 2.0;
+        self.snippetPopUp.frame = NSMakeRect(margin, y, halfWidth, 22);
+        self.idPopUp.frame = NSMakeRect(margin + halfWidth + 6.0, y, halfWidth, 22);
+        y += 28.0;
+    }
+
+    self.statusTextField.frame = NSMakeRect(margin, y, contentWidth, 16);
+    y += 20.0;
+
+    if (libraryMode == NO)
+    {
+        self.syntaxTextField.frame = NSMakeRect(margin, y, contentWidth, 30);
+        y += 34.0;
+
+        self.codeScrollView.frame = NSMakeRect(margin, y, contentWidth, 220);
+        y += 228.0;
+    }
+    else
+    {
+        self.libraryView.frame = NSMakeRect(margin, y, contentWidth, 260);
+        y += 268.0;
+    }
+
+    self.noteTextField.frame = NSMakeRect(margin, y, contentWidth, 84);
+}
+
+//==================================================================================
 //	showModeLibrary:
 //==================================================================================
 
@@ -437,6 +530,10 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     self.modeControl.selectedSegment = libraryMode ? 1 : 0;
     self.libraryView.hidden = !libraryMode;
     self.codeScrollView.hidden = libraryMode;
+    self.snippetPopUp.hidden = libraryMode;
+    self.idPopUp.hidden = libraryMode;
+    self.syntaxTextField.hidden = libraryMode;
+    self.infoTextField.hidden = !libraryMode;
 
     if (libraryMode)
     {
@@ -446,6 +543,8 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     {
         self.infoTextField.stringValue = @"Inline script. Click Apply to save your edits to the document.";
     }
+
+    [self layoutPanel];
 }
 
 //==================================================================================
@@ -550,6 +649,9 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     self.checkTextField.stringValue = @"";
     self.loadingCode = NO;
 
+    [self applySyntaxColoring];
+    [self scheduleSyntaxCheck];
+
     [self setCodeIsEdited:NO];
 }
 
@@ -583,6 +685,8 @@ static NSString * const kOtherURLTitle = @"Other URL…";
 
 - (void)textDidChange:(NSNotification *)notification
 {
+    [self applySyntaxColoring];
+    [self scheduleSyntaxCheck];
     [self markEdited];
 }
 
@@ -811,6 +915,372 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     {
         [self checkLoadedAfterDelay];
     }
+}
+
+//==================================================================================
+//	applySyntaxColoring
+//==================================================================================
+
+// Colours the code with temporary attributes, so the stored text, its undo history
+// and the saved file are not affected.  One pass; the first alternative that
+// matches at a position wins, so "//" inside a string stays part of the string.
+
+- (void)applySyntaxColoring
+{
+    static NSRegularExpression * tokenExpression = NULL;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSString * keywords = @"break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|"
+                "finally|for|function|if|import|in|instanceof|let|new|return|super|switch|this|throw|try|typeof|var|void|"
+                "while|with|yield|async|await|of|true|false|null|undefined";
+        NSString * pattern = [NSString stringWithFormat:
+                @"(//[^\\n]*)|(/\\*[\\s\\S]*?\\*/)|(\"(?:\\\\.|[^\"\\\\\\n])*\")|('(?:\\\\.|[^'\\\\\\n])*')|(`(?:\\\\.|[^`\\\\])*`)|\\b(%@)\\b|(\\b\\d+(?:\\.\\d+)?\\b)", keywords];
+        tokenExpression = [NSRegularExpression regularExpressionWithPattern:pattern options:0 error:NULL];
+    });
+
+    NSTextView * textView = self.codeTextView;
+    NSLayoutManager * layoutManager = textView.layoutManager;
+    NSString * text = textView.string;
+    NSRange fullRange = NSMakeRange(0, text.length);
+
+    [layoutManager removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:fullRange];
+
+    if (tokenExpression == NULL)
+    {
+        return;
+    }
+
+    NSArray * groupColors = @[
+        [NSColor secondaryLabelColor],      // 1 line comment
+        [NSColor secondaryLabelColor],      // 2 block comment
+        [NSColor systemRedColor],           // 3 double quoted string
+        [NSColor systemRedColor],           // 4 single quoted string
+        [NSColor systemRedColor],           // 5 template string
+        [NSColor systemPurpleColor],        // 6 keyword
+        [NSColor systemBlueColor]           // 7 number
+    ];
+
+    [tokenExpression enumerateMatchesInString:text options:0 range:fullRange
+            usingBlock:^(NSTextCheckingResult * match, NSMatchingFlags flags, BOOL * stop)
+    {
+        for (NSUInteger group = 1; group <= groupColors.count; group++)
+        {
+            NSRange groupRange = [match rangeAtIndex:group];
+            if (groupRange.location != NSNotFound)
+            {
+                [layoutManager addTemporaryAttribute:NSForegroundColorAttributeName
+                        value:groupColors[group - 1] forCharacterRange:groupRange];
+                break;
+            }
+        }
+    }];
+}
+
+//==================================================================================
+//	scheduleSyntaxCheck
+//==================================================================================
+
+- (void)scheduleSyntaxCheck
+{
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(runSyntaxCheck) object:NULL];
+    [self performSelector:@selector(runSyntaxCheck) withObject:NULL afterDelay:0.6];
+}
+
+//==================================================================================
+//	runSyntaxCheck
+//==================================================================================
+
+// Parses the code with the Function constructor in the page's JavaScript engine.
+// Creating a function compiles it but never runs it, so the check has no side effects.
+
+- (void)runSyntaxCheck
+{
+    if ([self isLibraryMode] == YES)
+    {
+        return;
+    }
+
+    NSString * code = self.codeTextView.string;
+
+    if ([code stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0)
+    {
+        self.syntaxTextField.stringValue = @"";
+        return;
+    }
+
+    NSData * jsonData = [NSJSONSerialization dataWithJSONObject:@[code] options:0 error:NULL];
+    NSString * jsonArray = [[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding];
+
+    if (jsonArray == NULL)
+    {
+        return;
+    }
+
+    NSString * script = [NSString stringWithFormat:
+            @"(function(a){try{new Function(a[0]);return '';}catch(e){return e.name+': '+e.message+'|'+(e.line||'');}})(%@)",
+            jsonArray];
+
+    NSString * answer = [self.svgWebView stringByEvaluatingJavaScriptFromString:script];
+
+    if (answer.length == 0)
+    {
+        self.syntaxTextField.stringValue = @"Syntax looks fine.";
+        self.syntaxTextField.textColor = [NSColor secondaryLabelColor];
+        return;
+    }
+
+    NSArray * parts = [answer componentsSeparatedByString:@"|"];
+    NSString * message = parts.firstObject;
+    NSInteger line = (parts.count > 1) ? [parts[1] integerValue] : 0;
+
+    if (line > 0)
+    {
+        // the engine counts the lines of the wrapper that the Function constructor adds
+        NSInteger codeLine = line - SYNTAX_CHECK_LINE_OFFSET;
+        if (codeLine < 1)
+        {
+            codeLine = 1;
+        }
+        message = [NSString stringWithFormat:@"%@ (line %ld)", message, (long)codeLine];
+    }
+
+    self.syntaxTextField.stringValue = message;
+    self.syntaxTextField.textColor = [NSColor systemRedColor];
+}
+
+//==================================================================================
+//	elementIDs
+//==================================================================================
+
+// Returns an array of dictionaries with "id" and "tag", in document order.
+
+- (NSArray *)elementIDs
+{
+    NSMutableArray * result = [NSMutableArray array];
+    NSXMLDocument * xmlDocument = [self.macSVGDocument svgXmlDocument];
+
+    NSArray * elements = [xmlDocument nodesForXPath:@"//*[@id]" error:NULL];
+
+    for (NSXMLElement * element in elements)
+    {
+        NSString * identifier = [element attributeForName:@"id"].stringValue;
+        if (identifier.length > 0)
+        {
+            [result addObject:@{@"id": identifier, @"tag": element.name ?: @""}];
+        }
+    }
+
+    return result;
+}
+
+//==================================================================================
+//	linkedLibraryNames
+//==================================================================================
+
+// Names of the known libraries that a script element in the document links to.
+
+- (NSSet *)linkedLibraryNames
+{
+    NSMutableSet * names = [NSMutableSet set];
+    NSXMLDocument * xmlDocument = [self.macSVGDocument svgXmlDocument];
+
+    NSArray * scripts = [xmlDocument nodesForXPath:@"//*[local-name()='script']" error:NULL];
+
+    for (NSXMLElement * scriptElement in scripts)
+    {
+        NSString * href = [self hrefAttributeNodeForElement:scriptElement].stringValue;
+
+        for (NSDictionary * library in self.knownLibraries)
+        {
+            NSArray * templateParts = [library[@"template"] componentsSeparatedByString:@"%@"];
+            if ((href.length > 0) && [href hasPrefix:templateParts.firstObject] && [href hasSuffix:templateParts.lastObject])
+            {
+                [names addObject:library[@"name"]];
+            }
+        }
+    }
+
+    return names;
+}
+
+//==================================================================================
+//	snippets
+//==================================================================================
+
+// Each snippet is for one library or, with no "library" key, plain JavaScript.
+// ELEMENT_ID is replaced by an id from the document.
+
+- (NSArray *)snippets
+{
+    return @[
+        @{@"title": @"Animate with requestAnimationFrame",
+          @"code": @"var el = document.getElementById('ELEMENT_ID');\n"
+                    "function frame(time) {\n"
+                    "  var angle = (time / 20) % 360;\n"
+                    "  el.setAttribute('transform', 'rotate(' + angle + ' 240 180)');\n"
+                    "  requestAnimationFrame(frame);\n"
+                    "}\n"
+                    "requestAnimationFrame(frame);\n"},
+        @{@"title": @"Click handler",
+          @"code": @"document.getElementById('ELEMENT_ID').addEventListener('click', function (event) {\n"
+                    "  event.target.setAttribute('fill', '#e63946');\n"
+                    "});\n"},
+        @{@"title": @"Animate element", @"library": @"SVG.js",
+          @"code": @"var el = SVG('#ELEMENT_ID');\n"
+                    "el.animate({duration: 2000, ease: '<>'})\n"
+                    "  .move(100, 50)\n"
+                    "  .loop(Infinity, true);\n"},
+        @{@"title": @"Bind data to circles", @"library": @"D3",
+          @"code": @"var svg = d3.select('svg');\n"
+                    "svg.selectAll('circle.dot')\n"
+                    "  .data([30, 80, 45, 60])\n"
+                    "  .enter().append('circle')\n"
+                    "  .attr('class', 'dot')\n"
+                    "  .attr('cx', function (d, i) { return 60 + i * 80; })\n"
+                    "  .attr('cy', 180)\n"
+                    "  .attr('r', function (d) { return d / 2; })\n"
+                    "  .attr('fill', '#fca311');\n"},
+        @{@"title": @"Tween element", @"library": @"GSAP",
+          @"code": @"gsap.to('#ELEMENT_ID', {duration: 2, x: 100, rotation: 360, repeat: -1, yoyo: true, ease: 'power1.inOut'});\n"},
+        @{@"title": @"Animate element", @"library": @"Anime.js",
+          @"code": @"anime({targets: '#ELEMENT_ID', translateX: 100, rotate: '1turn', duration: 2000,\n"
+                    "  loop: true, direction: 'alternate', easing: 'easeInOutSine'});\n"},
+        @{@"title": @"Animate element", @"library": @"Snap.svg",
+          @"code": @"var s = Snap('svg');\n"
+                    "var el = s.select('#ELEMENT_ID');\n"
+                    "el.animate({opacity: 0.3}, 2000);\n"}
+    ];
+}
+
+//==================================================================================
+//	menuNeedsUpdate:
+//==================================================================================
+
+// The Insert menus are rebuilt each time they open, so they match the document.
+
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+    if (menu == self.idPopUp.menu)
+    {
+        while (menu.numberOfItems > 1)
+        {
+            [menu removeItemAtIndex:1];
+        }
+
+        NSArray * ids = [self elementIDs];
+
+        if (ids.count == 0)
+        {
+            NSMenuItem * emptyItem = [menu addItemWithTitle:@"No elements with an id" action:NULL keyEquivalent:@""];
+            emptyItem.enabled = NO;
+        }
+
+        for (NSDictionary * entry in ids)
+        {
+            NSString * title = [NSString stringWithFormat:@"%@  (%@)", entry[@"id"], entry[@"tag"]];
+            NSMenuItem * item = [menu addItemWithTitle:title action:@selector(insertIDMenuAction:) keyEquivalent:@""];
+            item.target = self;
+            item.representedObject = entry[@"id"];
+        }
+    }
+    else if (menu == self.snippetPopUp.menu)
+    {
+        while (menu.numberOfItems > 1)
+        {
+            [menu removeItemAtIndex:1];
+        }
+
+        NSSet * linked = [self linkedLibraryNames];
+
+        for (NSDictionary * snippet in [self snippets])
+        {
+            NSString * library = snippet[@"library"];
+
+            if ((library != NULL) && ([linked containsObject:library] == NO))
+            {
+                continue;       // only offer library snippets for libraries the document links
+            }
+
+            NSString * title = (library != NULL) ? [NSString stringWithFormat:@"%@ (%@)", snippet[@"title"], library] : snippet[@"title"];
+            NSMenuItem * item = [menu addItemWithTitle:title action:@selector(insertSnippetMenuAction:) keyEquivalent:@""];
+            item.target = self;
+            item.representedObject = snippet[@"code"];
+        }
+    }
+}
+
+//==================================================================================
+//	insertTextAtCaret:
+//==================================================================================
+
+- (void)insertTextAtCaret:(NSString *)text
+{
+    NSTextView * textView = self.codeTextView;
+    NSRange range = textView.selectedRange;
+
+    if ([textView shouldChangeTextInRange:range replacementString:text])
+    {
+        [textView replaceCharactersInRange:range withString:text];
+        [textView didChangeText];
+        [self.codeTextView.window makeFirstResponder:textView];
+    }
+}
+
+//==================================================================================
+//	insertIDMenuAction:
+//==================================================================================
+
+- (void)insertIDMenuAction:(NSMenuItem *)sender
+{
+    NSString * identifier = sender.representedObject;
+    BOOL usesSVGJS = [[self linkedLibraryNames] containsObject:@"SVG.js"];
+
+    NSString * text = usesSVGJS
+            ? [NSString stringWithFormat:@"SVG('#%@')", identifier]
+            : [NSString stringWithFormat:@"document.getElementById('%@')", identifier];
+
+    [self insertTextAtCaret:text];
+    [self.idPopUp selectItemAtIndex:0];
+}
+
+//==================================================================================
+//	insertSnippetMenuAction:
+//==================================================================================
+
+- (void)insertSnippetMenuAction:(NSMenuItem *)sender
+{
+    NSString * code = sender.representedObject;
+    NSString * identifier = [[self elementIDs].firstObject objectForKey:@"id"] ?: @"myShape";
+
+    code = [code stringByReplacingOccurrencesOfString:@"ELEMENT_ID" withString:identifier];
+
+    [self insertTextAtCaret:code];
+    [self.snippetPopUp selectItemAtIndex:0];
+}
+
+//==================================================================================
+//	textView:completions:forPartialWordRange:indexOfSelectedItem:
+//==================================================================================
+
+// Press Esc (or F5) in the code view after typing the start of an id, for example
+// after "#" or "getElementById('", to complete it from the ids in the document.
+
+- (NSArray<NSString *> *)textView:(NSTextView *)textView completions:(NSArray<NSString *> *)words
+        forPartialWordRange:(NSRange)charRange indexOfSelectedItem:(NSInteger *)index
+{
+    NSString * prefix = [textView.string substringWithRange:charRange];
+    NSMutableArray * matches = [NSMutableArray array];
+
+    for (NSDictionary * entry in [self elementIDs])
+    {
+        NSString * identifier = entry[@"id"];
+        if ((prefix.length == 0) || [identifier hasPrefix:prefix])
+        {
+            [matches addObject:identifier];
+        }
+    }
+
+    return matches;
 }
 
 //==================================================================================

@@ -13,12 +13,16 @@
 // version pickers, a URL field and a check that the library loaded.
 // The panel is built in code, so there is no xib.
 
-@interface ScriptElementEditor : MacSVGPlugin <NSTextViewDelegate, NSTextFieldDelegate>
+@interface ScriptElementEditor : MacSVGPlugin <NSTextViewDelegate, NSTextFieldDelegate, NSMenuDelegate>
 
 @property (strong) NSSegmentedControl * modeControl;
 @property (strong) NSTextView * codeTextView;
 @property (strong) NSScrollView * codeScrollView;
 @property (strong) NSView * libraryView;
+@property (strong) NSTextField * noteTextField;
+@property (strong) NSPopUpButton * snippetPopUp;
+@property (strong) NSPopUpButton * idPopUp;
+@property (strong) NSTextField * syntaxTextField;
 @property (strong) NSPopUpButton * libraryPopUp;
 @property (strong) NSPopUpButton * versionPopUp;
 @property (strong) NSTextField * urlTextField;
