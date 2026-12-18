@@ -94,6 +94,7 @@
         self.xmlOutlineView.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone;
 
         [self.xmlOutlineView reloadData];
+        [self updateOutlineButtonsEnabled];
 
         [[NSNotificationCenter defaultCenter] addObserver:self
                 selector:@selector(outlineViewSelectionIsChanging:)
@@ -3852,11 +3853,32 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
 }
 
 //==================================================================================
+//	updateOutlineButtonsEnabled
+//==================================================================================
+
+// The buttons below the outline that act on selected elements are dimmed when
+// nothing is selected.  The Group button stays enabled, because with no
+// selection it appends an empty group.
+
+- (void)updateOutlineButtonsEnabled
+{
+    BOOL hasSelection = (self.xmlOutlineView.selectedRowIndexes.count > 0);
+
+    self.addElementButton.enabled = hasSelection;
+    self.deleteElementButton.enabled = hasSelection;
+    self.duplicateElementButton.enabled = hasSelection;
+    self.editXMLTextButton.enabled = hasSelection;
+    self.selectedElementsInfoButton.enabled = hasSelection;
+}
+
+//==================================================================================
 //	outlineViewSelectionDidChange:
 //==================================================================================
 
 - (void)outlineViewSelectionDidChange:(NSNotification *)aNotification
 {
+    [self updateOutlineButtonsEnabled];
+
     // a mutex lock to block overlapping calls to handleOutlineViewSelectionDidChange
     
     if (self.keepCurrentEditorDisplayed == NO)
