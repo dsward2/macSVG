@@ -7,6 +7,7 @@
 //
 
 #import "ScriptElementEditor.h"
+#import <CommonCrypto/CommonDigest.h>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -23,6 +24,7 @@
 @end
 
 static NSString * const kOtherURLTitle = @"Other URL…";
+static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
 // Lines the Function constructor adds before the code in the engine's line count.
 #define SYNTAX_CHECK_LINE_OFFSET 2
@@ -86,19 +88,29 @@ static NSString * const kOtherURLTitle = @"Other URL…";
         _knownLibraries = @[
             @{@"name": @"SVG.js", @"global": @"SVG",
                 @"template": @"https://cdn.jsdelivr.net/npm/@svgdotjs/svg.js@%@/dist/svg.min.js",
-                @"versions": @[@"3.2.4", @"3.2.0"]},
+                @"versions": @[@"3.2.4", @"3.2.0"],
+                @"sha256": @{@"3.2.4": @"5c7085c694811f1c6382d2a83959a1638818112ebca6ae6c1c260661aea05ffc", @"3.2.0": @"0490b8cf4b27f75ceddf1ae462d1142eb3b86f9600e7251175b905c6d1c9057c"},
+                @"bytes": @{@"3.2.4": @79539, @"3.2.0": @78567}},
             @{@"name": @"D3", @"global": @"d3",
                 @"template": @"https://cdn.jsdelivr.net/npm/d3@%@/dist/d3.min.js",
-                @"versions": @[@"7.9.0", @"7.8.5"]},
+                @"versions": @[@"7.9.0", @"7.8.5"],
+                @"sha256": @{@"7.9.0": @"f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539", @"7.8.5": @"d6b03aefc9f6c44c7bc78713679c78c295028fa914319119e5cc4b4954855b1c"},
+                @"bytes": @{@"7.9.0": @279706, @"7.8.5": @279633}},
             @{@"name": @"GSAP", @"global": @"gsap",
                 @"template": @"https://cdn.jsdelivr.net/npm/gsap@%@/dist/gsap.min.js",
-                @"versions": @[@"3.12.5", @"3.12.2"]},
+                @"versions": @[@"3.12.5", @"3.12.2"],
+                @"sha256": @{@"3.12.5": @"28033e449a31ebcc396e5be8b13b63152bf03094288fb5867034321927bce087", @"3.12.2": @"efc85c7eb141819717cda0033484a84b1c890d13b02e355a2fec79d424b20e7a"},
+                @"bytes": @{@"3.12.5": @72214, @"3.12.2": @71520}},
             @{@"name": @"Anime.js", @"global": @"anime",
                 @"template": @"https://cdn.jsdelivr.net/npm/animejs@%@/lib/anime.min.js",
-                @"versions": @[@"3.2.2", @"3.2.1"]},
+                @"versions": @[@"3.2.2", @"3.2.1"],
+                @"sha256": @{@"3.2.2": @"b5ce1be3c3f530f192e0f2571d1942846096d66119cbada34bfdc912c4873f35", @"3.2.1": @"5cbda29ea5096ac9404c59c77493a2f467d0eb4a27f16c750b61fc0d888dd716"},
+                @"bytes": @{@"3.2.2": @17384, @"3.2.1": @17741}},
             @{@"name": @"Snap.svg", @"global": @"Snap",
                 @"template": @"https://cdn.jsdelivr.net/npm/snapsvg@%@/dist/snap.svg-min.js",
-                @"versions": @[@"0.5.1"]}
+                @"versions": @[@"0.5.1"],
+                @"sha256": @{@"0.5.1": @"a08f9e973fac226fa3a67f05fea12ca4aa0abde4dce6e29e14734d55ec5ee9df"},
+                @"bytes": @{@"0.5.1": @82374}}
         ];
     }
     return _knownLibraries;
@@ -260,6 +272,21 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     self.urlTextField = urlField;
     [view addSubview:urlField];
     y += 78.0;
+
+    NSButton * embedCheckBox = [NSButton checkboxWithTitle:@"Embed a copy in this file (works offline)"
+            target:self action:@selector(embedCheckBoxAction:)];
+    embedCheckBox.controlSize = NSControlSizeSmall;
+    embedCheckBox.font = [NSFont systemFontOfSize:11];
+    embedCheckBox.frame = NSMakeRect(0, y, width, 18);
+    embedCheckBox.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+    self.embedCheckBox = embedCheckBox;
+    [view addSubview:embedCheckBox];
+    y += 20.0;
+
+    self.embedSizeTextField = [self makeLabelWithString:@"" fontSize:10 color:[NSColor secondaryLabelColor]
+            frame:NSMakeRect(18, y, width - 18, 28)];
+    [view addSubview:self.embedSizeTextField];
+    y += 32.0;
 
     self.checkButton = [self makeButtonWithTitle:@"Check Loaded" action:@selector(checkLoadedAction:)
             frame:NSMakeRect(fieldX, y, 100, 22)];
@@ -627,11 +654,32 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     self.loadedElement = scriptElement;
 
     self.loadingCode = YES;
-    self.codeTextView.string = [self scriptCodeForElement:scriptElement];
+
+    NSString * scriptCode = [self scriptCodeForElement:scriptElement];
+    NSString * embeddedName = NULL;
+    NSString * embeddedVersion = NULL;
+    [self parseEmbedMarkerInCode:scriptCode name:&embeddedName version:&embeddedVersion];
+    self.embeddedLibraryName = embeddedName;
+    self.embeddedLibraryVersion = embeddedVersion;
+
+    // an embedded library is tens of kilobytes of minified code: keep it out of the code view
+    self.codeTextView.string = (embeddedName != NULL) ? @"" : scriptCode;
+    [self.modeControl setEnabled:(embeddedName == NULL) forSegment:0];
 
     NSString * href = [self hrefAttributeNodeForElement:scriptElement].stringValue;
 
-    if (href.length > 0)
+    if (embeddedName != NULL)
+    {
+        [self.libraryPopUp selectItemWithTitle:embeddedName];
+        [self populateVersionPopUp];
+        [self.versionPopUp selectItemWithTitle:embeddedVersion];
+        [self setURLFieldFromPopUps];
+        [self showModeLibrary:YES];
+        self.infoTextField.stringValue = [NSString stringWithFormat:
+                @"This script holds an embedded copy of %@ %@. Uncheck Embed and Apply to use a link instead.",
+                embeddedName, embeddedVersion];
+    }
+    else if (href.length > 0)
     {
         self.urlTextField.stringValue = href;
         [self selectPopUpsForURL:href];
@@ -647,6 +695,8 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     }
 
     self.checkTextField.stringValue = @"";
+    self.embedCheckBox.state = (embeddedName != NULL) ? NSControlStateValueOn : NSControlStateValueOff;
+    [self updateEmbedControls];
     self.loadingCode = NO;
 
     [self applySyntaxColoring];
@@ -700,6 +750,7 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     {
         // typing a URL that is not a known one switches the pickers to Other URL
         [self selectPopUpsForURL:self.urlTextField.stringValue];
+        [self updateEmbedControls];
         [self markEdited];
     }
 }
@@ -728,6 +779,7 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     }
     // Other URL keeps the text in the URL field for the user to change
 
+    [self updateEmbedControls];
     [self markEdited];
 }
 
@@ -738,6 +790,7 @@ static NSString * const kOtherURLTitle = @"Other URL…";
 - (IBAction)versionPopUpAction:(id)sender
 {
     [self setURLFieldFromPopUps];
+    [self updateEmbedControls];
     [self markEdited];
 }
 
@@ -831,6 +884,17 @@ static NSString * const kOtherURLTitle = @"Other URL…";
         return;
     }
 
+    if (self.downloadInProgress == YES)
+    {
+        return;
+    }
+
+    if (([self isLibraryMode] == YES) && (self.embedCheckBox.state == NSControlStateValueOn))
+    {
+        [self embedSelectedLibrary];
+        return;
+    }
+
     [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
 
     if ([self isLibraryMode] == YES)
@@ -857,22 +921,14 @@ static NSString * const kOtherURLTitle = @"Other URL…";
         // replace all children of the script element with one text node
         [self removeAllChildrenOfElement:scriptElement];
 
-        if (newCode.length > 0)
-        {
-            if ([newCode containsString:@"]]>"] == NO)
-            {
-                // CDATA keeps characters like < and & readable in the file
-                NSXMLNode * cdataNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind options:NSXMLNodeIsCDATA];
-                cdataNode.stringValue = newCode;
-                [scriptElement addChild:cdataNode];
-            }
-            else
-            {
-                // "]]>" cannot appear inside CDATA, so store the code as escaped text
-                [scriptElement addChild:[NSXMLNode textWithStringValue:newCode]];
-            }
-        }
+        [self addCode:newCode toScriptElement:scriptElement];
     }
+
+    // a link or inline code replaces any embedded copy
+    self.embeddedLibraryName = NULL;
+    self.embeddedLibraryVersion = NULL;
+    [self.modeControl setEnabled:YES forSegment:0];
+    [self showModeLibrary:[self isLibraryMode]];
 
     [self setCodeIsEdited:NO];
 
@@ -1281,6 +1337,288 @@ static NSString * const kOtherURLTitle = @"Other URL…";
     }
 
     return matches;
+}
+
+//==================================================================================
+//	addCode:toScriptElement:
+//==================================================================================
+
+// Stores code as CDATA, which keeps characters like < and & readable in the file.
+// "]]>" cannot appear inside one CDATA section, so the code is split there into
+// several adjacent sections (read back together, they give the same text).
+
+- (void)addCode:(NSString *)code toScriptElement:(NSXMLElement *)scriptElement
+{
+    NSString * remaining = code;
+
+    while (remaining.length > 0)
+    {
+        NSRange endRange = [remaining rangeOfString:@"]]>"];
+        NSString * chunk = remaining;
+        NSString * rest = @"";
+
+        if (endRange.location != NSNotFound)
+        {
+            NSUInteger splitIndex = endRange.location + 2;      // after "]]", the ">" starts the next section
+            chunk = [remaining substringToIndex:splitIndex];
+            rest = [remaining substringFromIndex:splitIndex];
+        }
+
+        NSXMLNode * cdataNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind options:NSXMLNodeIsCDATA];
+        cdataNode.stringValue = chunk;
+        [scriptElement addChild:cdataNode];
+
+        remaining = rest;
+    }
+}
+
+//==================================================================================
+//	parseEmbedMarkerInCode:name:version:
+//==================================================================================
+
+// An embedded copy starts with "/* macSVG embedded library: NAME VERSION | URL | sha256 HASH */".
+
+- (BOOL)parseEmbedMarkerInCode:(NSString *)code name:(NSString **)nameOut version:(NSString **)versionOut
+{
+    NSString * head = (code.length > 400) ? [code substringToIndex:400] : code;
+    head = [head stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+
+    if ([head hasPrefix:kEmbedMarkerPrefix] == NO)
+    {
+        return NO;
+    }
+
+    NSString * afterPrefix = [head substringFromIndex:kEmbedMarkerPrefix.length];
+    NSRange barRange = [afterPrefix rangeOfString:@" |"];
+
+    if (barRange.location == NSNotFound)
+    {
+        return NO;
+    }
+
+    NSString * nameAndVersion = [afterPrefix substringToIndex:barRange.location];
+    NSRange spaceRange = [nameAndVersion rangeOfString:@" " options:NSBackwardsSearch];
+
+    if (spaceRange.location == NSNotFound)
+    {
+        return NO;
+    }
+
+    NSString * name = [nameAndVersion substringToIndex:spaceRange.location];
+    NSString * version = [nameAndVersion substringFromIndex:spaceRange.location + 1];
+
+    if ([self libraryNamed:name] == NULL)
+    {
+        return NO;
+    }
+
+    if (nameOut != NULL)
+    {
+        *nameOut = name;
+    }
+    if (versionOut != NULL)
+    {
+        *versionOut = version;
+    }
+    return YES;
+}
+
+//==================================================================================
+//	updateEmbedControls
+//==================================================================================
+
+- (void)updateEmbedControls
+{
+    NSDictionary * library = [self libraryNamed:self.libraryPopUp.titleOfSelectedItem];
+
+    if (library == NULL)
+    {
+        self.embedCheckBox.enabled = NO;
+        self.embedCheckBox.state = NSControlStateValueOff;
+        self.embedSizeTextField.stringValue = @"Embedding is only offered for the libraries in the list.";
+        return;
+    }
+
+    self.embedCheckBox.enabled = YES;
+
+    NSString * version = self.versionPopUp.titleOfSelectedItem;
+    NSNumber * bytes = library[@"bytes"][version];
+    double kilobytes = bytes.doubleValue / 1000.0;
+
+    if (self.embedCheckBox.state == NSControlStateValueOn)
+    {
+        self.embedSizeTextField.stringValue = [NSString stringWithFormat:
+                @"Adds about %.0f KB to the file. Needs no internet connection.", kilobytes];
+    }
+    else
+    {
+        self.embedSizeTextField.stringValue = [NSString stringWithFormat:
+                @"Off: the file links to the library (about %.0f KB if embedded).", kilobytes];
+    }
+}
+
+//==================================================================================
+//	embedCheckBoxAction:
+//==================================================================================
+
+- (IBAction)embedCheckBoxAction:(id)sender
+{
+    [self updateEmbedControls];
+    [self markEdited];
+}
+
+//==================================================================================
+//	embedSelectedLibrary
+//==================================================================================
+
+// Asks first, then downloads the chosen library from its pinned URL, checks it against
+// the SHA-256 fingerprint stored in this plug-in, and embeds it as inline script code.
+
+- (void)embedSelectedLibrary
+{
+    NSXMLElement * scriptElement = self.pluginTargetXMLElement;
+    NSDictionary * library = [self libraryNamed:self.libraryPopUp.titleOfSelectedItem];
+    NSString * version = self.versionPopUp.titleOfSelectedItem;
+
+    if ((scriptElement == NULL) || (library == NULL) || (version == NULL))
+    {
+        return;
+    }
+
+    // already holds this exact copy: nothing to do
+    if ([self.embeddedLibraryName isEqualToString:library[@"name"]] && [self.embeddedLibraryVersion isEqualToString:version])
+    {
+        [self setCodeIsEdited:NO];
+        self.statusTextField.stringValue = @"Already embedded.";
+        return;
+    }
+
+    NSString * urlString = [self urlForLibrary:library version:version];
+    NSURL * url = [NSURL URLWithString:urlString];
+    NSString * expectedHash = library[@"sha256"][version];
+    double kilobytes = [library[@"bytes"][version] doubleValue] / 1000.0;
+
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = [NSString stringWithFormat:@"Embed %@ %@ in this file?", library[@"name"], version];
+    alert.informativeText = [NSString stringWithFormat:
+            @"macSVG will download about %.0f KB from %@ and store it inside the SVG file, so the file works "
+            "without an internet connection but becomes larger. The download is checked against a SHA-256 "
+            "fingerprint stored in macSVG.", kilobytes, url.host];
+    [alert addButtonWithTitle:@"Download and Embed"];
+    [alert addButtonWithTitle:@"Cancel"];
+
+    if ([alert runModal] != NSAlertFirstButtonReturn)
+    {
+        self.statusTextField.stringValue = @"Embedding cancelled.";
+        return;
+    }
+
+    self.downloadInProgress = YES;
+    self.applyButton.enabled = NO;
+    self.statusTextField.stringValue = @"Downloading…";
+
+    NSURLRequest * request = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+            timeoutInterval:30.0];
+
+    NSURLSessionDataTask * task = [[NSURLSession sharedSession] dataTaskWithRequest:request
+            completionHandler:^(NSData * data, NSURLResponse * response, NSError * error)
+    {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self finishDownloadedData:data response:response error:error
+                    library:library version:version urlString:urlString expectedHash:expectedHash
+                    forElement:scriptElement];
+        });
+    }];
+
+    [task resume];
+}
+
+//==================================================================================
+//	sha256HexForData:
+//==================================================================================
+
+- (NSString *)sha256HexForData:(NSData *)data
+{
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+
+    NSMutableString * hex = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+    for (int index = 0; index < CC_SHA256_DIGEST_LENGTH; index++)
+    {
+        [hex appendFormat:@"%02x", digest[index]];
+    }
+    return hex;
+}
+
+//==================================================================================
+//	finishDownloadedData:response:error:library:version:urlString:expectedHash:forElement:
+//==================================================================================
+
+- (void)finishDownloadedData:(NSData *)data response:(NSURLResponse *)response error:(NSError *)error
+        library:(NSDictionary *)library version:(NSString *)version urlString:(NSString *)urlString
+        expectedHash:(NSString *)expectedHash forElement:(NSXMLElement *)scriptElement
+{
+    self.downloadInProgress = NO;
+    self.applyButton.enabled = self.codeIsEdited;
+
+    NSInteger statusCode = [response isKindOfClass:[NSHTTPURLResponse class]] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+
+    if ((error != NULL) || (data == NULL) || (statusCode != 200))
+    {
+        self.statusTextField.stringValue = [NSString stringWithFormat:@"Download failed: %@",
+                error.localizedDescription ?: [NSString stringWithFormat:@"HTTP status %ld", (long)statusCode]];
+        return;
+    }
+
+    NSString * actualHash = [self sha256HexForData:data];
+
+    if ([actualHash isEqualToString:expectedHash] == NO)
+    {
+        self.statusTextField.stringValue = @"The downloaded file did not match macSVG's stored fingerprint, so it was not embedded.";
+        return;
+    }
+
+    NSString * source = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+
+    if (source == NULL)
+    {
+        self.statusTextField.stringValue = @"The downloaded file is not valid UTF-8 text, so it was not embedded.";
+        return;
+    }
+
+    // the user may have selected another element, or used Undo, while the download ran
+    if ((scriptElement != self.pluginTargetXMLElement) || (scriptElement.rootDocument != [self.macSVGDocument svgXmlDocument]))
+    {
+        self.statusTextField.stringValue = @"The selection or document changed during the download. Nothing was embedded.";
+        return;
+    }
+
+    [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
+
+    [self removeAllChildrenOfElement:scriptElement];
+    [scriptElement removeAttributeForName:@"xlink:href"];
+    [scriptElement removeAttributeForName:@"href"];
+
+    NSString * marker = [NSString stringWithFormat:@"%@%@ %@ | %@ | sha256 %@ */\n",
+            kEmbedMarkerPrefix, library[@"name"], version, urlString, actualHash];
+    [self addCode:[marker stringByAppendingString:source] toScriptElement:scriptElement];
+
+    // the document reload may not reload this panel, so record the new state here
+    self.embeddedLibraryName = library[@"name"];
+    self.embeddedLibraryVersion = version;
+    [self.modeControl setEnabled:NO forSegment:0];
+    self.infoTextField.stringValue = [NSString stringWithFormat:
+            @"This script holds an embedded copy of %@ %@. Uncheck Embed and Apply to use a link instead.",
+            library[@"name"], version];
+
+    [self setCodeIsEdited:NO];
+
+    [self updateDocumentViews];
+
+    self.statusTextField.stringValue = [NSString stringWithFormat:@"Embedded %@ %@ (%.0f KB).",
+            library[@"name"], version, data.length / 1000.0];
+
+    [self checkLoadedAfterDelay];
 }
 
 //==================================================================================
