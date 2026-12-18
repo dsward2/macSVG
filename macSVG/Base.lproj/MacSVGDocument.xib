@@ -972,6 +972,11 @@
                 <outlet property="editErrorTextField" destination="gZh-Gv-zcc" id="EOR-I6-hFa"/>
                 <outlet property="elementNameColumn" destination="p5c-Hz-nU7" id="3F7-TY-1Kk"/>
                 <outlet property="isLockedColumn" destination="z4q-Ut-fRc" id="bRr-u7-l3E"/>
+                <outlet property="deleteElementButton" destination="100524" id="Ob1-dl-001"/>
+                <outlet property="duplicateElementButton" destination="100523" id="Ob1-du-002"/>
+                <outlet property="editXMLTextButton" destination="ZUF-b6-xel" id="Ob1-ed-003"/>
+                <outlet property="addElementButton" destination="100525" id="Ob1-ad-004"/>
+                <outlet property="selectedElementsInfoButton" destination="sFA-Dn-aT8" id="Ob1-in-005"/>
                 <outlet property="isVisibleColumn" destination="YSd-aw-9fs" id="w35-Sn-ynK"/>
                 <outlet property="itemKindColumn" destination="EOp-Cg-V0z" id="Pt3-wX-O9q"/>
                 <outlet property="macSVGDocumentWindowController" destination="-2" id="564-pB-YEa"/>

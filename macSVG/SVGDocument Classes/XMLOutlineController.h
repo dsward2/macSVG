@@ -39,6 +39,13 @@
 @property(strong) IBOutlet NSTextField * editErrorTextField;
 @property(strong) IBOutlet NSTextView * xmlTextEditView;
 
+// buttons below the outline that act on the selected elements
+@property (weak) IBOutlet NSButton * addElementButton;
+@property (weak) IBOutlet NSButton * deleteElementButton;
+@property (weak) IBOutlet NSButton * duplicateElementButton;
+@property (weak) IBOutlet NSButton * editXMLTextButton;
+@property (weak) IBOutlet NSButton * selectedElementsInfoButton;
+
 @property (weak) IBOutlet NSTableColumn * isVisibleColumn;
 @property (weak) IBOutlet NSTableColumn * isLockedColumn;
 @property (weak) IBOutlet NSTableColumn * itemKindColumn;
@@ -73,6 +80,7 @@
 - (void)setSelectedXMLElements:(NSArray *)selectedXMLElements;
 - (void)setSelectedXMLDOMElements:(NSArray *)selectedXMLDOMElements;
 
+- (void)updateOutlineButtonsEnabled;
 - (IBAction)addElementAction:(id)sender;
 - (IBAction)deleteElementAction:(id)sender;
 - (IBAction)duplicateElementAction:(id)sender;
