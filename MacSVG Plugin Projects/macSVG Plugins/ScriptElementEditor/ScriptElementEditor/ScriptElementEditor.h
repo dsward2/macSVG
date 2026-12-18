@@ -33,6 +33,11 @@
 @property (strong) NSButton * revertButton;
 @property (strong) NSButton * runAgainButton;
 @property (strong) NSButton * checkButton;
+@property (strong) NSButton * embedCheckBox;
+@property (strong) NSTextField * embedSizeTextField;
+@property (copy) NSString * embeddedLibraryName;       // set when the loaded script holds an embedded copy
+@property (copy) NSString * embeddedLibraryVersion;
+@property (assign) BOOL downloadInProgress;
 @property (strong) NSArray * knownLibraries;
 @property (assign) BOOL codeIsEdited;
 @property (assign) BOOL loadingCode;

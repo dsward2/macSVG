@@ -1,6 +1,6 @@
 # Design: Script Element Editor plug-in (draft, 2026-12-18)
 
-Status: phases 1, 2 and 3 built 2026-12-18 (see the results at the end); phase 4 not started.
+Status: all four phases built 2026-12-18 (see the results at the end).
 
 ## Why
 
@@ -121,8 +121,8 @@ CDN links break offline and in some contexts. "Use local copy" has two options:
    offline.
 
 First version: embed only, from files the plug-in downloads on request and
-verifies against a hash stored in the library plist. Never download without the
-user pressing a button.
+verifies against a SHA-256 stored in the plug-in. Never download without the
+user pressing a button and confirming.
 
 ## Safety
 
@@ -270,3 +270,42 @@ and the SVG.js one (not D3, which is not linked); the id menu lists the six ids;
 choosing a snippet and an id inserts text and marks the code edited; library
 mode still lays out correctly. Not tested: Esc completion, the D3/GSAP/Anime.js/
 Snap.svg snippets, and dark mode colours.
+
+## Phase 4 result (2026-12-18)
+
+Library link mode gained an **Embed a copy in this file (works offline)**
+checkbox, enabled for the listed libraries only, with the size shown beside it.
+
+How it works:
+
+1. With Embed ticked, Apply shows a confirmation: library, version, download size
+   and host, and that the file becomes larger. Cancel changes nothing.
+2. "Download and Embed" fetches the pinned jsDelivr URL, requires HTTP 200, and
+   compares the SHA-256 with the value stored in the plug-in for that exact
+   version. A mismatch, a failed download, or a non-UTF-8 file embeds nothing.
+3. The library source is stored as CDATA in the script element, replacing its link
+   (a script never has both), after a marker line:
+   `/* macSVG embedded library: D3 7.9.0 | URL | sha256 HASH */`.
+   Undo is registered first. Code containing `]]>` (D3 has one) is split into
+   several adjacent CDATA sections, which read back as the same text.
+4. When an element is selected, a script starting with that marker is shown as
+   an embedded copy: library, version and Embed ticked, Inline code disabled, and
+   the 280 KB of minified code kept out of the code view. Unticking Embed and
+   Apply turns it back into a link.
+
+The SHA-256 values are of the files jsDelivr served on 2026-12-18 (trust on first
+use). npm versions on jsDelivr are immutable, so a later change would mean the
+file was altered.
+
+Also fixed: inline code containing `]]>` is now split into CDATA sections instead
+of being stored as escaped text.
+
+Checked in a Debug build on a scratch copy of `svgjs-demo.svg`: the confirmation
+text; Cancel leaves the document unchanged; embedding SVG.js 3.2.4 removes the
+link and the animation keeps running; embedding D3 7.9.0 (280 KB) replaces it;
+after saving, the file is well-formed XML (281 KB, 5 CDATA sections) and the
+embedded text parsed back has exactly the original size and SHA-256; reopening
+the file shows the embedded D3 copy; unticking Embed and Apply restores an
+`xlink:href` link. Not tested: a failed download, a fingerprint mismatch, a
+selection change during a download, the other libraries' embeds, and opening a
+file with several embedded libraries.
