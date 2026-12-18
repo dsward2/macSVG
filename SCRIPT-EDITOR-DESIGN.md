@@ -393,3 +393,30 @@ the window controller until the document closes. A syntax error in the script no
 the eval runs, not when the page loads. Not verified: setting a breakpoint by clicking the gutter
 (my click did not register in the test tool), pausing at a breakpoint, scripts with `]]>` or
 non-ASCII text, scripts in XHTML documents.
+
+## Right-click documentation lookup (2026-12-18)
+
+`textView:menu:forEvent:atIndex:` (both the panel's and the editor window's text view use the
+plug-in as delegate) puts a `Look Up "word"` submenu at the top of the context menu.
+
+- The word is the selection if it is a single identifier, else the identifier around the clicked
+  position. A right-click selects a whole run such as `ball.animate`, so the click position
+  decides, not the selection.
+- No per-method table. Each library has a search site (`svgjs.dev/docs/3.2`, `gsap.com/docs/v3`,
+  `d3js.org`, `snapsvg.io/docs`) and the item opens a DuckDuckGo `site:` search for the word.
+  Anime.js has no usable search (its site documents version 4, the editor inserts 3.2.2), so its
+  item opens the 3.2.2 documentation page on GitHub. MDN uses its own search URL.
+- Libraries used by the drawing are listed first, marked "(used here)": regular expressions over
+  every script's text and `href` in the document plus the code being edited (`SVG(`, `gsap.`,
+  `d3.`, `anime(`, `Snap(`, and file names in addresses).
+- SVG element/attribute entries use `elementsDictionary` (the DTD data the plug-in is given) to
+  tell if the word is an element name or an attribute of any element, and link the MDN
+  `Web/SVG/Element/<name>` or `Web/SVG/Attribute/<name>` page.
+
+Checked in a Debug build by right-clicking `animate` in the panel and `rotate` in the editor
+window: the submenu opens with SVG.js first and marked, and the SVG entry matches (element for
+animate, attribute for rotate). The generated MDN and search addresses return 200. Link clicks were
+not exercised, to avoid opening browser tabs.
+
+Possible follow-ups: exact-page links for the most used methods (a short table with the search as
+fallback); a Look Up command on the keyboard; the same menu in the Edit XML Text editor.
