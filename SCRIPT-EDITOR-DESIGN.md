@@ -1,0 +1,201 @@
+# Design: Script Element Editor plug-in (draft, 2026-12-18)
+
+Status: phase 1 built 2026-12-18 (see "Phase 1 result" at the end); phases 2-4 not started.
+
+## Why
+
+Selecting a `<script>` element in macSVG today gives the generic attribute table
+and a plain text node. Editing the code goes through the "Edit XML Text" sheet
+(`TextEditorController`), which already stores script text as CDATA. That is
+enough to change one number, but it is awkward for what the SVG.js demo
+(`svgjs-demo.svg`, 2026-12-18) showed: a script that animates shapes by id, and
+a second `<script>` that loads a library from a CDN.
+
+What the demo showed about the current state:
+
+- JavaScript runs in the web view. The library loaded and both shapes animated.
+- Scripted motion is invisible to the animation timeline, which edits SMIL only.
+- `render_preview` and the MCP `add_elements` tool refuse or skip script on
+  purpose (`MCPSnapshotRenderer` sets `allowsContentJavaScript = NO`). That is a
+  safety rule for Claude, not a limitation of the app.
+- `SVGWebKitController` already has `enableJavaScript` / `disableJavaScript`.
+
+## Goals
+
+1. Edit script code comfortably, with the shapes it refers to visible beside it.
+2. Add and manage library links without typing URLs.
+3. See the effect of an edit immediately ("Run again").
+4. Warn about the portability cost of scripted SVG, once, plainly.
+
+Non-goals: a debugger, a JS linter bundled from npm, editing scripted motion on
+the timeline, running script in exports (see Open questions).
+
+## Where it fits
+
+A standard element-editor plug-in in `MacSVG Plugin Projects/macSVG Plugins/`,
+named `ScriptElementEditor`, like `ImageElementEditor`:
+
+- subclass `MacSVGPlugin`;
+- `isEditorForElement:elementName:` returns the plug-in name when
+  `elementName` is `script`;
+- `editorPriority` 30 (same as the image editor);
+- `beginEditForXMLElement:` loads the target's text or `href` into the view;
+- changes go to `pluginTargetXMLElement` (the master XML), then
+  `updateDocumentViews`.
+
+No change to the plug-in framework is needed. The app-side changes are small and
+listed at the end.
+
+## The editor panel
+
+The editor panel is narrow (it shares the column with the attributes table), so
+the layout is a vertical stack. The panel shows one of two modes, chosen from
+the element:
+
+### Mode A: library link (`<script href=...>` with no text)
+
+| Control | Does |
+|---|---|
+| Library popup | SVG.js, D3, GSAP, Anime.js, Snap.svg, "Other URL…" |
+| Version popup | pinned versions for the chosen library |
+| URL field | shows the resulting URL; editable, so "Other URL…" works |
+| Attribute | writes `xlink:href` (what the demo uses and what macSVG's tree already shows); also writes `href` when the document's SVG 2 usage allows it |
+| "Use local copy" checkbox | see Offline copy |
+| Status line | "Loaded" / "Failed to load" from the web view, so a typo or no network is visible |
+
+The library list lives in a plist inside the plug-in bundle (name, versions,
+CDN URL template, license, size). Adding a library means editing a plist, not
+code.
+
+### Mode B: inline code (`<script>` with text)
+
+| Control | Does |
+|---|---|
+| Code view | monospaced `NSTextView`, line numbers, no smart quotes, tab = 2 spaces, bracket matching |
+| Syntax colour | keywords, strings, comments, numbers; simple regex tokenizer, JavaScript only |
+| Id completion | typing `'#` or `getElementById('` offers the `id`s in the document |
+| Insert Snippet popup | library-aware templates, e.g. SVG.js "animate element by id", D3 "bind data to circles" |
+| Syntax check | on pause in typing, parse with `JSContext`'s `evaluateScript` inside `new Function(...)` so nothing runs; shows the first error with line number |
+| Run Again button | reloads the document views (`updateDocumentViews`) so the script restarts from the first frame |
+| Apply | commits the text as CDATA (same rule as `TextEditorController`), with undo registered through the document |
+
+Both modes show a one-line banner, dismissible and remembered per document:
+
+> Scripted SVG runs in macSVG and in web pages. It is removed by many other
+> places that accept SVG (image tags, WordPress media library, GitHub, email),
+> and it does not appear on the animation timeline.
+
+### Element ids panel
+
+A collapsed list at the bottom: every `id` in the document with its tag, so you
+can see `ball`, `square`, `label` while writing the code. Double-click inserts
+`SVG('#ball')` (or `document.getElementById('ball')` when no library is linked)
+at the caret. Selecting an id also selects that element on the canvas, which
+helps when the script moves shapes away from where they were drawn.
+
+## Editing scripted animations (the question from the demo)
+
+The demo's open question was whether a JS animation can be edited afterward.
+Answer for this design:
+
+- Yes for the **code** (this editor) and for the **shapes** (ordinary elements).
+- No for the **timeline**: macSVG cannot read keyframes out of arbitrary
+  script. Not attempted.
+- One practical consequence: while editing a shape, a running script keeps
+  overwriting its attributes. A **Script on / off** toggle was planned for this,
+  but `SVGWebKitController` documents that macSVG itself needs JavaScript
+  ("required for several functions like getBBox()"), so switching the web view's
+  JavaScript off would break selection handles. Phase 1 therefore has no toggle.
+  A later version could instead preview a copy of the document with its
+  `<script>` elements removed.
+
+## Offline copy
+
+CDN links break offline and in some contexts. "Use local copy" has two options:
+
+1. **Embed**: copy the library source into an inline `<script>` as CDATA. The
+   file becomes self-contained and grows (roughly 280 KB for D3 and 70 KB for
+   SVG.js, minified). The editor warns with the size first.
+2. **Cache only**: keep the CDN link in the document but cache the file in
+   `~/Library/Application Support/macSVG/ScriptLibraries/` so the preview works
+   offline.
+
+First version: embed only, from files the plug-in downloads on request and
+verifies against a hash stored in the library plist. Never download without the
+user pressing a button.
+
+## Safety
+
+- The editor edits what the user types or picks. It never fetches or runs
+  anything on its own.
+- The library plist pins versions and (for embed) SHA-256 hashes; an "Other URL"
+  entry is marked "not verified".
+- The MCP rule stays: `add_elements` continues to refuse `<script>`. Claude
+  proposes script as text for the user to paste into this editor. Revisit only
+  if the user asks for it.
+- Opening a document that contains script already runs it in the preview. A
+  later option could ask first for documents from unknown sources; out of scope
+  here.
+
+## App-side changes
+
+1. Register the plug-in (bundle build phase, like the other plug-ins).
+2. `SVGWebKitController`: a public "script status" callback so Mode A can show
+   Loaded / Failed (page load delegate already exists).
+3. Outline buttons: nothing; the new dimming from PR #105 applies.
+4. User guide page on macsvg.org under plug-in editors, using the demo file as
+   the example (same pattern as the Transform Attribute Editor page).
+
+## Phases
+
+1. **Mode B basics**: code view, Apply as CDATA, Run Again, script on/off,
+   undo. About the size of the Transform editor.
+2. **Mode A**: library popup, version popup, load status.
+3. **Aids**: syntax colour, id completion, id list, snippets, syntax check.
+4. **Offline embed**.
+
+Each phase is one pull request and is usable by itself.
+
+## Open questions
+
+1. **Exports.** Does the video/GIF exporter (`SVGtoVideoConverter`, which
+   enables JavaScript) capture script-driven motion? If it steps through time
+   with SMIL controls only, script animations would export as a still. Test
+   with `svgjs-demo.svg` before promising anything.
+2. **`href` versus `xlink:href`.** macSVG's attribute lists and the web view
+   accept both; choose one default (proposal: `xlink:href`, as the demo).
+3. **Which libraries first.** Proposal: SVG.js, D3, GSAP, Anime.js. Snap.svg is
+   less maintained.
+4. **Syntax check method.** `JSContext` parse-only is simple; a bundled JS
+   parser would give better messages but adds a dependency.
+5. **Should the editor also cover `<style>`?** Same layout, CSS instead of JS.
+   Tempting, but a separate plug-in keeps this one small.
+
+## Phase 1 result (2026-12-18)
+
+Built: `MacSVG Plugin Projects/macSVG Plugins/ScriptElementEditor/`, registered in
+`macSVG.xcodeproj` like the other plug-ins. The panel is built in code (no xib):
+info line, Apply / Revert / Run Again buttons, status line, monospaced code view,
+portability note. Priority 50.
+
+Checked in a Debug build against a copy of `svgjs-demo.svg`:
+
+- the editor appears for `<script>` elements and shows the animation code;
+- typing enables Apply and Revert; Revert restores the stored code;
+- Apply writes the code back as CDATA (plain escaped text if it contains `]]>`),
+  reloads the views, and the scripted animation visibly changed (a deliberately
+  broken edit stopped the square from spinning);
+- Edit > Undo restored the code and the animation.
+
+Findings:
+
+- The Info.plist needs `NSPrincipalClass` set. The plug-in loader uses
+  `bundle.principalClass`, which with an empty value is the first class in the
+  bundle; a helper class in the same bundle made every plug-in fail to load.
+- Unapplied edits survive a reload of the same element but are discarded if
+  another element is selected (the status line shows "Edited, not applied yet.").
+- Not done in phase 1: JavaScript toggle (see above), library popup (phase 2),
+  syntax colour, id completion, syntax check (phase 3), embedding (phase 4).
+- Run Again currently reloads through `updateDocumentViews`; whether that always
+  restarts a script that has already finished its work was only seen working here
+  after Apply.
