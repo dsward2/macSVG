@@ -1071,6 +1071,40 @@
 }
 
 //==================================================================================
+//	webView:didClearWindowObject:forFrame:
+//==================================================================================
+
+// Called before the page's scripts run.  Collects script errors in window.__macSVGScriptErrors,
+// where the Script Element Editor plug-in reads them to show run-time errors.
+
+- (void)webView:(WebView *)sender didClearWindowObject:(WebScriptObject *)windowObject forFrame:(WebFrame *)frame
+{
+    if (frame != sender.mainFrame)
+    {
+        return;
+    }
+
+    NSString * script =
+            @"(function(){"
+            "window.__macSVGScriptErrors = [];"
+            "window.addEventListener('error', function(e){"
+            "  try {"
+            "    var t = e.target;"
+            "    var message;"
+            "    if (t && t !== window && t.localName === 'script') {"
+            "      message = 'Could not load ' + (t.getAttribute('href') || t.getAttribute('xlink:href') || 'a script');"
+            "    } else {"
+            "      message = e.message || String(e.error);"
+            "    }"
+            "    window.__macSVGScriptErrors.push({message: message, line: e.lineno || 0});"
+            "  } catch (x) {}"
+            "}, true);"
+            "})();";
+
+    [windowObject evaluateWebScript:script];
+}
+
+//==================================================================================
 //	webView:didFinishLoadForFrame:
 //==================================================================================
 

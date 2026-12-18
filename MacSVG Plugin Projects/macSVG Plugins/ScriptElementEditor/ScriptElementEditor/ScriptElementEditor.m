@@ -8,6 +8,7 @@
 
 #import "ScriptElementEditor.h"
 #import <CommonCrypto/CommonDigest.h>
+#import <objc/message.h>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -975,6 +976,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     self.embedCheckBox.state = (embeddedName != NULL) ? NSControlStateValueOn : NSControlStateValueOff;
     [self updateEmbedControls];
     self.loadingCode = NO;
+    [self scheduleRuntimeCheck];
 
     [self applySyntaxColoring];
     [self scheduleSyntaxCheck];
@@ -1041,7 +1043,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
             styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
             backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
-    window.minSize = NSMakeSize(520, 320);
+    window.minSize = NSMakeSize(720, 320);
     window.delegate = (id)self;
     [window center];
     [window setFrameAutosaveName:@"ScriptElementEditorWindow"];
@@ -1119,6 +1121,12 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     goButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
     goButton.toolTip = @"Go to a line number (⌘L)";
     [content addSubview:goButton];
+
+    NSButton * debugButton = [self makeButtonWithTitle:@"Debug in WebKit Inspector" action:@selector(debugInInspectorAction:)
+            frame:NSMakeRect(margin + 280, y - 1, 190, 22)];
+    debugButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    debugButton.toolTip = @"Opens the WebKit Inspector with its debugger on, then runs the applied script again";
+    [content addSubview:debugButton];
 
     self.windowPositionTextField = [self makeLabelWithString:@"" fontSize:11 color:[NSColor secondaryLabelColor]
             frame:NSMakeRect(width - margin - 200, y + 1, 200, 16)];
@@ -1308,6 +1316,59 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     self.editorWindow.title = (documentName.length > 0)
             ? [NSString stringWithFormat:@"%@ – %@", name, documentName] : name;
+}
+
+//==================================================================================
+//	debugInInspectorAction:
+//==================================================================================
+
+// Opens macSVG's WebKit Inspector with its debugger on, then loads the drawing again so the
+// applied script runs under the debugger.  The Inspector shows the script in the document with
+// real line numbers, and can pause on breakpoints, `debugger` statements and exceptions.
+// This uses the same commands as the Show WebKit Inspector item of the SVG menu.
+
+- (IBAction)debugInInspectorAction:(id)sender
+{
+    NSArray * windowControllers = [self.macSVGDocument windowControllers];
+    id windowController = windowControllers.firstObject;
+    id webKitController = [windowController respondsToSelector:NSSelectorFromString(@"svgWebKitController")]
+            ? [windowController valueForKey:@"svgWebKitController"] : NULL;
+
+    SEL showSelector = NSSelectorFromString(@"showWebKitInspectorAction:");
+    SEL debugSelector = NSSelectorFromString(@"startDebuggingJavaScriptAction:");
+    SEL isDebuggingSelector = NSSelectorFromString(@"webInspectorIsDebuggingJavaScript");
+
+    if ((webKitController == NULL) || ([webKitController respondsToSelector:showSelector] == NO)
+            || ([webKitController respondsToSelector:debugSelector] == NO))
+    {
+        self.statusTextField.stringValue = @"The WebKit Inspector is not available. Try Show WebKit Inspector in the SVG menu.";
+        return;
+    }
+
+    id inspectorFlag = [webKitController valueForKey:@"webKitInspectorIsOpen"];
+    if ([inspectorFlag boolValue] == NO)
+    {
+        [webKitController performSelector:showSelector withObject:self];
+    }
+
+    BOOL isDebugging = NO;
+    if ([webKitController respondsToSelector:isDebuggingSelector])
+    {
+        typedef BOOL (*bool_send_type)(id, SEL);
+        isDebugging = ((bool_send_type)objc_msgSend)(webKitController, isDebuggingSelector);
+    }
+    if (isDebugging == NO)
+    {
+        [webKitController performSelector:debugSelector withObject:self];
+    }
+
+    // run the applied script again, now that the debugger is on
+    [self updateDocumentViews];
+    [self scheduleRuntimeCheck];
+
+    self.statusTextField.stringValue = self.codeIsEdited
+            ? @"Inspector opened. It debugs the applied script, so press Apply for your edits. Its line numbers count the whole document."
+            : @"Inspector opened with the debugger on. Set a breakpoint in the Sources tab, then press Run Again. Its line numbers count the whole document.";
 }
 
 //==================================================================================
@@ -2015,6 +2076,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     [self setCodeIsEdited:NO];
 
     [self updateDocumentViews];
+    [self scheduleRuntimeCheck];
 
     self.statusTextField.stringValue = @"Applied.";
 
@@ -2044,6 +2106,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     BOOL wasEdited = self.codeIsEdited;
 
     [self updateDocumentViews];
+    [self scheduleRuntimeCheck];
 
     if (wasEdited == YES)
     {
@@ -2118,6 +2181,72 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
             }
         }
     }];
+}
+
+//==================================================================================
+//	scheduleRuntimeCheck
+//==================================================================================
+
+// After the drawing reloads, the script has run.  Reads the errors that macSVG's web view
+// collected (see SVGWebKitController) and shows them with the syntax message.  The check
+// runs twice, because a linked library may load a moment after the page.
+
+- (void)scheduleRuntimeCheck
+{
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(runRuntimeCheck) object:NULL];
+    [self performSelector:@selector(runRuntimeCheck) withObject:NULL afterDelay:1.5];
+    [self performSelector:@selector(runRuntimeCheck) withObject:NULL afterDelay:4.0];
+}
+
+//==================================================================================
+//	runRuntimeCheck
+//==================================================================================
+
+- (void)runRuntimeCheck
+{
+    // edited code has not been run yet, so its syntax message is the current one
+    if (([self isLibraryMode] == YES) || (self.codeIsEdited == YES) || (self.svgWebView == NULL))
+    {
+        return;
+    }
+
+    NSString * json = [self.svgWebView stringByEvaluatingJavaScriptFromString:
+            @"JSON.stringify(window.__macSVGScriptErrors || null)"];
+
+    if ((json.length == 0) || [json isEqualToString:@"null"])
+    {
+        return;
+    }
+
+    NSArray * errors = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding]
+            options:0 error:NULL];
+
+    if ([errors isKindOfClass:[NSArray class]] == NO)
+    {
+        return;
+    }
+
+    if (errors.count == 0)
+    {
+        // keep a syntax error that is already shown
+        if ([self.syntaxTextField.stringValue hasPrefix:@"Syntax looks fine"] || [self.syntaxTextField.stringValue hasPrefix:@"Run-time"])
+        {
+            self.syntaxTextField.stringValue = @"Syntax looks fine. The script ran without errors.";
+            self.syntaxTextField.textColor = [NSColor secondaryLabelColor];
+        }
+        return;
+    }
+
+    NSString * message = [errors.firstObject objectForKey:@"message"] ?: @"unknown error";
+    NSString * text = [NSString stringWithFormat:@"Run-time error: %@", message];
+
+    if (errors.count > 1)
+    {
+        text = [text stringByAppendingFormat:@" (and %lu more)", (unsigned long)(errors.count - 1)];
+    }
+
+    self.syntaxTextField.stringValue = text;
+    self.syntaxTextField.textColor = [NSColor systemRedColor];
 }
 
 //==================================================================================
@@ -2704,6 +2833,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     [self setCodeIsEdited:NO];
 
     [self updateDocumentViews];
+    [self scheduleRuntimeCheck];
 
     self.statusTextField.stringValue = [NSString stringWithFormat:@"Embedded %@ %@ (%.0f KB).",
             library[@"name"], version, data.length / 1000.0];
