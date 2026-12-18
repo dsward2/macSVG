@@ -1,6 +1,6 @@
 # Design: Script Element Editor plug-in (draft, 2026-12-18)
 
-Status: phases 1 and 2 built 2026-12-18 (see the results at the end); phases 3-4 not started.
+Status: phases 1, 2 and 3 built 2026-12-18 (see the results at the end); phase 4 not started.
 
 ## Why
 
@@ -229,3 +229,44 @@ recognises SVG.js 3.2.4 and opens in Library link mode; Check Loaded reports
 and the animation keeps running; switching to Inline code and Apply removes the
 link; Undo restores it. Not tested: a link that fails to load (the "Not loaded"
 message), Other URL, D3, GSAP, Anime.js and Snap.svg beyond their URLs resolving.
+
+## Phase 3 result (2026-12-18)
+
+Inline code mode gained:
+
+- **Syntax colour:** comments grey, strings red, keywords purple, numbers blue
+  (system colours, so dark mode works). Done with temporary layout-manager
+  attributes, so the stored code, its undo history and the saved file are
+  untouched. One regular expression, first match at a position wins, so `//`
+  inside a string stays a string.
+- **Syntax check:** 0.6 s after typing, the code is compiled with
+  `new Function(code)` in the page's JavaScript engine. Compiling never runs the
+  code. The message shows the engine's error and the code's own line number
+  (the engine counts 2 lines of wrapper, checked against `jsc`), or "Syntax looks
+  fine." in grey. Uses the preview's web view, so no extra framework is linked.
+- **Insert Snippet** popup: two plain-JavaScript snippets always, plus one per
+  linked library (SVG.js, D3, GSAP, Anime.js, Snap.svg), offered only when the
+  document links that library. `ELEMENT_ID` is replaced with the first id in the
+  document.
+- **Insert Element ID** popup: every element with an `id` and its tag, inserted
+  at the caret as `SVG('#id')` when SVG.js is linked, otherwise
+  `document.getElementById('id')`.
+- **Id completion:** Esc (or F5) in the code view after typing the start of an id
+  offers ids from the document through the text view's completion delegate.
+- **Layout:** the controls now stack at the top (mode, buttons, two menus, status,
+  syntax message) with the code view below, because the editor pane is short.
+
+Differences from the design above:
+
+- The id list is a menu, not a collapsible panel, and picking an id inserts text
+  only; it does not select the element on the canvas.
+- The two menus are plain popups whose first item is the title, not pull-down
+  menus, so they can also be driven by accessibility tools.
+
+Checked in a Debug build on a scratch copy of `svgjs-demo.svg`: colours show;
+"Syntax looks fine." appears; a broken edit shows `SyntaxError: Unexpected
+identifier 'and' (line 7)` in red; the snippet menu lists the two plain snippets
+and the SVG.js one (not D3, which is not linked); the id menu lists the six ids;
+choosing a snippet and an id inserts text and marks the code edited; library
+mode still lays out correctly. Not tested: Esc completion, the D3/GSAP/Anime.js/
+Snap.svg snippets, and dark mode colours.
