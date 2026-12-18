@@ -338,3 +338,44 @@ highlight shows; closing returns the code to the panel. Not tested (the test too
 only insert text, not send these keys to a background app): Return auto-indent,
 Tab/Shift-Tab, ⌘/ ⌘[ ⌘], ⌘L and the Go to Line sheet, font size buttons, Wrap off,
 the find bar, and undo inside the window.
+
+## Run-time error result (2026-12-18)
+
+The syntax check only parses. To show errors that happen when the script runs:
+
+- `SVGWebKitController` implements `webView:didClearWindowObject:forFrame:`, which runs
+  before the page's scripts, and installs a capturing `error` listener that collects
+  `{message, line}` in `window.__macSVGScriptErrors`. A script element that fails to load
+  is recorded as "Could not load <url>".
+- The plug-in reads that array 1.5 s and 4 s after Apply, Run Again, embedding, or selecting
+  a script (the second read catches a library that loads late), and shows the first error
+  in red in the syntax message, or "The script ran without errors." Edited, unapplied code is
+  skipped, since it has not run. The line number is not shown: inline script line numbers in
+  the error event count lines of the whole document, not the script.
+
+Checked in a Debug build on a copy of svgjs-demo.svg: the original script shows "Syntax looks
+fine. The script ran without errors."; changing `rotate` to `rotat` and pressing Apply in the
+editor window shows "Run-time error: TypeError: ball.rotat is not a function. (In
+'ball.rotat(360)', 'ball.rotat' is undefined)". Not tested: a library that fails to load,
+several errors, errors raised later by animation callbacks, the panel (not window) display.
+
+## Debug in WebKit Inspector result (2026-12-18)
+
+The editor window has a **Debug in WebKit Inspector** button. It finds the document's
+`SVGWebKitController` through `windowControllers` and key-value coding (the plug-in has no
+header for it) and reuses its existing commands: `showWebKitInspectorAction:` (only if the
+Inspector is not already open) and `startDebuggingJavaScriptAction:` (only if the debugger is
+not already on, since it toggles). Then it reloads the drawing so the applied script runs with
+the debugger on, and shows a hint in the status line.
+
+Checked in a Debug build: the button opens the Web Inspector window. With a script calling
+`ball.rotat(360)` and All Exceptions switched on, Run Again paused in the debugger with
+"Exception with thrown value: TypeError…" and a call stack, which also froze the app window
+until resumed (normal for a paused debugger).
+
+Limits found: the Inspector opens on its Elements tab, not Sources. The document itself shows
+"An error occurred trying to load the resource" in Sources, so the inline script text is not
+shown as a file there, and line numbers have to come from the call stack. The plug-in's own
+syntax and error checks appear as anonymous "Extra Scripts". Possible follow-ups: load the
+drawing from a URL the Inspector can read, or name inline scripts with `//# sourceURL=` while
+debugging.

@@ -6,6 +6,8 @@
 
 * Script Element Editor plug-in for `script` elements. Edit JavaScript with syntax colors and a syntax check, insert snippets and element ids, link a library (SVG.js, D3, GSAP, Anime.js, Snap.svg or another URL) by name and version, check that it loaded, and embed a verified copy of it in the file for offline use.
 * Script Element Editor window: open the code in its own resizable window with line numbers, wrap lines, text size, go to line, matching bracket highlight, auto-indent, indent and outdent, comment and uncomment, and find.
+* Script Element Editor shows run-time errors from the script, such as a misspelled library method, after Apply, Run Again or selecting the script.
+* Script Element Editor window: Debug in WebKit Inspector opens the Inspector with its debugger on and runs the script again, to pause at errors and breakpoints.
 * The buttons below the Elements outline (add, delete, duplicate, edit XML text, info) are dimmed when no element is selected.
 
 ### Fixed
