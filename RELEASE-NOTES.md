@@ -10,6 +10,7 @@
 * Script Element Editor window: Debug in WebKit Inspector opens the Inspector with its debugger on and lists each inline script by name in Sources, with its own line numbers, to pause at errors and breakpoints.
 * The Create New MacSVG Document window has an Open Recent button (the same list as File > Open Recent, plus Open Other…), so you can reopen a document instead of creating one.
 * Script Element Editor: the message lines in the panel and the editor window wrap to fit their width instead of being cut off.
+* Help > JavaScript Library Documentation links to the official documentation of SVG.js, GSAP, D3, Anime.js and Snap.svg, and to the MDN JavaScript and SVG references.
 * The buttons below the Elements outline (add, delete, duplicate, edit XML text, info) are dimmed when no element is selected.
 
 ### Fixed
