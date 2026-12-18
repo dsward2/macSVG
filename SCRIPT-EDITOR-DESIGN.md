@@ -1,6 +1,6 @@
 # Design: Script Element Editor plug-in (draft, 2026-12-18)
 
-Status: phase 1 built 2026-12-18 (see "Phase 1 result" at the end); phases 2-4 not started.
+Status: phases 1 and 2 built 2026-12-18 (see the results at the end); phases 3-4 not started.
 
 ## Why
 
@@ -199,3 +199,33 @@ Findings:
 - Run Again currently reloads through `updateDocumentViews`; whether that always
   restarts a script that has already finished its work was only seen working here
   after Apply.
+
+## Phase 2 result (2026-12-18)
+
+Built in the same plug-in. A segmented control at the top switches between
+**Inline code** and **Library link**; Apply writes whichever mode is shown.
+
+Library link mode: Library popup (SVG.js, D3, GSAP, Anime.js, Snap.svg, Other
+URL…), Version popup, URL field, and a **Check Loaded** button. All pinned URLs
+were fetched (HTTP 200) before use. The check asks the page whether the
+library's global (`SVG`, `d3`, `gsap`, `anime`, `Snap`) exists, and runs by
+itself 2 s after Apply or Run Again. Typing a URL that is not a listed one
+switches the popups to Other URL; custom URLs are not checked.
+
+Differences from the design above:
+
+- The library list is a constant in `ScriptElementEditor.m`, not a plist (a plist
+  needs a Resources build phase and was not worth it for five entries).
+- Applying a link removes the element's text, and applying inline code removes
+  its link, so a script never has both.
+- The attribute written is `xlink:href` when the document declares the `xlink`
+  prefix, otherwise plain `href`, so the file stays well formed.
+- Apply refuses to write when the document was replaced by Undo or Redo and the
+  panel still holds the old element ("Select the script element again").
+
+Checked in a Debug build on a scratch copy of `svgjs-demo.svg`: the panel
+recognises SVG.js 3.2.4 and opens in Library link mode; Check Loaded reports
+"Loaded: SVG is available to scripts."; choosing 3.2.0 and Apply changes the URL
+and the animation keeps running; switching to Inline code and Apply removes the
+link; Undo restores it. Not tested: a link that fails to load (the "Not loaded"
+message), Other URL, D3, GSAP, Anime.js and Snap.svg beyond their URLs resolving.
