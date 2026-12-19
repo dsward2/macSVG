@@ -66,7 +66,7 @@
                     | NSWindowStyleMaskMiniaturizable)
             backing:NSBackingStoreBuffered defer:NO];
     window.title = @"JavaScript Utilities";
-    window.minSize = NSMakeSize(720, 440);
+    window.minSize = NSMakeSize(860, 440);
     window.releasedWhenClosed = NO;
     window.delegate = self;
     [window setFrameAutosaveName:@"JSUtilityManagerWindow"];
@@ -75,22 +75,45 @@
     NSView * content = window.contentView;
     CGFloat barHeight = 44;
 
-    // buttons
-    NSButton * newButton = [self buttonWithTitle:@"New…" action:@selector(newAction:) x:12 width:70 rightAnchored:NO];
-    self.duplicateButton = [self buttonWithTitle:@"Duplicate" action:@selector(duplicateAction:) x:86 width:84 rightAnchored:NO];
-    self.deleteButton = [self buttonWithTitle:@"Delete…" action:@selector(deleteAction:) x:174 width:76 rightAnchored:NO];
-    self.revealButton = [self buttonWithTitle:@"Show in Finder" action:@selector(revealAction:) x:254 width:112 rightAnchored:NO];
-    NSButton * guideButton = [self buttonWithTitle:@"Guide" action:@selector(guideAction:) x:370 width:64 rightAnchored:NO];
-    self.runButton = [self buttonWithTitle:@"Run…" action:@selector(runAction:) x:960 - 12 - 80 width:80 rightAnchored:YES];
-    self.saveButton = [self buttonWithTitle:@"Save" action:@selector(saveAction:) x:960 - 12 - 80 - 8 - 80 width:80 rightAnchored:YES];
+    // buttons: the file commands on the left, the editing commands and Done on the right, kept in place
+    // by constraints so that none can be pushed out of view
+    NSButton * newButton = [NSButton buttonWithTitle:@"New…" target:self action:@selector(newAction:)];
+    self.duplicateButton = [NSButton buttonWithTitle:@"Duplicate" target:self action:@selector(duplicateAction:)];
+    self.deleteButton = [NSButton buttonWithTitle:@"Delete…" target:self action:@selector(deleteAction:)];
+    self.revealButton = [NSButton buttonWithTitle:@"Show in Finder" target:self action:@selector(revealAction:)];
+    NSButton * guideButton = [NSButton buttonWithTitle:@"Guide" target:self action:@selector(guideAction:)];
+    self.revertButton = [NSButton buttonWithTitle:@"Revert" target:self action:@selector(revertAction:)];
+    self.saveButton = [NSButton buttonWithTitle:@"Save" target:self action:@selector(saveAction:)];
     self.saveButton.keyEquivalent = @"s";
     self.saveButton.keyEquivalentModifierMask = NSEventModifierFlagCommand;
-    self.revertButton = [self buttonWithTitle:@"Revert" action:@selector(revertAction:) x:960 - 12 - 3 * 80 - 16 width:80 rightAnchored:YES];
-    for (NSButton * button in @[newButton, self.duplicateButton, self.deleteButton, self.revealButton, guideButton,
-            self.revertButton, self.saveButton, self.runButton])
+    self.runButton = [NSButton buttonWithTitle:@"Run…" target:self action:@selector(runAction:)];
+    NSButton * doneButton = [NSButton buttonWithTitle:@"Done" target:self action:@selector(doneAction:)];
+    doneButton.keyEquivalent = @"\033";
+
+    NSArray * leftButtons = @[newButton, self.duplicateButton, self.deleteButton, self.revealButton, guideButton];
+    NSArray * rightButtons = @[self.revertButton, self.saveButton, self.runButton, doneButton];
+    for (NSButton * button in [leftButtons arrayByAddingObjectsFromArray:rightButtons])
     {
+        button.translatesAutoresizingMaskIntoConstraints = NO;
         [content addSubview:button];
+        [button.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-10].active = YES;
+        [button.widthAnchor constraintGreaterThanOrEqualToConstant:70].active = YES;
     }
+    NSButton * previous = nil;
+    for (NSButton * button in leftButtons)
+    {
+        [button.leadingAnchor constraintEqualToAnchor:(previous ? previous.trailingAnchor : content.leadingAnchor)
+                constant:previous ? 6 : 12].active = YES;
+        previous = button;
+    }
+    previous = nil;
+    for (NSButton * button in rightButtons.reverseObjectEnumerator)
+    {
+        [button.trailingAnchor constraintEqualToAnchor:(previous ? previous.leadingAnchor : content.trailingAnchor)
+                constant:previous ? -6 : -12].active = YES;
+        previous = button;
+    }
+    [guideButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.revertButton.leadingAnchor constant:-12].active = YES;
 
     NSSplitView * split = [[NSSplitView alloc] initWithFrame:NSMakeRect(0, barHeight, NSWidth(frame), NSHeight(frame) - barHeight)];
     split.vertical = YES;
@@ -592,6 +615,11 @@
     {
         [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[[NSURL fileURLWithPath:self.currentUtility[@"path"]]]];
     }
+}
+
+- (IBAction)doneAction:(id)sender
+{
+    [self.window performClose:sender];
 }
 
 - (IBAction)guideAction:(id)sender
