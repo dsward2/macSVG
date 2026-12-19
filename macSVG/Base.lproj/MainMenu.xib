@@ -652,12 +652,6 @@
                                     <action selector="launchWebBrowserDocument:" target="530" id="iUQ-Ci-cQr"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="W3C SVG Specification PDF" enabled="NO" id="eRI-Co-AwQ">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="launchWebBrowserDocument:" target="530" id="RPb-bN-nbn"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="W3C SVG Primer Website" id="dRA-RH-5pK">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
@@ -677,18 +671,6 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="lzk-fX-AKj"/>
-                            <menuItem title="O'Reilly Commons: SVG Essentials Website" id="UIs-St-b5w">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="launchWebBrowserDocument:" target="530" id="3Id-6a-1mo"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="W3Schools.com SVG Tutorial" id="lyJ-O0-rMq">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="launchWebBrowserDocument:" target="530" id="eVt-tu-cVF"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="SRU.edu SVG Animation with Javascript" id="Ilc-rr-QK5">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
@@ -696,12 +678,6 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="CBm-vG-WOY"/>
-                            <menuItem title="Clker.com Website" id="kIU-Xm-s1g">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="launchWebBrowserDocument:" target="530" id="aMd-ib-yJu"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="Google SVG Search Website" id="EoT-2Y-Ufw">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
