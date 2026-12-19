@@ -1117,6 +1117,17 @@
 }
 
 // -------------------------------------------------------------------------------
+//  openUserGuide:
+//  Help > macSVG User Guide opens the User Guide on macsvg.org in the default web browser.
+//  (There is no built-in Help Book any more; the website is the maintained documentation.)
+// -------------------------------------------------------------------------------
+
+- (IBAction)openUserGuide:(id)sender
+{
+    [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://macsvg.org/user-guide/"]];
+}
+
+// -------------------------------------------------------------------------------
 //  launchWebBrowserDocument
 // -------------------------------------------------------------------------------
 
