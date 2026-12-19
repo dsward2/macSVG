@@ -5,6 +5,7 @@
 
 #import "JSUtilityLibrary.h"
 #import <JavaScriptCore/JavaScriptCore.h>
+#include <ctype.h>
 
 @implementation JSUtilityLibrary
 
@@ -42,24 +43,30 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
     return [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL] ?: @"";
 }
 
-// Reads the name, description and parameters of a utility by running its file in JavaScriptCore, where
+// Reads the name, description and parameters of a utility by running its text in JavaScriptCore, where
 // macsvgUtility() only records its argument and run() is never called.
-- (NSDictionary *)utilityForFileAtPath:(NSString *)path builtIn:(BOOL)builtIn
+- (NSDictionary *)utilityFromSource:(NSString *)source path:(NSString *)path builtIn:(BOOL)builtIn
+        error:(NSString **)error
 {
-    NSString * source = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
     if (source.length == 0)
     {
+        if (error != NULL) { *error = @"The file is empty."; }
         return nil;
     }
 
     JSContext * context = [[JSContext alloc] init];
-    __block BOOL failed = NO;
+    __block NSString * problem = nil;
     context.exceptionHandler = ^(JSContext * c, JSValue * exception) {
-        failed = YES;
+        if (problem == nil)
+        {
+            int line = [exception[@"line"] toInt32];
+            problem = [NSString stringWithFormat:@"%@%@", exception.toString,
+                    (line > 0) ? [NSString stringWithFormat:@" (line %d)", line] : @""];
+        }
     };
 
     [context evaluateScript:
-        @"var __info = null;"
+        @"var __info = null; var macsvg = {};"
         @"function macsvgUtility(definition) {"
         @"  __info = JSON.stringify({name: definition.name, description: definition.description,"
         @"      usesSelection: !!definition.usesSelection, parameters: definition.parameters || [],"
@@ -68,16 +75,33 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
     [context evaluateScript:source];
 
     JSValue * info = context[@"__info"];
-    if (failed || info.isNull || info.isUndefined)
+    if (problem == nil && (info.isNull || info.isUndefined))
     {
-        return nil;
+        problem = @"The file does not call macsvgUtility({...}).";
     }
 
-    NSData * data = [info.toString dataUsingEncoding:NSUTF8StringEncoding];
-    NSDictionary * parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
-    if (([parsed isKindOfClass:[NSDictionary class]] == NO) || ([parsed[@"name"] length] == 0)
-            || ([parsed[@"hasRun"] boolValue] == NO))
+    NSDictionary * parsed = nil;
+    if (problem == nil)
     {
+        NSData * data = [info.toString dataUsingEncoding:NSUTF8StringEncoding];
+        parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+        if ([parsed isKindOfClass:[NSDictionary class]] == NO)
+        {
+            problem = @"The utility definition could not be read.";
+        }
+        else if ([parsed[@"name"] isKindOfClass:[NSString class]] == NO || [parsed[@"name"] length] == 0)
+        {
+            problem = @"The utility needs a name.";
+        }
+        else if ([parsed[@"hasRun"] boolValue] == NO)
+        {
+            problem = @"The utility needs a run function.";
+        }
+    }
+
+    if (problem != nil)
+    {
+        if (error != NULL) { *error = problem; }
         return nil;
     }
 
@@ -86,8 +110,21 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
         @"parameters": parsed[@"parameters"] ?: @[],
         @"usesSelection": parsed[@"usesSelection"] ?: @NO,
         @"source": source,
-        @"path": path,
+        @"path": path ?: @"",
         @"builtIn": @(builtIn)};
+}
+
+- (NSDictionary *)utilityForFileAtPath:(NSString *)path builtIn:(BOOL)builtIn
+{
+    NSString * source = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
+    NSString * problem = nil;
+    NSDictionary * utility = [self utilityFromSource:source ?: @"" path:path builtIn:builtIn error:&problem];
+    if ((utility == nil) && (builtIn == NO))
+    {
+        utility = @{@"name": path.lastPathComponent, @"summary": @"", @"parameters": @[], @"usesSelection": @NO,
+            @"source": source ?: @"", @"path": path, @"builtIn": @NO, @"error": problem ?: @"Unreadable."};
+    }
+    return utility;
 }
 
 - (NSArray<NSDictionary *> *)utilities
@@ -131,48 +168,67 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
     return [builtIn arrayByAddingObjectsFromArray:user];
 }
 
-#pragma mark - menu
+#pragma mark - new utilities
 
-- (NSMenu *)utilitiesMenu
++ (NSString *)templateSourceForName:(NSString *)name
 {
-    NSMenuItem * svgItem = [NSApp.mainMenu itemWithTitle:@"SVG"];
-    return [svgItem.submenu itemWithTitle:@"Utilities"].submenu;
+    NSString * quoted = [name stringByReplacingOccurrencesOfString:@"'" withString:@"\\'"];
+    return [NSString stringWithFormat:
+        @"// %@\n"
+        @"// A macSVG utility. See https://macsvg.org/user-guide/javascript-utilities/\n"
+        @"\n"
+        @"macsvgUtility({\n"
+        @"    name: '%@',\n"
+        @"    description: 'Sets the fill of the selected shapes, or of all shapes.',\n"
+        @"    usesSelection: true,\n"
+        @"    parameters: [\n"
+        @"        {name: 'color', label: 'Fill color', type: 'string', default: '#3366cc'}\n"
+        @"    ],\n"
+        @"\n"
+        @"    run: function (context) {\n"
+        @"        var shapes = ['rect', 'circle', 'ellipse', 'path', 'polygon', 'polyline'];\n"
+        @"        var changes = macsvg.elementsInScope(context.selectedIds)\n"
+        @"            .filter(function (element) { return shapes.indexOf(element.localName) >= 0; })\n"
+        @"            .map(function (element) {\n"
+        @"                return {target: macsvg.targetOf(element), set: {fill: context.parameters.color}};\n"
+        @"            });\n"
+        @"        return {changes: changes, message: changes.length + ' shapes changed.'};\n"
+        @"    }\n"
+        @"});\n", name, quoted];
 }
 
-- (void)installMenuDelegate
++ (NSURL *)newUserFileURLForName:(NSString *)name
 {
-    [self utilitiesMenu].delegate = self;
-}
-
-- (void)menuNeedsUpdate:(NSMenu *)menu
-{
-    [menu removeAllItems];
-    id target = NSApp.delegate;
-
-    NSArray * utilities = [self utilities];
-    BOOL addedUserSeparator = NO;
-    for (NSDictionary * utility in utilities)
+    NSMutableString * base = [NSMutableString string];
+    for (NSUInteger i = 0; i < name.length; i++)
     {
-        if (([utility[@"builtIn"] boolValue] == NO) && (addedUserSeparator == NO))
+        unichar c = [name characterAtIndex:i];
+        if ([[NSCharacterSet alphanumericCharacterSet] characterIsMember:c])
         {
-            [menu addItem:[NSMenuItem separatorItem]];
-            addedUserSeparator = YES;
+            [base appendFormat:@"%C", (unichar)tolower(c < 128 ? c : 'x')];
         }
-        NSMenuItem * item = [menu addItemWithTitle:[utility[@"name"] stringByAppendingString:@"…"]
-                action:@selector(runUtility:) keyEquivalent:@""];
-        item.target = target;
-        item.representedObject = utility;
+        else if ((base.length > 0) && ([base hasSuffix:@"-"] == NO))
+        {
+            [base appendString:@"-"];
+        }
+    }
+    while ([base hasSuffix:@"-"])
+    {
+        [base deleteCharactersInRange:NSMakeRange(base.length - 1, 1)];
+    }
+    if (base.length == 0)
+    {
+        [base appendString:@"utility"];
     }
 
-    [menu addItem:[NSMenuItem separatorItem]];
-
-    NSMenuItem * folderItem = [menu addItemWithTitle:@"Open Utilities Folder"
-            action:@selector(openUtilitiesFolder:) keyEquivalent:@""];
-    folderItem.target = target;
-
-    NSMenuItem * guideItem = [menu addItemWithTitle:@"JavaScript Utilities Guide"
-            action:@selector(openUtilitiesGuide:) keyEquivalent:@""];
-    guideItem.target = target;
+    NSURL * folder = [JSUtilityLibrary userUtilitiesFolderURL];
+    NSURL * url = [folder URLByAppendingPathComponent:[base stringByAppendingString:@".js"]];
+    NSUInteger number = 2;
+    while ([[NSFileManager defaultManager] fileExistsAtPath:url.path])
+    {
+        url = [folder URLByAppendingPathComponent:[NSString stringWithFormat:@"%@-%lu.js", base, (unsigned long)number++]];
+    }
+    return url;
 }
 
 @end

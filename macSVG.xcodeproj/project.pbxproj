@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0E1D0C0129000001000C0102 /* JSCodeEditorView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0101 /* JSCodeEditorView.m */; };
+		0E1D0C0129000001000C0105 /* JSUtilityManagerController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */; };
 		0E1D0C0129000001000B0003 /* JSUtilityLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */; };
 		0E1D0C0129000001000B0006 /* JSUtilityRunner.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0005 /* JSUtilityRunner.m */; };
 		0E1D0C0129000001000B0008 /* macsvg-utility-helpers.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0007 /* macsvg-utility-helpers.js */; };
@@ -1745,6 +1747,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0E1D0C0129000001000C0100 /* JSCodeEditorView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCodeEditorView.h; sourceTree = "<group>"; };
+		0E1D0C0129000001000C0101 /* JSCodeEditorView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSCodeEditorView.m; sourceTree = "<group>"; };
+		0E1D0C0129000001000C0103 /* JSUtilityManagerController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityManagerController.h; sourceTree = "<group>"; };
+		0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityManagerController.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000B0001 /* JSUtilityLibrary.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityLibrary.h; sourceTree = "<group>"; };
 		0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityLibrary.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000B0004 /* JSUtilityRunner.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityRunner.h; sourceTree = "<group>"; };
@@ -4573,6 +4579,10 @@
 				0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */,
 				0E1D0C0129000001000B0004 /* JSUtilityRunner.h */,
 				0E1D0C0129000001000B0005 /* JSUtilityRunner.m */,
+				0E1D0C0129000001000C0100 /* JSCodeEditorView.h */,
+				0E1D0C0129000001000C0101 /* JSCodeEditorView.m */,
+				0E1D0C0129000001000C0103 /* JSUtilityManagerController.h */,
+				0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */,
 								0E1D0C01270000010001A011 /* AnimationLoopEstimator.h */,
 				0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */,
 				0E7967C814A425080070B099 /* TimelineLabelsTableViewDelegate.h */,
@@ -6544,6 +6554,8 @@
 				0E1D0C01270000010001A003 /* ElementIDController.m in Sources */,
 				0E1D0C0129000001000B0003 /* JSUtilityLibrary.m in Sources */,
 				0E1D0C0129000001000B0006 /* JSUtilityRunner.m in Sources */,
+				0E1D0C0129000001000C0102 /* JSCodeEditorView.m in Sources */,
+				0E1D0C0129000001000C0105 /* JSUtilityManagerController.m in Sources */,
 						0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */,
 				0EE22BC617FC3FE100B58D6D /* SFTPMkdir.m in Sources */,
 				0E4DAF2117DDEFAE00E5BAEB /* DOMSelectionControlsManager.m in Sources */,

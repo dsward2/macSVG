@@ -9,7 +9,7 @@
 #import "MacSVGAppDelegate.h"
 #import "AnimationLoopEstimator.h"
 #import "JSUtilityLibrary.h"
-#import "JSUtilityRunner.h"
+#import "JSUtilityManagerController.h"
 #import "MacSVGDocumentController.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
@@ -138,8 +138,6 @@
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification 
 {
     [self addLibraryDocumentationMenu];
-
-    [[JSUtilityLibrary sharedLibrary] installMenuDelegate];
 
     //NSString * localizedName = [[NSHost currentHost] localizedName];
     [self enableHTTPServer];
@@ -1449,24 +1447,9 @@
 // JavaScript utilities
 //==================================================================================
 
-- (IBAction)runUtility:(id)sender
+- (IBAction)showUtilitiesWindow:(id)sender
 {
-    NSDictionary * utility = ((NSMenuItem *)sender).representedObject;
-    MacSVGDocumentWindowController * windowController = [self findFrontmostMacSVGWindowController];
-    if ((utility != nil) && (windowController != nil))
-    {
-        [JSUtilityRunner runUtility:utility forWindowController:windowController];
-    }
-}
-
-- (IBAction)openUtilitiesFolder:(id)sender
-{
-    [[NSWorkspace sharedWorkspace] openURL:[JSUtilityLibrary userUtilitiesFolderURL]];
-}
-
-- (IBAction)openUtilitiesGuide:(id)sender
-{
-    [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://macsvg.org/user-guide/javascript-utilities/"]];
+    [[JSUtilityManagerController sharedController] showManagerWindow];
 }
 
 //==================================================================================
@@ -2170,11 +2153,6 @@
     SEL action = menuItem.action;
     BOOL isExportLengthCommand = (action == @selector(setExportLength:)) ||
             (action == @selector(setExportLengthToEstimatedLoop:)) || (action == @selector(clearExportLength:));
-    if (action == @selector(runUtility:))
-    {
-        return ([self findFrontmostMacSVGWindowController] != nil);
-    }
-
     if (isExportLengthCommand == NO)
     {
         return YES;
