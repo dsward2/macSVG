@@ -1060,7 +1060,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
             styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
             backing:NSBackingStoreBuffered defer:NO];
     window.releasedWhenClosed = NO;
-    window.minSize = NSMakeSize(720, 320);
+    window.minSize = NSMakeSize(780, 320);
     window.delegate = (id)self;
     [window center];
     [window setFrameAutosaveName:@"ScriptElementEditorWindow"];
@@ -1146,8 +1146,11 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     [content addSubview:debugButton];
 
     self.windowPositionTextField = [self makeLabelWithString:@"" fontSize:11 color:[NSColor secondaryLabelColor]
-            frame:NSMakeRect(width - margin - 200, y + 1, 200, 16)];
+            frame:NSMakeRect(width - margin - 240, y + 1, 240, 16)];
     self.windowPositionTextField.alignment = NSTextAlignmentRight;
+    self.windowPositionTextField.lineBreakMode = NSLineBreakByTruncatingHead;
+    self.windowPositionTextField.usesSingleLineMode = YES;
+    [self.windowPositionTextField setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     self.windowPositionTextField.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
     [content addSubview:self.windowPositionTextField];
     y += 26.0;
