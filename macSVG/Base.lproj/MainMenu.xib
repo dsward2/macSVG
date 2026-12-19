@@ -479,6 +479,12 @@
                                     <action selector="showElementIDTools:" target="530" id="eId-Tl-002"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Crop to Contents…" id="crP-Mn-001">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="cropToContents:" target="530" id="crP-Ac-002"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="544"/>
                             <menuItem title="Show SVG XML Text" id="536">
                                 <modifierMask key="keyEquivalentModifierMask"/>
