@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0E1C7B01E000000000A0F002 /* roulette_wheel_with_svgjs.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E1C7B01E000000000A0F001 /* roulette_wheel_with_svgjs.svg */; };
 		0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */; };
 		0E1D0C01270000010001A003 /* ElementIDController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C01270000010001A002 /* ElementIDController.m */; };
 		4D4350000000000000000403 /* MCPDocumentEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D4350000000000000000402 /* MCPDocumentEditor.m */; };
@@ -1178,6 +1179,7 @@
 				0E0AEDB51D8AE6A9004D82C3 /* pattern_example2.svg in Copy macSVG Examples Files */,
 				0EADC68E1D7BE30C00A61333 /* radialGradient_element.svg in Copy macSVG Examples Files */,
 				0E1C056E1D573CC9004E7B62 /* rotate_an_element.svg in Copy macSVG Examples Files */,
+				0E1C7B01E000000000A0F002 /* roulette_wheel_with_svgjs.svg in Copy macSVG Examples Files */,
 				0E1C05681D570331004E7B62 /* macsvg_example.svg in Copy macSVG Examples Files */,
 				0E8C6E981D5758B90088CA7B /* text_on_an_animated_path.svg in Copy macSVG Examples Files */,
 				0E1C056A1D5722AE004E7B62 /* text_on_a_path.svg in Copy macSVG Examples Files */,
@@ -1737,6 +1739,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0E1C7B01E000000000A0F001 /* roulette_wheel_with_svgjs.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = roulette_wheel_with_svgjs.svg; sourceTree = "<group>"; };
 		0E1D0C01270000010001A011 /* AnimationLoopEstimator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AnimationLoopEstimator.h; sourceTree = "<group>"; };
 		0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AnimationLoopEstimator.m; sourceTree = "<group>"; };
 		0E1D0C01270000010001A001 /* ElementIDController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ElementIDController.h; sourceTree = "<group>"; };
@@ -3594,6 +3597,7 @@
 				0E0AEDB41D8AE6A3004D82C3 /* pattern_example2.svg */,
 				0EADC68D1D7BE2FB00A61333 /* radialGradient_element.svg */,
 				0E1C056D1D573CBD004E7B62 /* rotate_an_element.svg */,
+				0E1C7B01E000000000A0F001 /* roulette_wheel_with_svgjs.svg */,
 				0E8C6E971D5758AD0088CA7B /* text_on_an_animated_path.svg */,
 				0E1C05691D57222B004E7B62 /* text_on_a_path.svg */,
 				0EADC6B81D7C3DC200A61333 /* viewbox_pan_and_zoom_animation.svg */,
