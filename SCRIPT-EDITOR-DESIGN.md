@@ -312,7 +312,7 @@ file with several embedded libraries.
 
 ## Editor window result (2026-12-18)
 
-Added after phase 4, at the user's request: **Open in Window** in the panel opens
+Added after phase 4, at the user's request: **Open in JavaScript Editor Window** in the panel opens
 the code in its own resizable window.
 
 - The window's text view and the panel's share one `NSTextStorage` through a second

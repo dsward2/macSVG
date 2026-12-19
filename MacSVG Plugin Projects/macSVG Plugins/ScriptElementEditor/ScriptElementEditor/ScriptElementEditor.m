@@ -587,8 +587,8 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     [containerView addSubview:self.runAgainButton];
     y += 30.0;
 
-    self.openWindowButton = [self makeButtonWithTitle:@"Open in Window" action:@selector(openEditorWindowAction:)
-            frame:NSMakeRect(margin, y, 110, 22)];
+    self.openWindowButton = [self makeButtonWithTitle:@"Open in JavaScript Editor Window" action:@selector(openEditorWindowAction:)
+            frame:NSMakeRect(margin, y, 220, 22)];
     [containerView addSubview:self.openWindowButton];
     y += 28.0;
 
@@ -789,8 +789,8 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     if (libraryMode == NO)
     {
-        self.openWindowButton.frame = NSMakeRect(margin, y, 130, 22);
-        self.openWindowButton.title = windowOpen ? @"Show Editor Window" : @"Open in Window";
+        self.openWindowButton.frame = NSMakeRect(margin, y, 220, 22);
+        self.openWindowButton.title = windowOpen ? @"Show JavaScript Editor Window" : @"Open in JavaScript Editor Window";
         y += 28.0;
 
         CGFloat halfWidth = (contentWidth - 6.0) / 2.0;
