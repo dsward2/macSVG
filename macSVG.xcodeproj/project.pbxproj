@@ -7,7 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0E1D0C0128000001000AB003 /* CropToContentsController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0128000001000AB002 /* CropToContentsController.m */; };
+		0E1D0C0129000001000B0003 /* JSUtilityLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */; };
+		0E1D0C0129000001000B0006 /* JSUtilityRunner.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0005 /* JSUtilityRunner.m */; };
+		0E1D0C0129000001000B0008 /* macsvg-utility-helpers.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0007 /* macsvg-utility-helpers.js */; };
+		0E1D0C0129000001000B000A /* crop-to-contents.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0009 /* crop-to-contents.macsvgutility.js */; };
+		0E1D0C0129000001000B000C /* round-numbers.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B000B /* round-numbers.macsvgutility.js */; };
+		0E1D0C0129000001000B000E /* remove-unused-ids.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B000D /* remove-unused-ids.macsvgutility.js */; };
 		0E1C7B01E000000000A0F002 /* roulette_wheel_with_svgjs.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E1C7B01E000000000A0F001 /* roulette_wheel_with_svgjs.svg */; };
 		0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */; };
 		0E1D0C01270000010001A003 /* ElementIDController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C01270000010001A002 /* ElementIDController.m */; };
@@ -1740,8 +1745,14 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		0E1D0C0128000001000AB001 /* CropToContentsController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CropToContentsController.h; sourceTree = "<group>"; };
-		0E1D0C0128000001000AB002 /* CropToContentsController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = CropToContentsController.m; sourceTree = "<group>"; };
+		0E1D0C0129000001000B0001 /* JSUtilityLibrary.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityLibrary.h; sourceTree = "<group>"; };
+		0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityLibrary.m; sourceTree = "<group>"; };
+		0E1D0C0129000001000B0004 /* JSUtilityRunner.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityRunner.h; sourceTree = "<group>"; };
+		0E1D0C0129000001000B0005 /* JSUtilityRunner.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityRunner.m; sourceTree = "<group>"; };
+		0E1D0C0129000001000B0007 /* macsvg-utility-helpers.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "macsvg-utility-helpers.js"; sourceTree = "<group>"; };
+		0E1D0C0129000001000B0009 /* crop-to-contents.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "crop-to-contents.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0129000001000B000B /* round-numbers.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "round-numbers.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0129000001000B000D /* remove-unused-ids.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "remove-unused-ids.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1C7B01E000000000A0F001 /* roulette_wheel_with_svgjs.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = roulette_wheel_with_svgjs.svg; sourceTree = "<group>"; };
 		0E1D0C01270000010001A011 /* AnimationLoopEstimator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AnimationLoopEstimator.h; sourceTree = "<group>"; };
 		0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AnimationLoopEstimator.m; sourceTree = "<group>"; };
@@ -3514,6 +3525,17 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		0E1D0C0129000001000B000F /* macsvg_utilities */ = {
+			isa = PBXGroup;
+			children = (
+				0E1D0C0129000001000B0007 /* macsvg-utility-helpers.js */,
+				0E1D0C0129000001000B0009 /* crop-to-contents.macsvgutility.js */,
+				0E1D0C0129000001000B000B /* round-numbers.macsvgutility.js */,
+				0E1D0C0129000001000B000D /* remove-unused-ids.macsvgutility.js */,
+			);
+			path = macsvg_utilities;
+			sourceTree = "<group>";
+		};
 		0E10814914C7274200908087 /* TextDocument Classes */ = {
 			isa = PBXGroup;
 			children = (
@@ -4547,9 +4569,11 @@
 				0EA9DF27149D6CFF001672D1 /* AnimationTimescaleView.m */,
 				0E1D0C01270000010001A001 /* ElementIDController.h */,
 				0E1D0C01270000010001A002 /* ElementIDController.m */,
-				0E1D0C0128000001000AB001 /* CropToContentsController.h */,
-				0E1D0C0128000001000AB002 /* CropToContentsController.m */,
-				0E1D0C01270000010001A011 /* AnimationLoopEstimator.h */,
+				0E1D0C0129000001000B0001 /* JSUtilityLibrary.h */,
+				0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */,
+				0E1D0C0129000001000B0004 /* JSUtilityRunner.h */,
+				0E1D0C0129000001000B0005 /* JSUtilityRunner.m */,
+								0E1D0C01270000010001A011 /* AnimationLoopEstimator.h */,
 				0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */,
 				0E7967C814A425080070B099 /* TimelineLabelsTableViewDelegate.h */,
 				0E7967C914A425080070B099 /* TimelineLabelsTableViewDelegate.m */,
@@ -4789,6 +4813,7 @@
 				0EA2B4B41D9C96FC00100631 /* en.lproj */,
 				0E10816714C7691C00908087 /* File Icons */,
 				0E526EB11D5566F1002AB772 /* macsvg_examples */,
+				0E1D0C0129000001000B000F /* macsvg_utilities */,
 				0E5276F21D55C419002AB772 /* svg_test_suite */,
 				0EB663D11428666B003723F0 /* Templates */,
 				0E71452C142BDEFD002F8E1F /* Tools Icons for InterfaceBuilder */,
@@ -6382,6 +6407,10 @@
 				0E1F75271D83C132008AFEAB /* polygon.png in Resources */,
 				0E1F75261D83C132008AFEAB /* plugin.png in Resources */,
 				0E4EA2E61D40999A00C5145C /* svg_attributes_help.txt in Resources */,
+				0E1D0C0129000001000B0008 /* macsvg-utility-helpers.js in Resources */,
+				0E1D0C0129000001000B000A /* crop-to-contents.macsvgutility.js in Resources */,
+				0E1D0C0129000001000B000C /* round-numbers.macsvgutility.js in Resources */,
+				0E1D0C0129000001000B000E /* remove-unused-ids.macsvgutility.js in Resources */,
 				0E1F75231D83C132008AFEAB /* line.png in Resources */,
 				0E12A6121E7EB1A1005BA053 /* ConvertPathsDialog.plugin in Resources */,
 				0EA2B4CC1D9C96FC00100631 /* MainMenu.xib in Resources */,
@@ -6513,8 +6542,9 @@
 				0EA9DF25149D3100001672D1 /* AnimationTimelineView.m in Sources */,
 				0EA9DF28149D6CFF001672D1 /* AnimationTimescaleView.m in Sources */,
 				0E1D0C01270000010001A003 /* ElementIDController.m in Sources */,
-				0E1D0C0128000001000AB003 /* CropToContentsController.m in Sources */,
-				0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */,
+				0E1D0C0129000001000B0003 /* JSUtilityLibrary.m in Sources */,
+				0E1D0C0129000001000B0006 /* JSUtilityRunner.m in Sources */,
+						0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */,
 				0EE22BC617FC3FE100B58D6D /* SFTPMkdir.m in Sources */,
 				0E4DAF2117DDEFAE00E5BAEB /* DOMSelectionControlsManager.m in Sources */,
 				0EC7C1A224299D8A00C16DFD /* GCDWebServer.m in Sources */,
@@ -6935,7 +6965,7 @@
 					/usr/lib,
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				OTHER_CODE_SIGN_FLAGS = "-o library";
 				OTHER_LDFLAGS = "$(inherited)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.arkphone.macsvg;
@@ -6984,7 +7014,7 @@
 					/usr/lib,
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				OTHER_CODE_SIGN_FLAGS = "-o library";
 				OTHER_LDFLAGS = "$(inherited)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.arkphone.macsvg;

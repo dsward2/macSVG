@@ -26,7 +26,6 @@
 #import "HorizontalRulerView.h"
 #import "AnimationTimelineView.h"
 #import "ElementIDController.h"
-#import "CropToContentsController.h"
 #import "AnimationLoopEstimator.h"
 #import "MacSVGAppDelegate.h"
 #import "SelectedElementsManager.h"
@@ -4551,11 +4550,6 @@
 - (IBAction)showElementIDTools:(id)sender
 {
     [ElementIDController showSheetForWindowController:self];
-}
-
-- (IBAction)cropToContents:(id)sender
-{
-    [CropToContentsController showSheetForWindowController:self];
 }
 
 - (IBAction)generateAnimatedGIF:(id)sender

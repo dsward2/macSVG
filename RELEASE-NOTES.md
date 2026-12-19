@@ -1,10 +1,14 @@
 # macSVG Release Notes
 
-## Next release (unreleased)
+## macSVG v1.5 - December 2026
+
+macSVG 1.5 adds JavaScript utilities. It requires macOS 14.6 or later.
 
 ### New
 
-* SVG > Crop to Contents… sets the document's viewBox, width and height to the bounds of its drawing, including stroke widths, with an optional margin and an option to use only the selected elements (GitHub issue 14).
+* SVG > Utilities: small programs written in JavaScript that change the whole document or the selected elements. macSVG includes Crop to Contents, Round Numbers and Remove Unused IDs, and you can add your own by putting a `.js` file in the Utilities folder (SVG > Utilities > Open Utilities Folder). A utility runs on a script-free copy of the document in a hidden web view and returns a list of changes that is applied as one Undo step (GitHub issue 14).
+* Crop to Contents sets the document's viewBox, width and height to the bounds of its drawing, including stroke widths, with an optional margin and an option to use only the selected elements.
+* The macsvg.org website shows animated pictures as still images when the visitor's system has Reduce Motion turned on (GitHub issue 13).
 
 ### Fixed
 
