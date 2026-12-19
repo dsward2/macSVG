@@ -2,6 +2,10 @@
 
 ## Next release (unreleased)
 
+### New
+
+* SVG > Crop to Contents… sets the document's viewBox, width and height to the bounds of its drawing, including stroke widths, with an optional margin and an option to use only the selected elements (GitHub issue 14).
+
 ### Fixed
 
 * SVG > Export Images writes images of exactly the width and height chosen, instead of twice that size on a Retina display (GitHub issue 25).
