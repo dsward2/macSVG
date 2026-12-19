@@ -80,6 +80,8 @@
 @property (weak) IBOutlet NSWindow * createNewDocumentWindow;
 @property (strong) NSPopUpButton * openRecentPopUpButton;      // added in code, Open Recent in the new document window
 @property (strong) NSURL * recentDocumentURLToOpen;
+@property (strong) NSPopUpButton * starterLibraryPopUpButton;   // added in code, animation library choice in the new document window
+@property (strong) NSString * starterLibraryName;               // library chosen for the document being created, else NULL
 @property (weak) IBOutlet NSPopUpButton * documentKindPopUpButton;
 @property (weak) IBOutlet NSPopUpButton * presetSizesPopUpButton;
 @property (weak) IBOutlet NSTextField * widthTextField;
