@@ -309,6 +309,18 @@
 
     editMenu.delegate = NULL;
 
+    // With no document window, Cut and Copy go through the responder chain and are enabled
+    // automatically, so the text in the About panel can be copied.
+    [editMenu setAutoenablesItems:YES];
+
+    NSMenuItem * cutMenuItem = [editMenu itemWithTitle:@"Cut"];
+    cutMenuItem.target = NULL;
+    cutMenuItem.action = @selector(cut:);
+
+    NSMenuItem * copyMenuItem = [editMenu itemWithTitle:@"Copy"];
+    copyMenuItem.target = NULL;
+    copyMenuItem.action = @selector(copy:);
+
     NSMenuItem * revealMenuItem = [editMenu itemWithTitle:@"Reveal Selected Items in Outline"];
     [revealMenuItem setTarget:NULL];
     [revealMenuItem setAction:NULL];
@@ -1730,6 +1742,51 @@
     // delegate of the Edit menu, which does not enable its items automatically
     NSMenuItem * revealMenuItem = [menu itemWithTitle:@"Reveal Selected Items in Outline"];
     revealMenuItem.enabled = ([self currentSelectionNodes].count > 0);
+
+    [self updateCutAndCopyMenuItems];
+}
+
+//==================================================================================
+//	updateCutAndCopyMenuItems
+//==================================================================================
+
+// Cut and Copy normally act on the selected elements of this document. When another window is key,
+// such as the About panel, a sheet or an editor window, they belong to the text selected there.
+
+- (void)updateCutAndCopyMenuItems
+{
+    NSWindow * keyWindow = NSApp.keyWindow;
+
+    if ((keyWindow == nil) || (keyWindow == self.window))
+    {
+        [self enableEditMenuItems];
+        return;
+    }
+
+    NSResponder * firstResponder = keyWindow.firstResponder;
+
+    BOOL canCopy = [firstResponder respondsToSelector:@selector(copy:)];
+    BOOL canCut = [firstResponder respondsToSelector:@selector(cut:)];
+
+    if ([firstResponder isKindOfClass:[NSText class]] == YES)
+    {
+        NSText * text = (NSText *)firstResponder;
+        BOOL hasSelection = (text.selectedRange.length > 0);
+        canCopy = canCopy && hasSelection;
+        canCut = canCut && hasSelection && text.editable;
+    }
+
+    NSMenu * editMenu = [NSApp.mainMenu itemWithTitle:@"Edit"].submenu;
+
+    NSMenuItem * cutMenuItem = [editMenu itemWithTitle:@"Cut"];
+    cutMenuItem.target = self;
+    cutMenuItem.action = @selector(cut:);
+    cutMenuItem.enabled = canCut;
+
+    NSMenuItem * copyMenuItem = [editMenu itemWithTitle:@"Copy"];
+    copyMenuItem.target = self;
+    copyMenuItem.action = @selector(copy:);
+    copyMenuItem.enabled = canCopy;
 }
 
 //==================================================================================
