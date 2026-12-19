@@ -115,6 +115,7 @@
 @property (readonly, strong) NetworkConnectionManager *networkConnectionManager;
 
 - (IBAction)launchWebBrowserDocument:(id)sender;
+- (IBAction)openUserGuide:(id)sender;
 - (void)launchLibraryDocumentation:(id)sender;
 
 - (IBAction)selectAll:(id)sender;

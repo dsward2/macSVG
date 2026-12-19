@@ -86,10 +86,6 @@
 	</array>
 	<key>CFBundleExecutable</key>
 	<string>${EXECUTABLE_NAME}</string>
-	<key>CFBundleHelpBookFolder</key>
-	<string>macSVG.help</string>
-	<key>CFBundleHelpBookName</key>
-	<string>com.arkphone.macsvg.help</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcons</string>
 	<key>CFBundleIdentifier</key>
@@ -105,7 +101,7 @@
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
-	<string>3463</string>
+	<string>3465</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.graphics-design</string>
 	<key>LSMinimumSystemVersion</key>
