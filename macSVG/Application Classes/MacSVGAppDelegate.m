@@ -532,7 +532,7 @@
 
 - (IBAction)setUpCodex:(id)sender
 {
-    [self setUpTOMLApp:@"Codex" folderName:@".codex"
+    [self setUpTOMLApp:@"ChatGPT Codex" folderName:@".codex"
             message:@"This also covers the ChatGPT desktop app. Quit both, click Choose Folder and, in the "
                     @"next window, click Set Up with the .codex folder shown. macSVG adds itself to "
                     @"config.toml there and keeps everything else. A backup of the old file is saved beside it."
@@ -546,7 +546,7 @@
 
 - (IBAction)setUpGrok:(id)sender
 {
-    [self setUpTOMLApp:@"Grok" folderName:@".grok"
+    [self setUpTOMLApp:@"Grok Build" folderName:@".grok"
             message:@"This is for Grok Build, xAI’s Terminal app, not the Grok chat app. Quit it, click Choose "
                     @"Folder and, in the next window, click Set Up with the .grok folder shown. macSVG adds "
                     @"itself to config.toml there and keeps everything else. A backup of the old file is "
@@ -634,7 +634,7 @@
             NSURL * folderURL = panel.URL;
             if (![folderURL.lastPathComponent isEqualToString:@".gemini"])
             {
-                [self showMCPSetupAlert:@"That is not Antigravity's folder"
+                [self showMCPSetupAlert:@"That is not Google Antigravity's folder"
                         message:@"Choose the folder named .gemini in your home folder. If there is none, install "
                                 @"and open Antigravity once." afterSheet:panel];
                 return;
@@ -646,7 +646,7 @@
             if (![[NSFileManager defaultManager] createDirectoryAtURL:configFolderURL
                     withIntermediateDirectories:YES attributes:nil error:&error])
             {
-                [self showMCPSetupResult:NO error:error appName:@"Antigravity" afterSheet:panel];
+                [self showMCPSetupResult:NO error:error appName:@"Google Antigravity" afterSheet:panel];
                 return;
             }
 
@@ -654,7 +654,7 @@
                     toURL:[configFolderURL URLByAppendingPathComponent:@"mcp_config.json"]
                     underKey:@"mcpServers"
                     backupURL:[configFolderURL URLByAppendingPathComponent:@"mcp_config.macsvg-backup.json"]
-                    appName:@"Antigravity" afterSheet:panel];
+                    appName:@"Google Antigravity" afterSheet:panel];
         }];
     }];
 }
