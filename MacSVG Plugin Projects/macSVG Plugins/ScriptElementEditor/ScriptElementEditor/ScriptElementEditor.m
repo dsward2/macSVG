@@ -1069,7 +1069,8 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     window.contentView = content;
 
     CGFloat margin = 10.0;
-    CGFloat width = frame.size.width;
+    // the window may have been restored to a saved size, so lay out for its actual width
+    CGFloat width = content.bounds.size.width;
     CGFloat y = 10.0;
 
     // row 1: apply, revert, run again, insert menus
@@ -1145,13 +1146,15 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     debugButton.toolTip = @"Opens the WebKit Inspector with its debugger on, then runs the applied script again";
     [content addSubview:debugButton];
 
+    // the position label takes all the room right of the buttons and stays inside the window,
+    // whatever its width; right aligned, and cut at the end only if there is really no room
+    CGFloat positionLeft = margin + 480;
     self.windowPositionTextField = [self makeLabelWithString:@"" fontSize:11 color:[NSColor secondaryLabelColor]
-            frame:NSMakeRect(width - margin - 240, y + 1, 240, 16)];
+            frame:NSMakeRect(positionLeft, y + 1, MAX(100.0, width - margin - positionLeft), 16)];
     self.windowPositionTextField.alignment = NSTextAlignmentRight;
-    self.windowPositionTextField.lineBreakMode = NSLineBreakByTruncatingHead;
+    self.windowPositionTextField.lineBreakMode = NSLineBreakByTruncatingTail;
     self.windowPositionTextField.usesSingleLineMode = YES;
-    [self.windowPositionTextField setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
-    self.windowPositionTextField.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
+    self.windowPositionTextField.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
     [content addSubview:self.windowPositionTextField];
     y += 26.0;
 

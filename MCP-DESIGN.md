@@ -381,7 +381,9 @@ on a small screen.
   the window shows the same state. It changes only the view, so viewing access is
   enough. `list_documents` reports `animation` and `has_file`.
 - `new_document` takes optional `width` and `height`; without them it uses the New
-  dialog's values. The default instructions tell the AI app to read the size of the
+  dialog's values. The optional `animation_library` (`none`, `SVG.js`, `GSAP`, `D3`,
+  `Anime.js`, `Snap.svg`) does what the New dialog's Animation library menu does: it
+  links the library from the CDN and adds a script that animates the sample text. The default instructions tell the AI app to read the size of the
   document that is already open (`list_documents` reports `width` and `height`) and pass
   it, so that a new drawing, for example the next scene of an animation, matches it. The sample text of the Untitled prototype is left in, as with
   File > New. It replies after the window's web view has loaded.

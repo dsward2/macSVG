@@ -176,7 +176,12 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                       @"width": @{@"type": @"integer", @"minimum": @1, @"maximum": @10000,
                               @"description": @"Canvas width in pixels (default: the New dialog's, normally 480)"},
                       @"height": @{@"type": @"integer", @"minimum": @1, @"maximum": @10000,
-                              @"description": @"Canvas height in pixels (default: the New dialog's, normally 360)"}}},
+                              @"description": @"Canvas height in pixels (default: the New dialog's, normally 360)"},
+                      @"animation_library": @{@"type": @"string",
+                              @"enum": @[@"none", @"SVG.js", @"GSAP", @"D3", @"Anime.js", @"Snap.svg"],
+                              @"description": @"Optional. Link this JavaScript animation library (from the jsDelivr CDN) and add "
+                                      @"a script, id animation-script, that animates the sample text as a starting point. "
+                                      @"Default none. Not needed for SMIL animation (animate and animateTransform elements)."}}},
           @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @NO, @"openWorldHint": @NO}},
         @{@"name": @"save_document",
           @"description": @"Ask the user to save a document. macSVG shows a confirmation, or the Save panel for a new "
@@ -732,10 +737,34 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         heightField.integerValue = height;
     }
 
+    // the animation library, by its short name, as the New dialog's Animation library menu offers
+    NSString * libraryName = nil;
+    NSString * libraryArgument = [arguments[@"animation_library"] isKindOfClass:[NSString class]] ? arguments[@"animation_library"] : nil;
+    if (libraryArgument.length > 0 && [libraryArgument caseInsensitiveCompare:@"none"] != NSOrderedSame)
+    {
+        for (NSDictionary * library in [appDelegate starterLibraries])
+        {
+            if ([library[@"name"] rangeOfString:libraryArgument options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound)
+            {
+                libraryName = library[@"name"];
+                break;
+            }
+        }
+        if (libraryName == nil)
+        {
+            widthField.stringValue = oldWidth;
+            heightField.stringValue = oldHeight;
+            completion([self textContent:@"animation_library must be none, SVG.js, GSAP, D3, Anime.js or Snap.svg."], YES);
+            return;
+        }
+    }
+
     appDelegate.svgDocumentPrototypeName = @"Untitled";
     appDelegate.svgDocumentPrototypeExtension = @"svg";
+    appDelegate.starterLibraryName = libraryName;
     NSError * error = nil;
     id opened = [[NSDocumentController sharedDocumentController] openUntitledDocumentAndDisplay:YES error:&error];
+    appDelegate.starterLibraryName = nil;
 
     widthField.stringValue = oldWidth;
     heightField.stringValue = oldHeight;
