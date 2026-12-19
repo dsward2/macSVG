@@ -48,6 +48,8 @@
 @property (strong) NSTextView * windowTextView;
 @property (strong) NSScrollView * windowScrollView;
 @property (strong) NSButton * openWindowButton;
+@property (strong) NSButton * javaScriptButton;            // panel: Disable / Enable JavaScript
+@property (strong) NSButton * windowJavaScriptButton;      // editor window: the same
 @property (strong) NSTextField * windowPlaceholderTextField;
 @property (strong) NSButton * windowApplyButton;
 @property (strong) NSButton * windowRevertButton;
