@@ -2219,11 +2219,164 @@
 }
 
 //==================================================================================
+//	starter animation libraries for new documents
+//==================================================================================
+
+// name, link, and starter code that animates the sample text element (id sample_text_element)
+
+- (NSArray *)starterLibraries
+{
+    return @[
+        @{@"name": @"SVG.js 3.2.4",
+          @"url": @"https://cdn.jsdelivr.net/npm/@svgdotjs/svg.js@3.2.4/dist/svg.min.js",
+          @"code": @"// SVG.js: https://svgjs.dev/docs/3.2/\n"
+                   @"// Change the sample text colour and size, back and forth, forever.\n"
+                   @"var text = SVG('#sample_text_element');\n\n"
+                   @"text.animate({duration: 2000, ease: '<>'})\n"
+                   @"    .fill('#e63946')\n"
+                   @"    .transform({scale: 1.4})\n"
+                   @"    .loop(Infinity, true);\n"},
+        @{@"name": @"GSAP 3.12.5",
+          @"url": @"https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js",
+          @"code": @"// GSAP: https://gsap.com/docs/v3/\n"
+                   @"// Change the sample text colour and size, back and forth, forever.\n"
+                   @"gsap.to('#sample_text_element', {\n"
+                   @"    duration: 2,\n"
+                   @"    fill: '#e63946',\n"
+                   @"    scale: 1.4,\n"
+                   @"    transformOrigin: '50% 50%',\n"
+                   @"    ease: 'sine.inOut',\n"
+                   @"    repeat: -1,\n"
+                   @"    yoyo: true\n"
+                   @"});\n"},
+        @{@"name": @"D3 7.9.0",
+          @"url": @"https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js",
+          @"code": @"// D3: https://d3js.org\n"
+                   @"// Change the sample text colour and size, back and forth, forever.\n"
+                   @"var text = d3.select('#sample_text_element');\n\n"
+                   @"function pulse(grow) {\n"
+                   @"    text.transition()\n"
+                   @"        .duration(2000)\n"
+                   @"        .ease(d3.easeSinInOut)\n"
+                   @"        .attr('fill', grow ? '#e63946' : '#000000')\n"
+                   @"        .attr('font-size', grow ? '42px' : '30px')\n"
+                   @"        .on('end', function () { pulse(!grow); });\n"
+                   @"}\n\n"
+                   @"pulse(true);\n"},
+        @{@"name": @"Anime.js 3.2.2",
+          @"url": @"https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js",
+          @"code": @"// Anime.js 3.2: https://github.com/juliangarnier/anime/tree/v3.2.2/documentation\n"
+                   @"// Change the sample text colour and size, back and forth, forever.\n"
+                   @"anime({\n"
+                   @"    targets: '#sample_text_element',\n"
+                   @"    fill: ['#000000', '#e63946'],\n"
+                   @"    fontSize: ['30px', '42px'],\n"
+                   @"    duration: 2000,\n"
+                   @"    easing: 'easeInOutSine',\n"
+                   @"    direction: 'alternate',\n"
+                   @"    loop: true\n"
+                   @"});\n"},
+        @{@"name": @"Snap.svg 0.5.1",
+          @"url": @"https://cdn.jsdelivr.net/npm/snapsvg@0.5.1/dist/snap.svg-min.js",
+          @"code": @"// Snap.svg: http://snapsvg.io/docs/\n"
+                   @"// Change the sample text colour and size, back and forth, forever.\n"
+                   @"var text = Snap('#sample_text_element');\n\n"
+                   @"function pulse(from, to) {\n"
+                   @"    Snap.animate(from, to, function (v) {\n"
+                   @"        var red = Math.round(230 * v);\n"
+                   @"        var green = Math.round(57 * v);\n"
+                   @"        var blue = Math.round(70 * v);\n"
+                   @"        text.attr({'font-size': 30 + 12 * v, fill: 'rgb(' + red + ',' + green + ',' + blue + ')'});\n"
+                   @"    }, 2000, mina.easeinout, function () { pulse(to, from); });\n"
+                   @"}\n\n"
+                   @"pulse(0, 1);\n"}
+    ];
+}
+
+// Adds (once) an "Animation library" row to the Create New MacSVG Document window, and makes the
+// window tall enough for it.
+
+- (void)configureLibraryControlsInNewDocumentWindow
+{
+    NSView * contentView = self.createNewDocumentWindow.contentView;
+    if ((contentView == NULL) || (self.starterLibraryPopUpButton != NULL))
+    {
+        return;
+    }
+
+    // grow the window; the controls anchored to the top keep their place, and the buttons
+    // go back to the bottom
+    CGFloat extra = 64.0;
+    NSRect frame = self.createNewDocumentWindow.frame;
+    frame.size.height += extra;
+    frame.origin.y -= extra;
+    [self.createNewDocumentWindow setFrame:frame display:NO];
+
+    for (NSButton * button in @[self.createNewDocumentButton, self.cancelCreateNewDocumentButton])
+    {
+        NSRect buttonFrame = button.frame;
+        buttonFrame.origin.y -= extra;
+        button.frame = buttonFrame;
+    }
+
+    CGFloat rowBottom = NSMaxY(self.createNewDocumentButton.frame);
+
+    NSTextField * label = [NSTextField labelWithString:@"Animation library:"];
+    label.frame = NSMakeRect(18, rowBottom + 29, 120, 17);
+    label.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    [contentView addSubview:label];
+
+    NSPopUpButton * popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, rowBottom + 24, 190, 26) pullsDown:NO];
+    popUp.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    [popUp addItemWithTitle:@"None"];
+    for (NSDictionary * library in [self starterLibraries])
+    {
+        [popUp addItemWithTitle:library[@"name"]];
+    }
+    popUp.toolTip = @"Adds a link to the library and starter code that animates the sample text. SVG XML documents only.";
+    [contentView addSubview:popUp];
+    self.starterLibraryPopUpButton = popUp;
+
+    NSTextField * note = [NSTextField labelWithString:
+            @"Adds a link to the library and a script that animates the sample text."];
+    note.font = [NSFont systemFontOfSize:11];
+    note.textColor = [NSColor secondaryLabelColor];
+    note.frame = NSMakeRect(133, rowBottom + 8, 380, 14);
+    note.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    [contentView addSubview:note];
+}
+
+// links the chosen library and adds the starter script, after the drawing, in a new document
+- (void)addStarterLibraryNamed:(NSString *)libraryName toRootElement:(NSXMLElement *)rootElement
+{
+    for (NSDictionary * library in [self starterLibraries])
+    {
+        if ([library[@"name"] isEqualToString:libraryName] == NO)
+        {
+            continue;
+        }
+
+        NSXMLElement * linkScript = [NSXMLElement elementWithName:@"script"];
+        [linkScript addAttribute:[NSXMLNode attributeWithName:@"xlink:href" stringValue:library[@"url"]]];
+        [rootElement addChild:linkScript];
+
+        NSXMLElement * codeScript = [NSXMLElement elementWithName:@"script"];
+        [codeScript addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:@"animation-script"]];
+        NSXMLNode * cdataNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind options:NSXMLNodeIsCDATA];
+        cdataNode.stringValue = [NSString stringWithFormat:@"\n%@", library[@"code"]];
+        [codeScript addChild:cdataNode];
+        [rootElement addChild:codeScript];
+        return;
+    }
+}
+
+//==================================================================================
 //	createNewMacSVGDocument:
 //==================================================================================
 
 - (IBAction)createNewMacSVGDocument:(id)sender
 {
+    [self configureLibraryControlsInNewDocumentWindow];
     [self configureOpenRecentPopUpInNewDocumentWindow];
     self.recentDocumentURLToOpen = NULL;
 
@@ -2272,8 +2425,14 @@
             
             MacSVGDocumentController * svgDocumentController = [NSDocumentController sharedDocumentController];
             
+            // the library choice applies to this new document only
+            NSString * libraryTitle = self.starterLibraryPopUpButton.titleOfSelectedItem;
+            self.starterLibraryName = [libraryTitle isEqualToString:@"None"] ? NULL : libraryTitle;
+
             MacSVGDocument * macSVGDocument = [svgDocumentController
                     openUntitledDocumentAndDisplay:YES error:&docError];
+
+            self.starterLibraryName = NULL;
 
             if (macSVGDocument == NULL)
             {
@@ -2405,6 +2564,11 @@
         [sampleTextElement addAttribute:yAttributeNode];
     }
     
+    if (self.starterLibraryName.length > 0)
+    {
+        [self addStarterLibraryNamed:self.starterLibraryName toRootElement:rootElement];
+    }
+
     //[macSVGDocument.macSVGDocumentWindowController reloadAllViews];
 }
 
