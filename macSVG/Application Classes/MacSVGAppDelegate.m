@@ -2306,7 +2306,7 @@
 
     // grow the window; the controls anchored to the top keep their place, and the buttons
     // go back to the bottom
-    CGFloat extra = 64.0;
+    CGFloat extra = 80.0;
     NSRect frame = self.createNewDocumentWindow.frame;
     frame.size.height += extra;
     frame.origin.y -= extra;
@@ -2322,11 +2322,11 @@
     CGFloat rowBottom = NSMaxY(self.createNewDocumentButton.frame);
 
     NSTextField * label = [NSTextField labelWithString:@"Animation library:"];
-    label.frame = NSMakeRect(18, rowBottom + 29, 120, 17);
+    label.frame = NSMakeRect(18, rowBottom + 45, 120, 17);
     label.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
     [contentView addSubview:label];
 
-    NSPopUpButton * popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, rowBottom + 24, 190, 26) pullsDown:NO];
+    NSPopUpButton * popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, rowBottom + 40, 190, 26) pullsDown:NO];
     popUp.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
     [popUp addItemWithTitle:@"None"];
     for (NSDictionary * library in [self starterLibraries])
@@ -2338,10 +2338,12 @@
     self.starterLibraryPopUpButton = popUp;
 
     NSTextField * note = [NSTextField labelWithString:
-            @"Adds a link to the library and a script that animates the sample text."];
+            @"Adds a link to the library and a script that animates the sample text. No library is needed for SMIL animation."];
     note.font = [NSFont systemFontOfSize:11];
     note.textColor = [NSColor secondaryLabelColor];
-    note.frame = NSMakeRect(133, rowBottom + 8, 380, 14);
+    note.lineBreakMode = NSLineBreakByWordWrapping;
+    note.maximumNumberOfLines = 0;
+    note.frame = NSMakeRect(133, rowBottom + 6, 380, 30);
     note.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
     [contentView addSubview:note];
 }
