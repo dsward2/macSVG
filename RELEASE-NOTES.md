@@ -7,6 +7,7 @@
 * SVG > Export Images writes images of exactly the width and height chosen, instead of twice that size on a Retina display (GitHub issue 25).
 * Printing uses the orientation and scale chosen in File > Page Setup (issue 17).
 * Edit > Cut, Edit > Copy and Command-C work in the Edit XML Text sheet and in editor windows such as the Script Element Editor, not only with the right-click menu (issue 26).
+* The About panel's scrolling text no longer says macSVG 1.3, and its text can be copied with Edit > Copy and Command-C (issue 5).
 
 ## macSVG v1.4 - December 2026
 
