@@ -2666,7 +2666,7 @@ Gw
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Adds macSVG to Grok Build’s MCP server list." id="Mcp-Gk-Btn">
                         <rect key="frame" x="21" y="181" width="192" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                        <buttonCell key="cell" type="push" title="Set Up Grok…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Gk-Cel">
+                        <buttonCell key="cell" type="push" title="Set Up Grok Build…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Gk-Cel">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                             <font key="font" metaFont="system"/>
                         </buttonCell>
@@ -2677,7 +2677,7 @@ Gw
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Adds macSVG to Google Antigravity’s MCP server list." id="Mcp-Ag-Btn">
                         <rect key="frame" x="227" y="181" width="192" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                        <buttonCell key="cell" type="push" title="Set Up Antigravity…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Ag-Cel">
+                        <buttonCell key="cell" type="push" title="Set Up Google Antigravity…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Ag-Cel">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                             <font key="font" metaFont="system"/>
                         </buttonCell>
@@ -2688,7 +2688,7 @@ Gw
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Adds macSVG to the MCP server list shared by Codex and the ChatGPT desktop app." id="Mcp-Cx-Btn">
                         <rect key="frame" x="227" y="211" width="192" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                        <buttonCell key="cell" type="push" title="Set Up Codex…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Cx-Cel">
+                        <buttonCell key="cell" type="push" title="Set Up ChatGPT Codex…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Cx-Cel">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                             <font key="font" metaFont="system"/>
                         </buttonCell>
@@ -2696,6 +2696,15 @@ Gw
                             <action selector="setUpCodex:" target="530" id="Mcp-Cx-Act"/>
                         </connections>
                     </button>
+                    <textField verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Mcp-Tm-Txt">
+                        <rect key="frame" x="21" y="16" width="400" height="128"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                        <textFieldCell key="cell" selectable="YES" title="Trademarks: Claude, Claude Code and Claude Desktop are trademarks of Anthropic, PBC. ChatGPT and Codex are trademarks of OpenAI. Grok is a trademark of xAI. Google and Antigravity are trademarks of Google LLC. Visual Studio Code is a trademark of Microsoft Corporation. Other names belong to their owners. They are used here only to name the apps that macSVG can connect to. macSVG is not affiliated with or endorsed by these companies." id="Mcp-Tm-Cel">
+                            <font key="font" metaFont="smallSystem"/>
+                            <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                        </textFieldCell>
+                    </textField>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Lan-Ac-Chk">
                         <rect key="frame" x="36" y="368" width="260" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
