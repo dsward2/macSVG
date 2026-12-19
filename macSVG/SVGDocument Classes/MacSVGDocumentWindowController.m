@@ -464,11 +464,45 @@
 }
 
 //==================================================================================
+//	forwardEditCommand:toKeyWindowOtherThanDocumentWindow:
+//==================================================================================
+
+// The Edit menu's Cut and Copy items are aimed at this window controller. When another window is key,
+// such as the Edit XML Text sheet or the Script Element Editor window, the command belongs to the text
+// field that is being edited there, so pass it on. Returns YES if the key window was not the document window.
+
+- (BOOL)forwardEditCommand:(SEL)command toKeyWindowOtherThanDocumentWindow:(id)sender
+{
+    NSWindow * keyWindow = NSApp.keyWindow;
+
+    if ((keyWindow == nil) || (keyWindow == self.window))
+    {
+        return NO;
+    }
+
+    NSResponder * firstResponder = keyWindow.firstResponder;
+
+    if ([firstResponder respondsToSelector:command] == YES)
+    {
+        IMP implementation = [firstResponder methodForSelector:command];
+        void (*action)(id, SEL, id) = (void *)implementation;
+        action(firstResponder, command, sender);
+    }
+
+    return YES;
+}
+
+//==================================================================================
 //	cut:
 //==================================================================================
 
 - (IBAction)cut:(id)sender
 {
+    if ([self forwardEditCommand:@selector(cut:) toKeyWindowOtherThanDocumentWindow:sender] == YES)
+    {
+        return;
+    }
+
     MacSVGDocument * macSVGDocument = self.document;
     [macSVGDocument pushUndoRedoDocumentChanges];
 
@@ -508,6 +542,11 @@
 
 - (IBAction)copy:(id)sender
 {
+    if ([self forwardEditCommand:@selector(copy:) toKeyWindowOtherThanDocumentWindow:sender] == YES)
+    {
+        return;
+    }
+
     BOOL isKeyWindow = (self.window).keyWindow;
     if (isKeyWindow == YES)
     {
