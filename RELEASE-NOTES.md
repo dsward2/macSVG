@@ -1,6 +1,8 @@
 # macSVG Release Notes
 
-## macSVG v1.4 (unreleased)
+## macSVG v1.4 - December 2026
+
+macSVG 1.4 adds support for JavaScript animation libraries. It requires macOS 14.6 or later.
 
 ### New
 
