@@ -91,6 +91,8 @@
 @property (weak) IBOutlet NSButton * cancelCreateNewDocumentButton;
 @property (weak) IBOutlet NSButton * createNewDocumentButton;
 
+- (NSArray *)starterLibraries;   // name, url and starter code of the libraries offered for new documents
+
 - (void)enableHTTPServer;
 
 - (IBAction)openMacSVGPreferences:(id)sender;

@@ -15,6 +15,7 @@
 * Edit XML Text: the same right-click Look Up menu is available in the Edit XML Text sheet.
 * JavaScript editor window: the "Line 1 of 21, column 1" position label no longer clips; the window's minimum width is a little larger.
 * The Create New MacSVG Document window has an Animation library choice (None, SVG.js, GSAP, D3, Anime.js or Snap.svg). A new SVG document then links the library from the jsDelivr CDN and includes a script that animates the sample text, as a starting point.
+* MCP: the new_document tool takes an optional animation_library (none, SVG.js, GSAP, D3, Anime.js or Snap.svg), which does what the Animation library menu of the New window does.
 * The buttons below the Elements outline (add, delete, duplicate, edit XML text, info) are dimmed when no element is selected.
 
 ### Fixed
