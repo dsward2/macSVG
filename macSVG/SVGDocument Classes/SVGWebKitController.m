@@ -2533,6 +2533,9 @@ function deltaTransformPoint(matrix, x, y) {
     if (self.javaScriptIsDisabled == YES)
     {
         [self enableJavaScript];
+
+        // reload as the timeline's reload button does, so scripts and animations start again
+        [self reloadView];
     }
     else
     {

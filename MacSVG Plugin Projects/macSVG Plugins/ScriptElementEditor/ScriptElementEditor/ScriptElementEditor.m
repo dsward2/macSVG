@@ -592,6 +592,12 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     [containerView addSubview:self.openWindowButton];
     y += 28.0;
 
+    self.javaScriptButton = [self makeButtonWithTitle:@"Disable JavaScript" action:@selector(toggleJavaScriptAction:)
+            frame:NSMakeRect(margin, y, 220, 22)];
+    self.javaScriptButton.toolTip = @"Stops the drawing's scripts, so they stop changing shapes while you edit. Same as WebKit > Disable JavaScript.";
+    [containerView addSubview:self.javaScriptButton];
+    y += 28.0;
+
     self.windowPlaceholderTextField = [self makeLabelWithString:
             @"This script is open in its own editor window. Edits there appear here when the window is closed."
             fontSize:11 color:[NSColor secondaryLabelColor] frame:NSMakeRect(margin, y, contentWidth, 44)];
@@ -762,6 +768,8 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
         return;
     }
 
+    [self updateJavaScriptButtons];
+
     [self ensureMessageObservers];
 
     CGFloat margin = 8.0;
@@ -791,6 +799,9 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     {
         self.openWindowButton.frame = NSMakeRect(margin, y, 220, 22);
         self.openWindowButton.title = windowOpen ? @"Show JavaScript Editor Window" : @"Open in JavaScript Editor Window";
+        y += 28.0;
+
+        self.javaScriptButton.frame = NSMakeRect(margin, y, 220, 22);
         y += 28.0;
 
         CGFloat halfWidth = (contentWidth - 6.0) / 2.0;
@@ -842,6 +853,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     self.codeScrollView.hidden = libraryMode || windowOpen;
     self.windowPlaceholderTextField.hidden = libraryMode || !windowOpen;
     self.openWindowButton.hidden = libraryMode;
+    self.javaScriptButton.hidden = libraryMode;
     if (libraryMode)
     {
         [self.editorWindow close];
@@ -1108,6 +1120,12 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     [idPopUp addItemWithTitle:@"Insert Element ID"];
     self.windowIDPopUp = idPopUp;
     [content addSubview:idPopUp];
+
+    self.windowJavaScriptButton = [self makeButtonWithTitle:@"Disable JavaScript" action:@selector(toggleJavaScriptAction:)
+            frame:NSMakeRect(margin + 552, y, 150, 22)];
+    self.windowJavaScriptButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    self.windowJavaScriptButton.toolTip = @"Stops the drawing's scripts, so they stop changing shapes while you edit. Same as WebKit > Disable JavaScript.";
+    [content addSubview:self.windowJavaScriptButton];
     y += 32.0;
 
     // row 2: view options and the caret position
@@ -1332,6 +1350,8 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     {
         return;
     }
+
+    [self updateJavaScriptButtons];     // the WebKit menu may have changed it
 
     NSMenu * mainMenu = NSApp.mainMenu;
     NSInteger editIndex = [mainMenu indexOfItemWithTitle:@"Edit"];
@@ -1598,6 +1618,55 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     {
         [[NSWorkspace sharedWorkspace] openURL:url];
     }
+}
+
+//==================================================================================
+//	JavaScript on / off
+//==================================================================================
+
+// The same command as WebKit > Disable JavaScript / Enable JavaScript.  With JavaScript off the
+// drawing's scripts stop, so they no longer overwrite a shape while you edit it.  Turning it on
+// again reloads the drawing, as the timeline's reload button does, so the scripts start again.
+
+- (id)webKitControllerOfDocument
+{
+    id windowController = [self.macSVGDocument windowControllers].firstObject;
+    return [windowController respondsToSelector:NSSelectorFromString(@"svgWebKitController")]
+            ? [windowController valueForKey:@"svgWebKitController"] : NULL;
+}
+
+- (void)updateJavaScriptButtons
+{
+    id webKitController = [self webKitControllerOfDocument];
+    BOOL disabled = (webKitController != NULL) && [[webKitController valueForKey:@"javaScriptIsDisabled"] boolValue];
+    NSString * title = disabled ? @"Enable JavaScript" : @"Disable JavaScript";
+    self.javaScriptButton.title = title;
+    self.windowJavaScriptButton.title = title;
+}
+
+- (IBAction)toggleJavaScriptAction:(id)sender
+{
+    id webKitController = [self webKitControllerOfDocument];
+    SEL toggleSelector = NSSelectorFromString(@"disableJavaScriptAction:");
+    if ((webKitController == NULL) || ([webKitController respondsToSelector:toggleSelector] == NO))
+    {
+        self.statusTextField.stringValue = @"JavaScript cannot be changed here. Try the WebKit menu.";
+        return;
+    }
+
+    [webKitController performSelector:toggleSelector withObject:self];
+
+    // keep the WebKit menu's wording in step
+    BOOL disabled = [[webKitController valueForKey:@"javaScriptIsDisabled"] boolValue];
+    id appDelegate = NSApp.delegate;
+    NSMenuItem * menuItem = [appDelegate respondsToSelector:NSSelectorFromString(@"disableJavasScriptMenuItem")]
+            ? [appDelegate valueForKey:@"disableJavasScriptMenuItem"] : NULL;
+    menuItem.title = disabled ? @"Enable JavaScript" : @"Disable JavaScript";
+
+    [self updateJavaScriptButtons];
+    self.statusTextField.stringValue = disabled
+            ? @"JavaScript is off: the drawing's scripts are stopped. Click Enable JavaScript to run them again."
+            : @"JavaScript is on, and the drawing was reloaded so its scripts start again.";
 }
 
 //==================================================================================

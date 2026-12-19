@@ -102,12 +102,15 @@ Answer for this design:
 - No for the **timeline**: macSVG cannot read keyframes out of arbitrary
   script. Not attempted.
 - One practical consequence: while editing a shape, a running script keeps
-  overwriting its attributes. A **Script on / off** toggle was planned for this,
-  but `SVGWebKitController` documents that macSVG itself needs JavaScript
-  ("required for several functions like getBBox()"), so switching the web view's
-  JavaScript off would break selection handles. Phase 1 therefore has no toggle.
-  A later version could instead preview a copy of the document with its
-  `<script>` elements removed.
+  overwriting its attributes. macSVG already has the **WebKit > Disable JavaScript /
+  Enable JavaScript** command (`SVGWebKitController`), which turns JavaScript off in the
+  document's web view. Checked on screen: with it off the drawing's scripts stop
+  and the selection handles and Element Info still work, because macSVG's own calls
+  into the page are not affected. (An earlier version of this note assumed handles
+  would break, from a code comment; that was wrong.) The editor has a **Disable /
+  Enable JavaScript** button in the panel and in the editor window for the same
+  command. Enabling reloads the drawing (as the timeline's reload button does), so
+  the scripts start again; the WebKit menu command now does the same.
 
 ## Offline copy
 
@@ -194,7 +197,7 @@ Findings:
   bundle; a helper class in the same bundle made every plug-in fail to load.
 - Unapplied edits survive a reload of the same element but are discarded if
   another element is selected (the status line shows "Edited, not applied yet.").
-- Not done in phase 1: JavaScript toggle (see above), library popup (phase 2),
+- Not done in phase 1: the JavaScript button (added later, see above), library popup (phase 2),
   syntax colour, id completion, syntax check (phase 3), embedding (phase 4).
 - Run Again currently reloads through `updateDocumentViews`; whether that always
   restarts a script that has already finished its work was only seen working here
