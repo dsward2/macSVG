@@ -442,26 +442,34 @@
     bitmapRep.colorSpaceName = NSDeviceRGBColorSpace;
     
     // crop the view to document size
-    NSImage * webImage = [[NSImage alloc] initWithSize:imageBounds.size];
-    
     NSRect srcImageBounds = imageBounds;
     srcImageBounds.origin.y = webViewBounds.size.height - self.imageHeight;
-    
-    // draw to create bitmapImageRep
-    [webImage lockFocus];
+
+    // Draw into a bitmap with exactly imageWidth x imageHeight pixels. Drawing into an NSImage with
+    // lockFocus would use the display's backing scale, so a Retina display produced images twice the
+    // requested size.
+    NSBitmapImageRep * destinationBitmapImageRep = [[NSBitmapImageRep alloc]
+            initWithBitmapDataPlanes:NULL
+            pixelsWide:(NSInteger)self.imageWidth
+            pixelsHigh:(NSInteger)self.imageHeight
+            bitsPerSample:8
+            samplesPerPixel:4
+            hasAlpha:YES
+            isPlanar:NO
+            colorSpaceName:NSCalibratedRGBColorSpace
+            bytesPerRow:0
+            bitsPerPixel:0];
+    destinationBitmapImageRep.size = imageBounds.size;
+
+    NSGraphicsContext * bitmapContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:destinationBitmapImageRep];
+    [NSGraphicsContext saveGraphicsState];
+    [NSGraphicsContext setCurrentContext:bitmapContext];
     [bitmapRep drawInRect:imageBounds fromRect:srcImageBounds operation:NSCompositingOperationCopy
             fraction:1.0f respectFlipped:YES hints:NULL];
-    [webImage unlockFocus];
+    [NSGraphicsContext restoreGraphicsState];
 
-    NSArray * destinationRepresentations = webImage.representations;
-    NSBitmapImageRep * destinationBitmapImageRep = destinationRepresentations.firstObject;
-    destinationBitmapImageRep.colorSpaceName = NSCalibratedRGBColorSpace;
-
-    // redraw after color space setting
-    [webImage lockFocus];
-    [bitmapRep drawInRect:imageBounds fromRect:srcImageBounds operation:NSCompositingOperationCopy
-            fraction:1.0f respectFlipped:YES hints:NULL];
-    [webImage unlockFocus];
+    NSImage * webImage = [[NSImage alloc] initWithSize:imageBounds.size];
+    [webImage addRepresentation:destinationBitmapImageRep];
 
     return webImage;
 }

@@ -1,5 +1,13 @@
 # macSVG Release Notes
 
+## Next release (unreleased)
+
+### Fixed
+
+* SVG > Export Images writes images of exactly the width and height chosen, instead of twice that size on a Retina display (GitHub issue 25).
+* Printing uses the orientation and scale chosen in File > Page Setup (issue 17).
+* Edit > Cut, Edit > Copy and Command-C work in the Edit XML Text sheet and in editor windows such as the Script Element Editor, not only with the right-click menu (issue 26).
+
 ## macSVG v1.4 - December 2026
 
 macSVG 1.4 adds support for JavaScript animation libraries. It requires macOS 14.6 or later.

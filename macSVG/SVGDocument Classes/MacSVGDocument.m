@@ -3178,7 +3178,8 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
 - (NSPrintOperation *)printOperationWithSettings:(NSDictionary *)printSettings error:(NSError **)outError
 {
-    NSPrintInfo *pi = [NSPrintInfo sharedPrintInfo];
+    // the document's own print info holds the settings chosen in Page Setup
+    NSPrintInfo *pi = self.printInfo;
 
     SVGWebView * svgWebView = self.macSVGDocumentWindowController.svgWebKitController.svgWebView;
     
