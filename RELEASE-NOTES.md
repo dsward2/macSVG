@@ -1,6 +1,8 @@
 # macSVG Release Notes
 
-## Next release (unreleased)
+## macSVG v1.4.1 - December 2026
+
+macSVG 1.4.1 adds Crop to Contents and fixes several bugs reported on GitHub. It requires macOS 14.6 or later.
 
 ### New
 
