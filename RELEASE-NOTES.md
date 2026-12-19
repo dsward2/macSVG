@@ -12,6 +12,8 @@
 * Script Element Editor: the message lines in the panel and the editor window wrap to fit their width instead of being cut off.
 * Help > JavaScript Library Documentation links to the official documentation of SVG.js, GSAP, D3, Anime.js and Snap.svg, and to the MDN JavaScript and SVG references.
 * Script Element Editor: right-click a word in the code for Look Up, which searches the documentation of SVG.js, GSAP, D3, Anime.js and Snap.svg (those used in the drawing first), the MDN JavaScript reference, and the MDN SVG element or attribute page when the word is one.
+* Edit XML Text: the same right-click Look Up menu is available in the Edit XML Text sheet.
+* JavaScript editor window: the "Line 1 of 21, column 1" position label no longer clips; the window's minimum width is a little larger.
 * The buttons below the Elements outline (add, delete, duplicate, edit XML text, info) are dimmed when no element is selected.
 
 ### Fixed

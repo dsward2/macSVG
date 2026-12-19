@@ -1798,6 +1798,7 @@
             [self.xmlTextEditView setAutomaticTextReplacementEnabled:NO];
         
             (self.xmlTextEditView).font = courierFont;
+            self.xmlTextEditView.delegate = self;     // for the right-click Look Up menu
         
             NSWindow * hostWindow = (self.macSVGDocumentWindowController).window;
             
@@ -4393,6 +4394,198 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
         {
             [self logXMLNode:aChildNode level:(level + 1)];       // recursive call
         }
+    }
+}
+
+//==================================================================================
+//	Right-click documentation lookup
+//==================================================================================
+
+// Same Look Up menu as the Script Element Editor: the libraries the document's scripts use,
+// plain JavaScript (MDN), and the SVG element or attribute of the same name.
+
+- (NSArray *)documentationLibraries
+{
+    return @[
+        @{@"name": @"SVG.js 3.2", @"searchSite": @"svgjs.dev/docs/3.2",
+          @"hrefPattern": @"svg(\\.min)?\\.js|svgjs", @"codePattern": @"\\bSVG\\s*\\("},
+        @{@"name": @"GSAP 3", @"searchSite": @"gsap.com/docs/v3",
+          @"hrefPattern": @"gsap", @"codePattern": @"\\bgsap\\.|\\bTweenMax\\b|\\bTweenLite\\b"},
+        @{@"name": @"D3", @"searchSite": @"d3js.org",
+          @"hrefPattern": @"d3(\\.min)?\\.js|/d3@", @"codePattern": @"\\bd3\\."},
+        @{@"name": @"Anime.js 3.2", @"pageURL": @"https://github.com/juliangarnier/anime/tree/v3.2.2/documentation",
+          @"hrefPattern": @"anime", @"codePattern": @"\\banime\\s*\\(|\\banime\\."},
+        @{@"name": @"Snap.svg", @"searchSite": @"snapsvg.io/docs",
+          @"hrefPattern": @"snap\\.svg|snapsvg", @"codePattern": @"\\bSnap\\s*\\("}
+    ];
+}
+
+- (NSString *)allScriptTextForLibraryDetection:(NSString *)currentText
+{
+    NSMutableString * text = [NSMutableString stringWithString:currentText ?: @""];
+    MacSVGDocument * document = (MacSVGDocument *)self.macSVGDocumentWindowController.document;
+    NSXMLDocument * xmlDocument = NULL;
+    @try { xmlDocument = [document svgXmlDocument]; } @catch (NSException * e) { }
+    NSArray * scripts = [xmlDocument nodesForXPath:@"//*[local-name()='script']" error:NULL];
+    for (NSXMLElement * script in scripts)
+    {
+        [text appendFormat:@"\n%@", script.stringValue ?: @""];
+        NSString * href = [[script attributeForName:@"href"] stringValue] ?: [[script attributeForName:@"xlink:href"] stringValue];
+        if (href.length > 0)
+        {
+            [text appendFormat:@"\nHREF:%@", href];
+        }
+    }
+    return text;
+}
+
+- (BOOL)text:(NSString *)text matchesPattern:(NSString *)pattern
+{
+    NSRegularExpression * expression = [NSRegularExpression regularExpressionWithPattern:pattern
+            options:NSRegularExpressionCaseInsensitive error:NULL];
+    return (expression != NULL) && ([expression firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != NULL);
+}
+
+- (NSString *)lookupWordInTextView:(NSTextView *)textView atIndex:(NSUInteger)charIndex
+{
+    NSString * string = textView.string;
+    NSCharacterSet * wordCharacters = [NSCharacterSet characterSetWithCharactersInString:
+            @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$"];
+
+    NSRange selected = textView.selectedRange;
+    if ((selected.length > 0) && (selected.length <= 60) && (NSMaxRange(selected) <= string.length))
+    {
+        NSString * selectedText = [string substringWithRange:selected];
+        if ([selectedText rangeOfCharacterFromSet:[wordCharacters invertedSet]].location == NSNotFound)
+        {
+            return selectedText;
+        }
+    }
+
+    if (charIndex >= string.length)
+    {
+        return NULL;
+    }
+    NSUInteger start = charIndex;
+    NSUInteger end = charIndex;
+    while ((start > 0) && [wordCharacters characterIsMember:[string characterAtIndex:start - 1]])
+    {
+        start--;
+    }
+    while ((end < string.length) && [wordCharacters characterIsMember:[string characterAtIndex:end]])
+    {
+        end++;
+    }
+    if ((end == start) || ((end - start) > 60))
+    {
+        return NULL;
+    }
+    return [string substringWithRange:NSMakeRange(start, end - start)];
+}
+
+- (NSMenuItem *)lookupItemWithTitle:(NSString *)title URL:(NSString *)urlString
+{
+    NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:title action:@selector(lookUpDocumentationAction:) keyEquivalent:@""];
+    item.target = self;
+    item.representedObject = urlString;
+    item.toolTip = urlString;
+    return item;
+}
+
+- (NSMenu *)textView:(NSTextView *)view menu:(NSMenu *)menu forEvent:(NSEvent *)event atIndex:(NSUInteger)charIndex
+{
+    NSString * word = [self lookupWordInTextView:view atIndex:charIndex];
+    if (word == NULL)
+    {
+        return menu;
+    }
+
+    NSCharacterSet * queryCharacters = [NSCharacterSet URLQueryAllowedCharacterSet];
+    NSString * encodedWord = [word stringByAddingPercentEncodingWithAllowedCharacters:queryCharacters];
+    NSString * scriptText = [self allScriptTextForLibraryDetection:view.string];
+
+    NSMutableArray * inUseItems = [NSMutableArray array];
+    NSMutableArray * otherItems = [NSMutableArray array];
+
+    for (NSDictionary * library in [self documentationLibraries])
+    {
+        NSString * name = library[@"name"];
+        NSString * urlString = library[@"pageURL"];
+        NSString * title = NULL;
+        if (urlString == NULL)
+        {
+            NSString * query = [[NSString stringWithFormat:@"site:%@ %@", library[@"searchSite"], word]
+                    stringByAddingPercentEncodingWithAllowedCharacters:queryCharacters];
+            urlString = [@"https://duckduckgo.com/?q=" stringByAppendingString:query];
+            title = [NSString stringWithFormat:@"Search %@ documentation", name];
+        }
+        else
+        {
+            title = [NSString stringWithFormat:@"Open %@ documentation page", name];
+        }
+
+        BOOL inUse = [self text:scriptText matchesPattern:library[@"codePattern"]] ||
+                [self text:scriptText matchesPattern:[@"HREF:[^\\n]*(" stringByAppendingString:[library[@"hrefPattern"] stringByAppendingString:@")"]]];
+        NSString * itemTitle = inUse ? [title stringByAppendingString:@"  (used here)"] : title;
+        [(inUse ? inUseItems : otherItems) addObject:[self lookupItemWithTitle:itemTitle URL:urlString]];
+    }
+
+    NSMenu * submenu = [[NSMenu alloc] initWithTitle:@"Look Up"];
+    for (NSMenuItem * item in inUseItems)
+    {
+        [submenu addItem:item];
+    }
+    if ((inUseItems.count > 0) && (otherItems.count > 0))
+    {
+        [submenu addItem:[NSMenuItem separatorItem]];
+    }
+    for (NSMenuItem * item in otherItems)
+    {
+        [submenu addItem:item];
+    }
+
+    [submenu addItem:[NSMenuItem separatorItem]];
+    [submenu addItem:[self lookupItemWithTitle:@"Search MDN JavaScript and Web API documentation"
+            URL:[@"https://developer.mozilla.org/en-US/search?q=" stringByAppendingString:encodedWord]]];
+
+    MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+    NSDictionary * elementsDictionary = macSVGAppDelegate.svgDtdData.elementsDictionary;
+    if (elementsDictionary[word] != NULL)
+    {
+        [submenu addItem:[self lookupItemWithTitle:[NSString stringWithFormat:@"SVG element <%@> (MDN)", word]
+                URL:[@"https://developer.mozilla.org/en-US/docs/Web/SVG/Element/" stringByAppendingString:encodedWord]]];
+    }
+    BOOL isAttribute = NO;
+    for (NSString * elementName in elementsDictionary)
+    {
+        NSDictionary * attributes = elementsDictionary[elementName][@"attributes"];
+        if ([attributes isKindOfClass:[NSDictionary class]] && (attributes[word] != NULL))
+        {
+            isAttribute = YES;
+            break;
+        }
+    }
+    if (isAttribute)
+    {
+        [submenu addItem:[self lookupItemWithTitle:[NSString stringWithFormat:@"SVG attribute \u201c%@\u201d (MDN)", word]
+                URL:[@"https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/" stringByAppendingString:encodedWord]]];
+    }
+
+    NSMenuItem * lookUpItem = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"Look Up \u201c%@\u201d", word]
+            action:NULL keyEquivalent:@""];
+    lookUpItem.submenu = submenu;
+    [menu insertItem:lookUpItem atIndex:0];
+    [menu insertItem:[NSMenuItem separatorItem] atIndex:1];
+    return menu;
+}
+
+- (void)lookUpDocumentationAction:(id)sender
+{
+    NSString * urlString = [(NSMenuItem *)sender representedObject];
+    NSURL * url = (urlString.length > 0) ? [NSURL URLWithString:urlString] : NULL;
+    if (url != NULL)
+    {
+        [[NSWorkspace sharedWorkspace] openURL:url];
     }
 }
 
