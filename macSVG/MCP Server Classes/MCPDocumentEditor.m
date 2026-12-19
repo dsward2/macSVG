@@ -447,6 +447,27 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     return nil;
 }
 
++ (NSString *)insertSVG:(NSString *)svg intoParent:(NSXMLElement *)parent document:(MacSVGDocument *)document
+{
+    if (![self canContainElements:parent])
+    {
+        return [NSString stringWithFormat:@"Elements cannot be added inside <%@>.", parent.name];
+    }
+    NSMutableArray * elements = [NSMutableArray array];
+    NSString * problem = [self parseSVG:svg into:elements];
+    if (problem != nil)
+    {
+        return problem;
+    }
+    [self renameCollidingIds:elements document:document ignoring:nil notes:[NSMutableArray array]];
+    for (NSXMLElement * element in elements)
+    {
+        [parent addChild:element];
+        [self assignIdentifiers:@[element] document:document];
+    }
+    return nil;
+}
+
 + (NSString *)replaceElement:(NSXMLElement *)element withSVG:(NSString *)svg
         document:(MacSVGDocument *)document added:(NSMutableArray *)added notes:(NSMutableArray *)notes
 {

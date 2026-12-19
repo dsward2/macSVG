@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0E1D0C0129000001000D0002 /* spirograph.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000D0001 /* spirograph.macsvgutility.js */; };
 		0E1D0C0129000001000C0102 /* JSCodeEditorView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0101 /* JSCodeEditorView.m */; };
 		0E1D0C0129000001000C0105 /* JSUtilityManagerController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */; };
 		0E1D0C0129000001000B0003 /* JSUtilityLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */; };
@@ -1747,6 +1748,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0E1D0C0129000001000D0001 /* spirograph.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "spirograph.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0100 /* JSCodeEditorView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCodeEditorView.h; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0101 /* JSCodeEditorView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSCodeEditorView.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0103 /* JSUtilityManagerController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityManagerController.h; sourceTree = "<group>"; };
@@ -3537,6 +3539,7 @@
 				0E1D0C0129000001000B0007 /* macsvg-utility-helpers.js */,
 				0E1D0C0129000001000B0009 /* crop-to-contents.macsvgutility.js */,
 				0E1D0C0129000001000B000B /* round-numbers.macsvgutility.js */,
+				0E1D0C0129000001000D0001 /* spirograph.macsvgutility.js */,
 				0E1D0C0129000001000B000D /* remove-unused-ids.macsvgutility.js */,
 			);
 			path = macsvg_utilities;
@@ -6420,6 +6423,7 @@
 				0E1D0C0129000001000B0008 /* macsvg-utility-helpers.js in Resources */,
 				0E1D0C0129000001000B000A /* crop-to-contents.macsvgutility.js in Resources */,
 				0E1D0C0129000001000B000C /* round-numbers.macsvgutility.js in Resources */,
+				0E1D0C0129000001000D0002 /* spirograph.macsvgutility.js in Resources */,
 				0E1D0C0129000001000B000E /* remove-unused-ids.macsvgutility.js in Resources */,
 				0E1F75231D83C132008AFEAB /* line.png in Resources */,
 				0E12A6121E7EB1A1005BA053 /* ConvertPathsDialog.plugin in Resources */,

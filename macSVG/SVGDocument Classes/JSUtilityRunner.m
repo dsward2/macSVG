@@ -358,7 +358,28 @@ static NSString * attributeValueString(id value)
             @"remove": [change[@"remove"] isKindOfClass:[NSArray class]] ? change[@"remove"] : @[]}];
     }
 
-    if (plan.count > 0)
+    // new elements: [{parent: 'root' or a macsvgid, svg: '<path .../>'}]
+    NSMutableArray * additions = [NSMutableArray array];
+    for (NSDictionary * add in ([result[@"add"] isKindOfClass:[NSArray class]] ? result[@"add"] : @[]))
+    {
+        if (([add isKindOfClass:[NSDictionary class]] == NO) || ([add[@"svg"] isKindOfClass:[NSString class]] == NO))
+        {
+            continue;
+        }
+        NSString * parentTarget = add[@"parent"];
+        NSXMLElement * parent = root;
+        if ([parentTarget isKindOfClass:[NSString class]] && ([parentTarget isEqualToString:@"root"] == NO))
+        {
+            parent = [document xmlElementForMacsvgid:parentTarget];
+        }
+        if (parent != nil)
+        {
+            [additions addObject:@{@"parent": parent, @"svg": add[@"svg"]}];
+        }
+    }
+
+    __block NSString * additionProblem = nil;
+    if ((plan.count > 0) || (additions.count > 0))
     {
         [MCPDocumentEditor changeDocument:document actionName:self.utility[@"name"] block:^{
             for (NSDictionary * step in plan)
@@ -391,10 +412,24 @@ static NSString * attributeValueString(id value)
                     }
                 }
             }
+
+            for (NSDictionary * add in additions)
+            {
+                NSString * problem = [MCPDocumentEditor insertSVG:add[@"svg"] intoParent:add[@"parent"] document:document];
+                if ((problem != nil) && (additionProblem == nil))
+                {
+                    additionProblem = problem;
+                }
+            }
         }];
     }
 
-    if ((message.length == 0) && (plan.count == 0))
+    if (additionProblem != nil)
+    {
+        message = [message stringByAppendingFormat:@"%@%@", (message.length > 0) ? @"\n" : @"", additionProblem];
+    }
+
+    if ((message.length == 0) && (plan.count == 0) && (additions.count == 0))
     {
         message = @"The utility made no changes.";
     }
