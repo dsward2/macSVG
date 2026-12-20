@@ -2,7 +2,7 @@
 
 ## macSVG v1.5 - December 2026
 
-macSVG 1.5 adds JavaScript utilities. It requires macOS 14.6 or later.
+macSVG 1.5 adds JavaScript utilities, a Filter Generator, and new animation timeline tools: frame stepping, pause and play for JavaScript animation, breakpoints and zoom. It requires macOS 14.6 or later.
 
 ### New
 
