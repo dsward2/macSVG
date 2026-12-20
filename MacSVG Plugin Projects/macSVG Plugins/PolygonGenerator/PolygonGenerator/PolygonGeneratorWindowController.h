@@ -6,10 +6,11 @@
 //
 
 #import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
 
 @class PolygonGenerator;
 
-@interface PolygonGeneratorWindowController : NSWindowController <NSWindowDelegate>
+@interface PolygonGeneratorWindowController : NSWindowController <NSWindowDelegate, NSTextFieldDelegate>
 {
     IBOutlet PolygonGenerator * polygonGenerator;
     IBOutlet NSPopUpButton * shapePopUpButton;
@@ -28,6 +29,7 @@
     IBOutlet NSTextField * strokeTextField;
     IBOutlet NSTextField * strokeWidthTextField;
 
+    WebView * previewWebView;     // created in code, to the right of the fields
     NSInteger currentShape;
     NSMutableDictionary * valuesForShape;    // each shape keeps its own size settings
 }

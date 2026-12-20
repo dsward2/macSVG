@@ -29,6 +29,111 @@ typedef NS_ENUM(NSInteger, PolygonGeneratorShape) {
     centerXTextField.stringValue = [NSString stringWithFormat:@"%g", center.x];
     centerYTextField.stringValue = [NSString stringWithFormat:@"%g", center.y];
     [self showShape];
+    [self setUpPreview];
+    [self updatePreview];
+}
+
+// Widens the window and adds a small web view that shows the shape as the values are edited
+- (void)setUpPreview
+{
+    if (previewWebView != NULL)
+    {
+        return;
+    }
+
+    NSView * contentView = self.window.contentView;
+    NSSize size = contentView.frame.size;
+    CGFloat previewWidth = 240;
+    NSRect frame = self.window.frame;   // widen only, so the existing layout keeps its place
+    frame.size.width += previewWidth;
+    [self.window setFrame:frame display:NO];
+    // widening the frame moves the content view up by the title bar height, so put it back
+    contentView.frame = NSMakeRect(0, 0, size.width + previewWidth, size.height);
+
+    NSTextField * label = [NSTextField labelWithString:@"Preview:"];
+    label.frame = NSMakeRect(size.width + 8, size.height - 39, 200, 17);
+    [contentView addSubview:label];
+
+    previewWebView = [[WebView alloc] initWithFrame:NSZeroRect];
+    NSBox * box = [[NSBox alloc] initWithFrame:NSMakeRect(size.width + 8, 60, previewWidth - 24, size.height - 108)];
+    box.boxType = NSBoxCustom;
+    box.titlePosition = NSNoTitle;
+    box.borderColor = [NSColor grayColor];
+    box.borderWidth = 1;
+    box.cornerRadius = 0;
+    box.contentViewMargins = NSZeroSize;
+    box.contentView = previewWebView;
+    [contentView addSubview:box];
+
+    for (NSTextField * field in @[sidesTextField, radiusTextField, innerRadiusTextField, extraTextField,
+            centerXTextField, centerYTextField, rotationTextField, fillTextField, strokeTextField,
+            strokeWidthTextField])
+    {
+        field.delegate = self;
+    }
+}
+
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+    [self updatePreview];
+}
+
+static NSString * attributeEscaped(NSString * text)
+{
+    text = [text stringByReplacingOccurrencesOfString:@"&" withString:@"&amp;"];
+    text = [text stringByReplacingOccurrencesOfString:@"<" withString:@"&lt;"];
+    return [text stringByReplacingOccurrencesOfString:@"\"" withString:@"&quot;"];
+}
+
+// Draws the current shape, scaled to fit the preview; shows a note instead if the values are not valid yet
+- (void)updatePreview
+{
+    if (previewWebView == NULL)
+    {
+        return;
+    }
+    NSDictionary * spec = NULL;
+    NSString * error = [self readSpec:&spec];
+
+    NSString * body;
+    if (error != NULL)
+    {
+        body = [NSString stringWithFormat:@"<div style='font:12px -apple-system,sans-serif;color:#777;padding:10px'>%@</div>",
+                attributeEscaped(error)];
+    }
+    else
+    {
+        NSString * style = [NSString stringWithFormat:@"fill=\"%@\" stroke=\"%@\" stroke-width=\"%@\"",
+                attributeEscaped(spec[@"fill"]), attributeEscaped(spec[@"stroke"]), spec[@"strokeWidth"]];
+        NSMutableString * shapes = [NSMutableString string];
+        if ([spec[@"kind"] isEqualToString:@"path"])
+        {
+            [shapes appendFormat:@"<path d=\"%@\" fill-rule=\"%@\" %@/>", attributeEscaped(spec[@"path"]),
+                    [spec[@"evenOdd"] boolValue] ? @"evenodd" : @"nonzero", style];
+        }
+        else if ([spec[@"kind"] isEqualToString:@"group"])
+        {
+            for (NSString * points in spec[@"cells"])
+            {
+                [shapes appendFormat:@"<polygon points=\"%@\" %@/>", attributeEscaped(points), style];
+            }
+        }
+        else
+        {
+            [shapes appendFormat:@"<polygon points=\"%@\" %@/>", attributeEscaped(spec[@"points"]), style];
+        }
+        body = [NSString stringWithFormat:
+                @"<svg xmlns='http://www.w3.org/2000/svg' id='s' width='100%%' height='100%%' style='display:block'>"
+                "<g id='g'>%@</g></svg>"
+                "<script>var g=document.getElementById('g'),b=g.getBBox(),"
+                "p=%@/2+Math.max(b.width,b.height)*0.05+1;"
+                "if(b.width>0||b.height>0){document.getElementById('s').setAttribute('viewBox',"
+                "(b.x-p)+' '+(b.y-p)+' '+(b.width+2*p)+' '+(b.height+2*p));}</script>",
+                shapes, spec[@"strokeWidth"]];
+    }
+    NSString * html = [NSString stringWithFormat:
+            @"<html><body style='margin:0;background:#f2f2f2'>%@</body></html>", body];
+    [previewWebView.mainFrame loadHTMLString:html baseURL:NULL];
 }
 
 - (NSArray *)defaultValuesForShape:(NSInteger)shape
@@ -102,6 +207,7 @@ typedef NS_ENUM(NSInteger, PolygonGeneratorShape) {
     }
 
     [self showShape];
+    [self updatePreview];
 }
 
 // Returns NO unless the whole field is one finite number
@@ -120,7 +226,9 @@ typedef NS_ENUM(NSInteger, PolygonGeneratorShape) {
     [alert runModal];
 }
 
-- (IBAction)generateButtonAction:(id)sender
+// Reads and checks the fields. Returns an error message, or NULL with the shape described in spec:
+// kind (polygon, path or group), points / path / cells, evenOdd, fill, stroke, strokeWidth.
+- (NSString *)readSpec:(NSDictionary **)spec
 {
     NSInteger shape = shapePopUpButton.indexOfSelectedItem;
     double count, radius, inner = 0, extra = 0, centerX, centerY, rotation, strokeWidth;
@@ -206,8 +314,7 @@ typedef NS_ENUM(NSInteger, PolygonGeneratorShape) {
     }
     if (error != NULL)
     {
-        [self showError:error];
-        return;
+        return error;
     }
 
     NSString * fill = fillTextField.stringValue.length > 0 ? fillTextField.stringValue : @"none";
@@ -215,57 +322,92 @@ typedef NS_ENUM(NSInteger, PolygonGeneratorShape) {
     NSString * strokeWidthString = [NSString stringWithFormat:@"%g", strokeWidth];
     NSPoint center = NSMakePoint(centerX, centerY);
 
+    NSMutableDictionary * result = [NSMutableDictionary dictionary];
+    result[@"fill"] = (shape == SpiralShape) ? @"none" : fill;
+    result[@"stroke"] = stroke;
+    result[@"strokeWidth"] = strokeWidthString;
+
+    if (shape == GearShape)
+    {
+        result[@"kind"] = @"path";
+        result[@"path"] = [PolygonGenerator gearPathStringWithTeeth:(NSInteger)count center:center
+                radius:radius rootRadius:inner holeRadius:extra rotation:rotation];
+        result[@"evenOdd"] = @(extra > 0);
+    }
+    else if (shape == SpiralShape)
+    {
+        result[@"kind"] = @"path";
+        result[@"path"] = [PolygonGenerator spiralPathStringWithTurns:count center:center
+                radius:radius startRadius:inner rotation:rotation];
+        result[@"evenOdd"] = @NO;
+    }
+    else if (shape == HexagonGridShape)
+    {
+        result[@"kind"] = @"group";
+        result[@"cells"] = [PolygonGenerator hexagonGridPointsStringsWithColumns:(NSInteger)count
+                rows:(NSInteger)extra center:center radius:radius gap:inner rotation:rotation];
+    }
+    else if (shape == ArrowShape || shape == DoubleArrowShape)
+    {
+        result[@"kind"] = @"polygon";
+        result[@"points"] = [PolygonGenerator arrowPointsStringWithCenter:center length:radius headLength:count
+                shaftWidth:inner headWidth:extra doubleHeaded:(shape == DoubleArrowShape) rotation:rotation];
+    }
+    else if (shape == CrossShape)
+    {
+        result[@"kind"] = @"polygon";
+        result[@"points"] = [PolygonGenerator crossPointsStringWithCenter:center radius:radius
+                armWidth:count rotation:rotation];
+    }
+    else if (shape == HeartShape)
+    {
+        result[@"kind"] = @"path";
+        result[@"path"] = [PolygonGenerator heartPathStringWithCenter:center width:radius
+                height:count rotation:rotation];
+        result[@"evenOdd"] = @NO;
+    }
+    else
+    {
+        result[@"kind"] = @"polygon";
+        result[@"points"] = [PolygonGenerator pointsStringForSides:(NSInteger)count star:(shape == StarShape)
+                center:center radius:radius innerRadius:inner rotation:rotation];
+    }
+    *spec = result;
+    return NULL;
+}
+
+- (IBAction)generateButtonAction:(id)sender
+{
+    NSDictionary * spec = NULL;
+    NSString * error = [self readSpec:&spec];
+    if (error != NULL)
+    {
+        [self showError:error];
+        return;
+    }
+
+    NSString * fill = spec[@"fill"];
+    NSString * stroke = spec[@"stroke"];
+    NSString * strokeWidthString = spec[@"strokeWidth"];
+    NSString * kind = spec[@"kind"];
+
     [[NSApplication sharedApplication] stopModalWithCode:NSModalResponseOK];
 
     [self.window close];
 
-    if (shape == GearShape)
+    if ([kind isEqualToString:@"path"])
     {
-        NSString * path = [PolygonGenerator gearPathStringWithTeeth:(NSInteger)count center:center
-                radius:radius rootRadius:inner holeRadius:extra rotation:rotation];
-        [polygonGenerator createPathWithPathString:path evenOdd:(extra > 0) fill:fill stroke:stroke
-                strokeWidth:strokeWidthString];
+        [polygonGenerator createPathWithPathString:spec[@"path"] evenOdd:[spec[@"evenOdd"] boolValue]
+                fill:fill stroke:stroke strokeWidth:strokeWidthString];
     }
-    else if (shape == SpiralShape)
+    else if ([kind isEqualToString:@"group"])
     {
-        NSString * path = [PolygonGenerator spiralPathStringWithTurns:count center:center
-                radius:radius startRadius:inner rotation:rotation];
-        [polygonGenerator createPathWithPathString:path evenOdd:NO fill:@"none" stroke:stroke
-                strokeWidth:strokeWidthString];
-    }
-    else if (shape == HexagonGridShape)
-    {
-        NSArray * cells = [PolygonGenerator hexagonGridPointsStringsWithColumns:(NSInteger)count
-                rows:(NSInteger)extra center:center radius:radius gap:inner rotation:rotation];
-        [polygonGenerator createGroupWithPointsStrings:cells fill:fill stroke:stroke
-                strokeWidth:strokeWidthString];
-    }
-    else if (shape == ArrowShape || shape == DoubleArrowShape)
-    {
-        NSString * points = [PolygonGenerator arrowPointsStringWithCenter:center length:radius headLength:count
-                shaftWidth:inner headWidth:extra doubleHeaded:(shape == DoubleArrowShape) rotation:rotation];
-        [polygonGenerator createPolygonWithPoints:points fill:fill stroke:stroke
-                strokeWidth:strokeWidthString];
-    }
-    else if (shape == CrossShape)
-    {
-        NSString * points = [PolygonGenerator crossPointsStringWithCenter:center radius:radius
-                armWidth:count rotation:rotation];
-        [polygonGenerator createPolygonWithPoints:points fill:fill stroke:stroke
-                strokeWidth:strokeWidthString];
-    }
-    else if (shape == HeartShape)
-    {
-        NSString * path = [PolygonGenerator heartPathStringWithCenter:center width:radius
-                height:count rotation:rotation];
-        [polygonGenerator createPathWithPathString:path evenOdd:NO fill:fill stroke:stroke
+        [polygonGenerator createGroupWithPointsStrings:spec[@"cells"] fill:fill stroke:stroke
                 strokeWidth:strokeWidthString];
     }
     else
     {
-        NSString * points = [PolygonGenerator pointsStringForSides:(NSInteger)count star:(shape == StarShape)
-                center:center radius:radius innerRadius:inner rotation:rotation];
-        [polygonGenerator createPolygonWithPoints:points fill:fill stroke:stroke
+        [polygonGenerator createPolygonWithPoints:spec[@"points"] fill:fill stroke:stroke
                 strokeWidth:strokeWidthString];
     }
 }

@@ -10,6 +10,9 @@ macSVG 1.5 adds JavaScript utilities. It requires macOS 14.6 or later.
 * Crop to Contents sets the document's viewBox, width and height to the bounds of its drawing, including stroke widths, with an optional margin and an option to use only the selected elements.
 * The macsvg.org website shows animated pictures as still images when the visitor's system has Reduce Motion turned on (GitHub issue 13).
 
+* Utilities > Polygon Generator shows a live preview of the shape beside the fields. It redraws as you change the shape or any value, and explains what is wrong when a value is not valid yet.
+* The Plug-Ins menu is now called Utilities. Utility Scripts… is its first item, followed by the plug-ins. Fixed menu plug-ins running the wrong plug-in, and a spelling error in the Transform Elements dialog.
+
 ### Fixed
 
 * SVG > Export Images writes images of exactly the width and height chosen, instead of twice that size on a Retina display (GitHub issue 25).
