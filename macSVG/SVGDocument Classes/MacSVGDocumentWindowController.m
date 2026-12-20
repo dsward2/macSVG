@@ -180,13 +180,13 @@
 
     NSMenu * mainMenu = NSApp.mainMenu;
 
-    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Plug-Ins"];
+    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Utilities"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    while (plugInsMenu.numberOfItems > 2)   // keep the Utility Scripts item and its separator
+    while (plugInsMenu.numberOfItems > 3)   // keep the Utility Scripts item, its separator and the Plug-ins heading
     {
-        [plugInsMenu removeItemAtIndex:2];
+        [plugInsMenu removeItemAtIndex:3];
     }
 
     NSString * itemTitle = @"No Plug-Ins Enabled";
@@ -330,13 +330,13 @@
     revealMenuItem.enabled = NO;
 
 
-    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Plug-Ins"];
+    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Utilities"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    while (plugInsMenu.numberOfItems > 2)   // keep the Utility Scripts item and its separator
+    while (plugInsMenu.numberOfItems > 3)   // keep the Utility Scripts item, its separator and the Plug-ins heading
     {
-        [plugInsMenu removeItemAtIndex:2];
+        [plugInsMenu removeItemAtIndex:3];
     }
 
     NSString * itemTitle = @"No Plug-Ins Enabled";
@@ -418,13 +418,13 @@
 
     // Plugins menu items
     
-    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Plug-Ins"];
+    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Utilities"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    while (plugInsMenu.numberOfItems > 2)   // keep the Utility Scripts item and its separator
+    while (plugInsMenu.numberOfItems > 3)   // keep the Utility Scripts item, its separator and the Plug-ins heading
     {
-        [plugInsMenu removeItemAtIndex:2];
+        [plugInsMenu removeItemAtIndex:3];
     }
 
     if ((self.menuPlugInsArray).count == 0)
@@ -1003,7 +1003,7 @@
 - (IBAction)beginMenuPlugIn:(id)caller
 {
     NSMenu * mainMenu = NSApp.mainMenu;
-    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Plug-Ins"];
+    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Utilities"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     
