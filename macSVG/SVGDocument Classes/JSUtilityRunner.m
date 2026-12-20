@@ -153,6 +153,7 @@ static NSMutableSet * activeRunners = nil;
         selectionCheckbox = [NSButton checkboxWithTitle:@"Use only the selected elements" target:nil action:nil];
         selectionCheckbox.frame = NSMakeRect(0, y, 380, 22);
         selectionCheckbox.enabled = (selectedIds.count > 0);
+        selectionCheckbox.state = (selectedIds.count > 0) ? NSControlStateValueOn : NSControlStateValueOff;   // a selection is probably meant
         [accessory addSubview:selectionCheckbox];
     }
 

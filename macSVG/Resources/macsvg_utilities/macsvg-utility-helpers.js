@@ -126,7 +126,69 @@ var macsvg = (function () {
         return {x: minX, y: minY, width: maxX - minX, height: maxY - minY};
     }
 
+    // The elements to move, scale or copy: the selected elements that are not inside another selected
+    // element, or, with no selection, the drawn children of the root element.
+    function topLevelTargets(ids) {
+        if (ids && ids.length > 0) {
+            var chosen = allElements().filter(function (element) {
+                return ids.indexOf(element.getAttribute('macsvgid')) >= 0 && element !== document.documentElement;
+            });
+            return chosen.filter(function (element) {
+                for (var node = element.parentNode; node && node.nodeType === 1; node = node.parentNode) {
+                    if (chosen.indexOf(node) >= 0) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+        }
+        return Array.prototype.filter.call(document.documentElement.children, function (element) {
+            return !NOT_DRAWN[element.localName];
+        });
+    }
+
+    // the matrix that converts the coordinates inside element's parent to root user units
+    function parentToRoot(element) {
+        var svg = document.documentElement;
+        var parentMatrix = element.parentNode.getScreenCTM ? element.parentNode.getScreenCTM() : null;
+        var rootMatrix = svg.getScreenCTM();
+        if (!parentMatrix || !rootMatrix) {
+            return null;
+        }
+        return rootMatrix.inverse().multiply(parentMatrix);
+    }
+
+    // a root-units offset (dx, dy) as an offset in the coordinates of element's parent
+    function offsetInParent(element, dx, dy) {
+        var matrix = parentToRoot(element);
+        if (!matrix) {
+            return {x: dx, y: dy};
+        }
+        var inverse = matrix.inverse();
+        return {x: inverse.a * dx + inverse.c * dy, y: inverse.b * dx + inverse.d * dy};
+    }
+
+    // a root-units point as a point in the coordinates of element's parent
+    function pointInParent(element, x, y) {
+        var matrix = parentToRoot(element);
+        if (!matrix) {
+            return {x: x, y: y};
+        }
+        var inverse = matrix.inverse();
+        return {x: inverse.a * x + inverse.c * y + inverse.e, y: inverse.b * x + inverse.d * y + inverse.f};
+    }
+
+    // puts a transform in front of the element's own transform attribute, so it is applied last
+    function prependTransform(element, text) {
+        var old = element.getAttribute('transform');
+        return old ? (text + ' ' + old) : text;
+    }
+
     return {
+        topLevelTargets: topLevelTargets,
+        offsetInParent: offsetInParent,
+        pointInParent: pointInParent,
+        prependTransform: prependTransform,
         formatNumber: formatNumber,
         parseLength: parseLength,
         targetOf: targetOf,
