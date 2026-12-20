@@ -1007,8 +1007,13 @@
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     
-    NSInteger plugInIndex = [plugInsMenu indexOfItem:caller];
-    
+    // plug-in items follow the Utility Scripts item, its separator and the Plug-ins heading
+    NSInteger plugInIndex = [plugInsMenu indexOfItem:caller] - 3;
+    if ((plugInIndex < 0) || (plugInIndex >= (NSInteger)self.menuPlugInsArray.count))
+    {
+        return;
+    }
+
     MacSVGPlugin * macSVGPlugin = (self.menuPlugInsArray)[plugInIndex];
     
     NSString * plugInTitle = macSVGPlugin.pluginMenuTitle;

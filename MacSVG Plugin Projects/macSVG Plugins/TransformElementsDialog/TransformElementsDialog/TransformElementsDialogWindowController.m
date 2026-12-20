@@ -83,7 +83,7 @@
         textLabel2.stringValue = @"Scale y:";
         textValue2.stringValue = @"1.0";
 
-        transformNotes.stringValue = @"Scalling will be applied to 'stroke-width' attributes using the X scale factor.  Scaling will also apply to the 'font-size' attribute for 'text' elements.";
+        transformNotes.stringValue = @"Scaling will be applied to 'stroke-width' attributes using the X scale factor.  Scaling will also apply to the 'font-size' attribute for 'text' elements.";
     }
 
     if ([transformName isEqualToString:@"Rotate"] == YES)
