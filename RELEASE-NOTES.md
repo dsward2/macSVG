@@ -13,6 +13,7 @@ macSVG 1.5 adds JavaScript utilities. It requires macOS 14.6 or later.
 * The Plug-Ins menu is now called Utilities. Utility Scripts… is its first item, followed by the plug-ins. Fixed menu plug-ins running the wrong plug-in, and a spelling error in the Transform Elements dialog.
 * The animation timeline has Go to Start, Previous Frame and Next Frame buttons and a frames per second field, for stepping through an animation picture by picture (GitHub issue 11). The frame rate is remembered and is the starting value in the image, video and GIF export dialogs. Restart, Go to Start, Previous Frame, Play/Pause and Next Frame form one row of matching buttons, and Pause, Play and the frame buttons also hold and step CSS animations and JavaScript animation (requestAnimationFrame, timers, Date).
 * Timeline breakpoints: right-click the timeline to add a breakpoint, and the animation pauses exactly there. Drag a marker to move it. Breakpoints last while the document is open.
+* Utilities > Filter Generator… builds SVG filters from a pipeline of effects (blur, shadow, color, noise, warp, lighting and more) with sliders and a live preview, 12 presets, and applies the filter to the selected elements as one Undo step.
 * The timeline has a Timeline options popover (frame rate, export length, horizontal zoom with Fit), so its left side is narrower and shows more of the timeline. The list of animation elements fills its pane and shows the full text as a tooltip.
 
 ### Fixed

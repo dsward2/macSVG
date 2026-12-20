@@ -1452,6 +1452,17 @@
     [[JSUtilityManagerController sharedController] showManagerWindow];
 }
 
+- (IBAction)showFilterGenerator:(id)sender
+{
+    MacSVGDocumentWindowController * aMacSVGDocumentWindowController = [self findFrontmostMacSVGWindowController];
+    if (aMacSVGDocumentWindowController == NULL)
+    {
+        NSBeep();
+        return;
+    }
+    [aMacSVGDocumentWindowController showFilterGenerator:sender];
+}
+
 //==================================================================================
 // exportImages:
 //==================================================================================

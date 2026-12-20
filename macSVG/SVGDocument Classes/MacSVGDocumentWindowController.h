@@ -8,6 +8,7 @@
 
 #import <Cocoa/Cocoa.h>
 
+@class FilterGeneratorWindowController;
 @class SVGXMLDOMSelectionManager;
 @class XMLOutlineController;
 @class XMLAttributesTableController;
@@ -93,6 +94,7 @@
 @property(assign) NSInteger animationFramesPerSecond;   // size of one step of the frame stepper; the export dialogs start from it
 @property(strong) NSTextField * framesPerSecondTextField;
 @property(strong) NSPopover * timelinePopover;
+@property(strong) FilterGeneratorWindowController * filterGeneratorWindowController;
 @property(strong) NSTextField * exportLengthStatusLabel;
 @property(strong) NSTextField * exportLengthTextField;
 @property(strong) NSButton * useLoopLengthButton;
@@ -370,6 +372,7 @@
 
 - (IBAction)enableAnimationCheckboxAction:(id)sender;
 - (void)setUpFrameSteppingControls;
+- (IBAction)showFilterGenerator:(id)sender;
 + (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause;
 
 @end

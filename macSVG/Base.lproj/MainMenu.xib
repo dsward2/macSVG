@@ -545,6 +545,12 @@
                                     <action selector="showUtilitiesWindow:" target="530" id="utL-Mn-002"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Filter Generator…" id="utL-Mn-005">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="showFilterGenerator:" target="530" id="utL-Mn-006"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="utL-Mn-003"/>
                             <menuItem title="Plug-ins" enabled="NO" id="utL-Mn-004">
                                 <modifierMask key="keyEquivalentModifierMask"/>
