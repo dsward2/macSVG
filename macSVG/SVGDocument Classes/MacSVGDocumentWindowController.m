@@ -2781,7 +2781,7 @@
     }
     else if (splitView == timelineLeftRightSplitView)
     {
-        result = 322;      // room for the frame stepper buttons and the frames per second field
+        result = 332;      // room for the frame stepper buttons and the frames per second field
     }
 
     [self identifySplitView:splitView
@@ -2987,24 +2987,61 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         return;
     }
 
-    NSArray * symbols = @[@"backward.end.fill", @"backward.frame.fill", @"forward.frame.fill"];
-    NSArray * tips = @[@"Go to the start of the animation", @"Previous frame", @"Next frame"];
-    NSArray * descriptions = @[@"Go to start", @"Previous frame", @"Next frame"];
-    CGFloat x = NSMaxX(timeField.frame) + 4;
-    for (NSInteger i = 0; i < 3; i++)
+    // one row of five buttons in the same style: restart, go to start, previous frame, play/pause, next frame
+    NSButton * restartButton = NULL;
+    for (NSView * subview in header.subviews)
     {
-        NSButton * button = [[NSButton alloc] initWithFrame:NSMakeRect(x, timeField.frame.origin.y - 6, 22, 26)];
+        if ([subview isKindOfClass:[NSButton class]] && ((NSButton *)subview).action == @selector(restartAnimationButtonClicked:))
+        {
+            restartButton = (NSButton *)subview;
+        }
+    }
+    NSButton * playPauseButton = self.pausePlayAnimationButton;
+
+    // the Animate checkbox and the time move to the left edge to make room
+    CGFloat rowY = timeField.frame.origin.y - 6;
+    for (NSView * subview in header.subviews)
+    {
+        if ([subview isKindOfClass:[NSButton class]] && ((NSButton *)subview).action == @selector(enableAnimationCheckboxAction:))
+        {
+            subview.frame = NSMakeRect(2, subview.frame.origin.y, subview.frame.size.width, subview.frame.size.height);
+            timeField.frame = NSMakeRect(NSMaxX(subview.frame) + 2, timeField.frame.origin.y, 76, timeField.frame.size.height);
+        }
+    }
+
+    NSArray * symbols = @[@"arrow.counterclockwise", @"backward.end.fill", @"backward.frame.fill", @"pause.fill", @"forward.frame.fill"];
+    NSArray * tips = @[@"Restart: reload the SVG view, running scripts again from the beginning",
+            @"Go to the start of the animation", @"Previous frame", @"Pause or resume the animation", @"Next frame"];
+    NSArray * descriptions = @[@"Restart", @"Go to start", @"Previous frame", @"Pause or play", @"Next frame"];
+    CGFloat x = NSMaxX(timeField.frame) + 4;
+    for (NSInteger i = 0; i < 5; i++)
+    {
+        NSButton * button = (i == 0) ? restartButton : (i == 3) ? playPauseButton : NULL;
+        if (button == NULL)
+        {
+            button = [[NSButton alloc] initWithFrame:NSZeroRect];
+            [header addSubview:button];
+            button.tag = (i == 1) ? 0 : (i == 2) ? 1 : 2;
+            button.target = self;
+            button.action = @selector(frameStepButtonClicked:);
+        }
+        button.frame = NSMakeRect(x, rowY, 22, 26);
         button.bezelStyle = NSBezelStyleShadowlessSquare;
+        button.bordered = YES;
         button.imagePosition = NSImageOnly;
         button.controlSize = NSControlSizeSmall;
-        button.image = [NSImage imageWithSystemSymbolName:symbols[i] accessibilityDescription:descriptions[i]];
         button.imageScaling = NSImageScaleProportionallyDown;
-        button.toolTip = tips[i];
-        button.tag = i;
-        button.target = self;
-        button.action = @selector(frameStepButtonClicked:);
         button.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
-        [header addSubview:button];
+        button.toolTip = tips[i];
+        if (i == 3)
+        {
+            button.image = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:YES];
+        }
+        else
+        {
+            button.image = [NSImage imageWithSystemSymbolName:symbols[i] accessibilityDescription:descriptions[i]];
+        }
+        button.accessibilityLabel = descriptions[i];
         x += 23;
     }
 
@@ -3028,11 +3065,16 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     [header addSubview:label];
 
     // make sure the left pane of the timeline is wide enough to show them
-    NSView * leftPane = header;
-    if (leftPane.frame.size.width < 322)
+    if (header.frame.size.width < 332)
     {
-        [timelineLeftRightSplitView setPosition:322 ofDividerAtIndex:0];
+        [timelineLeftRightSplitView setPosition:332 ofDividerAtIndex:0];
     }
+}
+
++ (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause
+{
+    return [NSImage imageWithSystemSymbolName:(showsPause ? @"pause.fill" : @"play.fill")
+            accessibilityDescription:(showsPause ? @"Pause" : @"Play")];
 }
 
 - (IBAction)frameStepButtonClicked:(NSButton *)sender
@@ -3070,12 +3112,12 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     
     if (self.enableAnimationCheckbox.state == YES)
     {
-        NSImage * buttonImage = [NSImage imageNamed:@"Pause16"];
+        NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:YES];
         (self.pausePlayAnimationButton).image = buttonImage;
     }
     else
     {
-        NSImage * buttonImage = [NSImage imageNamed:@"NSGoRightTemplate"];
+        NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:NO];
         (self.pausePlayAnimationButton).image = buttonImage;
     }
     

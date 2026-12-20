@@ -488,7 +488,7 @@
         
         [self.macSVGDocumentWindowController.animationTimelineView setPlayHeadPosition:0.0];
 
-        NSImage * buttonImage = [NSImage imageNamed:@"NSGoRightTemplate"];
+        NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:NO];
         (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = buttonImage;
     }
     
@@ -1633,7 +1633,7 @@
             // play animations
             [webKitInterface unpauseAnimationsForSvgElement:svgElement];
             
-            NSImage * buttonImage = [NSImage imageNamed:@"Pause16"];
+            NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:YES];
             (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = buttonImage;
         }
         else
@@ -1641,7 +1641,7 @@
             // pause animations
             [webKitInterface pauseAnimationsForSvgElement:svgElement];
             
-            NSImage * buttonImage = [NSImage imageNamed:@"NSGoRightTemplate"];
+            NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:NO];
             (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = buttonImage;
             
             if (originalEnableAnimationCheckboxState == 0)

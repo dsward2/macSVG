@@ -363,6 +363,7 @@
 
 - (IBAction)enableAnimationCheckboxAction:(id)sender;
 - (void)setUpFrameSteppingControls;
++ (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause;
 
 @end
 

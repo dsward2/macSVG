@@ -635,7 +635,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 - (void)setPlayButtonShowsPause:(BOOL)showsPause document:(MacSVGDocument *)document
 {
     document.macSVGDocumentWindowController.pausePlayAnimationButton.image =
-            [NSImage imageNamed:showsPause ? @"Pause16" : @"NSGoRightTemplate"];
+            [MacSVGDocumentWindowController playPauseButtonImageShowingPause:showsPause];
 }
 
 - (void)setAnimationState:(NSString *)state document:(MacSVGDocument *)document
