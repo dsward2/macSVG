@@ -1557,6 +1557,60 @@
 //	pausePlayAnimationButtonClicked:
 //==================================================================================
 
+- (void)stepAnimationByFrames:(NSInteger)frames framesPerSecond:(NSInteger)framesPerSecond toStart:(BOOL)toStart
+{
+    MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+    WebKitInterface * webKitInterface = [macSVGAppDelegate webKitInterface];
+
+    DOMDocument * domDocument = (self.svgWebView).mainFrame.DOMDocument;
+    DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
+    if (svgElementsList.length == 0)
+    {
+        return;
+    }
+    DOMElement * svgElement = (DOMElement *)[svgElementsList item:0];
+
+    // stepping works on a paused animation, so pause it first, the same way the pause button does
+    if ([webKitInterface animationsPausedForSvgElement:svgElement] == NO)
+    {
+        [self pausePlayAnimationButtonClicked:nil];
+
+        domDocument = (self.svgWebView).mainFrame.DOMDocument;   // the view may have been reloaded
+        svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
+        if (svgElementsList.length == 0)
+        {
+            return;
+        }
+        svgElement = (DOMElement *)[svgElementsList item:0];
+    }
+
+    double fps = MAX(1, framesPerSecond);
+    double newTime = 0.0;
+    if (toStart == NO)
+    {
+        double currentTime = [webKitInterface getCurrentTimeForSvgElement:svgElement];
+        double frameNumber = currentTime * fps;
+        if (frames > 0)
+        {
+            frameNumber = floor(frameNumber + 0.0001) + frames;      // the next frame after the current time
+        }
+        else
+        {
+            frameNumber = ceil(frameNumber - 0.0001) + frames;       // the previous frame before it
+        }
+        newTime = MAX(0.0, frameNumber / fps);
+    }
+
+    NSArray * arguments = @[[NSNumber numberWithDouble:newTime]];
+    [svgElement callWebScriptMethod:@"setCurrentTime" withArguments:arguments];
+    [svgElement callWebScriptMethod:@"forceRedraw" withArguments:NULL];
+
+    MacSVGDocumentWindowController * windowController = self.macSVGDocumentWindowController;
+    (self.currentTimeTextField).stringValue = [windowController.animationTimelineView timeDisplayStringForSeconds:newTime];
+    windowController.currentTimeString = [NSString stringWithFormat:@"%.2f", newTime];
+    [windowController.animationTimelineView setPlayHeadPosition:newTime];
+}
+
 - (IBAction)pausePlayAnimationButtonClicked:(id)sender
 {
     NSInteger originalEnableAnimationCheckboxState = self.macSVGDocumentWindowController.enableAnimationCheckbox.state;

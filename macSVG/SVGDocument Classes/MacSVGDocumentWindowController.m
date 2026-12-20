@@ -1323,6 +1323,8 @@
 
     [self addMCPIndicator];
 
+    [self setUpFrameSteppingControls];
+
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(webViewDidFinishLoad:)
             name:@"SVGWebViewMainFrameDidFinishLoad" object:self.svgWebKitController];
     
@@ -2779,7 +2781,7 @@
     }
     else if (splitView == timelineLeftRightSplitView)
     {
-        result = 200;
+        result = 322;      // room for the frame stepper buttons and the frames per second field
     }
 
     [self identifySplitView:splitView
@@ -2965,6 +2967,99 @@
 }
 
 // ================================================================
+
+//==================================================================================
+//	frame stepper
+//==================================================================================
+
+static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond";
+
+// Adds the start, previous frame and next frame buttons and the frames per second field to the timeline header
+- (void)setUpFrameSteppingControls
+{
+    NSInteger savedRate = [[NSUserDefaults standardUserDefaults] integerForKey:AnimationFramesPerSecondKey];
+    self.animationFramesPerSecond = (savedRate >= 1 && savedRate <= 50) ? savedRate : 30;
+
+    NSTextField * timeField = self.svgWebKitController.currentTimeTextField;
+    NSView * header = timeField.superview;
+    if (header == NULL)
+    {
+        return;
+    }
+
+    NSArray * symbols = @[@"backward.end.fill", @"backward.frame.fill", @"forward.frame.fill"];
+    NSArray * tips = @[@"Go to the start of the animation", @"Previous frame", @"Next frame"];
+    NSArray * descriptions = @[@"Go to start", @"Previous frame", @"Next frame"];
+    CGFloat x = NSMaxX(timeField.frame) + 4;
+    for (NSInteger i = 0; i < 3; i++)
+    {
+        NSButton * button = [[NSButton alloc] initWithFrame:NSMakeRect(x, timeField.frame.origin.y - 6, 22, 26)];
+        button.bezelStyle = NSBezelStyleShadowlessSquare;
+        button.imagePosition = NSImageOnly;
+        button.controlSize = NSControlSizeSmall;
+        button.image = [NSImage imageWithSystemSymbolName:symbols[i] accessibilityDescription:descriptions[i]];
+        button.imageScaling = NSImageScaleProportionallyDown;
+        button.toolTip = tips[i];
+        button.tag = i;
+        button.target = self;
+        button.action = @selector(frameStepButtonClicked:);
+        button.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+        [header addSubview:button];
+        x += 23;
+    }
+
+    NSTextField * field = [[NSTextField alloc] initWithFrame:NSMakeRect(x + 4, timeField.frame.origin.y - 2, 36, 18)];
+    field.controlSize = NSControlSizeSmall;
+    field.font = [NSFont systemFontOfSize:10];
+    field.alignment = NSTextAlignmentRight;
+    field.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
+    field.toolTip = @"Frames per second: the size of one step. The export dialogs start from this rate (1 to 50).";
+    field.target = self;
+    field.action = @selector(framesPerSecondFieldAction:);
+    field.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+    [header addSubview:field];
+    self.framesPerSecondTextField = field;
+
+    NSTextField * label = [NSTextField labelWithString:@"fps"];
+    label.controlSize = NSControlSizeSmall;
+    label.font = [NSFont systemFontOfSize:10];
+    label.frame = NSMakeRect(NSMaxX(field.frame) + 2, timeField.frame.origin.y, 22, 14);
+    label.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+    [header addSubview:label];
+
+    // make sure the left pane of the timeline is wide enough to show them
+    NSView * leftPane = header;
+    if (leftPane.frame.size.width < 322)
+    {
+        [timelineLeftRightSplitView setPosition:322 ofDividerAtIndex:0];
+    }
+}
+
+- (IBAction)frameStepButtonClicked:(NSButton *)sender
+{
+    [self applyFramesPerSecondField];
+    NSInteger tag = sender.tag;
+    [self.svgWebKitController stepAnimationByFrames:(tag == 1) ? -1 : 1
+            framesPerSecond:self.animationFramesPerSecond toStart:(tag == 0)];
+}
+
+- (IBAction)framesPerSecondFieldAction:(id)sender
+{
+    [self applyFramesPerSecondField];
+}
+
+// reads the field, keeps it between 1 and 50 and remembers it
+- (void)applyFramesPerSecondField
+{
+    NSInteger rate = self.framesPerSecondTextField.integerValue;
+    if (rate < 1 || rate > 50 || ![self.framesPerSecondTextField.stringValue isEqualToString:[NSString stringWithFormat:@"%ld", (long)rate]])
+    {
+        rate = MAX(1, MIN(50, rate > 0 ? rate : self.animationFramesPerSecond));
+    }
+    self.animationFramesPerSecond = rate;
+    self.framesPerSecondTextField.stringValue = [NSString stringWithFormat:@"%ld", (long)rate];
+    [[NSUserDefaults standardUserDefaults] setInteger:rate forKey:AnimationFramesPerSecondKey];
+}
 
 - (IBAction)enableAnimationCheckboxAction:(id)sender;
 {
@@ -4150,7 +4245,7 @@
     self.exportImagesStartTimeTextField.stringValue = @"0.0";
     [self applyDefaultExportLengthToField:self.exportImagesEndTimeTextField];
     
-    self.exportImagesFramesPerSecondTextField.stringValue = @"30";
+    self.exportImagesFramesPerSecondTextField.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
     
     [self.exportImagesFormatPopUpButton selectItemWithTitle:@"PNG"];
     [self.exportImagesOutputOptionsPopUpButton selectItemWithTitle:@"Current Image Only"];
@@ -4599,7 +4694,7 @@
     self.videoStartTimeTextField.stringValue = @"0.0";
     [self applyDefaultExportLengthToField:self.videoEndTimeTextField];
     
-    self.videoFramesPerSecondTextField.stringValue = animatedGIF ? @"25" : @"30";
+    self.videoFramesPerSecondTextField.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
 
     [hostWindow beginSheet:self.generateHTML5VideoSheet  completionHandler:^(NSModalResponse returnCode)
     {

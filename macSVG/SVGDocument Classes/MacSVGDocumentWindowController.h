@@ -90,6 +90,8 @@
 @property(strong) NSMutableArray * pluginsArray;
 @property(strong) NSString * selectedPathMode;
 @property(strong) NSString * currentTimeString;
+@property(assign) NSInteger animationFramesPerSecond;   // size of one step of the frame stepper; the export dialogs start from it
+@property(strong) NSTextField * framesPerSecondTextField;
 @property(weak) IBOutlet PathFunctions * pathFunctions;
 
 @property(weak) IBOutlet NSWindow * generateHTML5VideoSheet;
@@ -360,6 +362,7 @@
 - (IBAction)shareWebPreviewURL:(id)sender;
 
 - (IBAction)enableAnimationCheckboxAction:(id)sender;
+- (void)setUpFrameSteppingControls;
 
 @end
 
