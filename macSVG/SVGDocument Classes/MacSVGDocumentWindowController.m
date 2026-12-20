@@ -60,6 +60,7 @@
 @interface MacSVGDocumentWindowController ()
 {
     NSButton * mcpIndicatorButton;
+    CGFloat timelineMinimumLeftWidth;    // narrowest left pane of the timeline that still shows the transport buttons
     id modifierKeyMonitor;      // local NSEvent monitor, switches the magnifier cursor when Option changes
 }
 @end
@@ -2781,7 +2782,7 @@
     }
     else if (splitView == timelineLeftRightSplitView)
     {
-        result = 332;      // room for the frame stepper buttons and the frames per second field
+        result = (timelineMinimumLeftWidth > 0) ? timelineMinimumLeftWidth : 200;      // room for the transport buttons
     }
 
     [self identifySplitView:splitView
@@ -2980,6 +2981,14 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     NSInteger savedRate = [[NSUserDefaults standardUserDefaults] integerForKey:AnimationFramesPerSecondKey];
     self.animationFramesPerSecond = (savedRate >= 1 && savedRate <= 50) ? savedRate : 30;
 
+    // the frame rate field lives in the timeline popover
+    NSTextField * rateField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 44, 20)];
+    rateField.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
+    rateField.toolTip = @"Frames per second: the size of one step. The export dialogs start from this rate (1 to 50).";
+    rateField.target = self;
+    rateField.action = @selector(framesPerSecondFieldAction:);
+    self.framesPerSecondTextField = rateField;
+
     NSTextField * timeField = self.svgWebKitController.currentTimeTextField;
     NSView * header = timeField.superview;
     if (header == NULL)
@@ -3045,30 +3054,190 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         x += 23;
     }
 
-    NSTextField * field = [[NSTextField alloc] initWithFrame:NSMakeRect(x + 4, timeField.frame.origin.y - 2, 36, 18)];
-    field.controlSize = NSControlSizeSmall;
-    field.font = [NSFont systemFontOfSize:10];
-    field.alignment = NSTextAlignmentRight;
-    field.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
-    field.toolTip = @"Frames per second: the size of one step. The export dialogs start from this rate (1 to 50).";
-    field.target = self;
-    field.action = @selector(framesPerSecondFieldAction:);
-    field.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
-    [header addSubview:field];
-    self.framesPerSecondTextField = field;
-
-    NSTextField * label = [NSTextField labelWithString:@"fps"];
-    label.controlSize = NSControlSizeSmall;
-    label.font = [NSFont systemFontOfSize:10];
-    label.frame = NSMakeRect(NSMaxX(field.frame) + 2, timeField.frame.origin.y, 22, 14);
-    label.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
-    [header addSubview:label];
+    // frame rate, export length and zoom are in a popover, which keeps this pane narrow
+    NSButton * optionsButton = [[NSButton alloc] initWithFrame:NSMakeRect(x + 4, rowY, 22, 26)];
+    optionsButton.bezelStyle = NSBezelStyleShadowlessSquare;
+    optionsButton.imagePosition = NSImageOnly;
+    optionsButton.controlSize = NSControlSizeSmall;
+    optionsButton.image = [NSImage imageWithSystemSymbolName:@"slider.horizontal.3" accessibilityDescription:@"Timeline options"];
+    optionsButton.imageScaling = NSImageScaleProportionallyDown;
+    optionsButton.toolTip = @"Frame rate, export length and zoom";
+    optionsButton.accessibilityLabel = @"Timeline options";
+    optionsButton.target = self;
+    optionsButton.action = @selector(showTimelinePopover:);
+    optionsButton.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+    [header addSubview:optionsButton];
 
     // make sure the left pane of the timeline is wide enough to show them
-    if (header.frame.size.width < 332)
+    CGFloat neededWidth = NSMaxX(optionsButton.frame) + 6;
+    timelineMinimumLeftWidth = neededWidth;
+    if (header.frame.size.width < neededWidth)
     {
-        [timelineLeftRightSplitView setPosition:332 ofDividerAtIndex:0];
+        [timelineLeftRightSplitView setPosition:neededWidth ofDividerAtIndex:0];
     }
+}
+
+// the popover: frames per second, export length, and horizontal zoom of the timeline
+- (void)buildTimelinePopover
+{
+    NSFont * smallFont = [NSFont systemFontOfSize:11];
+    NSFont * headingFont = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+
+    NSTextField * (^label)(NSString *, NSFont *) = ^NSTextField *(NSString * text, NSFont * font)
+    {
+        NSTextField * textField = [NSTextField labelWithString:text];
+        textField.font = font;
+        return textField;
+    };
+    NSButton * (^button)(NSString *, SEL) = ^NSButton *(NSString * title, SEL action)
+    {
+        NSButton * b = [NSButton buttonWithTitle:title target:self action:action];
+        b.controlSize = NSControlSizeSmall;
+        b.font = smallFont;
+        return b;
+    };
+    NSStackView * (^row)(NSArray *) = ^NSStackView *(NSArray * views)
+    {
+        NSStackView * stack = [NSStackView stackViewWithViews:views];
+        stack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+        stack.spacing = 6;
+        stack.alignment = NSLayoutAttributeCenterY;
+        return stack;
+    };
+
+    // frame rate: the field the stepper uses
+    self.framesPerSecondTextField.frame = NSMakeRect(0, 0, 44, 20);
+    [self.framesPerSecondTextField.widthAnchor constraintEqualToConstant:44].active = YES;
+    self.framesPerSecondTextField.alignment = NSTextAlignmentRight;
+    self.framesPerSecondTextField.font = smallFont;
+
+    self.exportLengthStatusLabel = label(@"", smallFont);
+    self.exportLengthStatusLabel.textColor = NSColor.secondaryLabelColor;
+    self.exportLengthTextField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 60, 20)];
+    self.exportLengthTextField.font = smallFont;
+    self.exportLengthTextField.alignment = NSTextAlignmentRight;
+    self.exportLengthTextField.target = self;
+    self.exportLengthTextField.action = @selector(timelinePopoverSetExportLength:);
+    [self.exportLengthTextField.widthAnchor constraintEqualToConstant:60].active = YES;
+    self.useLoopLengthButton = button(@"Use Loop Length", @selector(setExportLengthToEstimatedLoop:));
+
+    self.timelineZoomSlider = [NSSlider sliderWithValue:2.0 minValue:1.0 maxValue:log10(400.0)
+            target:self action:@selector(timelineZoomSliderChanged:)];
+    self.timelineZoomSlider.controlSize = NSControlSizeSmall;
+    [self.timelineZoomSlider.widthAnchor constraintEqualToConstant:130].active = YES;
+    NSButton * zoomOut = button(@"−", @selector(timelineZoomOut:));
+    NSButton * zoomIn = button(@"+", @selector(timelineZoomIn:));
+    self.timelineZoomLabel = label(@"", smallFont);
+    self.timelineZoomLabel.textColor = NSColor.secondaryLabelColor;
+
+    NSStackView * stack = [NSStackView stackViewWithViews:@[
+        label(@"Frame rate", headingFont),
+        row(@[self.framesPerSecondTextField, label(@"frames per second (1 to 50)", smallFont)]),
+        label(@"Export length", headingFont),
+        self.exportLengthStatusLabel,
+        row(@[self.exportLengthTextField, label(@"seconds", smallFont), button(@"Set", @selector(timelinePopoverSetExportLength:)),
+                button(@"Clear", @selector(clearExportLength:))]),
+        self.useLoopLengthButton,
+        label(@"Timeline zoom", headingFont),
+        row(@[zoomOut, self.timelineZoomSlider, zoomIn]),
+        row(@[self.timelineZoomLabel, button(@"Fit to Export Length", @selector(timelineZoomFit:))]),
+    ]];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment = NSLayoutAttributeLeading;
+    stack.spacing = 6;
+    stack.edgeInsets = NSEdgeInsetsMake(12, 14, 14, 14);
+    [stack setCustomSpacing:12 afterView:stack.views[1]];
+    [stack setCustomSpacing:12 afterView:stack.views[5]];
+
+    NSViewController * viewController = [[NSViewController alloc] init];
+    viewController.view = stack;
+    NSSize size = stack.fittingSize;
+    stack.frame = NSMakeRect(0, 0, MAX(size.width, 250), size.height);
+
+    self.timelinePopover = [[NSPopover alloc] init];
+    self.timelinePopover.behavior = NSPopoverBehaviorTransient;
+    self.timelinePopover.contentViewController = viewController;
+    self.timelinePopover.contentSize = stack.frame.size;
+}
+
+- (IBAction)showTimelinePopover:(NSButton *)sender
+{
+    if (self.timelinePopover == NULL)
+    {
+        [self buildTimelinePopover];
+    }
+    if (self.timelinePopover.shown)
+    {
+        [self.timelinePopover close];
+        return;
+    }
+    [self refreshTimelinePopover];
+    [self.timelinePopover showRelativeToRect:sender.bounds ofView:sender preferredEdge:NSRectEdgeMinY];
+}
+
+- (void)refreshTimelinePopover
+{
+    self.framesPerSecondTextField.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
+
+    NSXMLElement * root = ((MacSVGDocument *)self.document).svgXmlDocument.rootElement;
+    double stored = [AnimationLoopEstimator storedExportSecondsForRootElement:root];
+    AnimationLoopEstimate * estimate = [AnimationLoopEstimator estimateForRootElement:root];
+    self.exportLengthStatusLabel.stringValue = (stored > 0) ?
+            [NSString stringWithFormat:@"Stored in the document: %@ s", [AnimationLoopEstimator stringForSeconds:stored]] :
+            @"Not set: exports use the loop length.";
+    self.exportLengthTextField.stringValue = (stored > 0) ? [AnimationLoopEstimator stringForSeconds:stored] : @"";
+    self.useLoopLengthButton.title = (estimate.seconds > 0) ?
+            [NSString stringWithFormat:@"Use %@ Loop Length (%@ s)", estimate.seamless ? @"Seamless" : @"Estimated",
+                    [AnimationLoopEstimator stringForSeconds:estimate.seconds]] : @"Use Loop Length";
+    self.useLoopLengthButton.enabled = (estimate.seconds > 0);
+
+    float pixelsPerSecond = self.animationTimelineView.pixelsPerSecond;
+    self.timelineZoomSlider.doubleValue = log10(MAX(pixelsPerSecond, 10.0));
+    self.timelineZoomLabel.stringValue = [NSString stringWithFormat:@"%.0f pixels per second", pixelsPerSecond];
+}
+
+- (IBAction)timelinePopoverSetExportLength:(id)sender
+{
+    double seconds = self.exportLengthTextField.doubleValue;
+    if (seconds > 0)
+    {
+        [self.animationTimelineView commitExportSeconds:seconds];
+    }
+    else
+    {
+        NSBeep();
+    }
+    [self refreshTimelinePopover];
+}
+
+- (void)timelineZoomSliderChanged:(NSSlider *)sender
+{
+    [self.animationTimelineView setZoomPixelsPerSecond:(float)round(pow(10.0, sender.doubleValue))];
+    self.timelineZoomLabel.stringValue = [NSString stringWithFormat:@"%.0f pixels per second", self.animationTimelineView.pixelsPerSecond];
+}
+
+- (void)timelineZoomOut:(id)sender
+{
+    [self.animationTimelineView setZoomPixelsPerSecond:self.animationTimelineView.pixelsPerSecond / 1.5f];
+    [self refreshTimelinePopover];
+}
+
+- (void)timelineZoomIn:(id)sender
+{
+    [self.animationTimelineView setZoomPixelsPerSecond:self.animationTimelineView.pixelsPerSecond * 1.5f];
+    [self refreshTimelinePopover];
+}
+
+- (void)timelineZoomFit:(id)sender
+{
+    NSXMLElement * root = ((MacSVGDocument *)self.document).svgXmlDocument.rootElement;
+    double seconds = [AnimationLoopEstimator storedExportSecondsForRootElement:root];
+    if (seconds <= 0)
+    {
+        seconds = [AnimationLoopEstimator estimateForRootElement:root].seconds;
+    }
+    [self.animationTimelineView fitZoomToSeconds:(seconds > 0) ? seconds : 5.0];
+    [self refreshTimelinePopover];
 }
 
 + (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause

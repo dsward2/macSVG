@@ -1212,22 +1212,17 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
         self.pixelsPerSecond = 100.0f;
     }
     
-    float tenthInterval = self.pixelsPerSecond / 10.0f;
+    float tenthInterval = self.pixelsPerSecond * [self majorTickSeconds] / 10.0f;
     
-    int tickCounter = 0;
-    
-    for (int x = 0; x < frameRect.size.width; x += tenthInterval)
+    for (int tickCounter = 0; tickCounter * tenthInterval < frameRect.size.width; tickCounter++)
     {
+        float x = floorf(tickCounter * tenthInterval);
         if (x > 0)
         {
             float tickWidth = 1.0f;
             float markerOffset = 0.5f;
 
             [self.lightGrayColor set];
-            
-            if ((tickCounter % 5) == 0)
-            {
-            }
             
             if ((tickCounter % 10) == 0)
             {
@@ -1248,8 +1243,6 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
 
             [thePath stroke];
         }
-
-        tickCounter++;
     }
     
     [self setPlayHeadPosition:self.timeValue];
@@ -1325,6 +1318,64 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
 
 static const CGFloat kTimelineDragThreshold = 3.0;
 static const CGFloat kExportMarkerGrab = 5.0;
+
+#pragma mark Zoom
+
+static const float kMinPixelsPerSecond = 10.0f;
+static const float kMaxPixelsPerSecond = 400.0f;
+
+// seconds between the numbered ticks: enough room for the label, and a tidy number
+- (double)majorTickSeconds
+{
+    double pixels = MAX(self.pixelsPerSecond, 1.0);
+    NSArray * choices = @[@1, @2, @5, @10, @30, @60];
+    for (NSNumber * choice in choices)
+    {
+        if (choice.doubleValue * pixels >= 64.0)
+        {
+            return choice.doubleValue;
+        }
+    }
+    return 120.0;
+}
+
+- (void)setZoomPixelsPerSecond:(float)pixelsPerSecond
+{
+    pixelsPerSecond = MAX(kMinPixelsPerSecond, MIN(kMaxPixelsPerSecond, pixelsPerSecond));
+    if (fabs(pixelsPerSecond - self.pixelsPerSecond) < 0.01)
+    {
+        return;
+    }
+    NSScrollView * scrollView = [self scrollViewForPanning];
+    double leftSeconds = scrollView.contentView.bounds.origin.x / MAX(self.pixelsPerSecond, 1.0);
+
+    self.pixelsPerSecond = pixelsPerSecond;
+    [self reloadData];
+
+    NSClipView * clipView = scrollView.contentView;
+    NSRect proposed = clipView.bounds;
+    proposed.origin.x = leftSeconds * pixelsPerSecond;
+    NSPoint origin = [clipView constrainBoundsRect:proposed].origin;
+    [clipView scrollToPoint:origin];
+    [scrollView reflectScrolledClipView:clipView];
+
+    [self.window invalidateCursorRectsForView:self];
+    [self.animationTimescaleView setNeedsDisplay:YES];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)fitZoomToSeconds:(double)seconds
+{
+    if (seconds <= 0)
+    {
+        return;
+    }
+    CGFloat width = [self scrollViewForPanning].contentView.bounds.size.width - 16.0;
+    [self setZoomPixelsPerSecond:(float)(width / seconds)];
+    NSScrollView * scrollView = [self scrollViewForPanning];
+    [scrollView.contentView scrollToPoint:NSMakePoint(0, scrollView.contentView.bounds.origin.y)];
+    [scrollView reflectScrolledClipView:scrollView.contentView];
+}
 
 #pragma mark Breakpoints
 

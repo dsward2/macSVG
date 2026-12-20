@@ -92,6 +92,12 @@
 @property(strong) NSString * currentTimeString;
 @property(assign) NSInteger animationFramesPerSecond;   // size of one step of the frame stepper; the export dialogs start from it
 @property(strong) NSTextField * framesPerSecondTextField;
+@property(strong) NSPopover * timelinePopover;
+@property(strong) NSTextField * exportLengthStatusLabel;
+@property(strong) NSTextField * exportLengthTextField;
+@property(strong) NSButton * useLoopLengthButton;
+@property(strong) NSSlider * timelineZoomSlider;
+@property(strong) NSTextField * timelineZoomLabel;
 @property(weak) IBOutlet PathFunctions * pathFunctions;
 
 @property(weak) IBOutlet NSWindow * generateHTML5VideoSheet;
