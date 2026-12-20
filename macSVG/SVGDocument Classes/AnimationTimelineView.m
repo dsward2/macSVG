@@ -1326,6 +1326,90 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
 static const CGFloat kTimelineDragThreshold = 3.0;
 static const CGFloat kExportMarkerGrab = 5.0;
 
+#pragma mark Breakpoints
+
+static const CGFloat kBreakpointGrab = 6.0;
+
+- (NSMutableArray<NSNumber *> *)breakpoints
+{
+    if (_breakpoints == nil)
+    {
+        _breakpoints = [NSMutableArray array];
+        _draggingBreakpointIndex = -1;
+    }
+    return _breakpoints;
+}
+
+- (void)addBreakpointAtSeconds:(double)seconds
+{
+    seconds = round(MAX(0.01, seconds) * 100.0) / 100.0;
+    for (NSNumber * existing in self.breakpoints)
+    {
+        if (fabs(existing.doubleValue - seconds) < 0.005)
+        {
+            return;
+        }
+    }
+    [self.breakpoints addObject:@(seconds)];
+    [self.breakpoints sortUsingSelector:@selector(compare:)];
+    [self setNeedsDisplay:YES];
+}
+
+// index of the breakpoint marker under the point, or -1
+- (NSInteger)breakpointIndexAtPoint:(NSPoint)point
+{
+    for (NSUInteger i = 0; i < self.breakpoints.count; i++)
+    {
+        CGFloat x = self.breakpoints[i].doubleValue * self.pixelsPerSecond;
+        if (fabs(point.x - x) <= kBreakpointGrab)
+        {
+            return (NSInteger)i;
+        }
+    }
+    return -1;
+}
+
+- (void)drawBreakpoints
+{
+    NSRect visible = self.visibleRect;
+    NSColor * color = [NSColor colorWithCalibratedRed:0.8 green:0.05 blue:0.05 alpha:1.0];
+    NSDictionary * attributes = @{NSFontAttributeName: [NSFont systemFontOfSize:9 weight:NSFontWeightSemibold],
+            NSForegroundColorAttributeName: color};
+    for (NSNumber * number in self.breakpoints)
+    {
+        CGFloat x = round(number.doubleValue * self.pixelsPerSecond) + 0.5;
+        NSBezierPath * line = [NSBezierPath bezierPath];
+        [line moveToPoint:NSMakePoint(x, NSMinY(self.bounds))];
+        [line lineToPoint:NSMakePoint(x, NSMaxY(self.bounds))];
+        line.lineWidth = 1.0;
+        [[color colorWithAlphaComponent:0.7] set];
+        [line stroke];
+
+        NSRect dot = NSMakeRect(x - 5, visible.origin.y + 2, 10, 10);
+        [color set];
+        [[NSBezierPath bezierPathWithOvalInRect:dot] fill];
+        NSString * label = [AnimationLoopEstimator stringForSeconds:number.doubleValue];
+        [label drawAtPoint:NSMakePoint(x + 7, visible.origin.y + 1) withAttributes:attributes];
+    }
+}
+
+- (void)timelineAddBreakpoint:(NSMenuItem *)sender
+{
+    [self addBreakpointAtSeconds:[sender.representedObject doubleValue]];
+}
+
+- (void)timelineRemoveBreakpoint:(NSMenuItem *)sender
+{
+    [self.breakpoints removeObject:sender.representedObject];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)timelineRemoveAllBreakpoints:(NSMenuItem *)sender
+{
+    [self.breakpoints removeAllObjects];
+    [self setNeedsDisplay:YES];
+}
+
 - (BOOL)acceptsFirstMouse:(NSEvent *)event
 {
     return YES;
@@ -1494,6 +1578,13 @@ static const CGFloat kExportMarkerGrab = 5.0;
 - (void)mouseDown:(NSEvent *)event
 {
     NSPoint clickPoint = [self convertPoint:event.locationInWindow fromView:nil];
+    NSInteger breakpointIndex = [self breakpointIndexAtPoint:clickPoint];
+    if (breakpointIndex >= 0)
+    {
+        self.draggingBreakpointIndex = breakpointIndex;
+        [[NSCursor resizeLeftRightCursor] push];
+        return;
+    }
     double markerSeconds = [self exportMarkerSeconds];
     if ([self point:clickPoint isOnExportMarker:markerSeconds])
     {
@@ -1511,6 +1602,16 @@ static const CGFloat kExportMarkerGrab = 5.0;
 
 - (void)mouseDragged:(NSEvent *)event
 {
+    if (self.draggingBreakpointIndex >= 0 && self.draggingBreakpointIndex < (NSInteger)self.breakpoints.count)
+    {
+        NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+        double seconds = round(point.x / self.pixelsPerSecond * 100.0) / 100.0;
+        seconds = MAX(0.01, MIN(seconds, self.timelineMaxSeconds));
+        self.breakpoints[self.draggingBreakpointIndex] = @(seconds);
+        [self setNeedsDisplay:YES];
+        [self autoscroll:event];
+        return;
+    }
     if (self.exportMarkerDragging)
     {
         NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
@@ -1552,6 +1653,15 @@ static const CGFloat kExportMarkerGrab = 5.0;
 
 - (void)mouseUp:(NSEvent *)event
 {
+    if (self.draggingBreakpointIndex >= 0)
+    {
+        self.draggingBreakpointIndex = -1;
+        [NSCursor pop];
+        [self.breakpoints sortUsingSelector:@selector(compare:)];
+        [self setNeedsDisplay:YES];
+        return;
+    }
+
     if (self.exportMarkerDragging)
     {
         double seconds = self.exportMarkerDragSeconds;
@@ -1674,6 +1784,38 @@ static const CGFloat kExportMarkerGrab = 5.0;
     NSMenuItem * item = [menu addItemWithTitle:@"Scroll to Start" action:@selector(timelineScrollToStart:) keyEquivalent:@""];
     item.target = self;
     item.enabled = YES;
+
+    [menu addItem:[NSMenuItem separatorItem]];
+
+    // breakpoints: the animation pauses when it reaches one
+    if (clickSeconds >= 0.01 && clickSeconds <= self.timelineMaxSeconds)
+    {
+        item = [menu addItemWithTitle:[NSString stringWithFormat:@"Add Breakpoint Here (%@ s)",
+                [AnimationLoopEstimator stringForSeconds:clickSeconds]]
+                action:@selector(timelineAddBreakpoint:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = @(clickSeconds);
+        item.enabled = YES;
+    }
+    item = [menu addItemWithTitle:@"Add Breakpoint at Current Time" action:@selector(timelineAddBreakpoint:) keyEquivalent:@""];
+    item.target = self;
+    item.representedObject = @(self.timeValue);
+    item.enabled = YES;
+    for (NSNumber * number in self.breakpoints)
+    {
+        if (clickSeconds >= 0 && fabs(number.doubleValue - clickSeconds) * self.pixelsPerSecond <= kBreakpointGrab + 4)
+        {
+            item = [menu addItemWithTitle:[NSString stringWithFormat:@"Remove Breakpoint at %@ s",
+                    [AnimationLoopEstimator stringForSeconds:number.doubleValue]]
+                    action:@selector(timelineRemoveBreakpoint:) keyEquivalent:@""];
+            item.target = self;
+            item.representedObject = number;
+            item.enabled = YES;
+        }
+    }
+    item = [menu addItemWithTitle:@"Remove All Breakpoints" action:@selector(timelineRemoveAllBreakpoints:) keyEquivalent:@""];
+    item.target = self;
+    item.enabled = (self.breakpoints.count > 0);
 
     [menu addItem:[NSMenuItem separatorItem]];
 
@@ -1816,6 +1958,8 @@ static const CGFloat kExportMarkerGrab = 5.0;
     [self drawTimelineElements:dirtyRect];
 
     [self drawExportMarker];
+
+    [self drawBreakpoints];
 }
 
 @end

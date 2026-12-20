@@ -161,6 +161,8 @@
             if ([webKitInterface animationsPausedForSvgElement:svgElement] == NO)
             {
                 float currentTime = [webKitInterface getCurrentTimeForSvgElement:svgElement];
+
+                [self pauseIfPassedBreakpointAtTime:currentTime svgElement:svgElement];
                 
                 NSString * currentTimeString = [[NSString alloc] initWithFormat:@"%.2f", currentTime];
                 
@@ -1677,6 +1679,39 @@ static NSString * pageClockControlScript(void)
 //==================================================================================
 //	pausePlayAnimationButtonClicked:
 //==================================================================================
+
+// Pauses the animation, exactly at the time, when it has just run past a breakpoint marked on the timeline.
+// Jumps (a restart, or dragging the playhead) are not breakpoint hits.
+- (void)pauseIfPassedBreakpointAtTime:(double)currentTime svgElement:(DOMElement *)svgElement
+{
+    double lastTime = self.lastBreakpointCheckTime;
+    self.lastBreakpointCheckTime = currentTime;
+    if ((currentTime < lastTime) || (currentTime - lastTime > 0.5))
+    {
+        return;
+    }
+
+    MacSVGDocumentWindowController * windowController = self.macSVGDocumentWindowController;
+    for (NSNumber * number in [windowController.animationTimelineView.breakpoints copy])
+    {
+        double breakpointTime = number.doubleValue;
+        if ((lastTime < breakpointTime) && (breakpointTime <= currentTime))
+        {
+            [self pausePlayAnimationButtonClicked:nil];
+
+            NSArray * arguments = @[[NSNumber numberWithDouble:breakpointTime]];
+            [svgElement callWebScriptMethod:@"setCurrentTime" withArguments:arguments];
+            [svgElement callWebScriptMethod:@"forceRedraw" withArguments:NULL];
+
+            (self.currentTimeTextField).stringValue =
+                    [windowController.animationTimelineView timeDisplayStringForSeconds:breakpointTime];
+            windowController.currentTimeString = [NSString stringWithFormat:@"%.2f", breakpointTime];
+            [windowController.animationTimelineView setPlayHeadPosition:breakpointTime];
+            self.lastBreakpointCheckTime = breakpointTime;
+            return;
+        }
+    }
+}
 
 - (void)controlPageClock:(NSString *)command milliseconds:(double)milliseconds svgElement:(DOMElement *)svgElement
 {

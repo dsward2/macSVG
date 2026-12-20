@@ -12,6 +12,7 @@ macSVG 1.5 adds JavaScript utilities. It requires macOS 14.6 or later.
 * Utilities > Polygon Generator shows a live preview of the shape beside the fields, drawn over the drawing area in the document's own coordinates so you can see where it lands, even outside the page. It redraws as you change the shape or any value, explains what is wrong when a value is not valid yet, and has Zoom Out, Zoom In, Pan (hand) and Fit buttons. The numeric fields have steppers, and Fill and Stroke have color wells.
 * The Plug-Ins menu is now called Utilities. Utility Scripts… is its first item, followed by the plug-ins. Fixed menu plug-ins running the wrong plug-in, and a spelling error in the Transform Elements dialog.
 * The animation timeline has Go to Start, Previous Frame and Next Frame buttons and a frames per second field, for stepping through an animation picture by picture (GitHub issue 11). The frame rate is remembered and is the starting value in the image, video and GIF export dialogs. Restart, Go to Start, Previous Frame, Play/Pause and Next Frame form one row of matching buttons, and Pause, Play and the frame buttons also hold and step CSS animations and JavaScript animation (requestAnimationFrame, timers, Date).
+* Timeline breakpoints: right-click the timeline to add a breakpoint, and the animation pauses exactly there. Drag a marker to move it. Breakpoints last while the document is open.
 
 ### Fixed
 
