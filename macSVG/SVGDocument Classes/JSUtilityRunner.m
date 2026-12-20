@@ -379,8 +379,24 @@ static NSString * attributeValueString(id value)
         }
     }
 
+    // replacements: [{target: a macsvgid, svg: '<path .../>'}], the new element takes the old one's place and id
+    NSMutableArray * replacements = [NSMutableArray array];
+    for (NSDictionary * replace in ([result[@"replace"] isKindOfClass:[NSArray class]] ? result[@"replace"] : @[]))
+    {
+        if (([replace isKindOfClass:[NSDictionary class]] == NO) || ([replace[@"svg"] isKindOfClass:[NSString class]] == NO) ||
+                ([replace[@"target"] isKindOfClass:[NSString class]] == NO))
+        {
+            continue;
+        }
+        NSXMLElement * element = [document xmlElementForMacsvgid:replace[@"target"]];
+        if (element != nil)
+        {
+            [replacements addObject:@{@"element": element, @"svg": replace[@"svg"]}];
+        }
+    }
+
     __block NSString * additionProblem = nil;
-    if ((plan.count > 0) || (additions.count > 0))
+    if ((plan.count > 0) || (additions.count > 0) || (replacements.count > 0))
     {
         [MCPDocumentEditor changeDocument:document actionName:self.utility[@"name"] block:^{
             for (NSDictionary * step in plan)
@@ -414,6 +430,15 @@ static NSString * attributeValueString(id value)
                 }
             }
 
+            for (NSDictionary * replace in replacements)
+            {
+                NSString * problem = [MCPDocumentEditor swapElement:replace[@"element"] withSVG:replace[@"svg"] document:document];
+                if ((problem != nil) && (additionProblem == nil))
+                {
+                    additionProblem = problem;
+                }
+            }
+
             for (NSDictionary * add in additions)
             {
                 NSString * problem = [MCPDocumentEditor insertSVG:add[@"svg"] intoParent:add[@"parent"] document:document];
@@ -430,7 +455,7 @@ static NSString * attributeValueString(id value)
         message = [message stringByAppendingFormat:@"%@%@", (message.length > 0) ? @"\n" : @"", additionProblem];
     }
 
-    if ((message.length == 0) && (plan.count == 0) && (additions.count == 0))
+    if ((message.length == 0) && (plan.count == 0) && (additions.count == 0) && (replacements.count == 0))
     {
         message = @"The utility made no changes.";
     }

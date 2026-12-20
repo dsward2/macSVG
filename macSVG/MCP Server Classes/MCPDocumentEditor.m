@@ -468,6 +468,40 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     return nil;
 }
 
++ (NSString *)swapElement:(NSXMLElement *)element withSVG:(NSString *)svg document:(MacSVGDocument *)document
+{
+    if (element == document.svgXmlDocument.rootElement)
+    {
+        return @"The root element cannot be replaced.";
+    }
+    NSMutableArray * elements = [NSMutableArray array];
+    NSString * problem = [self parseSVG:svg into:elements];
+    if (problem != nil)
+    {
+        return problem;
+    }
+    if (elements.count != 1)
+    {
+        return @"Give exactly one element as the replacement.";
+    }
+    NSXMLElement * replacement = elements.firstObject;
+
+    // keep the old id, so that references to the element keep working
+    NSString * oldId = [element attributeForName:@"id"].stringValue;
+    if ([replacement attributeForName:@"id"] == nil && oldId != nil)
+    {
+        [replacement addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:oldId]];
+    }
+    [self renameCollidingIds:elements document:document ignoring:element notes:[NSMutableArray array]];
+
+    NSXMLElement * parent = (NSXMLElement *)element.parent;
+    NSUInteger index = element.index;
+    [element detach];
+    [parent insertChild:replacement atIndex:index];
+    [self assignIdentifiers:@[replacement] document:document];
+    return nil;
+}
+
 + (NSString *)replaceElement:(NSXMLElement *)element withSVG:(NSString *)svg
         document:(MacSVGDocument *)document added:(NSMutableArray *)added notes:(NSMutableArray *)notes
 {
