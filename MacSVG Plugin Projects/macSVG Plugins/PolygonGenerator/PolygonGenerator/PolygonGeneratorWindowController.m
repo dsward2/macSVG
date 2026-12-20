@@ -21,6 +21,46 @@ typedef NS_ENUM(NSInteger, PolygonGeneratorShape) {
     HeartShape
 };
 
+// The preview page. It shows the drawing area (white) and the shape in the document's own coordinates, so
+// the position of the shape is visible. The view can be zoomed and panned; until it is, it fits both.
+static NSString * const previewPageHTML =
+@"<html><head><style>"
+"html,body{margin:0;height:100%;overflow:hidden;background:#d9d9d9;font:12px -apple-system,sans-serif}"
+"svg{display:block;width:100%;height:100%;cursor:grab}svg.pan{cursor:grabbing}svg.nopan{cursor:default}"
+"#msg{position:absolute;left:0;right:0;top:0;padding:10px;color:#555;display:none}"
+"</style></head><body><svg id='s' xmlns='http://www.w3.org/2000/svg'>"
+"<rect id='doc' fill='#fff' stroke='#888' stroke-width='1' vector-effect='non-scaling-stroke'/>"
+"<path id='axes' stroke='#bbb' stroke-width='1' vector-effect='non-scaling-stroke' stroke-dasharray='4 3' fill='none'/>"
+"<g id='g'></g></svg><div id='msg'></div><script>"
+"var s=document.getElementById('s'),g=document.getElementById('g'),doc=document.getElementById('doc'),"
+"axes=document.getElementById('axes'),msg=document.getElementById('msg');"
+"var cx=0,cy=0,k=1,auto=true,handOn=true,data=null,drag=null;"
+"function W(){return window.innerWidth||300}function H(){return window.innerHeight||300}"
+"function apply(){var w=W()/k,h=H()/k;s.setAttribute('viewBox',(cx-w/2)+' '+(cy-h/2)+' '+w+' '+h);"
+"var e=1e5;axes.setAttribute('d','M'+(-e)+' 0H'+e+'M0 '+(-e)+'V'+e);}"
+"function fit(){if(!data)return;var x0=data.doc[0],y0=data.doc[1],x1=x0+data.doc[2],y1=y0+data.doc[3];"
+"try{var b=g.getBBox();if(b.width>0||b.height>0){x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);"
+"x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}}catch(e){}"
+"var bw=Math.max(x1-x0,1),bh=Math.max(y1-y0,1);cx=(x0+x1)/2;cy=(y0+y1)/2;"
+"k=Math.min(W()/(bw*1.1),H()/(bh*1.1));apply();}"
+"function setData(d){data=d;msg.style.display='none';s.style.visibility='visible';"
+"doc.setAttribute('x',d.doc[0]);doc.setAttribute('y',d.doc[1]);doc.setAttribute('width',d.doc[2]);"
+"doc.setAttribute('height',d.doc[3]);g.innerHTML=d.markup;if(auto)fit();else apply();}"
+"function setMessage(t){msg.textContent=t;msg.style.display='block';g.innerHTML='';}"
+"function zoomBy(f){auto=false;k=Math.max(0.01,Math.min(1000,k*f));apply();}"
+"function fitView(){auto=true;fit();}"
+"function setHand(on){handOn=on;s.className=on?'':'nopan';}"
+"s.addEventListener('mousedown',function(e){if(!handOn)return;drag={x:e.clientX,y:e.clientY,cx:cx,cy:cy};"
+"s.className='pan';e.preventDefault();});"
+"window.addEventListener('mousemove',function(e){if(!drag)return;auto=false;"
+"cx=drag.cx-(e.clientX-drag.x)/k;cy=drag.cy-(e.clientY-drag.y)/k;apply();});"
+"window.addEventListener('mouseup',function(){drag=null;s.className=handOn?'':'nopan';});"
+"window.addEventListener('wheel',function(e){e.preventDefault();auto=false;"
+"if(e.ctrlKey||e.metaKey){k=Math.max(0.01,Math.min(1000,k*Math.exp(-e.deltaY*0.01)));}"
+"else{cx+=e.deltaX/k;cy+=e.deltaY/k;}apply();},{passive:false});"
+"window.addEventListener('resize',function(){if(auto)fit();else apply();});apply();"
+"</script></body></html>";
+
 @implementation PolygonGeneratorWindowController
 
 - (void)prepareForDisplay
@@ -54,8 +94,9 @@ typedef NS_ENUM(NSInteger, PolygonGeneratorShape) {
     label.frame = NSMakeRect(size.width + 8, size.height - 39, 200, 17);
     [contentView addSubview:label];
 
-    previewWebView = [[WebView alloc] initWithFrame:NSZeroRect];
-    NSBox * box = [[NSBox alloc] initWithFrame:NSMakeRect(size.width + 8, 60, previewWidth - 24, size.height - 108)];
+    previewWebView = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:[[WKWebViewConfiguration alloc] init]];
+    previewWebView.navigationDelegate = self;
+    NSBox * box = [[NSBox alloc] initWithFrame:NSMakeRect(size.width + 8, 100, previewWidth - 24, size.height - 148)];
     box.boxType = NSBoxCustom;
     box.titlePosition = NSNoTitle;
     box.borderColor = [NSColor grayColor];
@@ -64,6 +105,34 @@ typedef NS_ENUM(NSInteger, PolygonGeneratorShape) {
     box.contentViewMargins = NSZeroSize;
     box.contentView = previewWebView;
     [contentView addSubview:box];
+
+    // zoom out, zoom in, pan (hand) and fit buttons under the preview
+    NSArray * titles = @[@"\u2212", @"+", @"Fit"];
+    CGFloat x = size.width + 8;
+    for (NSInteger i = 0; i < 3; i++)
+    {
+        NSButton * button = [NSButton buttonWithTitle:titles[i] target:self action:@selector(previewButtonAction:)];
+        button.tag = i;
+        button.bezelStyle = NSBezelStyleRounded;
+        button.frame = NSMakeRect(x, 66, (i == 2) ? 50 : 40, 28);
+        button.toolTip = @[@"Zoom out", @"Zoom in", @"Fit the drawing area and the shape"][i];
+        [contentView addSubview:button];
+        x += button.frame.size.width + 4;
+        if (i == 1)
+        {
+            previewHandButton = [NSButton buttonWithTitle:@"" target:self action:@selector(previewHandButtonAction:)];
+            previewHandButton.image = [NSImage imageWithSystemSymbolName:@"hand.raised" accessibilityDescription:@"Pan"];
+            [previewHandButton setButtonType:NSButtonTypePushOnPushOff];
+            previewHandButton.bezelStyle = NSBezelStyleRounded;
+            previewHandButton.state = NSControlStateValueOn;
+            previewHandButton.frame = NSMakeRect(x, 66, 40, 28);
+            previewHandButton.toolTip = @"Pan: drag the preview with the hand. The scroll wheel also pans, and Command-scroll zooms.";
+            [contentView addSubview:previewHandButton];
+            x += 44;
+        }
+    }
+
+    [previewWebView loadHTMLString:previewPageHTML baseURL:NULL];
 
     for (NSTextField * field in @[sidesTextField, radiusTextField, innerRadiusTextField, extraTextField,
             centerXTextField, centerYTextField, rotationTextField, fillTextField, strokeTextField,
@@ -85,55 +154,75 @@ static NSString * attributeEscaped(NSString * text)
     return [text stringByReplacingOccurrencesOfString:@"\"" withString:@"&quot;"];
 }
 
-// Draws the current shape, scaled to fit the preview; shows a note instead if the values are not valid yet
+- (void)previewButtonAction:(id)sender
+{
+    NSInteger tag = ((NSButton *)sender).tag;
+    NSString * script = @[@"zoomBy(1/1.25)", @"zoomBy(1.25)", @"fitView()"][tag];
+    [previewWebView evaluateJavaScript:script completionHandler:NULL];
+}
+
+- (void)previewHandButtonAction:(id)sender
+{
+    BOOL on = (previewHandButton.state == NSControlStateValueOn);
+    [previewWebView evaluateJavaScript:[NSString stringWithFormat:@"setHand(%@)", on ? @"true" : @"false"] completionHandler:NULL];
+}
+
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
+{
+    previewLoaded = YES;
+    [self updatePreview];
+}
+
+- (void)runPreviewScript:(NSString *)function argument:(id)argument
+{
+    NSData * json = [NSJSONSerialization dataWithJSONObject:@[argument] options:0 error:NULL];
+    NSString * text = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+    text = [text substringWithRange:NSMakeRange(1, text.length - 2)];   // the argument, without the array brackets
+    // a script error is shown in the preview, where it can be seen
+    NSString * script = [NSString stringWithFormat:
+            @"try{%@(%@)}catch(e){var m=document.getElementById('msg');m.style.display='block';m.textContent='Preview script error: '+e}",
+            function, text];
+    [previewWebView evaluateJavaScript:script completionHandler:NULL];
+}
+
+// Draws the current shape over the drawing area, or says what is wrong with the values
 - (void)updatePreview
 {
-    if (previewWebView == NULL)
+    if (previewWebView == NULL || !previewLoaded)
     {
         return;
     }
     NSDictionary * spec = NULL;
     NSString * error = [self readSpec:&spec];
-
-    NSString * body;
     if (error != NULL)
     {
-        body = [NSString stringWithFormat:@"<div style='font:12px -apple-system,sans-serif;color:#777;padding:10px'>%@</div>",
-                attributeEscaped(error)];
+        [self runPreviewScript:@"setMessage" argument:error];
+        return;
+    }
+
+    NSString * style = [NSString stringWithFormat:@"fill=\"%@\" stroke=\"%@\" stroke-width=\"%@\"",
+            attributeEscaped(spec[@"fill"]), attributeEscaped(spec[@"stroke"]), spec[@"strokeWidth"]];
+    NSMutableString * shapes = [NSMutableString string];
+    if ([spec[@"kind"] isEqualToString:@"path"])
+    {
+        [shapes appendFormat:@"<path d=\"%@\" fill-rule=\"%@\" %@/>", attributeEscaped(spec[@"path"]),
+                [spec[@"evenOdd"] boolValue] ? @"evenodd" : @"nonzero", style];
+    }
+    else if ([spec[@"kind"] isEqualToString:@"group"])
+    {
+        for (NSString * points in spec[@"cells"])
+        {
+            [shapes appendFormat:@"<polygon points=\"%@\" %@/>", attributeEscaped(points), style];
+        }
     }
     else
     {
-        NSString * style = [NSString stringWithFormat:@"fill=\"%@\" stroke=\"%@\" stroke-width=\"%@\"",
-                attributeEscaped(spec[@"fill"]), attributeEscaped(spec[@"stroke"]), spec[@"strokeWidth"]];
-        NSMutableString * shapes = [NSMutableString string];
-        if ([spec[@"kind"] isEqualToString:@"path"])
-        {
-            [shapes appendFormat:@"<path d=\"%@\" fill-rule=\"%@\" %@/>", attributeEscaped(spec[@"path"]),
-                    [spec[@"evenOdd"] boolValue] ? @"evenodd" : @"nonzero", style];
-        }
-        else if ([spec[@"kind"] isEqualToString:@"group"])
-        {
-            for (NSString * points in spec[@"cells"])
-            {
-                [shapes appendFormat:@"<polygon points=\"%@\" %@/>", attributeEscaped(points), style];
-            }
-        }
-        else
-        {
-            [shapes appendFormat:@"<polygon points=\"%@\" %@/>", attributeEscaped(spec[@"points"]), style];
-        }
-        body = [NSString stringWithFormat:
-                @"<svg xmlns='http://www.w3.org/2000/svg' id='s' width='100%%' height='100%%' style='display:block'>"
-                "<g id='g'>%@</g></svg>"
-                "<script>var g=document.getElementById('g'),b=g.getBBox(),"
-                "p=%@/2+Math.max(b.width,b.height)*0.05+1;"
-                "if(b.width>0||b.height>0){document.getElementById('s').setAttribute('viewBox',"
-                "(b.x-p)+' '+(b.y-p)+' '+(b.width+2*p)+' '+(b.height+2*p));}</script>",
-                shapes, spec[@"strokeWidth"]];
+        [shapes appendFormat:@"<polygon points=\"%@\" %@/>", attributeEscaped(spec[@"points"]), style];
     }
-    NSString * html = [NSString stringWithFormat:
-            @"<html><body style='margin:0;background:#f2f2f2'>%@</body></html>", body];
-    [previewWebView.mainFrame loadHTMLString:html baseURL:NULL];
+
+    NSRect doc = [polygonGenerator documentRect];
+    [self runPreviewScript:@"setData" argument:@{@"markup": shapes,
+            @"doc": @[@(doc.origin.x), @(doc.origin.y), @(doc.size.width), @(doc.size.height)]}];
 }
 
 - (NSArray *)defaultValuesForShape:(NSInteger)shape
