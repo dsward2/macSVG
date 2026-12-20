@@ -29,6 +29,10 @@
     IBOutlet NSTextField * strokeTextField;
     IBOutlet NSTextField * strokeWidthTextField;
 
+    NSMutableArray * steppers;    // NSStepper next to each numeric field; the field is in stepperFields
+    NSMutableArray * stepperFields;
+    NSColorWell * fillColorWell;
+    NSColorWell * strokeColorWell;
     BOOL previewLoaded;           // the preview page has finished loading
     NSButton * previewHandButton;
     WKWebView * previewWebView;     // created in code, to the right of the fields

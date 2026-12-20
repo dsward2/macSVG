@@ -140,10 +140,155 @@ static NSString * const previewPageHTML =
     {
         field.delegate = self;
     }
+
+    [self setUpSteppersAndColorWells];
+}
+
+//==================================================================================
+//	steppers and color wells
+//==================================================================================
+
+static NSString * hexStringForColor(NSColor * color)
+{
+    NSColor * rgb = [color colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+    if (rgb == NULL)
+    {
+        return @"#000000";
+    }
+    return [NSString stringWithFormat:@"#%02lx%02lx%02lx", lround(rgb.redComponent * 255),
+            lround(rgb.greenComponent * 255), lround(rgb.blueComponent * 255)];
+}
+
+// #rgb or #rrggbb; NULL for anything else, such as none or a color name
+static NSColor * colorForHexString(NSString * text)
+{
+    NSString * hex = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (![hex hasPrefix:@"#"] || (hex.length != 4 && hex.length != 7))
+    {
+        return NULL;
+    }
+    hex = [hex substringFromIndex:1];
+    if (hex.length == 3)
+    {
+        NSMutableString * wide = [NSMutableString string];
+        for (NSUInteger i = 0; i < 3; i++)
+        {
+            NSString * digit = [hex substringWithRange:NSMakeRange(i, 1)];
+            [wide appendString:digit];
+            [wide appendString:digit];
+        }
+        hex = wide;
+    }
+    unsigned int value = 0;
+    NSScanner * scanner = [NSScanner scannerWithString:hex];
+    if (![scanner scanHexInt:&value] || !scanner.atEnd)
+    {
+        return NULL;
+    }
+    return [NSColor colorWithSRGBRed:((value >> 16) & 255) / 255.0 green:((value >> 8) & 255) / 255.0
+            blue:(value & 255) / 255.0 alpha:1];
+}
+
+- (void)setUpSteppersAndColorWells
+{
+    NSView * contentView = self.window.contentView;
+    steppers = [NSMutableArray array];
+    stepperFields = [NSMutableArray array];
+
+    // field, amount of one click
+    NSArray * specs = @[@[sidesTextField, @1], @[radiusTextField, @1], @[innerRadiusTextField, @1],
+            @[extraTextField, @1], @[centerXTextField, @1], @[centerYTextField, @1],
+            @[rotationTextField, @5], @[strokeWidthTextField, @0.5]];
+    for (NSArray * spec in specs)
+    {
+        NSTextField * field = spec[0];
+        NSStepper * stepper = [[NSStepper alloc] initWithFrame:
+                NSMakeRect(NSMaxX(field.frame) + 4, field.frame.origin.y - 1, 19, 24)];
+        stepper.minValue = -1000000;
+        stepper.maxValue = 1000000;
+        stepper.increment = [spec[1] doubleValue];
+        stepper.doubleValue = 0;       // each click is read as the change from zero, then put back
+        stepper.valueWraps = NO;
+        stepper.target = self;
+        stepper.action = @selector(stepperAction:);
+        [contentView addSubview:stepper];
+        [steppers addObject:stepper];
+        [stepperFields addObject:field];
+    }
+
+    [[NSColorPanel sharedColorPanel] setWorksWhenModal:YES];   // this dialog runs modally
+    fillColorWell = [self colorWellBesideField:fillTextField];
+    strokeColorWell = [self colorWellBesideField:strokeTextField];
+    [self syncColorWells];
+    [self syncSteppers];
+}
+
+- (NSColorWell *)colorWellBesideField:(NSTextField *)field
+{
+    NSColorWell * well = [[NSColorWell alloc] initWithFrame:
+            NSMakeRect(NSMaxX(field.frame) + 4, field.frame.origin.y - 1, 44, 24)];
+    well.target = self;
+    well.action = @selector(colorWellAction:);
+    if ([well respondsToSelector:@selector(setColorWellStyle:)])
+    {
+        well.colorWellStyle = NSColorWellStyleMinimal;
+    }
+    well.toolTip = @"Choose a color";
+    [self.window.contentView addSubview:well];
+    return well;
+}
+
+- (void)stepperAction:(NSStepper *)stepper
+{
+    NSTextField * field = stepperFields[[steppers indexOfObject:stepper]];
+    double delta = stepper.doubleValue;
+    stepper.doubleValue = 0;
+    double value = 0;
+    [self readNumber:&value fromTextField:field];     // a blank or invalid field counts as 0
+    value = round((value + delta) * 10000) / 10000;
+    field.stringValue = [NSString stringWithFormat:@"%g", value];
+    [self updatePreview];
+}
+
+- (void)colorWellAction:(NSColorWell *)well
+{
+    NSTextField * field = (well == fillColorWell) ? fillTextField : strokeTextField;
+    field.stringValue = hexStringForColor(well.color);
+    [self updatePreview];
+}
+
+// the color wells follow the Fill and Stroke text, when it is a hex color
+- (void)syncColorWells
+{
+    NSColor * fill = colorForHexString(fillTextField.stringValue);
+    if (fill != NULL)
+    {
+        fillColorWell.color = fill;
+    }
+    NSColor * stroke = colorForHexString(strokeTextField.stringValue);
+    if (stroke != NULL)
+    {
+        strokeColorWell.color = stroke;
+    }
+    fillColorWell.enabled = fillTextField.enabled;
+}
+
+// the steppers hide and disable with their fields
+- (void)syncSteppers
+{
+    for (NSUInteger i = 0; i < steppers.count; i++)
+    {
+        NSTextField * field = stepperFields[i];
+        NSStepper * stepper = steppers[i];
+        stepper.hidden = field.hidden;
+        stepper.enabled = field.enabled;
+    }
+    fillColorWell.enabled = fillTextField.enabled;
 }
 
 - (void)controlTextDidChange:(NSNotification *)notification
 {
+    [self syncColorWells];
     [self updatePreview];
 }
 
@@ -273,6 +418,7 @@ static NSString * attributeEscaped(NSString * text)
     extraTextField.hidden = !hasExtra;
 
     fillTextField.enabled = (shape != SpiralShape);    // a spiral is an open line
+    [self syncSteppers];
 }
 
 - (IBAction)shapePopUpButtonAction:(id)sender
@@ -482,6 +628,9 @@ static NSString * attributeEscaped(NSString * text)
 
     [[NSApplication sharedApplication] stopModalWithCode:NSModalResponseOK];
 
+    [fillColorWell deactivate];
+    [strokeColorWell deactivate];
+    [[NSColorPanel sharedColorPanel] close];
     [self.window close];
 
     if ([kind isEqualToString:@"path"])
@@ -505,6 +654,9 @@ static NSString * attributeEscaped(NSString * text)
 {
     [[NSApplication sharedApplication] stopModalWithCode:NSModalResponseCancel];
 
+    [fillColorWell deactivate];
+    [strokeColorWell deactivate];
+    [[NSColorPanel sharedColorPanel] close];
     [self.window close];
 }
 
