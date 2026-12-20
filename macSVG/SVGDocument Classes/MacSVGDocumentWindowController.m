@@ -184,7 +184,10 @@
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    [plugInsMenu removeAllItems];
+    while (plugInsMenu.numberOfItems > 2)   // keep the Utility Scripts item and its separator
+    {
+        [plugInsMenu removeItemAtIndex:2];
+    }
 
     NSString * itemTitle = @"No Plug-Ins Enabled";
     NSMenuItem * pluginMenuItem = [plugInsMenu addItemWithTitle:itemTitle action:NULL keyEquivalent:@""];
@@ -331,7 +334,10 @@
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    [plugInsMenu removeAllItems];
+    while (plugInsMenu.numberOfItems > 2)   // keep the Utility Scripts item and its separator
+    {
+        [plugInsMenu removeItemAtIndex:2];
+    }
 
     NSString * itemTitle = @"No Plug-Ins Enabled";
     NSMenuItem * newPluginMenuItem = [plugInsMenu addItemWithTitle:itemTitle action:NULL keyEquivalent:@""];
@@ -416,7 +422,10 @@
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    [plugInsMenu removeAllItems];
+    while (plugInsMenu.numberOfItems > 2)   // keep the Utility Scripts item and its separator
+    {
+        [plugInsMenu removeItemAtIndex:2];
+    }
 
     if ((self.menuPlugInsArray).count == 0)
     {
