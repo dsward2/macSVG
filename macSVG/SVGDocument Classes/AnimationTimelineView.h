@@ -59,6 +59,7 @@
 @property(strong) NSMutableArray<NSNumber *> * breakpoints;
 @property(assign) NSInteger draggingBreakpointIndex;     // -1 when none is being dragged
 - (void)addBreakpointAtSeconds:(double)seconds;
+- (NSArray<NSMenuItem *> *)breakpointMenuItemsForClickSeconds:(double)clickSeconds;
 
 // Horizontal zoom. The ticks and labels of the scale adapt to the zoom level.
 - (double)majorTickSeconds;      // seconds between the numbered ticks at the current zoom

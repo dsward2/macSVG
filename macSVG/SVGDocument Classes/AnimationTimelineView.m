@@ -1444,6 +1444,53 @@ static const CGFloat kBreakpointGrab = 6.0;
     }
 }
 
+// The breakpoint commands, for the right-click menus of the timeline and of its ruler.
+// clickSeconds is where the user clicked, or negative when the click was not on the time axis.
+- (NSMenuItem *)breakpointItemWithTitle:(NSString *)title action:(SEL)action keyEquivalent:(NSString *)key
+{
+    NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:title action:action keyEquivalent:key];
+    return item;
+}
+
+- (NSArray<NSMenuItem *> *)breakpointMenuItemsForClickSeconds:(double)clickSeconds
+{
+    NSMutableArray * items = [NSMutableArray array];
+    NSMenuItem * item = nil;
+    if (clickSeconds >= 0.01 && clickSeconds <= self.timelineMaxSeconds)
+    {
+        item = [self breakpointItemWithTitle:[NSString stringWithFormat:@"Add Breakpoint Here (%@ s)",
+                [AnimationLoopEstimator stringForSeconds:clickSeconds]]
+                action:@selector(timelineAddBreakpoint:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = @(clickSeconds);
+        item.enabled = YES;
+        [items addObject:item];
+    }
+    item = [self breakpointItemWithTitle:@"Add Breakpoint at Current Time" action:@selector(timelineAddBreakpoint:) keyEquivalent:@""];
+    item.target = self;
+    item.representedObject = @(self.timeValue);
+    item.enabled = YES;
+    [items addObject:item];
+    for (NSNumber * number in self.breakpoints)
+    {
+        if (clickSeconds >= 0 && fabs(number.doubleValue - clickSeconds) * self.pixelsPerSecond <= kBreakpointGrab + 4)
+        {
+            item = [self breakpointItemWithTitle:[NSString stringWithFormat:@"Remove Breakpoint at %@ s",
+                    [AnimationLoopEstimator stringForSeconds:number.doubleValue]]
+                    action:@selector(timelineRemoveBreakpoint:) keyEquivalent:@""];
+            item.target = self;
+            item.representedObject = number;
+            item.enabled = YES;
+            [items addObject:item];
+        }
+    }
+    item = [self breakpointItemWithTitle:@"Remove All Breakpoints" action:@selector(timelineRemoveAllBreakpoints:) keyEquivalent:@""];
+    item.target = self;
+    item.enabled = (self.breakpoints.count > 0);
+    [items addObject:item];
+    return items;
+}
+
 - (void)timelineAddBreakpoint:(NSMenuItem *)sender
 {
     [self addBreakpointAtSeconds:[sender.representedObject doubleValue]];
@@ -1839,34 +1886,10 @@ static const CGFloat kBreakpointGrab = 6.0;
     [menu addItem:[NSMenuItem separatorItem]];
 
     // breakpoints: the animation pauses when it reaches one
-    if (clickSeconds >= 0.01 && clickSeconds <= self.timelineMaxSeconds)
+    for (NSMenuItem * breakpointItem in [self breakpointMenuItemsForClickSeconds:clickSeconds])
     {
-        item = [menu addItemWithTitle:[NSString stringWithFormat:@"Add Breakpoint Here (%@ s)",
-                [AnimationLoopEstimator stringForSeconds:clickSeconds]]
-                action:@selector(timelineAddBreakpoint:) keyEquivalent:@""];
-        item.target = self;
-        item.representedObject = @(clickSeconds);
-        item.enabled = YES;
+        [menu addItem:breakpointItem];
     }
-    item = [menu addItemWithTitle:@"Add Breakpoint at Current Time" action:@selector(timelineAddBreakpoint:) keyEquivalent:@""];
-    item.target = self;
-    item.representedObject = @(self.timeValue);
-    item.enabled = YES;
-    for (NSNumber * number in self.breakpoints)
-    {
-        if (clickSeconds >= 0 && fabs(number.doubleValue - clickSeconds) * self.pixelsPerSecond <= kBreakpointGrab + 4)
-        {
-            item = [menu addItemWithTitle:[NSString stringWithFormat:@"Remove Breakpoint at %@ s",
-                    [AnimationLoopEstimator stringForSeconds:number.doubleValue]]
-                    action:@selector(timelineRemoveBreakpoint:) keyEquivalent:@""];
-            item.target = self;
-            item.representedObject = number;
-            item.enabled = YES;
-        }
-    }
-    item = [menu addItemWithTitle:@"Remove All Breakpoints" action:@selector(timelineRemoveAllBreakpoints:) keyEquivalent:@""];
-    item.target = self;
-    item.enabled = (self.breakpoints.count > 0);
 
     [menu addItem:[NSMenuItem separatorItem]];
 

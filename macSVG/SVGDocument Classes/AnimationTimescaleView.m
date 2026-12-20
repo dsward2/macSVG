@@ -234,6 +234,25 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 //==================================================================================
+//	menuForEvent:
+//==================================================================================
+
+// right-click on the ruler: the breakpoint commands, as in the timeline below
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    double clickSeconds = round(point.x / MAX(animationTimelineView.pixelsPerSecond, 1.0f) * 100.0) / 100.0;
+
+    NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Ruler"];
+    menu.autoenablesItems = NO;
+    for (NSMenuItem * item in [animationTimelineView breakpointMenuItemsForClickSeconds:clickSeconds])
+    {
+        [menu addItem:item];
+    }
+    return menu;
+}
+
+//==================================================================================
 //	mouseDown:
 //==================================================================================
 
