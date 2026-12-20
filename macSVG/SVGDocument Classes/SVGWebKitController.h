@@ -44,6 +44,7 @@
 @property (assign) BOOL debugNamesForScripts;   // YES: the web view's copy runs each inline script by name so the WebKit Inspector can show it
 @property (assign) BOOL webKitInspectorIsAttached;
 @property (assign) BOOL javaScriptIsDisabled;
+@property (assign) BOOL pageClockPaused;   // YES: the drawing's scripts are held by the pause button, and a reload starts paused
 
 @property (assign) NSPoint mainFrameScrollToPoint;
 @property (assign) BOOL scrollToPointAfterMainFrameLoad;
