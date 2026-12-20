@@ -97,6 +97,7 @@
 @property(strong) NSTextField * exportLengthTextField;
 @property(strong) NSButton * useLoopLengthButton;
 @property(strong) NSSlider * timelineZoomSlider;
+@property(strong) NSButton * removeAllBreakpointsButton;
 @property(strong) NSTextField * timelineZoomLabel;
 @property(weak) IBOutlet PathFunctions * pathFunctions;
 

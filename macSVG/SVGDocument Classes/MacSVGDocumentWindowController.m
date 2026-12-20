@@ -3130,6 +3130,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     self.timelineZoomLabel = label(@"", smallFont);
     self.timelineZoomLabel.textColor = NSColor.secondaryLabelColor;
 
+    self.removeAllBreakpointsButton = button(@"Remove All Breakpoints", @selector(timelinePopoverRemoveAllBreakpoints:));
+
     NSStackView * stack = [NSStackView stackViewWithViews:@[
         label(@"Frame rate", headingFont),
         row(@[self.framesPerSecondTextField, label(@"frames per second (1 to 50)", smallFont)]),
@@ -3141,6 +3143,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         label(@"Timeline zoom", headingFont),
         row(@[zoomOut, self.timelineZoomSlider, zoomIn]),
         row(@[self.timelineZoomLabel, button(@"Fit to Export Length", @selector(timelineZoomFit:))]),
+        label(@"Breakpoints", headingFont),
+        self.removeAllBreakpointsButton,
     ]];
     stack.orientation = NSUserInterfaceLayoutOrientationVertical;
     stack.alignment = NSLayoutAttributeLeading;
@@ -3148,6 +3152,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     stack.edgeInsets = NSEdgeInsetsMake(12, 14, 14, 14);
     [stack setCustomSpacing:12 afterView:stack.views[1]];
     [stack setCustomSpacing:12 afterView:stack.views[5]];
+    [stack setCustomSpacing:12 afterView:stack.views[8]];
 
     NSViewController * viewController = [[NSViewController alloc] init];
     viewController.view = stack;
@@ -3191,6 +3196,11 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
                     [AnimationLoopEstimator stringForSeconds:estimate.seconds]] : @"Use Loop Length";
     self.useLoopLengthButton.enabled = (estimate.seconds > 0);
 
+    NSUInteger breakpointCount = self.animationTimelineView.breakpoints.count;
+    self.removeAllBreakpointsButton.title = (breakpointCount > 0) ?
+            [NSString stringWithFormat:@"Remove All Breakpoints (%lu)", (unsigned long)breakpointCount] : @"Remove All Breakpoints";
+    self.removeAllBreakpointsButton.enabled = (breakpointCount > 0);
+
     float pixelsPerSecond = self.animationTimelineView.pixelsPerSecond;
     self.timelineZoomSlider.doubleValue = log10(MAX(pixelsPerSecond, 10.0));
     self.timelineZoomLabel.stringValue = [NSString stringWithFormat:@"%.0f pixels per second", pixelsPerSecond];
@@ -3207,6 +3217,12 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     {
         NSBeep();
     }
+    [self refreshTimelinePopover];
+}
+
+- (void)timelinePopoverRemoveAllBreakpoints:(id)sender
+{
+    [self.animationTimelineView timelineRemoveAllBreakpoints:sender];
     [self refreshTimelinePopover];
 }
 
