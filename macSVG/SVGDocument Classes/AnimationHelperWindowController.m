@@ -61,6 +61,29 @@ static NSString * Trim(NSString * text)
     return [(text ?: @"") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
+static NSString * const RigPasteboardType = @"com.arkphone.macsvg.animationhelper.row";
+
+static BOOL IsAnimationName(NSString * name)
+{
+    static NSSet * names = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        names = [NSSet setWithArray:@[@"animate", @"animateTransform", @"animateMotion", @"animateColor", @"set", @"mpath"]];
+    });
+    return [names containsObject:name ?: @""];
+}
+
+static BOOL IsAnimationNode(NSXMLNode * node)
+{
+    return IsAnimationName(node.localName ?: node.name);
+}
+
+static BOOL CanHoldGroupedElements(NSXMLElement * element)
+{
+    NSString * name = element.localName ?: element.name;
+    return [name isEqualToString:@"g"] || [name isEqualToString:@"a"] || [name isEqualToString:@"switch"];
+}
+
 #pragma mark - what the helper can build
 
 // the four kinds of animation element
@@ -174,26 +197,24 @@ static NSString * const PreviewPageHTML =
     @"function parse(m){var d=new DOMParser().parseFromString('<svg xmlns=\"'+NS+'\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">'+m+'</svg>','image/svg+xml');return d.documentElement;}"
     @"function fill(t,m){while(t.firstChild)t.removeChild(t.firstChild);var p=parse(m);if(p.getElementsByTagName('parsererror').length)return;"
     @"while(p.firstChild){t.appendChild(document.importNode(p.firstChild,true));p.removeChild(p.firstChild);}}"
-    @"function kids(){var a=[],c=document.getElementById('art').children;for(var i=0;i<c.length;i++)if(!c[i].getAttribute('data-anim'))a.push(c[i]);return a;}"
-    @"function setArt(o){document.getElementById('s').setAttribute('viewBox',o.viewBox);fill(document.getElementById('userdefs'),o.defs||'');fill(document.getElementById('art'),o.art);}"
+    @"function artEl(){return document.getElementById('art');}"
+    @"function byKey(k){return artEl().querySelector('[data-ah=\"'+k+'\"]');}"
+    @"function setArt(o){var s=document.getElementById('s');s.setAttribute('viewBox',o.viewBox);fill(document.getElementById('userdefs'),o.defs||'');fill(artEl(),o.art);"
+    @"var m=document.getElementById('marks');while(m.firstChild)m.removeChild(m.firstChild);s.setCurrentTime(0);s.unpauseAnimations();}"
     @"function bbox(e){try{return e.getBBox();}catch(x){return {x:0,y:0,width:0,height:0};}}"
     @"function mat(e){try{if(e.transform&&e.transform.baseVal.numberOfItems)return e.transform.baseVal.consolidate().matrix;}catch(x){}return null;}"
-    @"function absBox(e){var b=bbox(e),m=mat(e),p=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]],r=[1e30,1e30,-1e30,-1e30];"
-    @"for(var i=0;i<4;i++){var x=p[i][0],y=p[i][1];if(m){var X=m.a*x+m.c*y+m.e,Y=m.b*x+m.d*y+m.f;x=X;y=Y;}"
-    @"r[0]=Math.min(r[0],x);r[1]=Math.min(r[1],y);r[2]=Math.max(r[2],x);r[3]=Math.max(r[3],y);}return r;}"
-    @"function ctr(b){return [(b[0]+b[2])/2,(b[1]+b[3])/2];}"
-    @"function localOf(e,p,sum){var m=mat(e);if(!sum||!m)return p;var i=m.inverse();return [i.a*p[0]+i.c*p[1]+i.e,i.b*p[0]+i.d*p[1]+i.f];}"
-    @"function centersFor(o){unwrap();var ks=kids(),abs=ks.map(absBox),pv=null,out={targets:[],pivot:null};"
-    @"if(o.mode==1)pv=[o.px,o.py];else if(o.mode==2&&ks.length){pv=ctr(abs[Math.min(o.index,ks.length-1)]);}"
-    @"if(o.group){var u=[1e30,1e30,-1e30,-1e30];abs.forEach(function(b){u[0]=Math.min(u[0],b[0]);u[1]=Math.min(u[1],b[1]);u[2]=Math.max(u[2],b[2]);u[3]=Math.max(u[3],b[3]);});"
-    @"var c=pv||(ks.length?ctr(u):[0,0]);out.targets=[c];out.pivot=c;}"
-    @"else{out.targets=ks.map(function(k){if(pv)return localOf(k,pv,o.sum);var b=bbox(k);return [b.x+b.width/2,b.y+b.height/2];});out.pivot=pv;}return out;}"
-    @"function unwrap(){var g=document.getElementById('grp');if(!g)return;var a=document.getElementById('art');while(g.firstChild){var c=g.firstChild;g.removeChild(c);if(!(c.getAttribute&&c.getAttribute('data-anim')))a.insertBefore(c,g);}a.removeChild(g);}"
-    @"function setAnimations(o){unwrap();var a=document.getElementById('art');"
-    @"var old=a.querySelectorAll('[data-anim]');for(var j=0;j<old.length;j++)old[j].parentNode.removeChild(old[j]);"
-    @"var ts=kids();if(o.group){var g=document.createElementNS(NS,'g');g.setAttribute('id','grp');while(a.firstChild)g.appendChild(a.firstChild);a.appendChild(g);ts=[g];}"
-    @"for(var i=0;i<ts.length;i++){var items=(o.items&&o.items[i])||[];for(var j=0;j<items.length;j++){var p=parse(items[j]);var e=p.firstElementChild;"
-    @"if(e){e=document.importNode(e,true);e.setAttribute('data-anim','1');ts[i].appendChild(e);}}}"
+    @"function applyM(m,p){return m?[m.a*p[0]+m.c*p[1]+m.e,m.b*p[0]+m.d*p[1]+m.f]:p;}"
+    @"function chain(e,incl){var m=document.getElementById('s').createSVGMatrix(),st=[],a=artEl();for(var n=e;n&&n!==a;n=n.parentNode)st.push(n);st.reverse();"
+    @"for(var i=0;i<st.length;i++){if(st[i]!==e||incl){var t=mat(st[i]);if(t)m=m.multiply(t);}}return m;}"
+    @"function absBox(e){var b=bbox(e),m=chain(e,true),p=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]],r=[1e30,1e30,-1e30,-1e30];"
+    @"for(var i=0;i<4;i++){var q=applyM(m,p[i]);r[0]=Math.min(r[0],q[0]);r[1]=Math.min(r[1],q[1]);r[2]=Math.max(r[2],q[0]);r[3]=Math.max(r[3],q[1]);}return r;}"
+    @"function centersFor(o){var out={targets:[],pivot:null},pv=null,a=artEl();"
+    @"if(o.mode==1)pv=[o.px,o.py];else if(o.mode==2){var pe=byKey(o.pivotKey)||a.firstElementChild;if(pe){var b=absBox(pe);pv=[(b[0]+b[2])/2,(b[1]+b[3])/2];}}"
+    @"out.pivot=pv;(o.ids||[]).forEach(function(k){var e=byKey(k);if(!e){out.targets.push([0,0]);return;}"
+    @"if(pv){var i=chain(e,o.sum).inverse();out.targets.push(applyM(i,pv));}"
+    @"else{var b=bbox(e),c=[b.x+b.width/2,b.y+b.height/2];out.targets.push(o.sum?c:applyM(mat(e),c));}});return out;}"
+    @"function setPending(o){var a=artEl(),old=a.querySelectorAll('[data-anim]');for(var j=0;j<old.length;j++)old[j].parentNode.removeChild(old[j]);"
+    @"var it=o.items||{};for(var k in it){var e=byKey(k);if(!e)continue;it[k].forEach(function(mk){var p=parse(mk).firstElementChild;if(p){p=document.importNode(p,true);p.setAttribute('data-anim','1');e.appendChild(p);}});}"
     @"var m=document.getElementById('marks');while(m.firstChild)m.removeChild(m.firstChild);"
     @"if(o.pivot){var s=document.getElementById('s'),w=s.viewBox.baseVal.width||300,r=w/70,x=o.pivot[0],y=o.pivot[1];"
     @"var c=document.createElementNS(NS,'circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',r);c.setAttribute('fill','none');c.setAttribute('stroke','#d0021b');c.setAttribute('stroke-width',r/4);m.appendChild(c);"
@@ -203,17 +224,23 @@ static NSString * const PreviewPageHTML =
     @"</script></body></html>";
 
 static NSString * const SampleArtwork =
-    @"<rect x='40' y='28' width='110' height='84' rx='14' fill='#e8554e'/>"
-    @"<circle cx='205' cy='78' r='44' fill='#3b82c4'/>"
-    @"<path d='M82 190 L96 156 L128 156 L102 136 L112 104 L82 124 L52 104 L62 136 L36 156 L68 156 Z' fill='#f2c14e' stroke='#7a5a00' stroke-width='3'/>"
-    @"<text x='132' y='186' font-family='Helvetica,Arial,sans-serif' font-size='46' font-weight='bold' fill='#2e7d4f'>Hello</text>";
+    @"<rect data-ah='s0' x='40' y='28' width='110' height='84' rx='14' fill='#e8554e'/>"
+    @"<circle data-ah='s1' cx='205' cy='78' r='44' fill='#3b82c4'/>"
+    @"<path data-ah='s2' d='M82 190 L96 156 L128 156 L102 136 L112 104 L82 124 L52 104 L62 136 L36 156 L68 156 Z' fill='#f2c14e' stroke='#7a5a00' stroke-width='3'/>"
+    @"<text data-ah='s3' x='132' y='186' font-family='Helvetica,Arial,sans-serif' font-size='46' font-weight='bold' fill='#2e7d4f'>Hello</text>";
 
 #pragma mark - the window
 
-@interface AnimationHelperWindowController () <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSComboBoxDelegate, WKNavigationDelegate>
+@interface AnimationHelperWindowController () <NSTableViewDataSource, NSTableViewDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, NSComboBoxDelegate, WKNavigationDelegate>
 {
     NSMutableArray<NSMutableDictionary *> * animations;     // the list, first animation first
     BOOL previewLoaded;
+    NSXMLElement * workRoot;                        // a copy of the selected elements, edited here before going back
+    NSArray<NSXMLElement *> * originals;            // the drawing elements the copy came from
+    BOOL workDirty;
+    NSInteger nextKey;
+    NSArray<NSString *> * pivotKeys;
+    NSArray<NSXMLElement *> * draggedElements;
 }
 
 @property (weak) MacSVGDocumentWindowController * documentWindowController;
@@ -228,7 +255,12 @@ static NSString * const SampleArtwork =
 @property (strong) NSTextField * statusLabel;
 @property (strong) NSButton * applyButton;
 @property (strong) NSButton * removeButton;
-@property (strong) NSButton * groupCheckbox;
+@property (strong) NSOutlineView * rigOutline;
+@property (strong) NSButton * loadButton;
+@property (strong) NSButton * groupButton;
+@property (strong) NSButton * ungroupButton;
+@property (strong) NSButton * deleteAnimationButton;
+@property (strong) NSButton * attachButton;
 @property (strong) NSTextField * groupIdField;
 @property (strong) NSPopUpButton * pivotPopup;
 @property (strong) NSTextField * pivotXField;
@@ -242,11 +274,11 @@ static NSString * const SampleArtwork =
 
 - (instancetype)initWithDocumentWindowController:(MacSVGDocumentWindowController *)documentWindowController
 {
-    NSWindow * window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 700)
+    NSWindow * window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1320, 720)
             styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
             backing:NSBackingStoreBuffered defer:NO];
     window.title = @"SMIL Animation Helper";
-    window.minSize = NSMakeSize(860, 580);
+    window.minSize = NSMakeSize(1180, 600);
     window.releasedWhenClosed = NO;
 
     self = [super initWithWindow:window];
@@ -254,6 +286,8 @@ static NSString * const SampleArtwork =
     {
         _documentWindowController = documentWindowController;
         animations = [NSMutableArray array];
+        workRoot = [NSXMLElement elementWithName:@"g"];
+        originals = @[];
         [self buildInterface];
         [self loadPresetNamed:@"Spin"];
         [window center];
@@ -341,7 +375,7 @@ static NSString * const SampleArtwork =
     self.settingsScrollView.borderType = NSBezelBorder;
     self.settingsScrollView.translatesAutoresizingMaskIntoConstraints = NO;
 
-    NSTextField * listLabel = [self label:@"Animations, all running together" bold:YES];
+    NSTextField * listLabel = [self label:@"Animations to attach, all running together" bold:YES];
     NSTextField * settingsLabel = [self label:@"Settings of the selected animation" bold:YES];
 
     NSStackView * leftStack = [NSStackView stackViewWithViews:@[presetRow, listLabel, tableScroll, listButtons, settingsLabel, self.settingsScrollView]];
@@ -361,12 +395,75 @@ static NSString * const SampleArtwork =
         [self.settingsScrollView.heightAnchor constraintGreaterThanOrEqualToConstant:200],
     ]];
 
+    // middle column: the working copy as an outline, with grouping and attaching
+    NSView * middle = [[NSView alloc] init];
+    middle.translatesAutoresizingMaskIntoConstraints = NO;
+
+    self.rigOutline = [[NSOutlineView alloc] initWithFrame:NSZeroRect];
+    NSTableColumn * rowColumn = [[NSTableColumn alloc] initWithIdentifier:@"row"];
+    rowColumn.resizingMask = NSTableColumnAutoresizingMask;
+    [self.rigOutline addTableColumn:rowColumn];
+    self.rigOutline.outlineTableColumn = rowColumn;
+    self.rigOutline.headerView = nil;
+    self.rigOutline.dataSource = self;
+    self.rigOutline.delegate = self;
+    self.rigOutline.allowsMultipleSelection = YES;
+    self.rigOutline.rowHeight = 20;
+    [self.rigOutline registerForDraggedTypes:@[RigPasteboardType]];
+    NSScrollView * outlineScroll = [[NSScrollView alloc] init];
+    outlineScroll.documentView = self.rigOutline;
+    outlineScroll.hasVerticalScroller = YES;
+    outlineScroll.borderType = NSBezelBorder;
+    outlineScroll.translatesAutoresizingMaskIntoConstraints = NO;
+
+    self.loadButton = [self button:@"Use Selection" action:@selector(useSelectionTapped:)];
+    self.loadButton.toolTip = @"Replaces the working copy with the elements now selected in the drawing.";
+    self.groupButton = [self button:@"Group" action:@selector(groupTapped:)];
+    self.groupButton.toolTip = @"Wraps the highlighted rows, which must share a parent, in a new group.";
+    self.ungroupButton = [self button:@"Ungroup" action:@selector(ungroupTapped:)];
+    self.ungroupButton.toolTip = @"Moves the contents of the highlighted groups out into their parents.";
+    NSStackView * rigButtons = [NSStackView stackViewWithViews:@[self.loadButton, self.groupButton, self.ungroupButton]];
+    rigButtons.spacing = 6;
+
+    self.groupIdField = [[NSTextField alloc] initWithFrame:NSZeroRect];
+    self.groupIdField.font = [NSFont systemFontOfSize:11];
+    self.groupIdField.controlSize = NSControlSizeSmall;
+    self.groupIdField.stringValue = @"group1";
+    self.groupIdField.delegate = self;
+    [self.groupIdField.widthAnchor constraintEqualToConstant:100].active = YES;
+    self.deleteAnimationButton = [self button:@"Delete Animation" action:@selector(deleteAnimationTapped:)];
+    self.deleteAnimationButton.toolTip = @"Removes the highlighted animation rows from the working copy.";
+    NSStackView * groupRow = [NSStackView stackViewWithViews:@[[self label:@"New group id" bold:NO], self.groupIdField, self.deleteAnimationButton]];
+    groupRow.spacing = 6;
+    groupRow.alignment = NSLayoutAttributeCenterY;
+
+    self.attachButton = [self button:@"Attach Animations to Highlighted Rows" action:@selector(attachTapped:)];
+    NSTextField * rigHint = [NSTextField wrappingLabelWithString:@"Highlight rows, then attach the animations from the list on the left. Drag rows into groups to build a hierarchy. Apply to Drawing puts the working copy back as one Undo step."];
+    rigHint.font = [NSFont systemFontOfSize:11];
+    rigHint.textColor = NSColor.secondaryLabelColor;
+
+    NSStackView * middleStack = [NSStackView stackViewWithViews:@[[self label:@"Working copy of the selected elements" bold:YES], outlineScroll, rigButtons, groupRow, self.attachButton, rigHint]];
+    middleStack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    middleStack.alignment = NSLayoutAttributeLeading;
+    middleStack.spacing = 6;
+    middleStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [middle addSubview:middleStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [middleStack.topAnchor constraintEqualToAnchor:middle.topAnchor],
+        [middleStack.bottomAnchor constraintEqualToAnchor:middle.bottomAnchor],
+        [middleStack.leadingAnchor constraintEqualToAnchor:middle.leadingAnchor],
+        [middleStack.trailingAnchor constraintEqualToAnchor:middle.trailingAnchor],
+        [outlineScroll.widthAnchor constraintEqualToAnchor:middleStack.widthAnchor],
+        [outlineScroll.heightAnchor constraintGreaterThanOrEqualToConstant:200],
+        [rigHint.widthAnchor constraintEqualToAnchor:middleStack.widthAnchor],
+    ]];
+
     // right column: preview and the buttons
     NSView * right = [[NSView alloc] init];
     right.translatesAutoresizingMaskIntoConstraints = NO;
 
     self.previewSourcePopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    [self.previewSourcePopup addItemsWithTitles:@[@"Sample artwork", @"Selected elements"]];
+    [self.previewSourcePopup addItemsWithTitles:@[@"Sample artwork", @"Working copy, with the animations to add", @"Working copy, as it will be"]];
     self.previewSourcePopup.target = self;
     self.previewSourcePopup.action = @selector(previewSourceChanged:);
     NSButton * replayButton = [self button:@"Replay" action:@selector(replayPreview:)];
@@ -382,27 +479,13 @@ static NSString * const SampleArtwork =
     self.previewView.layer.borderColor = NSColor.separatorColor.CGColor;
     [self.previewView loadHTMLString:PreviewPageHTML baseURL:nil];
 
-    self.groupCheckbox = [NSButton checkboxWithTitle:@"Group the selected elements first" target:self action:@selector(optionsChanged:)];
-    self.groupCheckbox.controlSize = NSControlSizeSmall;
-    self.groupCheckbox.font = [NSFont systemFontOfSize:11];
-    self.groupCheckbox.toolTip = @"Wraps the selected elements, which must share a parent, in a new group, and attaches the animations to the group so everything inside moves together. Group again later to build a hierarchy.";
-    self.groupIdField = [[NSTextField alloc] initWithFrame:NSZeroRect];
-    self.groupIdField.font = [NSFont systemFontOfSize:11];
-    self.groupIdField.controlSize = NSControlSizeSmall;
-    self.groupIdField.stringValue = @"group1";
-    self.groupIdField.delegate = self;
-    [self.groupIdField.widthAnchor constraintEqualToConstant:110].active = YES;
-    NSStackView * groupRow = [NSStackView stackViewWithViews:@[self.groupCheckbox, [self label:@"Group id" bold:NO], self.groupIdField]];
-    groupRow.spacing = 8;
-    groupRow.alignment = NSLayoutAttributeCenterY;
-
     self.pivotPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     self.pivotPopup.controlSize = NSControlSizeSmall;
     self.pivotPopup.font = [NSFont systemFontOfSize:11];
-    [self.pivotPopup addItemsWithTitles:@[@"The center (of each element, or of the group)", @"A point I choose", @"The center of one selected element"]];
+    [self.pivotPopup addItemsWithTitles:@[@"The center of each element", @"A point I choose", @"The center of one element in the working copy"]];
     self.pivotPopup.target = self;
     self.pivotPopup.action = @selector(optionsChanged:);
-    self.pivotPopup.toolTip = @"The point that spin and scale turn or grow about. A point shared by several elements, such as a joint, keeps them together.";
+    self.pivotPopup.toolTip = @"The point that spin and scale turn or grow about. A point shared by several elements, such as a joint, keeps them together. Points are in the coordinates of the elements' parent.";
     self.pivotXField = [[NSTextField alloc] initWithFrame:NSZeroRect];
     self.pivotYField = [[NSTextField alloc] initWithFrame:NSZeroRect];
     for (NSTextField * field in @[self.pivotXField, self.pivotYField])
@@ -426,9 +509,9 @@ static NSString * const SampleArtwork =
     self.pivotDetailRow.alignment = NSLayoutAttributeCenterY;
     [self updatePivotDetailVisibility];
 
-    self.applyButton = [self button:@"Add to Selection" action:@selector(applyToSelection:)];
+    self.applyButton = [self button:@"Apply to Drawing" action:@selector(applyToDrawing:)];
     self.applyButton.keyEquivalent = @"\r";
-    NSButton * copyButton = [self button:@"Copy Animation Code" action:@selector(copyAnimationCode:)];
+    NSButton * copyButton = [self button:@"Copy Code" action:@selector(copyAnimationCode:)];
     NSButton * closeButton = [self button:@"Close" action:@selector(closeWindow:)];
     NSStackView * buttonRow = [NSStackView stackViewWithViews:@[copyButton, self.applyButton, closeButton]];
     buttonRow.spacing = 8;
@@ -438,7 +521,7 @@ static NSString * const SampleArtwork =
     self.statusLabel.font = [NSFont systemFontOfSize:11];
     self.statusLabel.lineBreakMode = NSLineBreakByTruncatingTail;
 
-    NSStackView * rightStack = [NSStackView stackViewWithViews:@[previewRow, self.previewView, groupRow, pivotRow, self.pivotDetailRow, self.statusLabel, buttonRow]];
+    NSStackView * rightStack = [NSStackView stackViewWithViews:@[previewRow, self.previewView, pivotRow, self.pivotDetailRow, self.statusLabel, buttonRow]];
     rightStack.orientation = NSUserInterfaceLayoutOrientationVertical;
     rightStack.alignment = NSLayoutAttributeLeading;
     rightStack.spacing = 8;
@@ -455,15 +538,20 @@ static NSString * const SampleArtwork =
     ]];
 
     [content addSubview:left];
+    [content addSubview:middle];
     [content addSubview:right];
     [NSLayoutConstraint activateConstraints:@[
         [left.topAnchor constraintEqualToAnchor:content.topAnchor constant:16],
         [left.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
         [left.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
-        [left.widthAnchor constraintEqualToConstant:350],
+        [left.widthAnchor constraintEqualToConstant:330],
+        [middle.topAnchor constraintEqualToAnchor:content.topAnchor constant:16],
+        [middle.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
+        [middle.leadingAnchor constraintEqualToAnchor:left.trailingAnchor constant:16],
+        [middle.widthAnchor constraintEqualToConstant:330],
         [right.topAnchor constraintEqualToAnchor:content.topAnchor constant:16],
         [right.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
-        [right.leadingAnchor constraintEqualToAnchor:left.trailingAnchor constant:16],
+        [right.leadingAnchor constraintEqualToAnchor:middle.trailingAnchor constant:16],
         [right.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
     ]];
 }
@@ -993,7 +1081,7 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     return all;
 }
 
-#pragma mark - the preview
+#pragma mark - the drawing and its selection
 
 - (NSXMLElement *)documentRoot
 {
@@ -1017,16 +1105,594 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     return [NSString stringWithFormat:@"0 0 %@ %@", Num(w), Num(h)];
 }
 
+// manager indexes of the selected elements that can be animated: not the root, not animation elements, and not
+// elements inside another selected element (they move with it)
+- (NSArray<NSNumber *> *)selectedManagerIndexes
+{
+    SelectedElementsManager * manager = self.documentWindowController.svgXMLDOMSelectionManager.selectedElementsManager;
+    NSMutableArray<NSXMLElement *> * all = [NSMutableArray array];
+    for (NSUInteger i = 0; i < manager.selectedElementsCount; i++)
+    {
+        NSXMLElement * element = [manager xmlElementAtIndex:i];
+        [all addObject:element ?: (NSXMLElement *)[NSNull null]];
+    }
+    NSMutableArray * indexes = [NSMutableArray array];
+    for (NSUInteger i = 0; i < all.count; i++)
+    {
+        NSXMLElement * element = all[i];
+        if ((id)element == [NSNull null] || element == [self documentRoot] || IsAnimationNode(element))
+        {
+            continue;
+        }
+        BOOL insideAnother = NO;
+        for (NSXMLNode * ancestor = element.parent; ancestor != nil; ancestor = ancestor.parent)
+        {
+            if ([all containsObject:(NSXMLElement *)ancestor])
+            {
+                insideAnother = YES;
+                break;
+            }
+        }
+        if (!insideAnother)
+        {
+            [indexes addObject:@(i)];
+        }
+    }
+    return indexes;
+}
+
 - (NSArray<NSXMLElement *> *)selectedXMLElements
 {
     NSMutableArray * elements = [NSMutableArray array];
     SelectedElementsManager * manager = self.documentWindowController.svgXMLDOMSelectionManager.selectedElementsManager;
     for (NSNumber * index in [self selectedManagerIndexes])
     {
-        [elements addObject:[manager xmlElementAtIndex:index.unsignedIntegerValue]];
+        NSXMLElement * element = [manager xmlElementAtIndex:index.unsignedIntegerValue];
+        if (element != nil)
+        {
+            [elements addObject:element];
+        }
     }
     return elements;
 }
+
+- (BOOL)element:(NSXMLElement *)element isInArray:(NSArray<NSXMLElement *> *)array
+{
+    return [array indexOfObjectIdenticalTo:element] != NSNotFound;
+}
+
+#pragma mark - the working copy
+
+- (NSArray<NSXMLElement *> *)elementChildrenOf:(NSXMLElement *)parent
+{
+    NSMutableArray * result = [NSMutableArray array];
+    for (NSXMLNode * child in parent.children)
+    {
+        if (child.kind == NSXMLElementKind)
+        {
+            [result addObject:child];
+        }
+    }
+    return result;
+}
+
+- (NSString *)keyOfElement:(NSXMLElement *)element
+{
+    return [element attributeForName:@"data-ah"].stringValue;
+}
+
+// every drawing element in the working copy carries a key, which the preview uses to find it
+- (void)tagKeysIn:(NSXMLElement *)element
+{
+    if (!IsAnimationNode(element))
+    {
+        nextKey++;
+        [element removeAttributeForName:@"data-ah"];
+        [element addAttribute:[NSXMLNode attributeWithName:@"data-ah" stringValue:[NSString stringWithFormat:@"%ld", (long)nextKey]]];
+    }
+    for (NSXMLElement * child in [self elementChildrenOf:element])
+    {
+        [self tagKeysIn:child];
+    }
+}
+
+- (void)stripWorkingAttributesFrom:(NSXMLElement *)element
+{
+    [element removeAttributeForName:@"data-ah"];
+    for (NSXMLElement * child in [self elementChildrenOf:element])
+    {
+        [self stripWorkingAttributesFrom:child];
+    }
+}
+
+- (NSXMLElement *)elementFromMarkup:(NSString *)markup
+{
+    NSString * wrapped = [NSString stringWithFormat:@"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">%@</svg>", markup];
+    NSXMLDocument * parsed = [[NSXMLDocument alloc] initWithXMLString:wrapped options:0 error:NULL];
+    NSXMLElement * element = [self elementChildrenOf:parsed.rootElement].firstObject;
+    [element detach];
+    return element;
+}
+
+- (NSXMLElement *)elementForKey:(NSString *)key
+{
+    if (key.length == 0)
+    {
+        return nil;
+    }
+    NSArray * found = [workRoot nodesForXPath:[NSString stringWithFormat:@".//*[@data-ah='%@']", key] error:NULL];
+    return found.firstObject;
+}
+
+- (void)loadWorkingCopyFromElements:(NSArray<NSXMLElement *> *)elements
+{
+    workRoot = [NSXMLElement elementWithName:@"g"];
+    originals = [elements copy];
+    for (NSXMLElement * element in elements)
+    {
+        NSXMLElement * copy = [element copy];
+        [self tagKeysIn:copy];
+        [workRoot addChild:copy];
+    }
+    workDirty = NO;
+    if (elements.count > 0 && self.previewSourcePopup.indexOfSelectedItem == 0)
+    {
+        [self.previewSourcePopup selectItemAtIndex:1];
+    }
+    [self refreshWorkingCopyViews];
+}
+
+- (void)loadWorkingCopyFromSelection
+{
+    NSArray<NSXMLElement *> * selected = [self selectedXMLElements];
+    BOOL sameParent = YES;
+    for (NSXMLElement * element in selected)
+    {
+        if (element.parent != selected.firstObject.parent)
+        {
+            sameParent = NO;
+        }
+    }
+    if (sameParent)
+    {
+        selected = [selected sortedArrayUsingComparator:^NSComparisonResult(NSXMLElement * a, NSXMLElement * b) {
+            return [@(a.index) compare:@(b.index)];
+        }];
+    }
+    [self loadWorkingCopyFromElements:selected];
+}
+
+// the working copy changed by the user's action
+- (void)workingCopyChanged
+{
+    workDirty = YES;
+    [self refreshWorkingCopyViews];
+}
+
+- (void)refreshWorkingCopyViews
+{
+    [self reloadOutlineKeepingSelection];
+    [self refreshPivotElementPopup];
+    [self updatePreviewArtwork];
+    [self refreshButtons];
+}
+
+- (void)reloadOutlineKeepingSelection
+{
+    NSMutableArray<NSString *> * keys = [NSMutableArray array];
+    for (NSXMLElement * element in [self highlightedElements])
+    {
+        NSString * key = [self keyOfElement:element];
+        if (key != nil)
+        {
+            [keys addObject:key];
+        }
+    }
+    [self.rigOutline reloadData];
+    [self.rigOutline expandItem:nil expandChildren:YES];
+    NSMutableIndexSet * rows = [NSMutableIndexSet indexSet];
+    for (NSString * key in keys)
+    {
+        NSXMLElement * element = [self elementForKey:key];
+        NSInteger row = element ? [self.rigOutline rowForItem:element] : -1;
+        if (row >= 0)
+        {
+            [rows addIndex:(NSUInteger)row];
+        }
+    }
+    [self.rigOutline selectRowIndexes:rows byExtendingSelection:NO];
+}
+
+- (void)selectElementsInOutline:(NSArray<NSXMLElement *> *)elements
+{
+    NSMutableIndexSet * rows = [NSMutableIndexSet indexSet];
+    for (NSXMLElement * element in elements)
+    {
+        NSInteger row = [self.rigOutline rowForItem:element];
+        if (row >= 0)
+        {
+            [rows addIndex:(NSUInteger)row];
+        }
+    }
+    [self.rigOutline selectRowIndexes:rows byExtendingSelection:NO];
+}
+
+- (NSArray<NSXMLElement *> *)highlightedElements
+{
+    NSMutableArray * result = [NSMutableArray array];
+    [self.rigOutline.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL * stop) {
+        id item = [self.rigOutline itemAtRow:(NSInteger)row];
+        if (item != nil)
+        {
+            [result addObject:item];
+        }
+    }];
+    return result;
+}
+
+- (NSArray<NSXMLElement *> *)highlightedTargets
+{
+    NSMutableArray * result = [NSMutableArray array];
+    for (NSXMLElement * element in [self highlightedElements])
+    {
+        if (!IsAnimationNode(element))
+        {
+            [result addObject:element];
+        }
+    }
+    return result;
+}
+
+// those among the elements that are not inside another one of them
+- (NSArray<NSXMLElement *> *)outermostAmong:(NSArray<NSXMLElement *> *)elements
+{
+    NSMutableArray * result = [NSMutableArray array];
+    for (NSXMLElement * element in elements)
+    {
+        BOOL inside = NO;
+        for (NSXMLNode * ancestor = element.parent; ancestor != nil; ancestor = ancestor.parent)
+        {
+            if ([elements indexOfObjectIdenticalTo:(NSXMLElement *)ancestor] != NSNotFound)
+            {
+                inside = YES;
+                break;
+            }
+        }
+        if (!inside)
+        {
+            [result addObject:element];
+        }
+    }
+    return result;
+}
+
+- (void)flattenDrawingElementsIn:(NSXMLElement *)parent depth:(NSUInteger)depth into:(NSMutableArray *)list
+{
+    for (NSXMLElement * child in [self elementChildrenOf:parent])
+    {
+        if (!IsAnimationNode(child))
+        {
+            [list addObject:@[child, @(depth)]];
+            [self flattenDrawingElementsIn:child depth:depth + 1 into:list];
+        }
+    }
+}
+
+- (void)refreshPivotElementPopup
+{
+    NSString * keepKey = (self.pivotElementPopup.indexOfSelectedItem >= 0 && self.pivotElementPopup.indexOfSelectedItem < (NSInteger)pivotKeys.count) ?
+            pivotKeys[self.pivotElementPopup.indexOfSelectedItem] : nil;
+    NSMutableArray * flat = [NSMutableArray array];
+    [self flattenDrawingElementsIn:workRoot depth:0 into:flat];
+    NSMutableArray * keys = [NSMutableArray array];
+    [self.pivotElementPopup removeAllItems];
+    for (NSArray * entry in flat)
+    {
+        NSXMLElement * element = entry[0];
+        NSString * indent = [@"" stringByPaddingToLength:[entry[1] unsignedIntegerValue] * 2 withString:@" " startingAtIndex:0];
+        [self.pivotElementPopup addItemWithTitle:[NSString stringWithFormat:@"%@%@", indent, [self rowTitleForElement:element]]];
+        [keys addObject:[self keyOfElement:element] ?: @""];
+    }
+    pivotKeys = keys;
+    NSUInteger keep = keepKey ? [keys indexOfObject:keepKey] : NSNotFound;
+    if (keep != NSNotFound)
+    {
+        [self.pivotElementPopup selectItemAtIndex:(NSInteger)keep];
+    }
+}
+
+- (NSString *)rowTitleForElement:(NSXMLElement *)element
+{
+    NSString * name = element.localName ?: element.name;
+    if (IsAnimationName(name))
+    {
+        NSString * detail = [element attributeForName:@"type"].stringValue ?: [element attributeForName:@"attributeName"].stringValue ?: @"";
+        if ([name isEqualToString:@"animateMotion"])
+        {
+            detail = @"path";
+        }
+        return [NSString stringWithFormat:@"↻ %@ %@", name, detail];
+    }
+    NSString * elementID = [element attributeForName:@"id"].stringValue;
+    return elementID.length ? [NSString stringWithFormat:@"%@  “%@”", name, elementID] : name;
+}
+
+- (void)refreshButtons
+{
+    NSArray<NSXMLElement *> * highlighted = [self highlightedElements];
+    NSArray<NSXMLElement *> * targets = [self highlightedTargets];
+    BOOL anyGroup = NO;
+    for (NSXMLElement * element in targets)
+    {
+        if ([(element.localName ?: element.name) isEqualToString:@"g"])
+        {
+            anyGroup = YES;
+        }
+    }
+    BOOL anyAnimation = (highlighted.count > targets.count);
+    self.attachButton.enabled = (targets.count > 0 && animations.count > 0);
+    self.groupButton.enabled = (targets.count > 0);
+    self.ungroupButton.enabled = anyGroup;
+    self.deleteAnimationButton.enabled = anyAnimation;
+    self.loadButton.enabled = ([self selectedXMLElements].count > 0);
+    self.applyButton.enabled = (originals.count > 0 && [self elementChildrenOf:workRoot].count > 0);
+}
+
+#pragma mark - the outline
+
+- (NSInteger)outlineView:(NSOutlineView *)outlineView numberOfChildrenOfItem:(id)item
+{
+    return (NSInteger)[self elementChildrenOf:item ?: workRoot].count;
+}
+
+- (id)outlineView:(NSOutlineView *)outlineView child:(NSInteger)index ofItem:(id)item
+{
+    return [self elementChildrenOf:item ?: workRoot][(NSUInteger)index];
+}
+
+- (BOOL)outlineView:(NSOutlineView *)outlineView isItemExpandable:(id)item
+{
+    return [self elementChildrenOf:item].count > 0;
+}
+
+- (NSView *)outlineView:(NSOutlineView *)outlineView viewForTableColumn:(NSTableColumn *)tableColumn item:(id)item
+{
+    NSTextField * field = [NSTextField labelWithString:[self rowTitleForElement:item]];
+    field.lineBreakMode = NSLineBreakByTruncatingTail;
+    if (IsAnimationNode(item))
+    {
+        field.textColor = NSColor.secondaryLabelColor;
+    }
+    return field;
+}
+
+- (void)outlineViewSelectionDidChange:(NSNotification *)notification
+{
+    [self refreshButtons];
+    [self updatePreview];
+}
+
+- (id<NSPasteboardWriting>)outlineView:(NSOutlineView *)outlineView pasteboardWriterForItem:(id)item
+{
+    if (IsAnimationNode(item))
+    {
+        return nil;
+    }
+    NSPasteboardItem * pasteboardItem = [[NSPasteboardItem alloc] init];
+    [pasteboardItem setString:[self keyOfElement:item] ?: @"" forType:RigPasteboardType];
+    return pasteboardItem;
+}
+
+- (void)outlineView:(NSOutlineView *)outlineView draggingSession:(NSDraggingSession *)session willBeginAtPoint:(NSPoint)screenPoint forItems:(NSArray *)draggedItems
+{
+    draggedElements = [self outermostAmong:draggedItems];
+}
+
+- (void)outlineView:(NSOutlineView *)outlineView draggingSession:(NSDraggingSession *)session endedAtPoint:(NSPoint)screenPoint operation:(NSDragOperation)operation
+{
+    draggedElements = nil;
+}
+
+- (NSDragOperation)outlineView:(NSOutlineView *)outlineView validateDrop:(id<NSDraggingInfo>)info proposedItem:(id)item proposedChildIndex:(NSInteger)index
+{
+    if (draggedElements.count == 0)
+    {
+        return NSDragOperationNone;
+    }
+    NSXMLElement * target = item ?: workRoot;
+    if (item != nil && (IsAnimationNode(item) || !CanHoldGroupedElements(item)))
+    {
+        return NSDragOperationNone;
+    }
+    for (NSXMLElement * dragged in draggedElements)
+    {
+        for (NSXMLNode * node = target; node != nil; node = node.parent)
+        {
+            if (node == dragged)
+            {
+                return NSDragOperationNone;
+            }
+        }
+    }
+    if (item == nil && index == NSOutlineViewDropOnItemIndex)
+    {
+        [outlineView setDropItem:nil dropChildIndex:(NSInteger)[self elementChildrenOf:workRoot].count];
+    }
+    return NSDragOperationMove;
+}
+
+- (BOOL)outlineView:(NSOutlineView *)outlineView acceptDrop:(id<NSDraggingInfo>)info item:(id)item childIndex:(NSInteger)index
+{
+    NSXMLElement * target = item ?: workRoot;
+    NSArray<NSXMLElement *> * moving = [draggedElements copy];
+    NSArray<NSXMLElement *> * siblings = [self elementChildrenOf:target];
+    NSXMLElement * reference = nil;
+    if (index >= 0)
+    {
+        for (NSInteger i = index; i < (NSInteger)siblings.count; i++)
+        {
+            if (![self element:siblings[(NSUInteger)i] isInArray:moving])
+            {
+                reference = siblings[(NSUInteger)i];
+                break;
+            }
+        }
+    }
+    for (NSXMLElement * element in moving)
+    {
+        [element detach];
+    }
+    NSUInteger position = reference ? reference.index : target.childCount;
+    for (NSXMLElement * element in moving)
+    {
+        [target insertChild:element atIndex:position++];
+    }
+    [self workingCopyChanged];
+    [self selectElementsInOutline:moving];
+    [self setStatus:[NSString stringWithFormat:@"Moved %lu row%@. Apply to Drawing puts the working copy back into the drawing.",
+            (unsigned long)moving.count, moving.count == 1 ? @"" : @"s"]];
+    return YES;
+}
+
+#pragma mark - grouping, ungrouping and deleting animations
+
+- (void)useSelectionTapped:(id)sender
+{
+    if ([self selectedXMLElements].count == 0)
+    {
+        [self setStatus:@"Select elements in the drawing first."];
+        return;
+    }
+    [self loadWorkingCopyFromSelection];
+    [self setStatus:@"Loaded the selected elements into the working copy."];
+}
+
+- (void)groupTapped:(id)sender
+{
+    NSArray<NSXMLElement *> * picked = [self outermostAmong:[self highlightedTargets]];
+    if (picked.count == 0)
+    {
+        [self setStatus:@"Highlight the rows to group first."];
+        return;
+    }
+    NSXMLElement * parent = (NSXMLElement *)picked.firstObject.parent;
+    for (NSXMLElement * element in picked)
+    {
+        if (element.parent != parent)
+        {
+            [self setStatus:@"To group them, the highlighted rows must be in the same parent. Drag them together first."];
+            return;
+        }
+    }
+    NSArray<NSXMLElement *> * sorted = [picked sortedArrayUsingComparator:^NSComparisonResult(NSXMLElement * a, NSXMLElement * b) {
+        return [@(a.index) compare:@(b.index)];
+    }];
+    NSString * groupID = [self uniqueIDFromName:self.groupIdField.stringValue];
+    NSXMLElement * group = [self elementFromMarkup:[NSString stringWithFormat:@"<g id=\"%@\"/>", groupID]];
+    [self tagKeysIn:group];
+    [parent insertChild:group atIndex:sorted.firstObject.index];
+    for (NSXMLElement * element in sorted)
+    {
+        [element detach];
+        [group addChild:element];
+    }
+    [self workingCopyChanged];
+    [self selectElementsInOutline:@[group]];
+    self.groupIdField.stringValue = [self uniqueIDFromName:groupID];
+    [self setStatus:[NSString stringWithFormat:@"Grouped %lu row%@ in “%@”. Highlight it and attach animations, or group it again for another level.",
+            (unsigned long)sorted.count, sorted.count == 1 ? @"" : @"s", groupID]];
+}
+
+- (void)ungroupTapped:(id)sender
+{
+    NSMutableArray<NSXMLElement *> * groups = [NSMutableArray array];
+    for (NSXMLElement * element in [self highlightedTargets])
+    {
+        if ([(element.localName ?: element.name) isEqualToString:@"g"])
+        {
+            [groups addObject:element];
+        }
+    }
+    if (groups.count == 0)
+    {
+        [self setStatus:@"Highlight a group to ungroup."];
+        return;
+    }
+    // check them all before changing any
+    for (NSXMLElement * group in groups)
+    {
+        NSString * label = [group attributeForName:@"id"].stringValue ?: @"the group";
+        for (NSXMLElement * child in [self elementChildrenOf:group])
+        {
+            if (IsAnimationNode(child))
+            {
+                [self setStatus:[NSString stringWithFormat:@"“%@” has animation elements. Highlight them and use Delete Animation first.", label]];
+                return;
+            }
+        }
+        for (NSXMLNode * attribute in group.attributes)
+        {
+            if (![@[@"id", @"transform", @"data-ah"] containsObject:attribute.name])
+            {
+                [self setStatus:[NSString stringWithFormat:@"“%@” has the attribute %@, which its contents inherit, so it cannot be ungrouped here.", label, attribute.name]];
+                return;
+            }
+        }
+    }
+    NSMutableArray<NSXMLElement *> * moved = [NSMutableArray array];
+    for (NSXMLElement * group in groups)
+    {
+        NSXMLElement * parent = (NSXMLElement *)group.parent;
+        NSUInteger position = group.index;
+        NSString * transform = [group attributeForName:@"transform"].stringValue;
+        for (NSXMLNode * child in [group.children copy])
+        {
+            [child detach];
+            if (child.kind == NSXMLElementKind && transform.length > 0)
+            {
+                NSXMLElement * element = (NSXMLElement *)child;
+                NSString * own = [element attributeForName:@"transform"].stringValue;
+                NSString * combined = own.length ? [NSString stringWithFormat:@"%@ %@", transform, own] : transform;
+                [element removeAttributeForName:@"transform"];
+                [element addAttribute:[NSXMLNode attributeWithName:@"transform" stringValue:combined]];
+            }
+            [parent insertChild:child atIndex:position++];
+            if (child.kind == NSXMLElementKind)
+            {
+                [moved addObject:(NSXMLElement *)child];
+            }
+        }
+        [group detach];
+    }
+    [self workingCopyChanged];
+    [self selectElementsInOutline:moved];
+    [self setStatus:[NSString stringWithFormat:@"Ungrouped %lu group%@.", (unsigned long)groups.count, groups.count == 1 ? @"" : @"s"]];
+}
+
+- (void)deleteAnimationTapped:(id)sender
+{
+    NSMutableArray<NSXMLElement *> * doomed = [NSMutableArray array];
+    for (NSXMLElement * element in [self highlightedElements])
+    {
+        if (IsAnimationNode(element))
+        {
+            [doomed addObject:element];
+        }
+    }
+    if (doomed.count == 0)
+    {
+        [self setStatus:@"Highlight animation rows (marked ↻) to delete."];
+        return;
+    }
+    for (NSXMLElement * element in doomed)
+    {
+        [element detach];
+    }
+    [self workingCopyChanged];
+    [self setStatus:[NSString stringWithFormat:@"Deleted %lu animation element%@ from the working copy.", (unsigned long)doomed.count, doomed.count == 1 ? @"" : @"s"]];
+}
+
+#pragma mark - the preview
 
 - (void)runPreviewScript:(NSString *)function payload:(NSDictionary *)payload
 {
@@ -1040,28 +1706,33 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     [self.previewView evaluateJavaScript:script completionHandler:nil];
 }
 
-- (void)updatePreviewArtwork
+- (NSString *)workingCopyMarkup
 {
-    NSArray * selected = [self selectedXMLElements];
-    [self.previewSourcePopup itemAtIndex:1].enabled = (selected.count > 0);
-    BOOL useSelection = (self.previewSourcePopup.indexOfSelectedItem == 1) && (selected.count > 0);
-    if (self.previewSourcePopup.indexOfSelectedItem == 1 && selected.count == 0)
+    NSMutableString * art = [NSMutableString string];
+    for (NSXMLElement * element in [self elementChildrenOf:workRoot])
+    {
+        [art appendString:element.XMLString];
+    }
+    return art;
+}
+
+- (void)sendArtwork
+{
+    BOOL haveWork = ([self elementChildrenOf:workRoot].count > 0);
+    [self.previewSourcePopup itemAtIndex:1].enabled = haveWork;
+    [self.previewSourcePopup itemAtIndex:2].enabled = haveWork;
+    if (!haveWork && self.previewSourcePopup.indexOfSelectedItem > 0)
     {
         [self.previewSourcePopup selectItemAtIndex:0];
     }
 
     NSDictionary * payload;
-    if (!useSelection)
+    if (self.previewSourcePopup.indexOfSelectedItem == 0)
     {
         payload = @{@"viewBox": @"0 0 300 220", @"defs": @"", @"art": SampleArtwork};
     }
     else
     {
-        NSMutableString * art = [NSMutableString string];
-        for (NSXMLElement * element in selected)
-        {
-            [art appendString:element.XMLString];
-        }
         // the drawing's own definitions and styles, so gradients and classes still work
         NSMutableString * defs = [NSMutableString string];
         for (NSXMLNode * child in [self documentRoot].children)
@@ -1075,11 +1746,15 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
                 }
             }
         }
-        payload = @{@"viewBox": [self documentViewBox], @"defs": defs, @"art": art};
+        payload = @{@"viewBox": [self documentViewBox], @"defs": defs, @"art": [self workingCopyMarkup]};
     }
     [self runPreviewScript:@"setArt" payload:payload];
+}
 
-    [self sendAnimationsToPreview];
+- (void)updatePreviewArtwork
+{
+    [self sendArtwork];
+    [self sendPendingToPreview];
 }
 
 - (void)previewSourceChanged:(id)sender
@@ -1094,8 +1769,8 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
 
 - (void)updatePreview
 {
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(sendAnimationsToPreview) object:nil];
-    [self performSelector:@selector(sendAnimationsToPreview) withObject:nil afterDelay:0.15];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(sendPendingToPreview) object:nil];
+    [self performSelector:@selector(sendPendingToPreview) withObject:nil afterDelay:0.15];
 }
 
 - (BOOL)anyAnimationAddsToTransform
@@ -1110,36 +1785,73 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     return NO;
 }
 
-- (void)sendAnimationsToPreview
+// the center or pivot for each element key, worked out in the preview, which has the elements laid out
+- (void)centersForKeys:(NSArray<NSString *> *)keys completion:(void (^)(NSArray * targets, id pivot))completion
+{
+    NSInteger pivotIndex = self.pivotElementPopup.indexOfSelectedItem;
+    NSString * pivotKey = (pivotIndex >= 0 && pivotIndex < (NSInteger)pivotKeys.count) ? pivotKeys[(NSUInteger)pivotIndex] : @"";
+    NSDictionary * options = @{@"mode": @(self.pivotPopup.indexOfSelectedItem), @"px": @(self.pivotXField.doubleValue),
+            @"py": @(self.pivotYField.doubleValue), @"pivotKey": pivotKey, @"sum": @([self anyAnimationAddsToTransform]), @"ids": keys};
+    NSData * json = [NSJSONSerialization dataWithJSONObject:options options:0 error:NULL];
+    NSString * literal = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+    NSString * script = [NSString stringWithFormat:@"JSON.stringify(centersFor(%@))", literal];
+    [self.previewView evaluateJavaScript:script completionHandler:^(id result, NSError * error) {
+        if (![result isKindOfClass:[NSString class]])
+        {
+            completion(@[], [NSNull null]);
+            return;
+        }
+        NSDictionary * centers = [NSJSONSerialization JSONObjectWithData:[(NSString *)result dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+        id pivot = [centers[@"pivot"] isKindOfClass:[NSArray class]] ? centers[@"pivot"] : [NSNull null];
+        completion(centers[@"targets"] ?: @[], pivot);
+    }];
+}
+
+- (NSArray<NSString *> *)markupForCenter:(id)center
+{
+    double cx = ([center isKindOfClass:[NSArray class]] && [center count] > 0 && [center[0] isKindOfClass:[NSNumber class]]) ? [center[0] doubleValue] : 0.0;
+    double cy = ([center isKindOfClass:[NSArray class]] && [center count] > 1 && [center[1] isKindOfClass:[NSNumber class]]) ? [center[1] doubleValue] : 0.0;
+    return [self allMarkupForCenterX:cx centerY:cy];
+}
+
+// shows the animations that are about to be attached, on the highlighted rows
+- (void)sendPendingToPreview
 {
     if (!previewLoaded)
     {
         return;
     }
-    BOOL group = (self.groupCheckbox.state == NSControlStateValueOn);
-    NSDictionary * options = @{@"mode": @(self.pivotPopup.indexOfSelectedItem), @"px": @(self.pivotXField.doubleValue), @"py": @(self.pivotYField.doubleValue),
-            @"index": @(MAX(0, self.pivotElementPopup.indexOfSelectedItem)), @"group": @(group), @"sum": @([self anyAnimationAddsToTransform])};
-    NSData * json = [NSJSONSerialization dataWithJSONObject:options options:0 error:NULL];
-    NSString * literal = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
-    NSString * script = [NSString stringWithFormat:@"JSON.stringify(centersFor(%@))", literal];
-
+    NSInteger source = self.previewSourcePopup.indexOfSelectedItem;
+    NSMutableArray<NSString *> * keys = [NSMutableArray array];
+    if (animations.count > 0 && source == 0)
+    {
+        [keys addObjectsFromArray:@[@"s0", @"s1", @"s2", @"s3"]];
+    }
+    else if (animations.count > 0 && source == 1)
+    {
+        for (NSXMLElement * element in [self highlightedTargets])
+        {
+            [keys addObject:[self keyOfElement:element] ?: @""];
+        }
+    }
+    if (keys.count == 0)
+    {
+        [self runPreviewScript:@"setPending" payload:@{@"items": @{}, @"pivot": [NSNull null]}];
+        return;
+    }
     __weak AnimationHelperWindowController * weakSelf = self;
-    [self.previewView evaluateJavaScript:script completionHandler:^(id result, NSError * error) {
+    [self centersForKeys:keys completion:^(NSArray * targets, id pivot) {
         AnimationHelperWindowController * strongSelf = weakSelf;
-        if (strongSelf == nil || ![result isKindOfClass:[NSString class]])
+        if (strongSelf == nil)
         {
             return;
         }
-        NSDictionary * centers = [NSJSONSerialization JSONObjectWithData:[(NSString *)result dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
-        NSMutableArray * items = [NSMutableArray array];
-        for (NSArray * center in centers[@"targets"])
+        NSMutableDictionary * items = [NSMutableDictionary dictionary];
+        for (NSUInteger i = 0; i < keys.count && i < targets.count; i++)
         {
-            double cx = (center.count > 0 && [center[0] isKindOfClass:[NSNumber class]]) ? [center[0] doubleValue] : 0.0;
-            double cy = (center.count > 1 && [center[1] isKindOfClass:[NSNumber class]]) ? [center[1] doubleValue] : 0.0;
-            [items addObject:[strongSelf allMarkupForCenterX:cx centerY:cy]];
+            items[keys[i]] = [strongSelf markupForCenter:targets[i]];
         }
-        id pivot = [centers[@"pivot"] isKindOfClass:[NSArray class]] ? centers[@"pivot"] : [NSNull null];
-        [strongSelf runPreviewScript:@"setAnimations" payload:@{@"group": @(group), @"items": items, @"pivot": pivot}];
+        [strongSelf runPreviewScript:@"setPending" payload:@{@"items": items, @"pivot": pivot}];
     }];
 }
 
@@ -1159,27 +1871,27 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
 - (void)refreshSelectionState
 {
     NSArray<NSXMLElement *> * selected = [self selectedXMLElements];
-    NSUInteger count = selected.count;
-    self.applyButton.enabled = (count > 0);
-    self.applyButton.title = (count > 0) ?
-            [NSString stringWithFormat:@"Add to Selection (%lu)", (unsigned long)count] : @"Add to Selection";
-
-    // the elements that can supply a pivot
-    NSInteger keepIndex = self.pivotElementPopup.indexOfSelectedItem;
-    [self.pivotElementPopup removeAllItems];
+    // a selection made of some of the elements already loaded (for example after Apply to Drawing) changes nothing
+    BOOL withinLoaded = YES;
     for (NSXMLElement * element in selected)
     {
-        NSString * elementID = [element attributeForName:@"id"].stringValue;
-        NSString * title = elementID.length ? [NSString stringWithFormat:@"%@ “%@”", element.name, elementID] : element.name;
-        [self.pivotElementPopup addItemWithTitle:title];
+        if ([originals indexOfObjectIdenticalTo:element] == NSNotFound)
+        {
+            withinLoaded = NO;
+        }
     }
-    if (keepIndex >= 0 && keepIndex < (NSInteger)count)
+    if (selected.count > 0 && !withinLoaded)
     {
-        [self.pivotElementPopup selectItemAtIndex:keepIndex];
+        if (!workDirty)
+        {
+            [self loadWorkingCopyFromSelection];
+        }
+        else
+        {
+            [self setStatus:@"The selection in the drawing has changed. Use Selection loads it, replacing your edits here."];
+        }
     }
-    self.groupCheckbox.enabled = (count > 0);
-    [self updatePivotDetailVisibility];
-    [self updatePreviewArtwork];
+    [self refreshButtons];
 }
 
 - (void)updatePivotDetailVisibility
@@ -1238,6 +1950,10 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     {
         [used addObject:node.stringValue];
     }
+    for (NSXMLNode * node in [workRoot nodesForXPath:@".//@id" error:NULL])
+    {
+        [used addObject:node.stringValue];
+    }
     if (![used containsObject:clean])
     {
         return clean;
@@ -1258,183 +1974,71 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     return clean;
 }
 
-#pragma mark - pivot points in the drawing
+#pragma mark - attaching animations and applying the working copy
 
-// the bounds of an element in its parent's coordinates (its own transform applied), or NO if it has none
-- (BOOL)boundsOfDOMElement:(DOMElement *)domElement into:(double *)box
+- (void)attachTapped:(id)sender
 {
-    NSString * script = @"(function(e){var b;try{b=e.getBBox();}catch(x){return '';}var m=null;"
-        @"try{if(e.transform&&e.transform.baseVal.numberOfItems)m=e.transform.baseVal.consolidate().matrix;}catch(x){}"
-        @"var p=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]],r=[1e30,1e30,-1e30,-1e30];"
-        @"for(var i=0;i<4;i++){var x=p[i][0],y=p[i][1];if(m){var X=m.a*x+m.c*y+m.e,Y=m.b*x+m.d*y+m.f;x=X;y=Y;}"
-        @"r[0]=Math.min(r[0],x);r[1]=Math.min(r[1],y);r[2]=Math.max(r[2],x);r[3]=Math.max(r[3],y);}return r.join(',');})(this)";
-    id result = [domElement evaluateWebScript:script];
-    if ([result isKindOfClass:[NSString class]] && [(NSString *)result length] > 0)
+    NSArray<NSXMLElement *> * targets = [self highlightedTargets];
+    if (animations.count == 0)
     {
-        NSArray * parts = [(NSString *)result componentsSeparatedByString:@","];
-        if (parts.count == 4)
+        [self setStatus:@"Add at least one animation to the list first."];
+        return;
+    }
+    if (targets.count == 0)
+    {
+        [self setStatus:@"Highlight the rows to animate in the working copy first."];
+        return;
+    }
+    if (!previewLoaded)
+    {
+        [self setStatus:@"The preview is still loading. Try again in a moment."];
+        return;
+    }
+    // the preview must hold the working copy, because it measures the elements
+    if (self.previewSourcePopup.indexOfSelectedItem == 0)
+    {
+        [self.previewSourcePopup selectItemAtIndex:1];
+    }
+    [self sendArtwork];
+
+    NSMutableArray<NSString *> * keys = [NSMutableArray array];
+    for (NSXMLElement * element in targets)
+    {
+        [keys addObject:[self keyOfElement:element] ?: @""];
+    }
+    __weak AnimationHelperWindowController * weakSelf = self;
+    [self centersForKeys:keys completion:^(NSArray * centers, id pivot) {
+        AnimationHelperWindowController * strongSelf = weakSelf;
+        if (strongSelf == nil)
         {
-            for (int i = 0; i < 4; i++)
+            return;
+        }
+        NSUInteger added = 0;
+        for (NSUInteger i = 0; i < targets.count && i < centers.count; i++)
+        {
+            for (NSString * markup in [strongSelf markupForCenter:centers[i]])
             {
-                box[i] = [parts[i] doubleValue];
-            }
-            return YES;
-        }
-    }
-    MacSVGAppDelegate * appDelegate = (MacSVGAppDelegate *)NSApp.delegate;
-    NSRect rect = [[appDelegate webKitInterface] bBoxForDOMElement:domElement];
-    box[0] = rect.origin.x;
-    box[1] = rect.origin.y;
-    box[2] = rect.origin.x + rect.size.width;
-    box[3] = rect.origin.y + rect.size.height;
-    return YES;
-}
-
-// a point in the parent's coordinates, as the element's own coordinates need it when the animation is added to the element's transform
-- (NSPoint)localPoint:(NSPoint)point forDOMElement:(DOMElement *)domElement addingToTransform:(BOOL)sum
-{
-    if (!sum)
-    {
-        return point;
-    }
-    NSString * script = [NSString stringWithFormat:@"(function(e,px,py){var m=null;"
-        @"try{if(e.transform&&e.transform.baseVal.numberOfItems)m=e.transform.baseVal.consolidate().matrix;}catch(x){}"
-        @"if(!m)return px+','+py;var i=m.inverse();return (i.a*px+i.c*py+i.e)+','+(i.b*px+i.d*py+i.f);})(this,%f,%f)", point.x, point.y];
-    id result = [domElement evaluateWebScript:script];
-    if ([result isKindOfClass:[NSString class]])
-    {
-        NSArray * parts = [(NSString *)result componentsSeparatedByString:@","];
-        if (parts.count == 2)
-        {
-            return NSMakePoint([parts[0] doubleValue], [parts[1] doubleValue]);
-        }
-    }
-    return point;
-}
-
-// the center of an element's own bounding box, in its own coordinates
-- (NSPoint)localCenterOfDOMElement:(DOMElement *)domElement
-{
-    MacSVGAppDelegate * appDelegate = (MacSVGAppDelegate *)NSApp.delegate;
-    NSRect box = [[appDelegate webKitInterface] bBoxForDOMElement:domElement];
-    return NSMakePoint(box.origin.x + box.size.width / 2.0, box.origin.y + box.size.height / 2.0);
-}
-
-// manager indexes of the selected elements that can be animated: not the root, not animation elements, and not
-// elements inside another selected element (they move with it)
-- (NSArray<NSNumber *> *)selectedManagerIndexes
-{
-    SelectedElementsManager * manager = self.documentWindowController.svgXMLDOMSelectionManager.selectedElementsManager;
-    NSMutableArray<NSXMLElement *> * all = [NSMutableArray array];
-    for (NSUInteger i = 0; i < manager.selectedElementsCount; i++)
-    {
-        NSXMLElement * element = [manager xmlElementAtIndex:i];
-        [all addObject:element ?: (NSXMLElement *)[NSNull null]];
-    }
-    NSSet * animationNames = [NSSet setWithArray:@[@"animate", @"animateTransform", @"animateMotion", @"animateColor", @"set", @"mpath"]];
-    NSMutableArray * indexes = [NSMutableArray array];
-    for (NSUInteger i = 0; i < all.count; i++)
-    {
-        NSXMLElement * element = all[i];
-        if ((id)element == [NSNull null] || element == [self documentRoot] || [animationNames containsObject:(element.localName ?: element.name)])
-        {
-            continue;
-        }
-        BOOL insideAnother = NO;
-        for (NSXMLNode * ancestor = element.parent; ancestor != nil; ancestor = ancestor.parent)
-        {
-            if ([all containsObject:(NSXMLElement *)ancestor])
-            {
-                insideAnother = YES;
-                break;
-            }
-        }
-        if (!insideAnother)
-        {
-            [indexes addObject:@(i)];
-        }
-    }
-    return indexes;
-}
-
-// the pivot or center for each target: one entry per selected element, or a single entry for the new group
-- (NSArray<NSValue *> *)targetCentersForGroup:(BOOL)group
-{
-    SelectedElementsManager * manager = self.documentWindowController.svgXMLDOMSelectionManager.selectedElementsManager;
-    NSArray<NSNumber *> * indexes = [self selectedManagerIndexes];
-    NSInteger mode = self.pivotPopup.indexOfSelectedItem;
-    BOOL sum = [self anyAnimationAddsToTransform];
-
-    BOOL havePivot = NO;
-    NSPoint pivot = NSZeroPoint;
-    if (mode == 1)
-    {
-        havePivot = YES;
-        pivot = NSMakePoint(self.pivotXField.doubleValue, self.pivotYField.doubleValue);
-    }
-    else if (mode == 2 && indexes.count > 0)
-    {
-        NSInteger which = MAX(0, MIN(self.pivotElementPopup.indexOfSelectedItem, (NSInteger)indexes.count - 1));
-        DOMElement * domElement = [manager domElementAtIndex:[indexes[which] unsignedIntegerValue]];
-        double box[4];
-        if (domElement != nil && [self boundsOfDOMElement:domElement into:box])
-        {
-            havePivot = YES;
-            pivot = NSMakePoint((box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0);
-        }
-    }
-
-    NSMutableArray<NSValue *> * centers = [NSMutableArray array];
-    if (group)
-    {
-        if (!havePivot)
-        {
-            double union_[4] = {1e30, 1e30, -1e30, -1e30};
-            for (NSNumber * index in indexes)
-            {
-                DOMElement * domElement = [manager domElementAtIndex:index.unsignedIntegerValue];
-                double box[4];
-                if (domElement != nil && [self boundsOfDOMElement:domElement into:box])
+                NSXMLElement * animation = [strongSelf elementFromMarkup:markup];
+                if (animation != nil)
                 {
-                    union_[0] = MIN(union_[0], box[0]);
-                    union_[1] = MIN(union_[1], box[1]);
-                    union_[2] = MAX(union_[2], box[2]);
-                    union_[3] = MAX(union_[3], box[3]);
+                    [targets[i] addChild:animation];
+                    added++;
                 }
             }
-            if (union_[0] < 1e29)
-            {
-                pivot = NSMakePoint((union_[0] + union_[2]) / 2.0, (union_[1] + union_[3]) / 2.0);
-            }
         }
-        [centers addObject:[NSValue valueWithPoint:pivot]];
-        return centers;
-    }
-
-    for (NSNumber * index in indexes)
-    {
-        DOMElement * domElement = [manager domElementAtIndex:index.unsignedIntegerValue];
-        NSPoint center = NSZeroPoint;
-        if (domElement != nil)
-        {
-            center = havePivot ? [self localPoint:pivot forDOMElement:domElement addingToTransform:sum] : [self localCenterOfDOMElement:domElement];
-        }
-        [centers addObject:[NSValue valueWithPoint:center]];
-    }
-    return centers;
+        [strongSelf workingCopyChanged];
+        [strongSelf selectElementsInOutline:targets];
+        [strongSelf setStatus:[NSString stringWithFormat:@"Attached %lu animation element%@ to %lu row%@. Apply to Drawing puts them into the drawing.",
+                (unsigned long)added, added == 1 ? @"" : @"s", (unsigned long)targets.count, targets.count == 1 ? @"" : @"s"]];
+    }];
 }
 
-- (void)applyToSelection:(id)sender
+- (void)applyToDrawing:(id)sender
 {
     MacSVGDocument * document = (MacSVGDocument *)self.documentWindowController.document;
     if (document == nil)
     {
         [self setStatus:@"The document has been closed."];
-        return;
-    }
-    if (animations.count == 0)
-    {
-        [self setStatus:@"Add at least one animation first."];
         return;
     }
     NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
@@ -1443,119 +2047,79 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
         [self setStatus:busy];
         return;
     }
-    NSArray<NSXMLElement *> * targets = [self selectedXMLElements];
-    if (targets.count == 0)
+    NSArray<NSXMLElement *> * top = [self elementChildrenOf:workRoot];
+    if (top.count == 0 || originals.count == 0)
     {
-        [self setStatus:@"Select an element in the drawing first."];
+        [self setStatus:@"The working copy is empty. Select elements in the drawing and use Use Selection."];
+        return;
+    }
+    NSXMLElement * parent = (NSXMLElement *)originals.firstObject.parent;
+    for (NSXMLElement * original in originals)
+    {
+        if (original.parent == nil)
+        {
+            [self setStatus:@"The elements this working copy came from are no longer in the drawing. Use Selection to start again."];
+            return;
+        }
+        if (original.parent != parent)
+        {
+            [self setStatus:@"The elements came from different parents, so they cannot be put back together. Select elements that are side by side."];
+            return;
+        }
+    }
+    if (!workDirty)
+    {
+        [self setStatus:@"There are no changes to apply yet."];
         return;
     }
 
-    BOOL group = (self.groupCheckbox.state == NSControlStateValueOn);
-    NSXMLElement * parent = nil;
-    NSArray<NSXMLElement *> * members = nil;
-    if (group)
+    NSUInteger position = NSUIntegerMax;
+    for (NSXMLElement * original in originals)
     {
-        parent = (NSXMLElement *)targets.firstObject.parent;
-        for (NSXMLElement * element in targets)
-        {
-            if (element.parent != parent)
-            {
-                [self setStatus:@"To group them, the selected elements must be in the same parent. Select elements side by side, or turn off grouping."];
-                return;
-            }
-        }
-        if (![parent isKindOfClass:[NSXMLElement class]])
-        {
-            [self setStatus:@"These elements cannot be grouped."];
-            return;
-        }
-        members = [targets sortedArrayUsingComparator:^NSComparisonResult(NSXMLElement * a, NSXMLElement * b) {
-            return [@(a.index) compare:@(b.index)];
-        }];
+        position = MIN(position, original.index);
     }
-
-    // each target gets its own copy of the animations, aimed at its own pivot or center
-    NSArray<NSValue *> * centers = [self targetCentersForGroup:group];
-    NSMutableArray<NSArray<NSString *> *> * markupPerTarget = [NSMutableArray array];
-    for (NSValue * value in centers)
-    {
-        NSPoint center = value.pointValue;
-        [markupPerTarget addObject:[self allMarkupForCenterX:center.x centerY:center.y]];
-    }
-
-    NSString * groupID = group ? [self uniqueIDFromName:self.groupIdField.stringValue] : nil;
-    __block NSString * problem = nil;
-    __block NSUInteger added = 0;
-    __block NSXMLElement * newGroup = nil;
-    [MCPDocumentEditor changeDocument:document actionName:(group ? @"Group and Animate" : @"Add Animation") block:^{
-        NSArray<NSXMLElement *> * animated = targets;
-        if (group)
+    NSMutableArray<NSXMLElement *> * inserted = [NSMutableArray array];
+    [MCPDocumentEditor changeDocument:document actionName:@"Animate Elements" block:^{
+        for (NSXMLElement * original in self->originals)
         {
-            NSUInteger position = members.firstObject.index;
-            problem = [MCPDocumentEditor insertSVG:[NSString stringWithFormat:@"<g id=\"%@\"/>", groupID] intoParent:parent document:document];
-            if (problem != nil)
-            {
-                return;
-            }
-            NSXMLElement * created = (NSXMLElement *)parent.children.lastObject;
-            [created detach];
-            [parent insertChild:created atIndex:position];
-            for (NSXMLElement * member in members)
-            {
-                [member detach];
-                [created addChild:member];
-            }
-            newGroup = created;
-            animated = @[created];
+            [original detach];
         }
-        for (NSUInteger t = 0; t < animated.count && t < markupPerTarget.count; t++)
+        NSUInteger at = MIN(position, parent.childCount);
+        for (NSXMLElement * element in top)
         {
-            for (NSString * markup in markupPerTarget[t])
-            {
-                problem = [MCPDocumentEditor insertSVG:markup intoParent:animated[t] document:document];
-                if (problem != nil)
-                {
-                    return;
-                }
-                added++;
-            }
+            NSXMLElement * copy = [element copy];
+            [self stripWorkingAttributesFrom:copy];
+            [parent insertChild:copy atIndex:at++];
+            [document assignNewMacsvgidsForNode:copy];
+            [inserted addObject:copy];
         }
     }];
 
-    if (problem != nil)
-    {
-        [self setStatus:problem];
-        return;
-    }
-    if (group)
-    {
-        [self.documentWindowController.svgXMLDOMSelectionManager selectXMLElement:newGroup];
-        [self setStatus:[NSString stringWithFormat:@"Grouped %lu element%@ in “%@” and added %lu animation element%@ to the group. It is selected, so you can group it again for another level. Turn on Animate to see it play. Undo reverses it.",
-                (unsigned long)members.count, members.count == 1 ? @"" : @"s", groupID, (unsigned long)added, added == 1 ? @"" : @"s"]];
-        self.groupIdField.stringValue = [self uniqueIDFromName:groupID];
-    }
-    else
-    {
-        [self setStatus:[NSString stringWithFormat:@"Added %lu animation element%@ to %lu element%@. Turn on Animate to see them play. Undo reverses it.",
-                (unsigned long)added, added == 1 ? @"" : @"s", (unsigned long)targets.count, targets.count == 1 ? @"" : @"s"]];
-    }
-    [self refreshSelectionState];
+    [self.documentWindowController.svgXMLDOMSelectionManager selectXMLElement:inserted.firstObject];
+    [self loadWorkingCopyFromElements:inserted];
+    [self setStatus:[NSString stringWithFormat:@"Put %lu element%@ back in the drawing. Turn on Animate to see them play. Undo reverses it.",
+            (unsigned long)inserted.count, inserted.count == 1 ? @"" : @"s"]];
 }
 
 - (void)copyAnimationCode:(id)sender
 {
-    // the code for the first selected element (or the group), or for a center at the origin
-    NSPoint center = NSZeroPoint;
-    NSArray<NSValue *> * centers = [self targetCentersForGroup:(self.groupCheckbox.state == NSControlStateValueOn)];
-    if (centers.count > 0)
+    NSMutableArray<NSString *> * pieces = [NSMutableArray array];
+    for (NSXMLElement * element in [self elementChildrenOf:workRoot])
     {
-        center = centers.firstObject.pointValue;
+        NSXMLElement * copy = [element copy];
+        [self stripWorkingAttributesFrom:copy];
+        [pieces addObject:copy.XMLString];
     }
-    NSString * code = [[self allMarkupForCenterX:center.x centerY:center.y] componentsJoinedByString:@"\n"];
+    NSString * what = @"the working copy";
+    if (pieces.count == 0)
+    {
+        [pieces addObjectsFromArray:[self allMarkupForCenterX:0 centerY:0]];
+        what = @"the animation elements";
+    }
     NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
     [pasteboard clearContents];
-    [pasteboard setString:code forType:NSPasteboardTypeString];
-    [self setStatus:@"Copied the animation elements to the clipboard. Paste them inside the element or group to animate."];
+    [pasteboard setString:[pieces componentsJoinedByString:@"\n"] forType:NSPasteboardTypeString];
+    [self setStatus:[NSString stringWithFormat:@"Copied %@ to the clipboard.", what]];
 }
 
 - (void)closeWindow:(id)sender
