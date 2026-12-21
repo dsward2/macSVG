@@ -9,6 +9,7 @@
 #import <Cocoa/Cocoa.h>
 
 @class FilterGeneratorWindowController;
+@class AnimationHelperWindowController;
 @class SVGXMLDOMSelectionManager;
 @class XMLOutlineController;
 @class XMLAttributesTableController;
@@ -95,6 +96,7 @@
 @property(strong) NSTextField * framesPerSecondTextField;
 @property(strong) NSPopover * timelinePopover;
 @property(strong) FilterGeneratorWindowController * filterGeneratorWindowController;
+@property(strong) AnimationHelperWindowController * animationHelperWindowController;
 @property(strong) NSTextField * exportLengthStatusLabel;
 @property(strong) NSTextField * exportLengthTextField;
 @property(strong) NSButton * useLoopLengthButton;
@@ -373,6 +375,7 @@
 - (IBAction)enableAnimationCheckboxAction:(id)sender;
 - (void)setUpFrameSteppingControls;
 - (IBAction)showFilterGenerator:(id)sender;
+- (IBAction)showAnimationHelper:(id)sender;
 + (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause;
 
 @end

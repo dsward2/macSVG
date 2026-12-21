@@ -551,6 +551,12 @@
                                     <action selector="showFilterGenerator:" target="530" id="utL-Mn-006"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="SMIL Animation Helper…" id="utL-Mn-007">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="showAnimationHelper:" target="530" id="utL-Mn-008"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="utL-Mn-003"/>
                             <menuItem title="Plug-ins" enabled="NO" id="utL-Mn-004">
                                 <modifierMask key="keyEquivalentModifierMask"/>

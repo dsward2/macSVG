@@ -128,6 +128,7 @@
 - (IBAction)showElementIDTools:(id)sender;
 - (IBAction)showUtilitiesWindow:(id)sender;
 - (IBAction)showFilterGenerator:(id)sender;
+- (IBAction)showAnimationHelper:(id)sender;
 - (IBAction)setExportLength:(id)sender;
 - (IBAction)setExportLengthToEstimatedLoop:(id)sender;
 - (IBAction)clearExportLength:(id)sender;
