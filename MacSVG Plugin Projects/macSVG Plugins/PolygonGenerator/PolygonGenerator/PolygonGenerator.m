@@ -330,6 +330,39 @@
 }
 
 //==================================================================================
+//	documentRect
+//==================================================================================
+
+- (NSRect)documentRect
+{
+    NSXMLElement * rootElement = self.svgXmlDocument.rootElement;
+
+    NSString * viewBox = [rootElement attributeForName:@"viewBox"].stringValue;
+    NSArray * parts = [viewBox componentsSeparatedByCharactersInSet:
+            [NSCharacterSet characterSetWithCharactersInString:@" ,\t\n\r"]];
+    parts = [parts filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]];
+    if (parts.count == 4 && [parts[2] doubleValue] > 0 && [parts[3] doubleValue] > 0)
+    {
+        return NSMakeRect([parts[0] doubleValue], [parts[1] doubleValue],
+                [parts[2] doubleValue], [parts[3] doubleValue]);
+    }
+
+    NSString * width = [rootElement attributeForName:@"width"].stringValue;
+    NSString * height = [rootElement attributeForName:@"height"].stringValue;
+    double w = 200;
+    double h = 200;
+    if (width.doubleValue > 0 && [width hasSuffix:@"%"] == NO)
+    {
+        w = width.doubleValue;
+    }
+    if (height.doubleValue > 0 && [height hasSuffix:@"%"] == NO)
+    {
+        h = height.doubleValue;
+    }
+    return NSMakeRect(0, 0, w, h);
+}
+
+//==================================================================================
 //	creating elements
 //==================================================================================
 

@@ -44,6 +44,8 @@
 @property (assign) BOOL debugNamesForScripts;   // YES: the web view's copy runs each inline script by name so the WebKit Inspector can show it
 @property (assign) BOOL webKitInspectorIsAttached;
 @property (assign) BOOL javaScriptIsDisabled;
+@property (assign) double lastBreakpointCheckTime;   // the animation time at the previous timer tick
+@property (assign) BOOL pageClockPaused;   // YES: the drawing's scripts are held by the pause button, and a reload starts paused
 
 @property (assign) NSPoint mainFrameScrollToPoint;
 @property (assign) BOOL scrollToPointAfterMainFrameLoad;
@@ -72,6 +74,10 @@
 
 - (IBAction)restartAnimationButtonClicked:(id)sender;
 - (IBAction)pausePlayAnimationButtonClicked:(id)sender;
+
+// Pauses the animation, if it is playing, and moves it to the next or previous frame (frames = 1 or -1), or
+// to the start (frames = 0 with toStart YES). A frame is 1/framesPerSecond seconds, counted from time zero.
+- (void)stepAnimationByFrames:(NSInteger)frames framesPerSecond:(NSInteger)framesPerSecond toStart:(BOOL)toStart;
 
 - (DOMElement *)domElementForMacsvgid:(NSString *)macsvgid;
 - (void) addDOMElementForXMLElement:(NSXMLElement *)aElement;

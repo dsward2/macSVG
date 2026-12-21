@@ -50,6 +50,21 @@
     menu.autoenablesItems = NO;
     menu.delegate = self;
     timelineLabelsTableView.menu = menu;
+
+    // the one column fills the pane, however wide the user makes it
+    timelineLabelsTableView.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
+    NSClipView * clipView = (NSClipView *)timelineLabelsTableView.superview;
+    if ([clipView isKindOfClass:[NSClipView class]])
+    {
+        clipView.postsFrameChangedNotifications = YES;
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(labelsPaneResized:)
+                name:NSViewFrameDidChangeNotification object:clipView];
+    }
+}
+
+- (void)labelsPaneResized:(NSNotification *)notification
+{
+    [timelineLabelsTableView sizeLastColumnToFit];
 }
 
 - (void)menuNeedsUpdate:(NSMenu *)menu
@@ -77,6 +92,7 @@
 
 - (void)reloadData 
 {
+    [timelineLabelsTableView sizeLastColumnToFit];
     [timelineLabelsTableView reloadData];
     timelineLabelsTableView.needsDisplay = YES;
 }
@@ -127,6 +143,14 @@
     }
     
     tableCellView.textField.stringValue = resultString ?: @"";
+    tableCellView.textField.lineBreakMode = NSLineBreakByTruncatingTail;
+    id plainText = resultString;
+    if ([plainText isKindOfClass:[NSAttributedString class]])
+    {
+        plainText = [(NSAttributedString *)plainText string];
+    }
+    tableCellView.textField.toolTip = plainText;     // the whole text, when the pane is too narrow for it
+    tableCellView.frame = NSMakeRect(0, 0, tableColumn.width, tableCellView.frame.size.height);
     
     return (NSView *)tableCellView;
 }

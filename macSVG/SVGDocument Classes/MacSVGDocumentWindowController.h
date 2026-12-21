@@ -8,6 +8,7 @@
 
 #import <Cocoa/Cocoa.h>
 
+@class FilterGeneratorWindowController;
 @class SVGXMLDOMSelectionManager;
 @class XMLOutlineController;
 @class XMLAttributesTableController;
@@ -90,6 +91,16 @@
 @property(strong) NSMutableArray * pluginsArray;
 @property(strong) NSString * selectedPathMode;
 @property(strong) NSString * currentTimeString;
+@property(assign) NSInteger animationFramesPerSecond;   // size of one step of the frame stepper; the export dialogs start from it
+@property(strong) NSTextField * framesPerSecondTextField;
+@property(strong) NSPopover * timelinePopover;
+@property(strong) FilterGeneratorWindowController * filterGeneratorWindowController;
+@property(strong) NSTextField * exportLengthStatusLabel;
+@property(strong) NSTextField * exportLengthTextField;
+@property(strong) NSButton * useLoopLengthButton;
+@property(strong) NSSlider * timelineZoomSlider;
+@property(strong) NSButton * removeAllBreakpointsButton;
+@property(strong) NSTextField * timelineZoomLabel;
 @property(weak) IBOutlet PathFunctions * pathFunctions;
 
 @property(weak) IBOutlet NSWindow * generateHTML5VideoSheet;
@@ -297,7 +308,6 @@
 - (IBAction)generateHTML5Video:(id)sender;
 - (IBAction)generateAnimatedGIF:(id)sender;
 - (IBAction)showElementIDTools:(id)sender;
-- (IBAction)cropToContents:(id)sender;
 - (IBAction)setExportLength:(id)sender;
 - (IBAction)setExportLengthToEstimatedLoop:(id)sender;
 - (IBAction)clearExportLength:(id)sender;
@@ -361,6 +371,9 @@
 - (IBAction)shareWebPreviewURL:(id)sender;
 
 - (IBAction)enableAnimationCheckboxAction:(id)sender;
+- (void)setUpFrameSteppingControls;
+- (IBAction)showFilterGenerator:(id)sender;
++ (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause;
 
 @end
 

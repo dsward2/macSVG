@@ -6,10 +6,11 @@
 //
 
 #import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
 
 @class PolygonGenerator;
 
-@interface PolygonGeneratorWindowController : NSWindowController <NSWindowDelegate>
+@interface PolygonGeneratorWindowController : NSWindowController <NSWindowDelegate, NSTextFieldDelegate, WKNavigationDelegate>
 {
     IBOutlet PolygonGenerator * polygonGenerator;
     IBOutlet NSPopUpButton * shapePopUpButton;
@@ -28,6 +29,13 @@
     IBOutlet NSTextField * strokeTextField;
     IBOutlet NSTextField * strokeWidthTextField;
 
+    NSMutableArray * steppers;    // NSStepper next to each numeric field; the field is in stepperFields
+    NSMutableArray * stepperFields;
+    NSColorWell * fillColorWell;
+    NSColorWell * strokeColorWell;
+    BOOL previewLoaded;           // the preview page has finished loading
+    NSButton * previewHandButton;
+    WKWebView * previewWebView;     // created in code, to the right of the fields
     NSInteger currentShape;
     NSMutableDictionary * valuesForShape;    // each shape keeps its own size settings
 }

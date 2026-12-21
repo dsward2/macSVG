@@ -8,6 +8,8 @@
 
 #import "MacSVGAppDelegate.h"
 #import "AnimationLoopEstimator.h"
+#import "JSUtilityLibrary.h"
+#import "JSUtilityManagerController.h"
 #import "MacSVGDocumentController.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
@@ -1442,12 +1444,23 @@
 }
 
 //==================================================================================
-// cropToContents:
+// JavaScript utilities
 //==================================================================================
 
-- (IBAction)cropToContents:(id)sender
+- (IBAction)showUtilitiesWindow:(id)sender
 {
-    [[self findFrontmostMacSVGWindowController] cropToContents:sender];
+    [[JSUtilityManagerController sharedController] showManagerWindow];
+}
+
+- (IBAction)showFilterGenerator:(id)sender
+{
+    MacSVGDocumentWindowController * aMacSVGDocumentWindowController = [self findFrontmostMacSVGWindowController];
+    if (aMacSVGDocumentWindowController == NULL)
+    {
+        NSBeep();
+        return;
+    }
+    [aMacSVGDocumentWindowController showFilterGenerator:sender];
 }
 
 //==================================================================================

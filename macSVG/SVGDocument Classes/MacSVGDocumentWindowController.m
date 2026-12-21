@@ -7,6 +7,7 @@
 //
 
 #import "MacSVGDocumentWindowController.h"
+#import "FilterGeneratorWindowController.h"
 #import "MacSVGDocument.h"
 
 #import "MacSVGPlugin/MacSVGPlugin.h"
@@ -26,7 +27,6 @@
 #import "HorizontalRulerView.h"
 #import "AnimationTimelineView.h"
 #import "ElementIDController.h"
-#import "CropToContentsController.h"
 #import "AnimationLoopEstimator.h"
 #import "MacSVGAppDelegate.h"
 #import "SelectedElementsManager.h"
@@ -61,6 +61,7 @@
 @interface MacSVGDocumentWindowController ()
 {
     NSButton * mcpIndicatorButton;
+    CGFloat timelineMinimumLeftWidth;    // narrowest left pane of the timeline that still shows the transport buttons
     id modifierKeyMonitor;      // local NSEvent monitor, switches the magnifier cursor when Option changes
 }
 @end
@@ -181,11 +182,14 @@
 
     NSMenu * mainMenu = NSApp.mainMenu;
 
-    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Plug-Ins"];
+    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Utilities"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    [plugInsMenu removeAllItems];
+    while (plugInsMenu.numberOfItems > 4)   // keep the Utility Scripts and Filter Generator items, the separator and the Plug-ins heading
+    {
+        [plugInsMenu removeItemAtIndex:4];
+    }
 
     NSString * itemTitle = @"No Plug-Ins Enabled";
     NSMenuItem * pluginMenuItem = [plugInsMenu addItemWithTitle:itemTitle action:NULL keyEquivalent:@""];
@@ -328,11 +332,14 @@
     revealMenuItem.enabled = NO;
 
 
-    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Plug-Ins"];
+    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Utilities"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    [plugInsMenu removeAllItems];
+    while (plugInsMenu.numberOfItems > 4)   // keep the Utility Scripts and Filter Generator items, the separator and the Plug-ins heading
+    {
+        [plugInsMenu removeItemAtIndex:4];
+    }
 
     NSString * itemTitle = @"No Plug-Ins Enabled";
     NSMenuItem * newPluginMenuItem = [plugInsMenu addItemWithTitle:itemTitle action:NULL keyEquivalent:@""];
@@ -413,11 +420,14 @@
 
     // Plugins menu items
     
-    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Plug-Ins"];
+    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Utilities"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    [plugInsMenu removeAllItems];
+    while (plugInsMenu.numberOfItems > 4)   // keep the Utility Scripts and Filter Generator items, the separator and the Plug-ins heading
+    {
+        [plugInsMenu removeItemAtIndex:4];
+    }
 
     if ((self.menuPlugInsArray).count == 0)
     {
@@ -995,12 +1005,17 @@
 - (IBAction)beginMenuPlugIn:(id)caller
 {
     NSMenu * mainMenu = NSApp.mainMenu;
-    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Plug-Ins"];
+    NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Utilities"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     
-    NSInteger plugInIndex = [plugInsMenu indexOfItem:caller];
-    
+    // plug-in items follow the Utility Scripts item, its separator and the Plug-ins heading
+    NSInteger plugInIndex = [plugInsMenu indexOfItem:caller] - 4;
+    if ((plugInIndex < 0) || (plugInIndex >= (NSInteger)self.menuPlugInsArray.count))
+    {
+        return;
+    }
+
     MacSVGPlugin * macSVGPlugin = (self.menuPlugInsArray)[plugInIndex];
     
     NSString * plugInTitle = macSVGPlugin.pluginMenuTitle;
@@ -1309,6 +1324,8 @@
     [self.xmlOutlineController setColumnHeaders];
 
     [self addMCPIndicator];
+
+    [self setUpFrameSteppingControls];
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(webViewDidFinishLoad:)
             name:@"SVGWebViewMainFrameDidFinishLoad" object:self.svgWebKitController];
@@ -2766,7 +2783,7 @@
     }
     else if (splitView == timelineLeftRightSplitView)
     {
-        result = 200;
+        result = (timelineMinimumLeftWidth > 0) ? timelineMinimumLeftWidth : 200;      // room for the transport buttons
     }
 
     [self identifySplitView:splitView
@@ -2953,6 +2970,334 @@
 
 // ================================================================
 
+//==================================================================================
+//	frame stepper
+//==================================================================================
+
+static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond";
+
+// Adds the start, previous frame and next frame buttons and the frames per second field to the timeline header
+- (void)setUpFrameSteppingControls
+{
+    NSInteger savedRate = [[NSUserDefaults standardUserDefaults] integerForKey:AnimationFramesPerSecondKey];
+    self.animationFramesPerSecond = (savedRate >= 1 && savedRate <= 50) ? savedRate : 30;
+
+    // the frame rate field lives in the timeline popover
+    NSTextField * rateField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 44, 20)];
+    rateField.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
+    rateField.toolTip = @"Frames per second: the size of one step. The export dialogs start from this rate (1 to 50).";
+    rateField.target = self;
+    rateField.action = @selector(framesPerSecondFieldAction:);
+    self.framesPerSecondTextField = rateField;
+
+    NSTextField * timeField = self.svgWebKitController.currentTimeTextField;
+    NSView * header = timeField.superview;
+    if (header == NULL)
+    {
+        return;
+    }
+
+    // one row of five buttons in the same style: restart, go to start, previous frame, play/pause, next frame
+    NSButton * restartButton = NULL;
+    for (NSView * subview in header.subviews)
+    {
+        if ([subview isKindOfClass:[NSButton class]] && ((NSButton *)subview).action == @selector(restartAnimationButtonClicked:))
+        {
+            restartButton = (NSButton *)subview;
+        }
+    }
+    NSButton * playPauseButton = self.pausePlayAnimationButton;
+
+    // the Animate checkbox and the time move to the left edge to make room
+    CGFloat rowY = timeField.frame.origin.y - 6;
+    for (NSView * subview in header.subviews)
+    {
+        if ([subview isKindOfClass:[NSButton class]] && ((NSButton *)subview).action == @selector(enableAnimationCheckboxAction:))
+        {
+            subview.frame = NSMakeRect(2, subview.frame.origin.y, subview.frame.size.width, subview.frame.size.height);
+            timeField.frame = NSMakeRect(NSMaxX(subview.frame) + 2, timeField.frame.origin.y, 76, timeField.frame.size.height);
+        }
+    }
+
+    NSArray * symbols = @[@"arrow.counterclockwise", @"backward.end.fill", @"backward.frame.fill", @"pause.fill", @"forward.frame.fill"];
+    NSArray * tips = @[@"Restart: reload the SVG view, running scripts again from the beginning",
+            @"Go to the start of the animation", @"Previous frame", @"Pause or resume the animation", @"Next frame"];
+    NSArray * descriptions = @[@"Restart", @"Go to start", @"Previous frame", @"Pause or play", @"Next frame"];
+    CGFloat x = NSMaxX(timeField.frame) + 4;
+    for (NSInteger i = 0; i < 5; i++)
+    {
+        NSButton * button = (i == 0) ? restartButton : (i == 3) ? playPauseButton : NULL;
+        if (button == NULL)
+        {
+            button = [[NSButton alloc] initWithFrame:NSZeroRect];
+            [header addSubview:button];
+            button.tag = (i == 1) ? 0 : (i == 2) ? 1 : 2;
+            button.target = self;
+            button.action = @selector(frameStepButtonClicked:);
+        }
+        button.frame = NSMakeRect(x, rowY, 22, 26);
+        button.bezelStyle = NSBezelStyleShadowlessSquare;
+        button.bordered = YES;
+        button.imagePosition = NSImageOnly;
+        button.controlSize = NSControlSizeSmall;
+        button.imageScaling = NSImageScaleProportionallyDown;
+        button.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+        button.toolTip = tips[i];
+        if (i == 3)
+        {
+            button.image = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:YES];
+        }
+        else
+        {
+            button.image = [NSImage imageWithSystemSymbolName:symbols[i] accessibilityDescription:descriptions[i]];
+        }
+        button.accessibilityLabel = descriptions[i];
+        x += 23;
+    }
+
+    // frame rate, export length and zoom are in a popover, which keeps this pane narrow
+    NSButton * optionsButton = [[NSButton alloc] initWithFrame:NSMakeRect(x + 4, rowY, 22, 26)];
+    optionsButton.bezelStyle = NSBezelStyleShadowlessSquare;
+    optionsButton.imagePosition = NSImageOnly;
+    optionsButton.controlSize = NSControlSizeSmall;
+    optionsButton.image = [NSImage imageWithSystemSymbolName:@"slider.horizontal.3" accessibilityDescription:@"Timeline options"];
+    optionsButton.imageScaling = NSImageScaleProportionallyDown;
+    optionsButton.toolTip = @"Frame rate, export length and zoom";
+    optionsButton.accessibilityLabel = @"Timeline options";
+    optionsButton.target = self;
+    optionsButton.action = @selector(showTimelinePopover:);
+    optionsButton.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+    [header addSubview:optionsButton];
+
+    // make sure the left pane of the timeline is wide enough to show them
+    CGFloat neededWidth = NSMaxX(optionsButton.frame) + 6;
+    timelineMinimumLeftWidth = neededWidth;
+    if (header.frame.size.width < neededWidth)
+    {
+        [timelineLeftRightSplitView setPosition:neededWidth ofDividerAtIndex:0];
+    }
+}
+
+// the popover: frames per second, export length, and horizontal zoom of the timeline
+- (void)buildTimelinePopover
+{
+    NSFont * smallFont = [NSFont systemFontOfSize:11];
+    NSFont * headingFont = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+
+    NSTextField * (^label)(NSString *, NSFont *) = ^NSTextField *(NSString * text, NSFont * font)
+    {
+        NSTextField * textField = [NSTextField labelWithString:text];
+        textField.font = font;
+        return textField;
+    };
+    NSButton * (^button)(NSString *, SEL) = ^NSButton *(NSString * title, SEL action)
+    {
+        NSButton * b = [NSButton buttonWithTitle:title target:self action:action];
+        b.controlSize = NSControlSizeSmall;
+        b.font = smallFont;
+        return b;
+    };
+    NSStackView * (^row)(NSArray *) = ^NSStackView *(NSArray * views)
+    {
+        NSStackView * stack = [NSStackView stackViewWithViews:views];
+        stack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+        stack.spacing = 6;
+        stack.alignment = NSLayoutAttributeCenterY;
+        return stack;
+    };
+
+    // frame rate: the field the stepper uses
+    self.framesPerSecondTextField.frame = NSMakeRect(0, 0, 44, 20);
+    [self.framesPerSecondTextField.widthAnchor constraintEqualToConstant:44].active = YES;
+    self.framesPerSecondTextField.alignment = NSTextAlignmentRight;
+    self.framesPerSecondTextField.font = smallFont;
+
+    self.exportLengthStatusLabel = label(@"", smallFont);
+    self.exportLengthStatusLabel.textColor = NSColor.secondaryLabelColor;
+    self.exportLengthTextField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 60, 20)];
+    self.exportLengthTextField.font = smallFont;
+    self.exportLengthTextField.alignment = NSTextAlignmentRight;
+    self.exportLengthTextField.target = self;
+    self.exportLengthTextField.action = @selector(timelinePopoverSetExportLength:);
+    [self.exportLengthTextField.widthAnchor constraintEqualToConstant:60].active = YES;
+    self.useLoopLengthButton = button(@"Use Loop Length", @selector(setExportLengthToEstimatedLoop:));
+
+    self.timelineZoomSlider = [NSSlider sliderWithValue:2.0 minValue:1.0 maxValue:log10(400.0)
+            target:self action:@selector(timelineZoomSliderChanged:)];
+    self.timelineZoomSlider.controlSize = NSControlSizeSmall;
+    [self.timelineZoomSlider.widthAnchor constraintEqualToConstant:130].active = YES;
+    NSButton * zoomOut = button(@"−", @selector(timelineZoomOut:));
+    NSButton * zoomIn = button(@"+", @selector(timelineZoomIn:));
+    self.timelineZoomLabel = label(@"", smallFont);
+    self.timelineZoomLabel.textColor = NSColor.secondaryLabelColor;
+
+    self.removeAllBreakpointsButton = button(@"Remove All Breakpoints", @selector(timelinePopoverRemoveAllBreakpoints:));
+
+    NSStackView * stack = [NSStackView stackViewWithViews:@[
+        label(@"Frame rate", headingFont),
+        row(@[self.framesPerSecondTextField, label(@"frames per second (1 to 50)", smallFont)]),
+        label(@"Export length", headingFont),
+        self.exportLengthStatusLabel,
+        row(@[self.exportLengthTextField, label(@"seconds", smallFont), button(@"Set", @selector(timelinePopoverSetExportLength:)),
+                button(@"Clear", @selector(clearExportLength:))]),
+        self.useLoopLengthButton,
+        label(@"Timeline zoom", headingFont),
+        row(@[zoomOut, self.timelineZoomSlider, zoomIn]),
+        row(@[self.timelineZoomLabel, button(@"Fit to Export Length", @selector(timelineZoomFit:))]),
+        label(@"Breakpoints", headingFont),
+        self.removeAllBreakpointsButton,
+    ]];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment = NSLayoutAttributeLeading;
+    stack.spacing = 6;
+    stack.edgeInsets = NSEdgeInsetsMake(12, 14, 14, 14);
+    [stack setCustomSpacing:12 afterView:stack.views[1]];
+    [stack setCustomSpacing:12 afterView:stack.views[5]];
+    [stack setCustomSpacing:12 afterView:stack.views[8]];
+
+    NSViewController * viewController = [[NSViewController alloc] init];
+    viewController.view = stack;
+    NSSize size = stack.fittingSize;
+    stack.frame = NSMakeRect(0, 0, MAX(size.width, 250), size.height);
+
+    self.timelinePopover = [[NSPopover alloc] init];
+    self.timelinePopover.behavior = NSPopoverBehaviorTransient;
+    self.timelinePopover.contentViewController = viewController;
+    self.timelinePopover.contentSize = stack.frame.size;
+}
+
+- (IBAction)showFilterGenerator:(id)sender
+{
+    if (self.filterGeneratorWindowController == NULL)
+    {
+        self.filterGeneratorWindowController = [[FilterGeneratorWindowController alloc] initWithDocumentWindowController:self];
+    }
+    [self.filterGeneratorWindowController showFilterGenerator];
+}
+
+- (IBAction)showTimelinePopover:(NSButton *)sender
+{
+    if (self.timelinePopover == NULL)
+    {
+        [self buildTimelinePopover];
+    }
+    if (self.timelinePopover.shown)
+    {
+        [self.timelinePopover close];
+        return;
+    }
+    [self refreshTimelinePopover];
+    [self.timelinePopover showRelativeToRect:sender.bounds ofView:sender preferredEdge:NSRectEdgeMinY];
+}
+
+- (void)refreshTimelinePopover
+{
+    self.framesPerSecondTextField.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
+
+    NSXMLElement * root = ((MacSVGDocument *)self.document).svgXmlDocument.rootElement;
+    double stored = [AnimationLoopEstimator storedExportSecondsForRootElement:root];
+    AnimationLoopEstimate * estimate = [AnimationLoopEstimator estimateForRootElement:root];
+    self.exportLengthStatusLabel.stringValue = (stored > 0) ?
+            [NSString stringWithFormat:@"Stored in the document: %@ s", [AnimationLoopEstimator stringForSeconds:stored]] :
+            @"Not set: exports use the loop length.";
+    self.exportLengthTextField.stringValue = (stored > 0) ? [AnimationLoopEstimator stringForSeconds:stored] : @"";
+    self.useLoopLengthButton.title = (estimate.seconds > 0) ?
+            [NSString stringWithFormat:@"Use %@ Loop Length (%@ s)", estimate.seamless ? @"Seamless" : @"Estimated",
+                    [AnimationLoopEstimator stringForSeconds:estimate.seconds]] : @"Use Loop Length";
+    self.useLoopLengthButton.enabled = (estimate.seconds > 0);
+
+    NSUInteger breakpointCount = self.animationTimelineView.breakpoints.count;
+    self.removeAllBreakpointsButton.title = (breakpointCount > 0) ?
+            [NSString stringWithFormat:@"Remove All Breakpoints (%lu)", (unsigned long)breakpointCount] : @"Remove All Breakpoints";
+    self.removeAllBreakpointsButton.enabled = (breakpointCount > 0);
+
+    float pixelsPerSecond = self.animationTimelineView.pixelsPerSecond;
+    self.timelineZoomSlider.doubleValue = log10(MAX(pixelsPerSecond, 10.0));
+    self.timelineZoomLabel.stringValue = [NSString stringWithFormat:@"%.0f pixels per second", pixelsPerSecond];
+}
+
+- (IBAction)timelinePopoverSetExportLength:(id)sender
+{
+    double seconds = self.exportLengthTextField.doubleValue;
+    if (seconds > 0)
+    {
+        [self.animationTimelineView commitExportSeconds:seconds];
+    }
+    else
+    {
+        NSBeep();
+    }
+    [self refreshTimelinePopover];
+}
+
+- (void)timelinePopoverRemoveAllBreakpoints:(id)sender
+{
+    [self.animationTimelineView timelineRemoveAllBreakpoints:sender];
+    [self refreshTimelinePopover];
+}
+
+- (void)timelineZoomSliderChanged:(NSSlider *)sender
+{
+    [self.animationTimelineView setZoomPixelsPerSecond:(float)round(pow(10.0, sender.doubleValue))];
+    self.timelineZoomLabel.stringValue = [NSString stringWithFormat:@"%.0f pixels per second", self.animationTimelineView.pixelsPerSecond];
+}
+
+- (void)timelineZoomOut:(id)sender
+{
+    [self.animationTimelineView setZoomPixelsPerSecond:self.animationTimelineView.pixelsPerSecond / 1.5f];
+    [self refreshTimelinePopover];
+}
+
+- (void)timelineZoomIn:(id)sender
+{
+    [self.animationTimelineView setZoomPixelsPerSecond:self.animationTimelineView.pixelsPerSecond * 1.5f];
+    [self refreshTimelinePopover];
+}
+
+- (void)timelineZoomFit:(id)sender
+{
+    NSXMLElement * root = ((MacSVGDocument *)self.document).svgXmlDocument.rootElement;
+    double seconds = [AnimationLoopEstimator storedExportSecondsForRootElement:root];
+    if (seconds <= 0)
+    {
+        seconds = [AnimationLoopEstimator estimateForRootElement:root].seconds;
+    }
+    [self.animationTimelineView fitZoomToSeconds:(seconds > 0) ? seconds : 5.0];
+    [self refreshTimelinePopover];
+}
+
++ (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause
+{
+    return [NSImage imageWithSystemSymbolName:(showsPause ? @"pause.fill" : @"play.fill")
+            accessibilityDescription:(showsPause ? @"Pause" : @"Play")];
+}
+
+- (IBAction)frameStepButtonClicked:(NSButton *)sender
+{
+    [self applyFramesPerSecondField];
+    NSInteger tag = sender.tag;
+    [self.svgWebKitController stepAnimationByFrames:(tag == 1) ? -1 : 1
+            framesPerSecond:self.animationFramesPerSecond toStart:(tag == 0)];
+}
+
+- (IBAction)framesPerSecondFieldAction:(id)sender
+{
+    [self applyFramesPerSecondField];
+}
+
+// reads the field, keeps it between 1 and 50 and remembers it
+- (void)applyFramesPerSecondField
+{
+    NSInteger rate = self.framesPerSecondTextField.integerValue;
+    if (rate < 1 || rate > 50 || ![self.framesPerSecondTextField.stringValue isEqualToString:[NSString stringWithFormat:@"%ld", (long)rate]])
+    {
+        rate = MAX(1, MIN(50, rate > 0 ? rate : self.animationFramesPerSecond));
+    }
+    self.animationFramesPerSecond = rate;
+    self.framesPerSecondTextField.stringValue = [NSString stringWithFormat:@"%ld", (long)rate];
+    [[NSUserDefaults standardUserDefaults] setInteger:rate forKey:AnimationFramesPerSecondKey];
+}
+
 - (IBAction)enableAnimationCheckboxAction:(id)sender;
 {
     NSIndexSet * xmlOutlineSelectedRowIndexes = self.xmlOutlineController.xmlOutlineView.selectedRowIndexes;
@@ -2962,12 +3307,12 @@
     
     if (self.enableAnimationCheckbox.state == YES)
     {
-        NSImage * buttonImage = [NSImage imageNamed:@"Pause16"];
+        NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:YES];
         (self.pausePlayAnimationButton).image = buttonImage;
     }
     else
     {
-        NSImage * buttonImage = [NSImage imageNamed:@"NSGoRightTemplate"];
+        NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:NO];
         (self.pausePlayAnimationButton).image = buttonImage;
     }
     
@@ -4137,7 +4482,7 @@
     self.exportImagesStartTimeTextField.stringValue = @"0.0";
     [self applyDefaultExportLengthToField:self.exportImagesEndTimeTextField];
     
-    self.exportImagesFramesPerSecondTextField.stringValue = @"30";
+    self.exportImagesFramesPerSecondTextField.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
     
     [self.exportImagesFormatPopUpButton selectItemWithTitle:@"PNG"];
     [self.exportImagesOutputOptionsPopUpButton selectItemWithTitle:@"Current Image Only"];
@@ -4553,11 +4898,6 @@
     [ElementIDController showSheetForWindowController:self];
 }
 
-- (IBAction)cropToContents:(id)sender
-{
-    [CropToContentsController showSheetForWindowController:self];
-}
-
 - (IBAction)generateAnimatedGIF:(id)sender
 {
     [self showVideoExportSheetForAnimatedGIF:YES];
@@ -4591,7 +4931,7 @@
     self.videoStartTimeTextField.stringValue = @"0.0";
     [self applyDefaultExportLengthToField:self.videoEndTimeTextField];
     
-    self.videoFramesPerSecondTextField.stringValue = animatedGIF ? @"25" : @"30";
+    self.videoFramesPerSecondTextField.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
 
     [hostWindow beginSheet:self.generateHTML5VideoSheet  completionHandler:^(NSModalResponse returnCode)
     {

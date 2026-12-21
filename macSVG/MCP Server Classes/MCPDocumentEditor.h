@@ -20,6 +20,13 @@
 + (NSString *)addSVG:(NSString *)svg toParent:(NSXMLElement *)parent atPosition:(NSNumber *)position
         document:(MacSVGDocument *)document added:(NSMutableArray *)added notes:(NSMutableArray *)notes;
 
+// Inserts the elements of the SVG text at the end of the parent, with new ids and macsvgids. It makes no
+// Undo step of its own: call it inside changeDocument:actionName:block: (see the JavaScript utilities).
++ (NSString *)insertSVG:(NSString *)svg intoParent:(NSXMLElement *)parent document:(MacSVGDocument *)document;
+
+// Puts one new element in the place of element, keeping its id. Like insertSVG, it makes no Undo step of its own.
++ (NSString *)swapElement:(NSXMLElement *)element withSVG:(NSString *)svg document:(MacSVGDocument *)document;
+
 + (NSString *)replaceElement:(NSXMLElement *)element withSVG:(NSString *)svg
         document:(MacSVGDocument *)document added:(NSMutableArray *)added notes:(NSMutableArray *)notes;
 

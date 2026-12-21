@@ -54,6 +54,20 @@
 @property(assign) NSPoint dragStartOrigin;
 @property(assign) BOOL timelineDragged;
 @property(assign) BOOL exportMarkerDragging;
+
+// Breakpoints: times, in seconds, where the animation pauses by itself. They last while the document is open.
+@property(strong) NSMutableArray<NSNumber *> * breakpoints;
+@property(assign) NSInteger draggingBreakpointIndex;     // -1 when none is being dragged
+- (void)addBreakpointAtSeconds:(double)seconds;
+- (void)timelineRemoveAllBreakpoints:(id)sender;
+- (NSArray<NSMenuItem *> *)breakpointMenuItemsForClickSeconds:(double)clickSeconds;
+
+// Horizontal zoom. The ticks and labels of the scale adapt to the zoom level.
+- (double)majorTickSeconds;      // seconds between the numbered ticks at the current zoom
+- (void)setZoomPixelsPerSecond:(float)pixelsPerSecond;   // keeps the left edge of the visible time in place
+- (void)fitZoomToSeconds:(double)seconds;
+
+
 @property(assign) double exportMarkerDragSeconds;
 @property(assign) double displayedExportSeconds;
 @property(assign) BOOL displayedExportIsStored;

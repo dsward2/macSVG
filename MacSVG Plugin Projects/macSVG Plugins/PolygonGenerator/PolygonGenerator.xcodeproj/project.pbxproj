@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FFB5BDA813AF3A65E6F6F7B1 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 70537944E40DCABF4AB0C4B1 /* WebKit.framework */; };
 		FFB5BDA813AF3A65E6F6F7A9 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 70537944E40DCABF4AB0C492 /* Cocoa.framework */; };
 		2C6666D30C4FCB7A33AD10D1 /* MacSVGPlugin.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A48BD967871FE60FF1B68CB6 /* MacSVGPlugin.framework */; };
 		95EFDACC5C0A5E1B2A9F3199 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F5020A7F51B44914AE4B55C0 /* InfoPlist.strings */; };
@@ -19,6 +20,7 @@
 		A48BD967871FE60FF1B68CB6 /* MacSVGPlugin.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = MacSVGPlugin.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		63C980A007CDD8C409EF581B /* macSVGPluginConfig.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = macSVGPluginConfig.xcconfig; path = "../../../macSVGPlugin Framework/macSVGPluginConfig.xcconfig"; sourceTree = "<group>"; };
 		99641CDD085FD98527349F1E /* PolygonGenerator.plugin */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PolygonGenerator.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
+		70537944E40DCABF4AB0C4B1 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		70537944E40DCABF4AB0C492 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		B77370893327CDB8E14A0788 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		21C20D9585C48B4AC0A6C10C /* CoreData.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreData.framework; path = System/Library/Frameworks/CoreData.framework; sourceTree = SDKROOT; };
@@ -39,6 +41,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FFB5BDA813AF3A65E6F6F7A9 /* Cocoa.framework in Frameworks */,
+				FFB5BDA813AF3A65E6F6F7B1 /* WebKit.framework in Frameworks */,
 				2C6666D30C4FCB7A33AD10D1 /* MacSVGPlugin.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -68,6 +71,7 @@
 			children = (
 				A48BD967871FE60FF1B68CB6 /* MacSVGPlugin.framework */,
 				70537944E40DCABF4AB0C492 /* Cocoa.framework */,
+				70537944E40DCABF4AB0C4B1 /* WebKit.framework */,
 				E1DA3FA2D45D6CDFAB2C7339 /* Other Frameworks */,
 			);
 			name = Frameworks;

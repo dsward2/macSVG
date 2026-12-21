@@ -479,12 +479,6 @@
                                     <action selector="showElementIDTools:" target="530" id="eId-Tl-002"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Crop to Contents…" id="crP-Mn-001">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="cropToContents:" target="530" id="crP-Ac-002"/>
-                                </connections>
-                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="544"/>
                             <menuItem title="Show SVG XML Text" id="536">
                                 <modifierMask key="keyEquivalentModifierMask"/>
@@ -541,10 +535,26 @@
                         </items>
                     </menu>
                 </menuItem>
-                <menuItem title="Plug-Ins" id="PKP-Kl-pNt">
+                <menuItem title="Utilities" id="PKP-Kl-pNt">
                     <modifierMask key="keyEquivalentModifierMask"/>
-                    <menu key="submenu" title="Plug-Ins" id="tSG-Lk-TI8">
+                    <menu key="submenu" title="Utilities" id="tSG-Lk-TI8">
                         <items>
+                            <menuItem title="Utility Scripts…" id="utL-Mn-001">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="showUtilitiesWindow:" target="530" id="utL-Mn-002"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Filter Generator…" id="utL-Mn-005">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="showFilterGenerator:" target="530" id="utL-Mn-006"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem isSeparatorItem="YES" id="utL-Mn-003"/>
+                            <menuItem title="Plug-ins" enabled="NO" id="utL-Mn-004">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                            </menuItem>
                             <menuItem title="No Plug-Ins Enabled" enabled="NO" id="ftn-2R-rlG">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                             </menuItem>

@@ -151,12 +151,12 @@
     NSMutableDictionary * textAttributes = [[NSMutableDictionary alloc] init];
     textAttributes[NSForegroundColorAttributeName] = self.blackColor;
         
-    float tenthInterval = animationTimelineView.pixelsPerSecond / 10.0f;
+    double majorSeconds = [animationTimelineView majorTickSeconds];
+    float tenthInterval = animationTimelineView.pixelsPerSecond * majorSeconds / 10.0f;
     
-    int tickCounter = 0;
-    
-    for (int x = 0; x < frameRect.size.width; x += tenthInterval)
+    for (int tickCounter = 0; tickCounter * tenthInterval < frameRect.size.width; tickCounter++)
     {
+        float x = floorf(tickCounter * tenthInterval);
         //float topY = frameRect.size.height - 18.0f;
         float topY = 18.0f;
 
@@ -188,7 +188,7 @@
 
         if ((tickCounter % 10) == 0)
         {
-            int tickSeconds = tickCounter / 10;
+            int tickSeconds = (int)((tickCounter / 10) * majorSeconds);
             
             NSString * secondsString = [[NSString alloc] initWithFormat:@"%d sec.", tickSeconds];
             
@@ -202,8 +202,6 @@
             
             [secondsString drawInRect:secondsRect withAttributes:textAttributes];
         }
-        
-        tickCounter++;
     }
     
     [self setPlayHeadPosition];
@@ -234,6 +232,25 @@
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+//==================================================================================
+//	menuForEvent:
+//==================================================================================
+
+// right-click on the ruler: the breakpoint commands, as in the timeline below
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    double clickSeconds = round(point.x / MAX(animationTimelineView.pixelsPerSecond, 1.0f) * 100.0) / 100.0;
+
+    NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Ruler"];
+    menu.autoenablesItems = NO;
+    for (NSMenuItem * item in [animationTimelineView breakpointMenuItemsForClickSeconds:clickSeconds])
+    {
+        [menu addItem:item];
+    }
+    return menu;
+}
 
 //==================================================================================
 //	mouseDown:

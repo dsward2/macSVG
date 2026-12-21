@@ -1,10 +1,20 @@
 # macSVG Release Notes
 
-## Next release (unreleased)
+## macSVG v1.5 - December 2026
+
+macSVG 1.5 adds JavaScript utilities, a Filter Generator, and new animation timeline tools: frame stepping, pause and play for JavaScript animation, breakpoints and zoom. It requires macOS 14.6 or later.
 
 ### New
 
-* SVG > Crop to Contents… sets the document's viewBox, width and height to the bounds of its drawing, including stroke widths, with an optional margin and an option to use only the selected elements (GitHub issue 14).
+* Utilities > Utility Scripts…: a window for JavaScript utilities, small programs that change the whole document or the selected elements. macSVG includes Crop to Contents, Round Numbers, Remove Unused IDs, Align and Distribute, Transform Around Center (scale, rotate, flip), Randomize Colors, Duplicate in Grid, Convert Shapes to Paths and Spirograph, which draws spirograph-like paths. The window lists the built-in utilities and the `.js` files in your Utilities folder, with a search field, and creates (New), edits (code editor with line numbers, syntax colors and a validity check), duplicates, deletes (to the Trash), shows in Finder and runs them. A file with an error stays in the list so it can be fixed. The "Use only the selected elements" box is checked by default when something is selected. A utility runs on a script-free copy of the document in a hidden web view and returns a list of changes that is applied as one Undo step (GitHub issue 14).
+* Crop to Contents sets the document's viewBox, width and height to the bounds of its drawing, including stroke widths, with an optional margin and an option to use only the selected elements.
+* The macsvg.org website shows animated pictures as still images when the visitor's system has Reduce Motion turned on (GitHub issue 13).
+* Utilities > Polygon Generator shows a live preview of the shape beside the fields, drawn over the drawing area in the document's own coordinates so you can see where it lands, even outside the page. It redraws as you change the shape or any value, explains what is wrong when a value is not valid yet, and has Zoom Out, Zoom In, Pan (hand) and Fit buttons. The numeric fields have steppers, and Fill and Stroke have color wells.
+* The Plug-Ins menu is now called Utilities. Utility Scripts… is its first item, followed by the plug-ins. Fixed menu plug-ins running the wrong plug-in, and a spelling error in the Transform Elements dialog.
+* The animation timeline has Go to Start, Previous Frame and Next Frame buttons and a frames per second field, for stepping through an animation picture by picture (GitHub issue 11). The frame rate is remembered and is the starting value in the image, video and GIF export dialogs. Restart, Go to Start, Previous Frame, Play/Pause and Next Frame form one row of matching buttons, and Pause, Play and the frame buttons also hold and step CSS animations and JavaScript animation (requestAnimationFrame, timers, Date).
+* Timeline breakpoints: right-click the timeline to add a breakpoint, and the animation pauses exactly there. Drag a marker to move it. Breakpoints last while the document is open.
+* Utilities > Filter Generator… builds SVG filters from a pipeline of effects (blur, shadow, color, noise, warp, lighting and more) with sliders and a live preview, 12 presets, and applies the filter to the selected elements as one Undo step.
+* The timeline has a Timeline options popover (frame rate, export length, horizontal zoom with Fit), so its left side is narrower and shows more of the timeline. The list of animation elements fills its pane and shows the full text as a tooltip.
 
 ### Fixed
 

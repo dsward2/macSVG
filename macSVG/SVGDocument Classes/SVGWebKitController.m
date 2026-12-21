@@ -161,6 +161,8 @@
             if ([webKitInterface animationsPausedForSvgElement:svgElement] == NO)
             {
                 float currentTime = [webKitInterface getCurrentTimeForSvgElement:svgElement];
+
+                [self pauseIfPassedBreakpointAtTime:currentTime svgElement:svgElement];
                 
                 NSString * currentTimeString = [[NSString alloc] initWithFormat:@"%.2f", currentTime];
                 
@@ -227,6 +229,111 @@
 }
 
 //==================================================================================
+//	pageClockControlScript
+//==================================================================================
+
+// Replaces the page's clocks (requestAnimationFrame, setTimeout, setInterval, Date, performance.now) with
+// ones the pause, play and frame step buttons can hold and advance, and pauses CSS and Web Animations.
+// It adds svg.macsvgControl(command, milliseconds), with the commands pause, resume, step and start.
+static NSString * pageClockControlScript(void)
+{
+    return
+    @"(function () {\n"
+    @"  var svg = document.documentElement;\n"
+    @"  if (!svg || window.__macsvgClock) { return; }\n"
+    @"  window.__macsvgClock = true;\n"
+    @"  var realNow = performance.now.bind(performance);\n"
+    @"  var RealDate = window.Date;\n"
+    @"  var epoch = RealDate.now();\n"
+    @"  var realRAF = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : null;\n"
+    @"  var realSetTimeout = window.setTimeout.bind(window);\n"
+    @"  var realSetInterval = window.setInterval.bind(window);\n"
+    @"  var realClearTimeout = window.clearTimeout.bind(window);\n"
+    @"  var realClearInterval = window.clearInterval.bind(window);\n"
+    @"  var paused = false, pausedReal = 0, offset = 0;\n"
+    @"  function vnow() { return (paused ? pausedReal : realNow()) - offset; }\n"
+    @"  function rethrow(e) { realSetTimeout(function () { throw e; }, 0); }\n"
+    @"  performance.now = vnow;\n"
+    @"  function FakeDate() {\n"
+    @"    var args = Array.prototype.slice.call(arguments);\n"
+    @"    if (!(this instanceof FakeDate)) { return new RealDate(epoch + vnow()).toString(); }\n"
+    @"    if (args.length === 0) { return new RealDate(epoch + vnow()); }\n"
+    @"    return new (Function.prototype.bind.apply(RealDate, [null].concat(args)))();\n"
+    @"  }\n"
+    @"  FakeDate.prototype = RealDate.prototype;\n"
+    @"  FakeDate.now = function () { return epoch + vnow(); };\n"
+    @"  FakeDate.parse = RealDate.parse;\n"
+    @"  FakeDate.UTC = RealDate.UTC;\n"
+    @"  window.Date = FakeDate;\n"
+    @"  var rafQueue = [], rafId = 0, pumping = false;\n"
+    @"  function schedule() { if (!pumping && realRAF) { pumping = true; realRAF(pump); } }\n"
+    @"  function runFrame() {\n"
+    @"    var t = vnow(), q = rafQueue;\n"
+    @"    rafQueue = [];\n"
+    @"    for (var i = 0; i < q.length; i++) { try { q[i].cb(t); } catch (e) { rethrow(e); } }\n"
+    @"  }\n"
+    @"  function pump() {\n"
+    @"    pumping = false;\n"
+    @"    if (paused) { return; }\n"
+    @"    runFrame();\n"
+    @"    if (rafQueue.length) { schedule(); }\n"
+    @"  }\n"
+    @"  window.requestAnimationFrame = function (cb) { rafId++; rafQueue.push({ id: rafId, cb: cb }); schedule(); return rafId; };\n"
+    @"  window.cancelAnimationFrame = function (id) { rafQueue = rafQueue.filter(function (r) { return r.id !== id; }); };\n"
+    @"  var timers = {}, timerId = 1000000;\n"
+    @"  function addTimer(fn, delay, repeat, args) {\n"
+    @"    if (typeof fn !== 'function') { return repeat ? realSetInterval(fn, delay) : realSetTimeout(fn, delay); }\n"
+    @"    timerId++;\n"
+    @"    delay = Math.max(0, Number(delay) || 0);\n"
+    @"    timers[timerId] = { fn: fn, args: args, interval: delay, repeat: repeat, due: vnow() + delay };\n"
+    @"    return timerId;\n"
+    @"  }\n"
+    @"  function tickTimers() {\n"
+    @"    var now = vnow();\n"
+    @"    Object.keys(timers).forEach(function (id) {\n"
+    @"      var t = timers[id];\n"
+    @"      if (!t || t.due > now) { return; }\n"
+    @"      if (t.repeat) { t.due = Math.max(t.due + Math.max(t.interval, 1), now); } else { delete timers[id]; }\n"
+    @"      try { t.fn.apply(window, t.args); } catch (e) { rethrow(e); }\n"
+    @"    });\n"
+    @"  }\n"
+    @"  window.setTimeout = function (fn, delay) { return addTimer(fn, delay, false, Array.prototype.slice.call(arguments, 2)); };\n"
+    @"  window.setInterval = function (fn, delay) { return addTimer(fn, delay, true, Array.prototype.slice.call(arguments, 2)); };\n"
+    @"  window.clearTimeout = window.clearInterval = function (id) {\n"
+    @"    if (timers[id]) { delete timers[id]; } else { realClearTimeout(id); realClearInterval(id); }\n"
+    @"  };\n"
+    @"  realSetInterval(function () { if (!paused) { tickTimers(); } }, 4);\n"
+    @"  var pausedAnimations = [];\n"
+    @"  function animations() { try { return document.getAnimations ? document.getAnimations() : []; } catch (e) { return []; } }\n"
+    @"  function control(cmd, arg) {\n"
+    @"    if (cmd === 'pause') {\n"
+    @"      if (!paused) {\n"
+    @"        paused = true; pausedReal = realNow();\n"
+    @"        pausedAnimations = animations().filter(function (a) { return a.playState === 'running'; });\n"
+    @"        pausedAnimations.forEach(function (a) { a.pause(); });\n"
+    @"      }\n"
+    @"    } else if (cmd === 'resume') {\n"
+    @"      if (paused) {\n"
+    @"        offset += realNow() - pausedReal; paused = false;\n"
+    @"        pausedAnimations.forEach(function (a) { try { a.play(); } catch (e) {} });\n"
+    @"        pausedAnimations = [];\n"
+    @"        schedule();\n"
+    @"      }\n"
+    @"    } else if (cmd === 'step') {\n"
+    @"      control('pause');\n"
+    @"      var dt = Number(arg) || 0;\n"
+    @"      animations().forEach(function (a) { if (a.playState !== 'idle') { a.currentTime = Math.max(0, (a.currentTime || 0) + dt); } });\n"
+    @"      if (dt > 0) { offset -= dt; runFrame(); tickTimers(); }\n"
+    @"    } else if (cmd === 'start') {\n"
+    @"      animations().forEach(function (a) { if (a.playState !== 'idle') { a.currentTime = 0; } });\n"
+    @"    }\n"
+    @"    return paused ? 1 : 0;\n"
+    @"  }\n"
+    @"  svg.macsvgControl = control;\n"
+    @"})();\n";
+}
+
+//==================================================================================
 //	dataByNamingInlineScripts:
 //==================================================================================
 
@@ -238,11 +345,6 @@
 
 - (NSData *)dataByNamingInlineScripts:(NSData *)xmlData
 {
-    if (self.debugNamesForScripts == NO)
-    {
-        return xmlData;
-    }
-
     NSError * xmlError = NULL;
     NSXMLDocument * tempDocument = [[NSXMLDocument alloc] initWithData:xmlData options:0 error:&xmlError];
     if (tempDocument == NULL)
@@ -251,6 +353,25 @@
     }
 
     NSArray * scriptElements = [tempDocument nodesForXPath:@"//*[local-name()='script']" error:&xmlError];
+    if (scriptElements.count == 0)
+    {
+        return xmlData;     // no scripts: nothing for the pause control to manage
+    }
+
+    // The pause control runs before the drawing's own scripts, in the web view's copy only
+    NSXMLElement * shimElement = [NSXMLElement elementWithName:@"script"];
+    NSXMLNode * shimText = [[NSXMLNode alloc] initWithKind:NSXMLTextKind options:NSXMLNodeIsCDATA];
+    shimText.stringValue = self.pageClockPaused ?
+            [pageClockControlScript() stringByAppendingString:@"\nwindow.setTimeout(function () { document.documentElement.macsvgControl('pause'); }, 80);\n"] :
+            pageClockControlScript();
+    [shimElement addChild:shimText];
+    [tempDocument.rootElement insertChild:shimElement atIndex:0];
+
+    if (self.debugNamesForScripts == NO)
+    {
+        return tempDocument.XMLData;
+    }
+
     NSInteger scriptIndex = 0;
     for (NSXMLElement * scriptElement in scriptElements)
     {
@@ -488,7 +609,7 @@
         
         [self.macSVGDocumentWindowController.animationTimelineView setPlayHeadPosition:0.0];
 
-        NSImage * buttonImage = [NSImage imageNamed:@"NSGoRightTemplate"];
+        NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:NO];
         (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = buttonImage;
     }
     
@@ -1550,12 +1671,123 @@
 
 - (IBAction)restartAnimationButtonClicked:(id)sender
 {
+    self.pageClockPaused = NO;
+    (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:YES];
     [self reloadView];
 }
 
 //==================================================================================
 //	pausePlayAnimationButtonClicked:
 //==================================================================================
+
+// Pauses the animation, exactly at the time, when it has just run past a breakpoint marked on the timeline.
+// Jumps (a restart, or dragging the playhead) are not breakpoint hits.
+- (void)pauseIfPassedBreakpointAtTime:(double)currentTime svgElement:(DOMElement *)svgElement
+{
+    double lastTime = self.lastBreakpointCheckTime;
+    self.lastBreakpointCheckTime = currentTime;
+    if ((currentTime < lastTime) || (currentTime - lastTime > 0.5))
+    {
+        return;
+    }
+
+    MacSVGDocumentWindowController * windowController = self.macSVGDocumentWindowController;
+    for (NSNumber * number in [windowController.animationTimelineView.breakpoints copy])
+    {
+        double breakpointTime = number.doubleValue;
+        if ((lastTime < breakpointTime) && (breakpointTime <= currentTime))
+        {
+            [self pausePlayAnimationButtonClicked:nil];
+
+            NSArray * arguments = @[[NSNumber numberWithDouble:breakpointTime]];
+            [svgElement callWebScriptMethod:@"setCurrentTime" withArguments:arguments];
+            [svgElement callWebScriptMethod:@"forceRedraw" withArguments:NULL];
+
+            (self.currentTimeTextField).stringValue =
+                    [windowController.animationTimelineView timeDisplayStringForSeconds:breakpointTime];
+            windowController.currentTimeString = [NSString stringWithFormat:@"%.2f", breakpointTime];
+            [windowController.animationTimelineView setPlayHeadPosition:breakpointTime];
+            self.lastBreakpointCheckTime = breakpointTime;
+            return;
+        }
+    }
+}
+
+- (void)controlPageClock:(NSString *)command milliseconds:(double)milliseconds svgElement:(DOMElement *)svgElement
+{
+    if ([command isEqualToString:@"pause"] || [command isEqualToString:@"step"]) { self.pageClockPaused = YES; }
+    if ([command isEqualToString:@"resume"]) { self.pageClockPaused = NO; }
+    @try
+    {
+        [svgElement callWebScriptMethod:@"macsvgControl" withArguments:@[command, [NSNumber numberWithDouble:milliseconds]]];
+    }
+    @catch (NSException * exception)
+    {
+        // the drawing has no scripts, so no pause control was added
+    }
+}
+
+- (void)stepAnimationByFrames:(NSInteger)frames framesPerSecond:(NSInteger)framesPerSecond toStart:(BOOL)toStart
+{
+    MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+    WebKitInterface * webKitInterface = [macSVGAppDelegate webKitInterface];
+
+    DOMDocument * domDocument = (self.svgWebView).mainFrame.DOMDocument;
+    DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
+    if (svgElementsList.length == 0)
+    {
+        return;
+    }
+    DOMElement * svgElement = (DOMElement *)[svgElementsList item:0];
+
+    // stepping works on a paused animation, so pause it first, the same way the pause button does
+    if ([webKitInterface animationsPausedForSvgElement:svgElement] == NO)
+    {
+        [self pausePlayAnimationButtonClicked:nil];
+
+        domDocument = (self.svgWebView).mainFrame.DOMDocument;   // the view may have been reloaded
+        svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
+        if (svgElementsList.length == 0)
+        {
+            return;
+        }
+        svgElement = (DOMElement *)[svgElementsList item:0];
+    }
+
+    double fps = MAX(1, framesPerSecond);
+    double newTime = 0.0;
+    if (toStart == NO)
+    {
+        double currentTime = [webKitInterface getCurrentTimeForSvgElement:svgElement];
+        double frameNumber = currentTime * fps;
+        if (frames > 0)
+        {
+            frameNumber = floor(frameNumber + 0.0001) + frames;      // the next frame after the current time
+        }
+        else
+        {
+            frameNumber = ceil(frameNumber - 0.0001) + frames;       // the previous frame before it
+        }
+        newTime = MAX(0.0, frameNumber / fps);
+    }
+
+    NSArray * arguments = @[[NSNumber numberWithDouble:newTime]];
+    [svgElement callWebScriptMethod:@"setCurrentTime" withArguments:arguments];
+    [svgElement callWebScriptMethod:@"forceRedraw" withArguments:NULL];
+    if (toStart)
+    {
+        [self controlPageClock:@"start" milliseconds:0 svgElement:svgElement];
+    }
+    else
+    {
+        [self controlPageClock:@"step" milliseconds:(frames * 1000.0 / fps) svgElement:svgElement];
+    }
+
+    MacSVGDocumentWindowController * windowController = self.macSVGDocumentWindowController;
+    (self.currentTimeTextField).stringValue = [windowController.animationTimelineView timeDisplayStringForSeconds:newTime];
+    windowController.currentTimeString = [NSString stringWithFormat:@"%.2f", newTime];
+    [windowController.animationTimelineView setPlayHeadPosition:newTime];
+}
 
 - (IBAction)pausePlayAnimationButtonClicked:(id)sender
 {
@@ -1578,16 +1810,18 @@
         {
             // play animations
             [webKitInterface unpauseAnimationsForSvgElement:svgElement];
+            [self controlPageClock:@"resume" milliseconds:0 svgElement:svgElement];
             
-            NSImage * buttonImage = [NSImage imageNamed:@"Pause16"];
+            NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:YES];
             (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = buttonImage;
         }
         else
         {
             // pause animations
             [webKitInterface pauseAnimationsForSvgElement:svgElement];
+            [self controlPageClock:@"pause" milliseconds:0 svgElement:svgElement];
             
-            NSImage * buttonImage = [NSImage imageNamed:@"NSGoRightTemplate"];
+            NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:NO];
             (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = buttonImage;
             
             if (originalEnableAnimationCheckboxState == 0)

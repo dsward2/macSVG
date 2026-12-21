@@ -39,6 +39,9 @@
 
 - (NSPoint)documentCenter;
 
+// The drawing area in user units: the viewBox, else the width and height, else 0 0 200 200
+- (NSRect)documentRect;
+
 - (void)createPolygonWithPoints:(NSString *)pointsString fill:(NSString *)fill
         stroke:(NSString *)stroke strokeWidth:(NSString *)strokeWidth;
 

@@ -1212,22 +1212,17 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
         self.pixelsPerSecond = 100.0f;
     }
     
-    float tenthInterval = self.pixelsPerSecond / 10.0f;
+    float tenthInterval = self.pixelsPerSecond * [self majorTickSeconds] / 10.0f;
     
-    int tickCounter = 0;
-    
-    for (int x = 0; x < frameRect.size.width; x += tenthInterval)
+    for (int tickCounter = 0; tickCounter * tenthInterval < frameRect.size.width; tickCounter++)
     {
+        float x = floorf(tickCounter * tenthInterval);
         if (x > 0)
         {
             float tickWidth = 1.0f;
             float markerOffset = 0.5f;
 
             [self.lightGrayColor set];
-            
-            if ((tickCounter % 5) == 0)
-            {
-            }
             
             if ((tickCounter % 10) == 0)
             {
@@ -1248,8 +1243,6 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
 
             [thePath stroke];
         }
-
-        tickCounter++;
     }
     
     [self setPlayHeadPosition:self.timeValue];
@@ -1325,6 +1318,195 @@ NSComparisonResult timelineSort(id element1, id element2, void *context)
 
 static const CGFloat kTimelineDragThreshold = 3.0;
 static const CGFloat kExportMarkerGrab = 5.0;
+
+#pragma mark Zoom
+
+static const float kMinPixelsPerSecond = 10.0f;
+static const float kMaxPixelsPerSecond = 400.0f;
+
+// seconds between the numbered ticks: enough room for the label, and a tidy number
+- (double)majorTickSeconds
+{
+    double pixels = MAX(self.pixelsPerSecond, 1.0);
+    NSArray * choices = @[@1, @2, @5, @10, @30, @60];
+    for (NSNumber * choice in choices)
+    {
+        if (choice.doubleValue * pixels >= 64.0)
+        {
+            return choice.doubleValue;
+        }
+    }
+    return 120.0;
+}
+
+- (void)setZoomPixelsPerSecond:(float)pixelsPerSecond
+{
+    pixelsPerSecond = MAX(kMinPixelsPerSecond, MIN(kMaxPixelsPerSecond, pixelsPerSecond));
+    if (fabs(pixelsPerSecond - self.pixelsPerSecond) < 0.01)
+    {
+        return;
+    }
+    NSScrollView * scrollView = [self scrollViewForPanning];
+    double leftSeconds = scrollView.contentView.bounds.origin.x / MAX(self.pixelsPerSecond, 1.0);
+
+    self.pixelsPerSecond = pixelsPerSecond;
+    [self reloadData];
+
+    NSClipView * clipView = scrollView.contentView;
+    NSRect proposed = clipView.bounds;
+    proposed.origin.x = leftSeconds * pixelsPerSecond;
+    NSPoint origin = [clipView constrainBoundsRect:proposed].origin;
+    [clipView scrollToPoint:origin];
+    [scrollView reflectScrolledClipView:clipView];
+
+    [self.window invalidateCursorRectsForView:self];
+    [self.animationTimescaleView setNeedsDisplay:YES];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)fitZoomToSeconds:(double)seconds
+{
+    if (seconds <= 0)
+    {
+        return;
+    }
+    CGFloat width = [self scrollViewForPanning].contentView.bounds.size.width - 16.0;
+    [self setZoomPixelsPerSecond:(float)(width / seconds)];
+    NSScrollView * scrollView = [self scrollViewForPanning];
+    [scrollView.contentView scrollToPoint:NSMakePoint(0, scrollView.contentView.bounds.origin.y)];
+    [scrollView reflectScrolledClipView:scrollView.contentView];
+}
+
+#pragma mark Breakpoints
+
+static const CGFloat kBreakpointGrab = 6.0;
+
+- (NSMutableArray<NSNumber *> *)breakpoints
+{
+    if (_breakpoints == nil)
+    {
+        _breakpoints = [NSMutableArray array];
+        _draggingBreakpointIndex = -1;
+    }
+    return _breakpoints;
+}
+
+- (void)addBreakpointAtSeconds:(double)seconds
+{
+    seconds = round(MAX(0.01, seconds) * 100.0) / 100.0;
+    for (NSNumber * existing in self.breakpoints)
+    {
+        if (fabs(existing.doubleValue - seconds) < 0.005)
+        {
+            return;
+        }
+    }
+    [self.breakpoints addObject:@(seconds)];
+    [self.breakpoints sortUsingSelector:@selector(compare:)];
+    [self setNeedsDisplay:YES];
+}
+
+// index of the breakpoint marker under the point, or -1
+- (NSInteger)breakpointIndexAtPoint:(NSPoint)point
+{
+    for (NSUInteger i = 0; i < self.breakpoints.count; i++)
+    {
+        CGFloat x = self.breakpoints[i].doubleValue * self.pixelsPerSecond;
+        if (fabs(point.x - x) <= kBreakpointGrab)
+        {
+            return (NSInteger)i;
+        }
+    }
+    return -1;
+}
+
+- (void)drawBreakpoints
+{
+    NSRect visible = self.visibleRect;
+    NSColor * color = [NSColor colorWithCalibratedRed:0.8 green:0.05 blue:0.05 alpha:1.0];
+    NSDictionary * attributes = @{NSFontAttributeName: [NSFont systemFontOfSize:9 weight:NSFontWeightSemibold],
+            NSForegroundColorAttributeName: color};
+    for (NSNumber * number in self.breakpoints)
+    {
+        CGFloat x = round(number.doubleValue * self.pixelsPerSecond) + 0.5;
+        NSBezierPath * line = [NSBezierPath bezierPath];
+        [line moveToPoint:NSMakePoint(x, NSMinY(self.bounds))];
+        [line lineToPoint:NSMakePoint(x, NSMaxY(self.bounds))];
+        line.lineWidth = 1.0;
+        [[color colorWithAlphaComponent:0.7] set];
+        [line stroke];
+
+        NSRect dot = NSMakeRect(x - 5, visible.origin.y + 2, 10, 10);
+        [color set];
+        [[NSBezierPath bezierPathWithOvalInRect:dot] fill];
+        NSString * label = [AnimationLoopEstimator stringForSeconds:number.doubleValue];
+        [label drawAtPoint:NSMakePoint(x + 7, visible.origin.y + 1) withAttributes:attributes];
+    }
+}
+
+// The breakpoint commands, for the right-click menus of the timeline and of its ruler.
+// clickSeconds is where the user clicked, or negative when the click was not on the time axis.
+- (NSMenuItem *)breakpointItemWithTitle:(NSString *)title action:(SEL)action keyEquivalent:(NSString *)key
+{
+    NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:title action:action keyEquivalent:key];
+    return item;
+}
+
+- (NSArray<NSMenuItem *> *)breakpointMenuItemsForClickSeconds:(double)clickSeconds
+{
+    NSMutableArray * items = [NSMutableArray array];
+    NSMenuItem * item = nil;
+    if (clickSeconds >= 0.01 && clickSeconds <= self.timelineMaxSeconds)
+    {
+        item = [self breakpointItemWithTitle:[NSString stringWithFormat:@"Add Breakpoint Here (%@ s)",
+                [AnimationLoopEstimator stringForSeconds:clickSeconds]]
+                action:@selector(timelineAddBreakpoint:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = @(clickSeconds);
+        item.enabled = YES;
+        [items addObject:item];
+    }
+    item = [self breakpointItemWithTitle:@"Add Breakpoint at Current Time" action:@selector(timelineAddBreakpoint:) keyEquivalent:@""];
+    item.target = self;
+    item.representedObject = @(self.timeValue);
+    item.enabled = YES;
+    [items addObject:item];
+    for (NSNumber * number in self.breakpoints)
+    {
+        if (clickSeconds >= 0 && fabs(number.doubleValue - clickSeconds) * self.pixelsPerSecond <= kBreakpointGrab + 4)
+        {
+            item = [self breakpointItemWithTitle:[NSString stringWithFormat:@"Remove Breakpoint at %@ s",
+                    [AnimationLoopEstimator stringForSeconds:number.doubleValue]]
+                    action:@selector(timelineRemoveBreakpoint:) keyEquivalent:@""];
+            item.target = self;
+            item.representedObject = number;
+            item.enabled = YES;
+            [items addObject:item];
+        }
+    }
+    item = [self breakpointItemWithTitle:@"Remove All Breakpoints" action:@selector(timelineRemoveAllBreakpoints:) keyEquivalent:@""];
+    item.target = self;
+    item.enabled = (self.breakpoints.count > 0);
+    [items addObject:item];
+    return items;
+}
+
+- (void)timelineAddBreakpoint:(NSMenuItem *)sender
+{
+    [self addBreakpointAtSeconds:[sender.representedObject doubleValue]];
+}
+
+- (void)timelineRemoveBreakpoint:(NSMenuItem *)sender
+{
+    [self.breakpoints removeObject:sender.representedObject];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)timelineRemoveAllBreakpoints:(NSMenuItem *)sender
+{
+    [self.breakpoints removeAllObjects];
+    [self setNeedsDisplay:YES];
+}
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event
 {
@@ -1494,6 +1676,13 @@ static const CGFloat kExportMarkerGrab = 5.0;
 - (void)mouseDown:(NSEvent *)event
 {
     NSPoint clickPoint = [self convertPoint:event.locationInWindow fromView:nil];
+    NSInteger breakpointIndex = [self breakpointIndexAtPoint:clickPoint];
+    if (breakpointIndex >= 0)
+    {
+        self.draggingBreakpointIndex = breakpointIndex;
+        [[NSCursor resizeLeftRightCursor] push];
+        return;
+    }
     double markerSeconds = [self exportMarkerSeconds];
     if ([self point:clickPoint isOnExportMarker:markerSeconds])
     {
@@ -1511,6 +1700,16 @@ static const CGFloat kExportMarkerGrab = 5.0;
 
 - (void)mouseDragged:(NSEvent *)event
 {
+    if (self.draggingBreakpointIndex >= 0 && self.draggingBreakpointIndex < (NSInteger)self.breakpoints.count)
+    {
+        NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+        double seconds = round(point.x / self.pixelsPerSecond * 100.0) / 100.0;
+        seconds = MAX(0.01, MIN(seconds, self.timelineMaxSeconds));
+        self.breakpoints[self.draggingBreakpointIndex] = @(seconds);
+        [self setNeedsDisplay:YES];
+        [self autoscroll:event];
+        return;
+    }
     if (self.exportMarkerDragging)
     {
         NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
@@ -1552,6 +1751,15 @@ static const CGFloat kExportMarkerGrab = 5.0;
 
 - (void)mouseUp:(NSEvent *)event
 {
+    if (self.draggingBreakpointIndex >= 0)
+    {
+        self.draggingBreakpointIndex = -1;
+        [NSCursor pop];
+        [self.breakpoints sortUsingSelector:@selector(compare:)];
+        [self setNeedsDisplay:YES];
+        return;
+    }
+
     if (self.exportMarkerDragging)
     {
         double seconds = self.exportMarkerDragSeconds;
@@ -1674,6 +1882,14 @@ static const CGFloat kExportMarkerGrab = 5.0;
     NSMenuItem * item = [menu addItemWithTitle:@"Scroll to Start" action:@selector(timelineScrollToStart:) keyEquivalent:@""];
     item.target = self;
     item.enabled = YES;
+
+    [menu addItem:[NSMenuItem separatorItem]];
+
+    // breakpoints: the animation pauses when it reaches one
+    for (NSMenuItem * breakpointItem in [self breakpointMenuItemsForClickSeconds:clickSeconds])
+    {
+        [menu addItem:breakpointItem];
+    }
 
     [menu addItem:[NSMenuItem separatorItem]];
 
@@ -1816,6 +2032,8 @@ static const CGFloat kExportMarkerGrab = 5.0;
     [self drawTimelineElements:dirtyRect];
 
     [self drawExportMarker];
+
+    [self drawBreakpoints];
 }
 
 @end
