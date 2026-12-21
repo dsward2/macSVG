@@ -245,21 +245,43 @@ static NSString * const SampleArtwork =
     @"<path data-ah='s2' d='M82 190 L96 156 L128 156 L102 136 L112 104 L82 124 L52 104 L62 136 L36 156 L68 156 Z' fill='#f2c14e' stroke='#7a5a00' stroke-width='3'/>"
     @"<text data-ah='s3' x='132' y='186' font-family='Helvetica,Arial,sans-serif' font-size='46' font-weight='bold' fill='#2e7d4f'>Hello</text>";
 
-static NSString * const ExampleArmMarkup =
-    @"<g id=\"shoulder\" data-pivot=\"50 110\">"
-    @"<rect id=\"upper-arm\" x=\"50\" y=\"97\" width=\"100\" height=\"26\" rx=\"13\" fill=\"#e8554e\"/>"
-    @"<circle id=\"shoulder-joint\" cx=\"50\" cy=\"110\" r=\"9\" fill=\"#7a2a26\"/>"
-    @"<g id=\"elbow\" data-pivot=\"150 110\">"
-    @"<rect id=\"forearm\" x=\"150\" y=\"100\" width=\"80\" height=\"20\" rx=\"10\" fill=\"#3b82c4\"/>"
-    @"<circle id=\"elbow-joint\" cx=\"150\" cy=\"110\" r=\"8\" fill=\"#1d4468\"/>"
-    @"<g id=\"wrist\" data-pivot=\"230 110\">"
-    @"<rect id=\"palm\" x=\"230\" y=\"96\" width=\"32\" height=\"28\" rx=\"6\" fill=\"#f2c14e\"/>"
-    @"<circle id=\"wrist-joint\" cx=\"230\" cy=\"110\" r=\"6\" fill=\"#7a5a00\"/>"
-    @"<g id=\"finger1\" data-pivot=\"262 99\"><rect id=\"finger1-bone\" x=\"262\" y=\"96.5\" width=\"28\" height=\"5\" rx=\"2.5\" fill=\"#e0a82e\"/></g>"
-    @"<g id=\"finger2\" data-pivot=\"262 105.5\"><rect id=\"finger2-bone\" x=\"262\" y=\"103\" width=\"30\" height=\"5\" rx=\"2.5\" fill=\"#e0a82e\"/></g>"
-    @"<g id=\"finger3\" data-pivot=\"262 112\"><rect id=\"finger3-bone\" x=\"262\" y=\"109.5\" width=\"29\" height=\"5\" rx=\"2.5\" fill=\"#e0a82e\"/></g>"
-    @"<g id=\"finger4\" data-pivot=\"262 118.5\"><rect id=\"finger4-bone\" x=\"262\" y=\"116\" width=\"25\" height=\"5\" rx=\"2.5\" fill=\"#e0a82e\"/></g>"
-    @"</g></g></g>";
+// one rotation animation about a point, going back and forth
+static NSString * SwingAnimation(double from, double to, double cx, double cy, double duration, double begin)
+{
+    NSString * a = [NSString stringWithFormat:@"%@ %@ %@", Num(from), Num(cx), Num(cy)];
+    NSString * b = [NSString stringWithFormat:@"%@ %@ %@", Num(to), Num(cx), Num(cy)];
+    return [NSString stringWithFormat:@"<animateTransform attributeName=\"transform\" type=\"rotate\" additive=\"sum\" calcMode=\"spline\" "
+            @"values=\"%@;%@;%@\" keySplines=\"0.42 0 0.58 1;0.42 0 0.58 1\" begin=\"%@s\" dur=\"%@s\" repeatCount=\"indefinite\"/>",
+            a, b, a, Num(begin), Num(duration)];
+}
+
+// the jointed arm, with a group and a pivot at each joint, with or without the animation elements
+static NSString * ExampleArmMarkup(BOOL animated)
+{
+    NSMutableString * m = [NSMutableString string];
+    [m appendString:@"<g id=\"shoulder\" data-pivot=\"50 110\">"];
+    if (animated) { [m appendString:SwingAnimation(-6, 6, 50, 110, 3, 0)]; }
+    [m appendString:@"<rect id=\"upper-arm\" x=\"50\" y=\"97\" width=\"100\" height=\"26\" rx=\"13\" fill=\"#e8554e\"/>"
+        @"<circle id=\"shoulder-joint\" cx=\"50\" cy=\"110\" r=\"9\" fill=\"#7a2a26\"/>"
+        @"<g id=\"elbow\" data-pivot=\"150 110\">"];
+    if (animated) { [m appendString:SwingAnimation(-35, 35, 150, 110, 1.5, 0)]; }
+    [m appendString:@"<rect id=\"forearm\" x=\"150\" y=\"100\" width=\"80\" height=\"20\" rx=\"10\" fill=\"#3b82c4\"/>"
+        @"<circle id=\"elbow-joint\" cx=\"150\" cy=\"110\" r=\"8\" fill=\"#1d4468\"/>"
+        @"<g id=\"wrist\" data-pivot=\"230 110\">"];
+    if (animated) { [m appendString:SwingAnimation(-25, 25, 230, 110, 1.5, 0.3)]; }
+    [m appendString:@"<rect id=\"palm\" x=\"230\" y=\"96\" width=\"32\" height=\"28\" rx=\"6\" fill=\"#f2c14e\"/>"
+        @"<circle id=\"wrist-joint\" cx=\"230\" cy=\"110\" r=\"6\" fill=\"#7a5a00\"/>"];
+    double centers[4] = {99, 105.5, 112, 118.5};
+    double widths[4] = {28, 30, 29, 25};
+    for (int i = 0; i < 4; i++)
+    {
+        [m appendFormat:@"<g id=\"finger%d\" data-pivot=\"262 %@\">", i + 1, Num(centers[i])];
+        if (animated) { [m appendString:SwingAnimation(0, 18, 262, centers[i], 0.75, 0.4 + 0.12 * i)]; }
+        [m appendFormat:@"<rect id=\"finger%d-bone\" x=\"262\" y=\"%@\" width=\"%@\" height=\"5\" rx=\"2.5\" fill=\"#e0a82e\"/></g>", i + 1, Num(centers[i] - 2.5), Num(widths[i])];
+    }
+    [m appendString:@"</g></g></g>"];
+    return m;
+}
 
 @interface AnimPivotMessageProxy : NSObject <WKScriptMessageHandler>
 @property (weak) id<WKScriptMessageHandler> target;
@@ -487,7 +509,7 @@ static NSString * const ExampleArmMarkup =
 
     self.exampleButton = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     self.exampleButton.controlSize = NSControlSizeSmall;
-    [self.exampleButton addItemsWithTitles:@[@"Load Example…", @"Jointed arm: shoulder, elbow, wrist, fingers"]];
+    [self.exampleButton addItemsWithTitles:@[@"Load Example…", @"Jointed arm: shoulder, elbow, wrist, fingers", @"Swinging arm: the jointed arm with its animations"]];
     self.exampleButton.target = self;
     self.exampleButton.action = @selector(exampleChosen:);
     self.attachButton = [self button:@"Attach Animations to Highlighted Rows" action:@selector(attachTapped:)];
@@ -680,7 +702,10 @@ static NSString * const ExampleArmMarkup =
     NSString * key = [sender isKindOfClass:[NSView class]] ? ((NSView *)sender).identifier : nil;
     if ([sender isKindOfClass:[NSSlider class]] && key != nil)
     {
-        self.poseFields[key].stringValue = Num([(NSSlider *)sender doubleValue]);
+        // sliders give tidy values: a tenth for angles and distances, a hundredth for scale and opacity
+        double precision = ([key isEqualToString:@"s"] || [key isEqualToString:@"op"]) ? 100.0 : 10.0;
+        double rounded = round([(NSSlider *)sender doubleValue] * precision) / precision;
+        self.poseFields[key].stringValue = Num(rounded);
     }
     else if ([sender isKindOfClass:[NSTextField class]] && key != nil)
     {
@@ -818,15 +843,15 @@ static NSString * const ExampleArmMarkup =
 {
     NSInteger index = sender.indexOfSelectedItem;
     [sender selectItemAtIndex:0];
-    if (index == 1)
+    if (index == 1 || index == 2)
     {
-        [self loadArmExample:nil];
+        [self loadArmAnimated:(index == 2)];
     }
 }
 
-- (void)loadArmExample:(id)sender
+- (void)loadArmAnimated:(BOOL)animated
 {
-    NSString * markup = ExampleArmMarkup;
+    NSString * markup = ExampleArmMarkup(animated);
     // keep the ids unique within the drawing, in case the example was added before
     NSMutableSet * used = [NSMutableSet set];
     for (NSXMLNode * node in [((MacSVGDocument *)self.documentWindowController.document).svgXmlDocument nodesForXPath:@"//@id" error:NULL])
@@ -871,7 +896,14 @@ static NSString * const ExampleArmMarkup =
     [self updatePivotDetailVisibility];
     [self.previewSourcePopup selectItemAtIndex:1];
     [self refreshWorkingCopyViews];
-    [self setStatus:@"Loaded the jointed arm. Highlight a group such as elbow, add an animation on the left, and attach it: each group turns about its own pivot. Apply to Drawing adds the arm to the drawing."];
+    if (animated)
+    {
+        [self setStatus:@"Loaded the swinging arm. Its animations are the ↻ rows: highlight a group to see its pivot, drag the marker, and attach more. Apply to Drawing adds the arm to the drawing."];
+    }
+    else
+    {
+        [self setStatus:@"Loaded the jointed arm. Highlight a group such as elbow, add an animation on the left, and attach it: each group turns about its own pivot. Apply to Drawing adds the arm to the drawing."];
+    }
 }
 
 #pragma mark - the list of animations
@@ -2350,8 +2382,8 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
             }
         }
         [strongSelf workingCopyChanged];
-        [strongSelf selectElementsInOutline:targets];
-        [strongSelf setStatus:[NSString stringWithFormat:@"Attached %lu animation element%@ to %lu row%@. Apply to Drawing puts them into the drawing.",
+        [strongSelf.rigOutline deselectAll:nil];
+        [strongSelf setStatus:[NSString stringWithFormat:@"Attached %lu animation element%@ to %lu row%@, which are now playing in the preview. Apply to Drawing puts them into the drawing.",
                 (unsigned long)added, added == 1 ? @"" : @"s", (unsigned long)targets.count, targets.count == 1 ? @"" : @"s"]];
     }];
 }
