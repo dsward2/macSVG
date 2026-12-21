@@ -455,6 +455,7 @@ static NSString * pageClockControlScript(void)
         mimeType = @"application/xhtml+xml";
     }
 
+    [self rememberScrollPositionForReload];
     [(self.svgWebView).mainFrame loadData:xmlData
             MIMEType:mimeType
             textEncodingName:@"UTF-8"
@@ -557,6 +558,7 @@ static NSString * pageClockControlScript(void)
         mimeType = @"application/xhtml+xml";
     }
 
+    [self rememberScrollPositionForReload];
     [(self.svgWebView).mainFrame loadData:finalXmlData
             MIMEType:mimeType
             textEncodingName:@"UTF-8"
@@ -565,6 +567,31 @@ static NSString * pageClockControlScript(void)
     [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
     
     [self.svgWebView setEditable:NO];
+}
+
+//==================================================================================
+//	rememberScrollPositionForReload
+//==================================================================================
+
+// A reload scrolls the page back to the origin. Remember where the page is scrolled so the
+// load-finished handler can put it back, unless a caller (such as zooming) already chose a
+// scroll point for after the reload.
+
+- (void)rememberScrollPositionForReload
+{
+    if (self.scrollToPointAfterMainFrameLoad == YES)
+    {
+        return;
+    }
+    
+    NSScrollView * webScrollView = [[[(self.svgWebView).mainFrame frameView] documentView] enclosingScrollView];
+    NSPoint origin = webScrollView.documentVisibleRect.origin;
+    
+    if ((origin.x > 0.0) || (origin.y > 0.0))
+    {
+        self.mainFrameScrollToPoint = origin;
+        self.scrollToPointAfterMainFrameLoad = YES;
+    }
 }
 
 //==================================================================================

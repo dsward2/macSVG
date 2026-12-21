@@ -1,5 +1,11 @@
 # macSVG Release Notes
 
+## Next release (unreleased)
+
+### Fixed
+
+* When the drawing is zoomed in and the web view reloads, for example when the Animate checkbox is turned on or off, or the timeline Restart button is pressed, the drawing stays scrolled to the same place instead of jumping back to the top left corner.
+
 ## macSVG v1.5.1 - December 2026
 
 macSVG 1.5.1 is a small update to the Filter Generator. It requires macOS 14.6 or later.
