@@ -200,7 +200,7 @@ static NSString * const PreviewPageHTML =
     @"function artEl(){return document.getElementById('art');}"
     @"function byKey(k){return artEl().querySelector('[data-ah=\"'+k+'\"]');}"
     @"function setArt(o){var s=document.getElementById('s');s.setAttribute('viewBox',o.viewBox);fill(document.getElementById('userdefs'),o.defs||'');fill(artEl(),o.art);"
-    @"var m=document.getElementById('marks');while(m.firstChild)m.removeChild(m.firstChild);s.setCurrentTime(0);s.unpauseAnimations();}"
+    @"var m=document.getElementById('marks');while(m.firstChild)m.removeChild(m.firstChild);restart(s);}"
     @"function bbox(e){try{return e.getBBox();}catch(x){return {x:0,y:0,width:0,height:0};}}"
     @"function mat(e){try{if(e.transform&&e.transform.baseVal.numberOfItems)return e.transform.baseVal.consolidate().matrix;}catch(x){}return null;}"
     @"function applyM(m,p){return m?[m.a*p[0]+m.c*p[1]+m.e,m.b*p[0]+m.d*p[1]+m.f]:p;}"
@@ -225,7 +225,7 @@ static NSString * const PreviewPageHTML =
     @"if(pv[2]!==null)g.style.cursor='move';m.appendChild(g);});}"
     @"function setPending(o){var a=artEl(),old=a.querySelectorAll('[data-anim]');for(var j=0;j<old.length;j++)old[j].parentNode.removeChild(old[j]);"
     @"var it=o.items||{};for(var k in it){var e=byKey(k);if(!e)continue;it[k].forEach(function(mk){var p=parse(mk).firstElementChild;if(p){p=document.importNode(p,true);p.setAttribute('data-anim','1');e.appendChild(p);}});}"
-    @"drawMarks(o.pivots);var sv=document.getElementById('s');sv.setCurrentTime(0);sv.unpauseAnimations();}"
+    @"drawMarks(o.pivots);var sv=document.getElementById('s');restart(sv);}"
     @"function setPose(o){var all=artEl().querySelectorAll('[data-ah]');for(var i=0;i<all.length;i++){var e=all[i];if(e.__posed){"
     @"if(e.__t0)e.setAttribute('transform',e.__t0);else e.removeAttribute('transform');if(e.__op)e.setAttribute('opacity',e.__op);else e.removeAttribute('opacity');e.__posed=0;}}"
     @"if(!o.on)return;var an=artEl().querySelectorAll('animate,animateTransform,animateMotion,animateColor,set');for(var j=0;j<an.length;j++)an[j].parentNode.removeChild(an[j]);"
@@ -236,7 +236,11 @@ static NSString * const PreviewPageHTML =
     @"document.addEventListener('mousedown',function(ev){var g=ev.target.parentNode;if(g&&g.parentNode&&g.parentNode.id==='marks'&&g.__k!==null&&g.__k!==undefined){drag=g;ev.preventDefault();}});"
     @"document.addEventListener('mousemove',function(ev){if(!drag)return;var p=svgPoint(ev);drag.__x=p.x;drag.__y=p.y;drag.setAttribute('transform','translate('+p.x+' '+p.y+')');});"
     @"document.addEventListener('mouseup',function(ev){if(!drag)return;var g=drag;drag=null;window.webkit.messageHandlers.pivot.postMessage({k:g.__k,x:g.__x,y:g.__y});});"
-    @"function replay(){var s=document.getElementById('s');s.setCurrentTime(0);s.unpauseAnimations();}"
+    @"var held=false;"
+    @"function stripAnims(){var an=artEl().querySelectorAll('animate,animateTransform,animateMotion,animateColor,set');for(var j=0;j<an.length;j++)an[j].parentNode.removeChild(an[j]);}"
+    @"function restart(s){s.setCurrentTime(0);if(held){stripAnims();s.pauseAnimations();}else{s.unpauseAnimations();}}"
+    @"function replay(){held=false;restart(document.getElementById('s'));}"
+    @"function hold(h){held=h;if(h){stripAnims();document.getElementById('s').pauseAnimations();}}"
     @"</script></body></html>";
 
 static NSString * const SampleArtwork =
@@ -318,6 +322,7 @@ static NSString * ExampleArmMarkup(BOOL animated)
 @property (strong) NSPopUpButton * presetPopup;
 @property (strong) NSPopUpButton * addAnimationButton;
 @property (strong) NSPopUpButton * previewSourcePopup;
+@property (strong) NSButton * pauseButton;
 @property (strong) NSTextField * statusLabel;
 @property (strong) NSButton * applyButton;
 @property (strong) NSButton * removeButton;
@@ -542,7 +547,9 @@ static NSString * ExampleArmMarkup(BOOL animated)
     self.previewSourcePopup.target = self;
     self.previewSourcePopup.action = @selector(previewSourceChanged:);
     NSButton * replayButton = [self button:@"Replay" action:@selector(replayPreview:)];
-    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, replayButton]];
+    self.pauseButton = [self button:@"Pause" action:@selector(pausePreview:)];
+    self.pauseButton.toolTip = @"Shows the artwork at rest, without its animations, so a pivot marker sits exactly on its joint and can be dragged. Play brings the animations back.";
+    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, replayButton, self.pauseButton]];
     previewRow.spacing = 8;
 
     WKWebViewConfiguration * configuration = [[WKWebViewConfiguration alloc] init];
@@ -2116,7 +2123,31 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
 
 - (void)replayPreview:(id)sender
 {
+    BOOL wasPaused = [self.pauseButton.title isEqualToString:@"Play"];
+    self.pauseButton.title = @"Pause";
+    if (wasPaused)
+    {
+        // the animations were taken out of the preview while it was paused; send the artwork again
+        [self.previewView evaluateJavaScript:@"held=false;" completionHandler:nil];
+        [self updatePreviewArtwork];
+        return;
+    }
     [self.previewView evaluateJavaScript:@"replay();" completionHandler:nil];
+}
+
+- (void)pausePreview:(id)sender
+{
+    BOOL pausing = [self.pauseButton.title isEqualToString:@"Pause"];
+    self.pauseButton.title = pausing ? @"Play" : @"Pause";
+    if (pausing)
+    {
+        [self.previewView evaluateJavaScript:@"hold(true);" completionHandler:nil];
+    }
+    else
+    {
+        [self.previewView evaluateJavaScript:@"held=false;" completionHandler:nil];
+        [self updatePreviewArtwork];
+    }
 }
 
 - (void)updatePreview
