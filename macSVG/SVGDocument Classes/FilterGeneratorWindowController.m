@@ -256,6 +256,7 @@ static NSString * const PreviewPageHTML =
     @"while(p.firstChild){t.appendChild(document.importNode(p.firstChild,true));p.removeChild(p.firstChild);}}"
     @"function setArt(o){document.getElementById('s').setAttribute('viewBox',o.viewBox);fill(document.getElementById('userdefs'),o.defs||'');fill(document.getElementById('art'),o.art);}"
     @"function setFilter(o){fill(document.getElementById('fdefs'),o.markup);document.getElementById('art').setAttribute('filter','url(#'+o.id+')');}"
+    @"var paused=false;function pauseAnim(p){paused=p;var s=document.getElementById('s');if(p){s.pauseAnimations();}else{s.unpauseAnimations();}}"
     @"function clearFilter(){fill(document.getElementById('fdefs'),'');document.getElementById('art').removeAttribute('filter');}"
     @"</script></body></html>";
 
@@ -276,6 +277,8 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     NSMutableArray<NSMutableDictionary *> * effects;     // the pipeline, first effect first
     NSInteger nextUid;
     NSMutableDictionary<NSString *, NSDictionary *> * paramControls;   // key -> @{slider, field, well}
+    NSMutableDictionary<NSString *, NSDictionary *> * animControls;    // key -> @{check, slider, field}
+    BOOL animationPaused;
     BOOL previewLoaded;
     BOOL rebuildingSettings;
 }
@@ -289,6 +292,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 @property (strong) NSPopUpButton * presetPopup;
 @property (strong) NSPopUpButton * addEffectButton;
 @property (strong) NSPopUpButton * previewSourcePopup;
+@property (strong) NSButton * pauseButton;
 @property (strong) NSTextField * filterIdField;
 @property (strong) NSSlider * marginSlider;
 @property (strong) NSTextField * marginLabel;
@@ -319,6 +323,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         effects = [NSMutableArray array];
         nextUid = 1;
         paramControls = [NSMutableDictionary dictionary];
+        animControls = [NSMutableDictionary dictionary];
         [self buildInterface];
         [self loadPresetNamed:@"Drop Shadow"];
         [window center];
@@ -438,7 +443,10 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     [self.previewSourcePopup addItemsWithTitles:@[@"Sample artwork", @"Selected elements"]];
     self.previewSourcePopup.target = self;
     self.previewSourcePopup.action = @selector(previewSourceChanged:);
-    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup]];
+    NSButton * replayButton = [self button:@"Replay" action:@selector(replayAnimation:)];
+    replayButton.toolTip = @"Starts the filter's animation again from the beginning.";
+    self.pauseButton = [self button:@"Pause" action:@selector(pauseAnimationToggled:)];
+    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, replayButton, self.pauseButton]];
     previewRow.spacing = 8;
 
     WKWebViewConfiguration * configuration = [[WKWebViewConfiguration alloc] init];
@@ -786,6 +794,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         [well deactivate];
     }
     [paramControls removeAllObjects];
+    [animControls removeAllObjects];
     [self.settingsStack removeFromSuperview];
     self.settingsStack = nil;
 
@@ -921,6 +930,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         note.textColor = NSColor.secondaryLabelColor;
         [stack addArrangedSubview:note];
     }
+    [self addAnimationSectionToStack:stack effect:effect definition:definition];
     [self sizeSettingsContainer];
 }
 
@@ -1029,6 +1039,347 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     [self updatePreview];
 }
 
+
+#pragma mark - animation of an effect
+
+// Each animated setting moves from its normal value to the "to" value. The animation elements are found by writing the
+// effect twice, once with every setting at its start and once with the animated ones at their end, then adding an
+// animate element wherever an attribute differs. That covers attributes on child elements too, such as the lights.
+static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElement, NSDictionary * timing)
+{
+    NSMutableArray * fromKids = [NSMutableArray array];
+    for (NSXMLNode * child in fromElement.children)
+    {
+        if ([child isKindOfClass:[NSXMLElement class]]) { [fromKids addObject:child]; }
+    }
+    NSMutableArray * toKids = [NSMutableArray array];
+    for (NSXMLNode * child in toElement.children)
+    {
+        if ([child isKindOfClass:[NSXMLElement class]]) { [toKids addObject:child]; }
+    }
+
+    BOOL reverse = [timing[@"reverse"] boolValue];
+    BOOL smooth = [timing[@"smooth"] boolValue];
+    BOOL forever = [timing[@"forever"] boolValue];
+    for (NSXMLNode * attribute in [fromElement.attributes copy])
+    {
+        NSString * toValue = [toElement attributeForName:attribute.name].stringValue;
+        if (toValue == nil || [toValue isEqualToString:attribute.stringValue])
+        {
+            continue;
+        }
+        NSXMLElement * animate = [NSXMLElement elementWithName:@"animate"];
+        [animate addAttribute:[NSXMLNode attributeWithName:@"attributeName" stringValue:attribute.name]];
+        NSString * values = reverse ? [NSString stringWithFormat:@"%@;%@;%@", attribute.stringValue, toValue, attribute.stringValue] :
+                [NSString stringWithFormat:@"%@;%@", attribute.stringValue, toValue];
+        [animate addAttribute:[NSXMLNode attributeWithName:@"values" stringValue:values]];
+        if (smooth)
+        {
+            [animate addAttribute:[NSXMLNode attributeWithName:@"calcMode" stringValue:@"spline"]];
+            [animate addAttribute:[NSXMLNode attributeWithName:@"keySplines"
+                    stringValue:reverse ? @"0.42 0 0.58 1;0.42 0 0.58 1" : @"0.42 0 0.58 1"]];
+        }
+        [animate addAttribute:[NSXMLNode attributeWithName:@"begin" stringValue:[NSString stringWithFormat:@"%@s", Num([timing[@"delay"] doubleValue])]]];
+        [animate addAttribute:[NSXMLNode attributeWithName:@"dur" stringValue:[NSString stringWithFormat:@"%@s", Num([timing[@"dur"] doubleValue])]]];
+        if (forever)
+        {
+            [animate addAttribute:[NSXMLNode attributeWithName:@"repeatCount" stringValue:@"indefinite"]];
+        }
+        else
+        {
+            [animate addAttribute:[NSXMLNode attributeWithName:@"fill" stringValue:@"freeze"]];
+        }
+        [fromElement addChild:animate];
+    }
+    for (NSUInteger i = 0; i < fromKids.count && i < toKids.count; i++)
+    {
+        AddAnimateElements(fromKids[i], toKids[i], timing);
+    }
+}
+
+- (NSMutableDictionary *)animationOfEffect:(NSMutableDictionary *)effect create:(BOOL)create
+{
+    NSMutableDictionary * animation = effect[@"anim"];
+    if (animation == nil && create)
+    {
+        animation = [@{@"to": [NSMutableDictionary dictionary], @"dur": @2, @"delay": @0, @"forever": @YES,
+                @"reverse": @YES, @"smooth": @YES} mutableCopy];
+        effect[@"anim"] = animation;
+    }
+    return animation;
+}
+
+- (NSDictionary *)sliderDefinitionForEffect:(NSDictionary *)effect key:(NSString *)key
+{
+    for (NSDictionary * param in DefinitionForType(effect[@"type"])[@"params"])
+    {
+        if ([param[@"key"] isEqualToString:key] && [param[@"kind"] isEqualToString:@"slider"])
+        {
+            return param;
+        }
+    }
+    return nil;
+}
+
+- (NSString *)animatedMarkupForEffectAtIndex:(NSUInteger)index
+{
+    NSMutableDictionary * effect = effects[index];
+    NSDictionary * animation = effect[@"anim"];
+    NSMutableDictionary * toParams = [effect[@"params"] mutableCopy];
+    BOOL any = NO;
+    for (NSString * key in animation[@"to"])
+    {
+        if ([self sliderDefinitionForEffect:effect key:key] != nil)
+        {
+            toParams[key] = animation[@"to"][key];
+            any = YES;
+        }
+    }
+    NSString * plain = [self plainMarkupForEffectAtIndex:index params:nil];
+    if (!any)
+    {
+        return plain;
+    }
+    NSString * ending = [self plainMarkupForEffectAtIndex:index params:toParams];
+    NSXMLElement * fromElement = [[NSXMLElement alloc] initWithXMLString:plain error:NULL];
+    NSXMLElement * toElement = [[NSXMLElement alloc] initWithXMLString:ending error:NULL];
+    if (fromElement == nil || toElement == nil)
+    {
+        return plain;
+    }
+    AddAnimateElements(fromElement, toElement, animation);
+    return [fromElement XMLStringWithOptions:NSXMLNodePrettyPrint];
+}
+
+- (BOOL)filterHasAnimation
+{
+    for (NSDictionary * effect in effects)
+    {
+        if ([effect[@"anim"][@"to"] count] > 0)
+        {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+- (void)replayAnimation:(id)sender
+{
+    animationPaused = NO;
+    self.pauseButton.title = @"Pause";
+    [self sendFilterToPreview];
+}
+
+- (void)pauseAnimationToggled:(id)sender
+{
+    animationPaused = !animationPaused;
+    self.pauseButton.title = animationPaused ? @"Play" : @"Pause";
+    [self runPreviewScript:@"pauseAnim" payload:@{@"p": @(animationPaused)}];
+}
+
+// the "to" values and timing, under the ordinary settings of the selected effect
+- (void)addAnimationSectionToStack:(NSStackView *)stack effect:(NSMutableDictionary *)effect definition:(NSDictionary *)definition
+{
+    NSMutableArray * sliderParams = [NSMutableArray array];
+    for (NSDictionary * param in definition[@"params"])
+    {
+        if (![param[@"kind"] isEqualToString:@"slider"])
+        {
+            continue;
+        }
+        if (param[@"whenKey"] != nil && ![param[@"whenValues"] containsObject:effect[@"params"][param[@"whenKey"]]])
+        {
+            continue;
+        }
+        [sliderParams addObject:param];
+    }
+    if (sliderParams.count == 0)
+    {
+        return;
+    }
+    NSMutableDictionary * animation = [self animationOfEffect:effect create:NO];
+    NSDictionary * toValues = animation[@"to"];
+
+    NSBox * rule = [[NSBox alloc] initWithFrame:NSMakeRect(0, 0, 100, 1)];
+    rule.boxType = NSBoxSeparator;
+    [stack addArrangedSubview:rule];
+    [rule.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
+    [stack addArrangedSubview:[self label:@"Animation" bold:YES]];
+    NSTextField * note = [self label:@"Tick a setting to make it move from its value above to the value here." bold:NO];
+    note.font = [NSFont systemFontOfSize:11];
+    note.textColor = NSColor.secondaryLabelColor;
+    note.lineBreakMode = NSLineBreakByWordWrapping;
+    note.preferredMaxLayoutWidth = 290;
+    [stack addArrangedSubview:note];
+
+    for (NSDictionary * param in sliderParams)
+    {
+        NSString * key = param[@"key"];
+        BOOL on = (toValues[key] != nil);
+        NSButton * check = [NSButton checkboxWithTitle:@"" target:self action:@selector(animToggled:)];
+        check.identifier = key;
+        check.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+        check.controlSize = NSControlSizeSmall;
+        NSSlider * slider = [NSSlider sliderWithValue:on ? [toValues[key] doubleValue] : [effect[@"params"][key] doubleValue]
+                minValue:[param[@"min"] doubleValue] maxValue:[param[@"max"] doubleValue] target:self action:@selector(animToChanged:)];
+        slider.controlSize = NSControlSizeSmall;
+        slider.identifier = key;
+        slider.enabled = on;
+        [slider.widthAnchor constraintGreaterThanOrEqualToConstant:80].active = YES;
+        NSTextField * field = [[NSTextField alloc] initWithFrame:NSZeroRect];
+        field.controlSize = NSControlSizeSmall;
+        field.font = [NSFont systemFontOfSize:11];
+        field.alignment = NSTextAlignmentRight;
+        field.identifier = key;
+        field.stringValue = Num(on ? [toValues[key] doubleValue] : [effect[@"params"][key] doubleValue]);
+        field.enabled = on;
+        field.target = self;
+        field.action = @selector(animToChanged:);
+        [field.widthAnchor constraintEqualToConstant:52].active = YES;
+        NSStackView * pair = [NSStackView stackViewWithViews:@[check, slider, field]];
+        pair.spacing = 4;
+        pair.alignment = NSLayoutAttributeCenterY;
+        animControls[key] = @{@"check": check, @"slider": slider, @"field": field};
+        [stack addArrangedSubview:[self rowWithLabel:param[@"label"] control:pair]];
+    }
+
+    NSDictionary * values = animation ?: @{@"dur": @2, @"delay": @0, @"forever": @YES, @"reverse": @YES, @"smooth": @YES};
+    NSArray * timingFields = @[@[@"dur", @"Duration (seconds)"], @[@"delay", @"Delay (seconds)"]];
+    for (NSArray * item in timingFields)
+    {
+        NSTextField * field = [[NSTextField alloc] initWithFrame:NSZeroRect];
+        field.controlSize = NSControlSizeSmall;
+        field.font = [NSFont systemFontOfSize:11];
+        field.alignment = NSTextAlignmentRight;
+        field.identifier = item[0];
+        field.stringValue = Num([values[item[0]] doubleValue]);
+        field.target = self;
+        field.action = @selector(animTimingChanged:);
+        [field.widthAnchor constraintEqualToConstant:60].active = YES;
+        [stack addArrangedSubview:[self rowWithLabel:item[1] control:field]];
+    }
+    NSPopUpButton * repeat = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    repeat.controlSize = NSControlSizeSmall;
+    repeat.font = [NSFont systemFontOfSize:11];
+    [repeat addItemsWithTitles:@[@"Forever", @"Once, then stay"]];
+    [repeat selectItemAtIndex:[values[@"forever"] boolValue] ? 0 : 1];
+    repeat.identifier = @"repeat";
+    repeat.target = self;
+    repeat.action = @selector(animTimingChanged:);
+    [stack addArrangedSubview:[self rowWithLabel:@"Repeat" control:repeat]];
+    NSPopUpButton * easing = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    easing.controlSize = NSControlSizeSmall;
+    easing.font = [NSFont systemFontOfSize:11];
+    [easing addItemsWithTitles:@[@"Start and end slowly", @"Steady (linear)"]];
+    [easing selectItemAtIndex:[values[@"smooth"] boolValue] ? 0 : 1];
+    easing.identifier = @"easing";
+    easing.target = self;
+    easing.action = @selector(animTimingChanged:);
+    [stack addArrangedSubview:[self rowWithLabel:@"Easing" control:easing]];
+    NSButton * reverse = [NSButton checkboxWithTitle:@"Go back and forth (return to the start)" target:self action:@selector(animTimingChanged:)];
+    reverse.controlSize = NSControlSizeSmall;
+    reverse.font = [NSFont systemFontOfSize:11];
+    reverse.identifier = @"reverse";
+    reverse.state = [values[@"reverse"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
+    [stack addArrangedSubview:reverse];
+}
+
+- (void)animToggled:(NSButton *)sender
+{
+    NSMutableDictionary * effect = [self selectedEffect];
+    if (effect == nil)
+    {
+        return;
+    }
+    NSString * key = sender.identifier;
+    NSMutableDictionary * animation = [self animationOfEffect:effect create:YES];
+    NSMutableDictionary * toValues = animation[@"to"];
+    NSDictionary * controls = animControls[key];
+    BOOL on = (sender.state == NSControlStateValueOn);
+    if (on)
+    {
+        NSDictionary * param = [self sliderDefinitionForEffect:effect key:key];
+        double minimum = [param[@"min"] doubleValue], maximum = [param[@"max"] doubleValue];
+        double value = [effect[@"params"][key] doubleValue];
+        double target = value + 0.25 * (maximum - minimum);
+        if (target > maximum)
+        {
+            target = value - 0.25 * (maximum - minimum);
+        }
+        double step = [param[@"step"] doubleValue];
+        if (step > 0) { target = round(target / step) * step; }
+        target = MAX(minimum, MIN(maximum, target));
+        toValues[key] = @(target);
+        ((NSSlider *)controls[@"slider"]).doubleValue = target;
+        ((NSTextField *)controls[@"field"]).stringValue = Num(target);
+    }
+    else
+    {
+        [toValues removeObjectForKey:key];
+    }
+    ((NSSlider *)controls[@"slider"]).enabled = on;
+    ((NSTextField *)controls[@"field"]).enabled = on;
+    [self updatePreview];
+}
+
+- (void)animToChanged:(id)sender
+{
+    NSMutableDictionary * effect = [self selectedEffect];
+    NSString * key = [(NSControl *)sender identifier];
+    NSDictionary * param = [self sliderDefinitionForEffect:effect key:key];
+    NSMutableDictionary * animation = [self animationOfEffect:effect create:NO];
+    if (effect == nil || param == nil || animation[@"to"][key] == nil)
+    {
+        return;
+    }
+    double value = [(NSControl *)sender doubleValue];
+    double step = [param[@"step"] doubleValue];
+    if (step > 0) { value = round(value / step) * step; }
+    value = MAX([param[@"min"] doubleValue], MIN([param[@"max"] doubleValue], value));
+    animation[@"to"][key] = @(value);
+    NSDictionary * controls = animControls[key];
+    ((NSSlider *)controls[@"slider"]).doubleValue = value;
+    ((NSTextField *)controls[@"field"]).stringValue = Num(value);
+    [self updatePreview];
+}
+
+- (void)animTimingChanged:(id)sender
+{
+    NSMutableDictionary * effect = [self selectedEffect];
+    if (effect == nil)
+    {
+        return;
+    }
+    NSMutableDictionary * animation = [self animationOfEffect:effect create:YES];
+    NSString * name = [(NSControl *)sender identifier];
+    if ([name isEqualToString:@"dur"])
+    {
+        double value = [(NSControl *)sender doubleValue];
+        value = MAX(0.05, value);
+        animation[@"dur"] = @(value);
+        ((NSTextField *)sender).stringValue = Num(value);
+    }
+    else if ([name isEqualToString:@"delay"])
+    {
+        double value = MAX(0, [(NSControl *)sender doubleValue]);
+        animation[@"delay"] = @(value);
+        ((NSTextField *)sender).stringValue = Num(value);
+    }
+    else if ([name isEqualToString:@"repeat"])
+    {
+        animation[@"forever"] = @(((NSPopUpButton *)sender).indexOfSelectedItem == 0);
+    }
+    else if ([name isEqualToString:@"easing"])
+    {
+        animation[@"smooth"] = @(((NSPopUpButton *)sender).indexOfSelectedItem == 0);
+    }
+    else if ([name isEqualToString:@"reverse"])
+    {
+        animation[@"reverse"] = @(((NSButton *)sender).state == NSControlStateValueOn);
+    }
+    [self updatePreview];
+}
+
 #pragma mark - writing the filter
 
 - (NSString *)inputReference:(NSString *)spec forEffectAtIndex:(NSUInteger)index
@@ -1050,9 +1401,14 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 
 - (NSString *)markupForEffectAtIndex:(NSUInteger)index
 {
+    return [self animatedMarkupForEffectAtIndex:index];
+}
+
+- (NSString *)plainMarkupForEffectAtIndex:(NSUInteger)index params:(NSDictionary *)overrideParams
+{
     NSDictionary * effect = effects[index];
     NSString * type = effect[@"type"];
-    NSDictionary * p = effect[@"params"];
+    NSDictionary * p = overrideParams ?: effect[@"params"];
     NSString * in1 = [self inputReference:effect[@"in"] forEffectAtIndex:index];
     NSString * in2 = [self inputReference:effect[@"in2"] forEffectAtIndex:index];
     NSString * result = [NSString stringWithFormat:@"fx%@", effect[@"uid"]];
@@ -1317,6 +1673,10 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         return;
     }
     [self runPreviewScript:@"setFilter" payload:@{@"markup": [self filterMarkupWithID:PreviewFilterID], @"id": PreviewFilterID}];
+    if (animationPaused)
+    {
+        [self runPreviewScript:@"pauseAnim" payload:@{@"p": @YES}];
+    }
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
