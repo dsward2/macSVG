@@ -168,20 +168,37 @@ static NSString * const PreviewPageHTML =
     @"svg{width:100%;height:100%;display:block;overflow:visible}"
     @"</style></head><body>"
     @"<svg id='s' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 300 220'>"
-    @"<defs id='userdefs'></defs><g id='art'></g></svg>"
+    @"<defs id='userdefs'></defs><g id='art'></g><g id='marks'></g></svg>"
     @"<script>"
     @"var NS='http://www.w3.org/2000/svg';"
     @"function parse(m){var d=new DOMParser().parseFromString('<svg xmlns=\"'+NS+'\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">'+m+'</svg>','image/svg+xml');return d.documentElement;}"
     @"function fill(t,m){while(t.firstChild)t.removeChild(t.firstChild);var p=parse(m);if(p.getElementsByTagName('parsererror').length)return;"
     @"while(p.firstChild){t.appendChild(document.importNode(p.firstChild,true));p.removeChild(p.firstChild);}}"
-    @"function kids(){var a=[],c=document.getElementById('art').children;for(var i=0;i<c.length;i++)a.push(c[i]);return a;}"
+    @"function kids(){var a=[],c=document.getElementById('art').children;for(var i=0;i<c.length;i++)if(!c[i].getAttribute('data-anim'))a.push(c[i]);return a;}"
     @"function setArt(o){document.getElementById('s').setAttribute('viewBox',o.viewBox);fill(document.getElementById('userdefs'),o.defs||'');fill(document.getElementById('art'),o.art);}"
-    @"function getCenters(){return kids().map(function(k){try{var b=k.getBBox();return [b.x+b.width/2,b.y+b.height/2];}catch(e){return [0,0];}});}"
-    @"function setAnimations(o){var ks=kids();for(var i=0;i<ks.length;i++){var old=ks[i].querySelectorAll('[data-anim]');"
-    @"for(var j=0;j<old.length;j++)old[j].parentNode.removeChild(old[j]);"
-    @"var items=(o.items&&o.items[i])||[];for(var j=0;j<items.length;j++){var p=parse(items[j]);var e=p.firstElementChild;"
-    @"if(e){e=document.importNode(e,true);e.setAttribute('data-anim','1');ks[i].appendChild(e);}}}"
-    @"var s=document.getElementById('s');s.setCurrentTime(0);s.unpauseAnimations();}"
+    @"function bbox(e){try{return e.getBBox();}catch(x){return {x:0,y:0,width:0,height:0};}}"
+    @"function mat(e){try{if(e.transform&&e.transform.baseVal.numberOfItems)return e.transform.baseVal.consolidate().matrix;}catch(x){}return null;}"
+    @"function absBox(e){var b=bbox(e),m=mat(e),p=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]],r=[1e30,1e30,-1e30,-1e30];"
+    @"for(var i=0;i<4;i++){var x=p[i][0],y=p[i][1];if(m){var X=m.a*x+m.c*y+m.e,Y=m.b*x+m.d*y+m.f;x=X;y=Y;}"
+    @"r[0]=Math.min(r[0],x);r[1]=Math.min(r[1],y);r[2]=Math.max(r[2],x);r[3]=Math.max(r[3],y);}return r;}"
+    @"function ctr(b){return [(b[0]+b[2])/2,(b[1]+b[3])/2];}"
+    @"function localOf(e,p,sum){var m=mat(e);if(!sum||!m)return p;var i=m.inverse();return [i.a*p[0]+i.c*p[1]+i.e,i.b*p[0]+i.d*p[1]+i.f];}"
+    @"function centersFor(o){unwrap();var ks=kids(),abs=ks.map(absBox),pv=null,out={targets:[],pivot:null};"
+    @"if(o.mode==1)pv=[o.px,o.py];else if(o.mode==2&&ks.length){pv=ctr(abs[Math.min(o.index,ks.length-1)]);}"
+    @"if(o.group){var u=[1e30,1e30,-1e30,-1e30];abs.forEach(function(b){u[0]=Math.min(u[0],b[0]);u[1]=Math.min(u[1],b[1]);u[2]=Math.max(u[2],b[2]);u[3]=Math.max(u[3],b[3]);});"
+    @"var c=pv||(ks.length?ctr(u):[0,0]);out.targets=[c];out.pivot=c;}"
+    @"else{out.targets=ks.map(function(k){if(pv)return localOf(k,pv,o.sum);var b=bbox(k);return [b.x+b.width/2,b.y+b.height/2];});out.pivot=pv;}return out;}"
+    @"function unwrap(){var g=document.getElementById('grp');if(!g)return;var a=document.getElementById('art');while(g.firstChild){var c=g.firstChild;g.removeChild(c);if(!(c.getAttribute&&c.getAttribute('data-anim')))a.insertBefore(c,g);}a.removeChild(g);}"
+    @"function setAnimations(o){unwrap();var a=document.getElementById('art');"
+    @"var old=a.querySelectorAll('[data-anim]');for(var j=0;j<old.length;j++)old[j].parentNode.removeChild(old[j]);"
+    @"var ts=kids();if(o.group){var g=document.createElementNS(NS,'g');g.setAttribute('id','grp');while(a.firstChild)g.appendChild(a.firstChild);a.appendChild(g);ts=[g];}"
+    @"for(var i=0;i<ts.length;i++){var items=(o.items&&o.items[i])||[];for(var j=0;j<items.length;j++){var p=parse(items[j]);var e=p.firstElementChild;"
+    @"if(e){e=document.importNode(e,true);e.setAttribute('data-anim','1');ts[i].appendChild(e);}}}"
+    @"var m=document.getElementById('marks');while(m.firstChild)m.removeChild(m.firstChild);"
+    @"if(o.pivot){var s=document.getElementById('s'),w=s.viewBox.baseVal.width||300,r=w/70,x=o.pivot[0],y=o.pivot[1];"
+    @"var c=document.createElementNS(NS,'circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',r);c.setAttribute('fill','none');c.setAttribute('stroke','#d0021b');c.setAttribute('stroke-width',r/4);m.appendChild(c);"
+    @"[[x-r*1.8,y,x+r*1.8,y],[x,y-r*1.8,x,y+r*1.8]].forEach(function(l){var n=document.createElementNS(NS,'line');n.setAttribute('x1',l[0]);n.setAttribute('y1',l[1]);n.setAttribute('x2',l[2]);n.setAttribute('y2',l[3]);n.setAttribute('stroke','#d0021b');n.setAttribute('stroke-width',r/4);m.appendChild(n);});}"
+    @"var sv=document.getElementById('s');sv.setCurrentTime(0);sv.unpauseAnimations();}"
     @"function replay(){var s=document.getElementById('s');s.setCurrentTime(0);s.unpauseAnimations();}"
     @"</script></body></html>";
 
@@ -197,7 +214,6 @@ static NSString * const SampleArtwork =
 {
     NSMutableArray<NSMutableDictionary *> * animations;     // the list, first animation first
     BOOL previewLoaded;
-    NSArray * previewCenters;                                // [cx, cy] of each element in the preview artwork
 }
 
 @property (weak) MacSVGDocumentWindowController * documentWindowController;
@@ -212,6 +228,13 @@ static NSString * const SampleArtwork =
 @property (strong) NSTextField * statusLabel;
 @property (strong) NSButton * applyButton;
 @property (strong) NSButton * removeButton;
+@property (strong) NSButton * groupCheckbox;
+@property (strong) NSTextField * groupIdField;
+@property (strong) NSPopUpButton * pivotPopup;
+@property (strong) NSTextField * pivotXField;
+@property (strong) NSTextField * pivotYField;
+@property (strong) NSPopUpButton * pivotElementPopup;
+@property (strong) NSStackView * pivotDetailRow;
 
 @end
 
@@ -359,6 +382,50 @@ static NSString * const SampleArtwork =
     self.previewView.layer.borderColor = NSColor.separatorColor.CGColor;
     [self.previewView loadHTMLString:PreviewPageHTML baseURL:nil];
 
+    self.groupCheckbox = [NSButton checkboxWithTitle:@"Group the selected elements first" target:self action:@selector(optionsChanged:)];
+    self.groupCheckbox.controlSize = NSControlSizeSmall;
+    self.groupCheckbox.font = [NSFont systemFontOfSize:11];
+    self.groupCheckbox.toolTip = @"Wraps the selected elements, which must share a parent, in a new group, and attaches the animations to the group so everything inside moves together. Group again later to build a hierarchy.";
+    self.groupIdField = [[NSTextField alloc] initWithFrame:NSZeroRect];
+    self.groupIdField.font = [NSFont systemFontOfSize:11];
+    self.groupIdField.controlSize = NSControlSizeSmall;
+    self.groupIdField.stringValue = @"group1";
+    self.groupIdField.delegate = self;
+    [self.groupIdField.widthAnchor constraintEqualToConstant:110].active = YES;
+    NSStackView * groupRow = [NSStackView stackViewWithViews:@[self.groupCheckbox, [self label:@"Group id" bold:NO], self.groupIdField]];
+    groupRow.spacing = 8;
+    groupRow.alignment = NSLayoutAttributeCenterY;
+
+    self.pivotPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    self.pivotPopup.controlSize = NSControlSizeSmall;
+    self.pivotPopup.font = [NSFont systemFontOfSize:11];
+    [self.pivotPopup addItemsWithTitles:@[@"The center (of each element, or of the group)", @"A point I choose", @"The center of one selected element"]];
+    self.pivotPopup.target = self;
+    self.pivotPopup.action = @selector(optionsChanged:);
+    self.pivotPopup.toolTip = @"The point that spin and scale turn or grow about. A point shared by several elements, such as a joint, keeps them together.";
+    self.pivotXField = [[NSTextField alloc] initWithFrame:NSZeroRect];
+    self.pivotYField = [[NSTextField alloc] initWithFrame:NSZeroRect];
+    for (NSTextField * field in @[self.pivotXField, self.pivotYField])
+    {
+        field.font = [NSFont systemFontOfSize:11];
+        field.controlSize = NSControlSizeSmall;
+        field.stringValue = @"0";
+        field.delegate = self;
+        [field.widthAnchor constraintEqualToConstant:60].active = YES;
+    }
+    self.pivotElementPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    self.pivotElementPopup.controlSize = NSControlSizeSmall;
+    self.pivotElementPopup.font = [NSFont systemFontOfSize:11];
+    self.pivotElementPopup.target = self;
+    self.pivotElementPopup.action = @selector(optionsChanged:);
+    NSStackView * pivotRow = [NSStackView stackViewWithViews:@[[self label:@"Pivot" bold:NO], self.pivotPopup]];
+    pivotRow.spacing = 8;
+    pivotRow.alignment = NSLayoutAttributeCenterY;
+    self.pivotDetailRow = [NSStackView stackViewWithViews:@[[self label:@"x" bold:NO], self.pivotXField, [self label:@"y" bold:NO], self.pivotYField, self.pivotElementPopup]];
+    self.pivotDetailRow.spacing = 8;
+    self.pivotDetailRow.alignment = NSLayoutAttributeCenterY;
+    [self updatePivotDetailVisibility];
+
     self.applyButton = [self button:@"Add to Selection" action:@selector(applyToSelection:)];
     self.applyButton.keyEquivalent = @"\r";
     NSButton * copyButton = [self button:@"Copy Animation Code" action:@selector(copyAnimationCode:)];
@@ -371,7 +438,7 @@ static NSString * const SampleArtwork =
     self.statusLabel.font = [NSFont systemFontOfSize:11];
     self.statusLabel.lineBreakMode = NSLineBreakByTruncatingTail;
 
-    NSStackView * rightStack = [NSStackView stackViewWithViews:@[previewRow, self.previewView, self.statusLabel, buttonRow]];
+    NSStackView * rightStack = [NSStackView stackViewWithViews:@[previewRow, self.previewView, groupRow, pivotRow, self.pivotDetailRow, self.statusLabel, buttonRow]];
     rightStack.orientation = NSUserInterfaceLayoutOrientationVertical;
     rightStack.alignment = NSLayoutAttributeLeading;
     rightStack.spacing = 8;
@@ -721,7 +788,11 @@ static NSString * const SampleArtwork =
 - (void)controlTextDidChange:(NSNotification *)notification
 {
     NSTextField * field = notification.object;
-    if ([field isKindOfClass:[NSTextField class]] && field.identifier.length > 0)
+    if (field == self.pivotXField || field == self.pivotYField)
+    {
+        [self updatePreview];
+    }
+    else if ([field isKindOfClass:[NSTextField class]] && field.identifier.length > 0)
     {
         [self storeValue:field.stringValue forKey:field.identifier];
     }
@@ -950,29 +1021,11 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
 {
     NSMutableArray * elements = [NSMutableArray array];
     SelectedElementsManager * manager = self.documentWindowController.svgXMLDOMSelectionManager.selectedElementsManager;
-    for (NSUInteger i = 0; i < manager.selectedElementsCount; i++)
+    for (NSNumber * index in [self selectedManagerIndexes])
     {
-        NSXMLElement * element = [manager xmlElementAtIndex:i];
-        if (element != nil && element != [self documentRoot])
-        {
-            [elements addObject:element];
-        }
+        [elements addObject:[manager xmlElementAtIndex:index.unsignedIntegerValue]];
     }
     return elements;
-}
-
-// the center of an element's own bounding box, from the drawing in the main window
-- (NSPoint)centerOfSelectedElementAtIndex:(NSUInteger)index
-{
-    SelectedElementsManager * manager = self.documentWindowController.svgXMLDOMSelectionManager.selectedElementsManager;
-    DOMElement * domElement = [manager domElementAtIndex:index];
-    if (domElement == nil)
-    {
-        return NSZeroPoint;
-    }
-    MacSVGAppDelegate * appDelegate = (MacSVGAppDelegate *)NSApp.delegate;
-    NSRect box = [[appDelegate webKitInterface] bBoxForDOMElement:domElement];
-    return NSMakePoint(box.origin.x + box.size.width / 2.0, box.origin.y + box.size.height / 2.0);
 }
 
 - (void)runPreviewScript:(NSString *)function payload:(NSDictionary *)payload
@@ -1026,16 +1079,7 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     }
     [self runPreviewScript:@"setArt" payload:payload];
 
-    // the centers of the new artwork, needed to spin or scale each element about its middle
-    __weak AnimationHelperWindowController * weakSelf = self;
-    [self.previewView evaluateJavaScript:@"getCenters()" completionHandler:^(id result, NSError * error) {
-        AnimationHelperWindowController * strongSelf = weakSelf;
-        if (strongSelf != nil && [result isKindOfClass:[NSArray class]])
-        {
-            strongSelf->previewCenters = result;
-            [strongSelf sendAnimationsToPreview];
-        }
-    }];
+    [self sendAnimationsToPreview];
 }
 
 - (void)previewSourceChanged:(id)sender
@@ -1054,20 +1098,49 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     [self performSelector:@selector(sendAnimationsToPreview) withObject:nil afterDelay:0.15];
 }
 
+- (BOOL)anyAnimationAddsToTransform
+{
+    for (NSDictionary * animation in animations)
+    {
+        if ([animation[@"kind"] isEqualToString:@"transform"] && [animation[@"sum"] boolValue])
+        {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 - (void)sendAnimationsToPreview
 {
-    if (previewCenters == nil)
+    if (!previewLoaded)
     {
         return;
     }
-    NSMutableArray * items = [NSMutableArray array];
-    for (NSArray * center in previewCenters)
-    {
-        double cx = (center.count > 0) ? [center[0] doubleValue] : 0.0;
-        double cy = (center.count > 1) ? [center[1] doubleValue] : 0.0;
-        [items addObject:[self allMarkupForCenterX:cx centerY:cy]];
-    }
-    [self runPreviewScript:@"setAnimations" payload:@{@"items": items}];
+    BOOL group = (self.groupCheckbox.state == NSControlStateValueOn);
+    NSDictionary * options = @{@"mode": @(self.pivotPopup.indexOfSelectedItem), @"px": @(self.pivotXField.doubleValue), @"py": @(self.pivotYField.doubleValue),
+            @"index": @(MAX(0, self.pivotElementPopup.indexOfSelectedItem)), @"group": @(group), @"sum": @([self anyAnimationAddsToTransform])};
+    NSData * json = [NSJSONSerialization dataWithJSONObject:options options:0 error:NULL];
+    NSString * literal = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+    NSString * script = [NSString stringWithFormat:@"JSON.stringify(centersFor(%@))", literal];
+
+    __weak AnimationHelperWindowController * weakSelf = self;
+    [self.previewView evaluateJavaScript:script completionHandler:^(id result, NSError * error) {
+        AnimationHelperWindowController * strongSelf = weakSelf;
+        if (strongSelf == nil || ![result isKindOfClass:[NSString class]])
+        {
+            return;
+        }
+        NSDictionary * centers = [NSJSONSerialization JSONObjectWithData:[(NSString *)result dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+        NSMutableArray * items = [NSMutableArray array];
+        for (NSArray * center in centers[@"targets"])
+        {
+            double cx = (center.count > 0 && [center[0] isKindOfClass:[NSNumber class]]) ? [center[0] doubleValue] : 0.0;
+            double cy = (center.count > 1 && [center[1] isKindOfClass:[NSNumber class]]) ? [center[1] doubleValue] : 0.0;
+            [items addObject:[strongSelf allMarkupForCenterX:cx centerY:cy]];
+        }
+        id pivot = [centers[@"pivot"] isKindOfClass:[NSArray class]] ? centers[@"pivot"] : [NSNull null];
+        [strongSelf runPreviewScript:@"setAnimations" payload:@{@"group": @(group), @"items": items, @"pivot": pivot}];
+    }];
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
@@ -1085,11 +1158,47 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
 
 - (void)refreshSelectionState
 {
-    NSUInteger count = [self selectedXMLElements].count;
+    NSArray<NSXMLElement *> * selected = [self selectedXMLElements];
+    NSUInteger count = selected.count;
     self.applyButton.enabled = (count > 0);
     self.applyButton.title = (count > 0) ?
             [NSString stringWithFormat:@"Add to Selection (%lu)", (unsigned long)count] : @"Add to Selection";
+
+    // the elements that can supply a pivot
+    NSInteger keepIndex = self.pivotElementPopup.indexOfSelectedItem;
+    [self.pivotElementPopup removeAllItems];
+    for (NSXMLElement * element in selected)
+    {
+        NSString * elementID = [element attributeForName:@"id"].stringValue;
+        NSString * title = elementID.length ? [NSString stringWithFormat:@"%@ “%@”", element.name, elementID] : element.name;
+        [self.pivotElementPopup addItemWithTitle:title];
+    }
+    if (keepIndex >= 0 && keepIndex < (NSInteger)count)
+    {
+        [self.pivotElementPopup selectItemAtIndex:keepIndex];
+    }
+    self.groupCheckbox.enabled = (count > 0);
+    [self updatePivotDetailVisibility];
     [self updatePreviewArtwork];
+}
+
+- (void)updatePivotDetailVisibility
+{
+    NSInteger mode = self.pivotPopup.indexOfSelectedItem;
+    BOOL point = (mode == 1);
+    BOOL element = (mode == 2);
+    for (NSView * view in self.pivotDetailRow.arrangedSubviews)
+    {
+        BOOL isElementPopup = (view == self.pivotElementPopup);
+        view.hidden = isElementPopup ? !element : !point;
+    }
+    self.pivotDetailRow.hidden = (mode == 0);
+}
+
+- (void)optionsChanged:(id)sender
+{
+    [self updatePivotDetailVisibility];
+    [self updatePreview];
 }
 
 - (void)showAnimationHelper
@@ -1097,11 +1206,222 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     [self showWindow:nil];
     [self.window makeKeyAndOrderFront:nil];
     [self refreshSelectionState];
+    self.groupIdField.stringValue = [self uniqueIDFromName:self.groupIdField.stringValue];
 }
 
 - (void)setStatus:(NSString *)text
 {
     self.statusLabel.stringValue = text ?: @"";
+}
+
+- (NSString *)uniqueIDFromName:(NSString *)name
+{
+    NSMutableString * clean = [NSMutableString string];
+    for (NSUInteger i = 0; i < name.length; i++)
+    {
+        unichar c = [name characterAtIndex:i];
+        BOOL keep = [[NSCharacterSet alphanumericCharacterSet] characterIsMember:c] || c == '-' || c == '_';
+        unichar out = keep ? c : (unichar)'_';
+        [clean appendFormat:@"%C", out];
+    }
+    if (clean.length == 0)
+    {
+        [clean appendString:@"group"];
+    }
+    if ([[NSCharacterSet decimalDigitCharacterSet] characterIsMember:[clean characterAtIndex:0]])
+    {
+        [clean insertString:@"g" atIndex:0];
+    }
+    NSMutableSet * used = [NSMutableSet set];
+    NSArray * idNodes = [((MacSVGDocument *)self.documentWindowController.document).svgXmlDocument nodesForXPath:@"//@id" error:NULL];
+    for (NSXMLNode * node in idNodes)
+    {
+        [used addObject:node.stringValue];
+    }
+    if (![used containsObject:clean])
+    {
+        return clean;
+    }
+    NSString * base = clean;
+    while (base.length > 1 && [[NSCharacterSet decimalDigitCharacterSet] characterIsMember:[base characterAtIndex:base.length - 1]])
+    {
+        base = [base substringToIndex:base.length - 1];
+    }
+    for (NSInteger n = 1; n < 10000; n++)
+    {
+        NSString * candidate = [NSString stringWithFormat:@"%@%ld", base, (long)n];
+        if (![used containsObject:candidate])
+        {
+            return candidate;
+        }
+    }
+    return clean;
+}
+
+#pragma mark - pivot points in the drawing
+
+// the bounds of an element in its parent's coordinates (its own transform applied), or NO if it has none
+- (BOOL)boundsOfDOMElement:(DOMElement *)domElement into:(double *)box
+{
+    NSString * script = @"(function(e){var b;try{b=e.getBBox();}catch(x){return '';}var m=null;"
+        @"try{if(e.transform&&e.transform.baseVal.numberOfItems)m=e.transform.baseVal.consolidate().matrix;}catch(x){}"
+        @"var p=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]],r=[1e30,1e30,-1e30,-1e30];"
+        @"for(var i=0;i<4;i++){var x=p[i][0],y=p[i][1];if(m){var X=m.a*x+m.c*y+m.e,Y=m.b*x+m.d*y+m.f;x=X;y=Y;}"
+        @"r[0]=Math.min(r[0],x);r[1]=Math.min(r[1],y);r[2]=Math.max(r[2],x);r[3]=Math.max(r[3],y);}return r.join(',');})(this)";
+    id result = [domElement evaluateWebScript:script];
+    if ([result isKindOfClass:[NSString class]] && [(NSString *)result length] > 0)
+    {
+        NSArray * parts = [(NSString *)result componentsSeparatedByString:@","];
+        if (parts.count == 4)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                box[i] = [parts[i] doubleValue];
+            }
+            return YES;
+        }
+    }
+    MacSVGAppDelegate * appDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+    NSRect rect = [[appDelegate webKitInterface] bBoxForDOMElement:domElement];
+    box[0] = rect.origin.x;
+    box[1] = rect.origin.y;
+    box[2] = rect.origin.x + rect.size.width;
+    box[3] = rect.origin.y + rect.size.height;
+    return YES;
+}
+
+// a point in the parent's coordinates, as the element's own coordinates need it when the animation is added to the element's transform
+- (NSPoint)localPoint:(NSPoint)point forDOMElement:(DOMElement *)domElement addingToTransform:(BOOL)sum
+{
+    if (!sum)
+    {
+        return point;
+    }
+    NSString * script = [NSString stringWithFormat:@"(function(e,px,py){var m=null;"
+        @"try{if(e.transform&&e.transform.baseVal.numberOfItems)m=e.transform.baseVal.consolidate().matrix;}catch(x){}"
+        @"if(!m)return px+','+py;var i=m.inverse();return (i.a*px+i.c*py+i.e)+','+(i.b*px+i.d*py+i.f);})(this,%f,%f)", point.x, point.y];
+    id result = [domElement evaluateWebScript:script];
+    if ([result isKindOfClass:[NSString class]])
+    {
+        NSArray * parts = [(NSString *)result componentsSeparatedByString:@","];
+        if (parts.count == 2)
+        {
+            return NSMakePoint([parts[0] doubleValue], [parts[1] doubleValue]);
+        }
+    }
+    return point;
+}
+
+// the center of an element's own bounding box, in its own coordinates
+- (NSPoint)localCenterOfDOMElement:(DOMElement *)domElement
+{
+    MacSVGAppDelegate * appDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+    NSRect box = [[appDelegate webKitInterface] bBoxForDOMElement:domElement];
+    return NSMakePoint(box.origin.x + box.size.width / 2.0, box.origin.y + box.size.height / 2.0);
+}
+
+// manager indexes of the selected elements that can be animated: not the root, not animation elements, and not
+// elements inside another selected element (they move with it)
+- (NSArray<NSNumber *> *)selectedManagerIndexes
+{
+    SelectedElementsManager * manager = self.documentWindowController.svgXMLDOMSelectionManager.selectedElementsManager;
+    NSMutableArray<NSXMLElement *> * all = [NSMutableArray array];
+    for (NSUInteger i = 0; i < manager.selectedElementsCount; i++)
+    {
+        NSXMLElement * element = [manager xmlElementAtIndex:i];
+        [all addObject:element ?: (NSXMLElement *)[NSNull null]];
+    }
+    NSSet * animationNames = [NSSet setWithArray:@[@"animate", @"animateTransform", @"animateMotion", @"animateColor", @"set", @"mpath"]];
+    NSMutableArray * indexes = [NSMutableArray array];
+    for (NSUInteger i = 0; i < all.count; i++)
+    {
+        NSXMLElement * element = all[i];
+        if ((id)element == [NSNull null] || element == [self documentRoot] || [animationNames containsObject:(element.localName ?: element.name)])
+        {
+            continue;
+        }
+        BOOL insideAnother = NO;
+        for (NSXMLNode * ancestor = element.parent; ancestor != nil; ancestor = ancestor.parent)
+        {
+            if ([all containsObject:(NSXMLElement *)ancestor])
+            {
+                insideAnother = YES;
+                break;
+            }
+        }
+        if (!insideAnother)
+        {
+            [indexes addObject:@(i)];
+        }
+    }
+    return indexes;
+}
+
+// the pivot or center for each target: one entry per selected element, or a single entry for the new group
+- (NSArray<NSValue *> *)targetCentersForGroup:(BOOL)group
+{
+    SelectedElementsManager * manager = self.documentWindowController.svgXMLDOMSelectionManager.selectedElementsManager;
+    NSArray<NSNumber *> * indexes = [self selectedManagerIndexes];
+    NSInteger mode = self.pivotPopup.indexOfSelectedItem;
+    BOOL sum = [self anyAnimationAddsToTransform];
+
+    BOOL havePivot = NO;
+    NSPoint pivot = NSZeroPoint;
+    if (mode == 1)
+    {
+        havePivot = YES;
+        pivot = NSMakePoint(self.pivotXField.doubleValue, self.pivotYField.doubleValue);
+    }
+    else if (mode == 2 && indexes.count > 0)
+    {
+        NSInteger which = MAX(0, MIN(self.pivotElementPopup.indexOfSelectedItem, (NSInteger)indexes.count - 1));
+        DOMElement * domElement = [manager domElementAtIndex:[indexes[which] unsignedIntegerValue]];
+        double box[4];
+        if (domElement != nil && [self boundsOfDOMElement:domElement into:box])
+        {
+            havePivot = YES;
+            pivot = NSMakePoint((box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0);
+        }
+    }
+
+    NSMutableArray<NSValue *> * centers = [NSMutableArray array];
+    if (group)
+    {
+        if (!havePivot)
+        {
+            double union_[4] = {1e30, 1e30, -1e30, -1e30};
+            for (NSNumber * index in indexes)
+            {
+                DOMElement * domElement = [manager domElementAtIndex:index.unsignedIntegerValue];
+                double box[4];
+                if (domElement != nil && [self boundsOfDOMElement:domElement into:box])
+                {
+                    union_[0] = MIN(union_[0], box[0]);
+                    union_[1] = MIN(union_[1], box[1]);
+                    union_[2] = MAX(union_[2], box[2]);
+                    union_[3] = MAX(union_[3], box[3]);
+                }
+            }
+            if (union_[0] < 1e29)
+            {
+                pivot = NSMakePoint((union_[0] + union_[2]) / 2.0, (union_[1] + union_[3]) / 2.0);
+            }
+        }
+        [centers addObject:[NSValue valueWithPoint:pivot]];
+        return centers;
+    }
+
+    for (NSNumber * index in indexes)
+    {
+        DOMElement * domElement = [manager domElementAtIndex:index.unsignedIntegerValue];
+        NSPoint center = NSZeroPoint;
+        if (domElement != nil)
+        {
+            center = havePivot ? [self localPoint:pivot forDOMElement:domElement addingToTransform:sum] : [self localCenterOfDOMElement:domElement];
+        }
+        [centers addObject:[NSValue valueWithPoint:center]];
+    }
+    return centers;
 }
 
 - (void)applyToSelection:(id)sender
@@ -1130,28 +1450,69 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
         return;
     }
 
-    // each element gets its own copy of the animations, aimed at its own center
-    NSMutableArray<NSArray<NSString *> *> * markupPerTarget = [NSMutableArray array];
-    SelectedElementsManager * manager = self.documentWindowController.svgXMLDOMSelectionManager.selectedElementsManager;
-    for (NSUInteger i = 0; i < manager.selectedElementsCount; i++)
+    BOOL group = (self.groupCheckbox.state == NSControlStateValueOn);
+    NSXMLElement * parent = nil;
+    NSArray<NSXMLElement *> * members = nil;
+    if (group)
     {
-        NSXMLElement * element = [manager xmlElementAtIndex:i];
-        if (element == nil || element == [self documentRoot])
+        parent = (NSXMLElement *)targets.firstObject.parent;
+        for (NSXMLElement * element in targets)
         {
-            continue;
+            if (element.parent != parent)
+            {
+                [self setStatus:@"To group them, the selected elements must be in the same parent. Select elements side by side, or turn off grouping."];
+                return;
+            }
         }
-        NSPoint center = [self centerOfSelectedElementAtIndex:i];
+        if (![parent isKindOfClass:[NSXMLElement class]])
+        {
+            [self setStatus:@"These elements cannot be grouped."];
+            return;
+        }
+        members = [targets sortedArrayUsingComparator:^NSComparisonResult(NSXMLElement * a, NSXMLElement * b) {
+            return [@(a.index) compare:@(b.index)];
+        }];
+    }
+
+    // each target gets its own copy of the animations, aimed at its own pivot or center
+    NSArray<NSValue *> * centers = [self targetCentersForGroup:group];
+    NSMutableArray<NSArray<NSString *> *> * markupPerTarget = [NSMutableArray array];
+    for (NSValue * value in centers)
+    {
+        NSPoint center = value.pointValue;
         [markupPerTarget addObject:[self allMarkupForCenterX:center.x centerY:center.y]];
     }
 
+    NSString * groupID = group ? [self uniqueIDFromName:self.groupIdField.stringValue] : nil;
     __block NSString * problem = nil;
     __block NSUInteger added = 0;
-    [MCPDocumentEditor changeDocument:document actionName:@"Add Animation" block:^{
-        for (NSUInteger t = 0; t < targets.count && t < markupPerTarget.count; t++)
+    __block NSXMLElement * newGroup = nil;
+    [MCPDocumentEditor changeDocument:document actionName:(group ? @"Group and Animate" : @"Add Animation") block:^{
+        NSArray<NSXMLElement *> * animated = targets;
+        if (group)
+        {
+            NSUInteger position = members.firstObject.index;
+            problem = [MCPDocumentEditor insertSVG:[NSString stringWithFormat:@"<g id=\"%@\"/>", groupID] intoParent:parent document:document];
+            if (problem != nil)
+            {
+                return;
+            }
+            NSXMLElement * created = (NSXMLElement *)parent.children.lastObject;
+            [created detach];
+            [parent insertChild:created atIndex:position];
+            for (NSXMLElement * member in members)
+            {
+                [member detach];
+                [created addChild:member];
+            }
+            newGroup = created;
+            animated = @[created];
+        }
+        for (NSUInteger t = 0; t < animated.count && t < markupPerTarget.count; t++)
         {
             for (NSString * markup in markupPerTarget[t])
             {
-                problem = [MCPDocumentEditor insertSVG:markup intoParent:targets[t] document:document];
+                problem = [MCPDocumentEditor insertSVG:markup intoParent:animated[t] document:document];
                 if (problem != nil)
                 {
                     return;
@@ -1166,33 +1527,35 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
         [self setStatus:problem];
         return;
     }
-    [self setStatus:[NSString stringWithFormat:@"Added %lu animation element%@ to %lu element%@. Turn on Animate to see them play. Undo reverses it.",
-            (unsigned long)added, added == 1 ? @"" : @"s", (unsigned long)targets.count, targets.count == 1 ? @"" : @"s"]];
+    if (group)
+    {
+        [self.documentWindowController.svgXMLDOMSelectionManager selectXMLElement:newGroup];
+        [self setStatus:[NSString stringWithFormat:@"Grouped %lu element%@ in “%@” and added %lu animation element%@ to the group. It is selected, so you can group it again for another level. Turn on Animate to see it play. Undo reverses it.",
+                (unsigned long)members.count, members.count == 1 ? @"" : @"s", groupID, (unsigned long)added, added == 1 ? @"" : @"s"]];
+        self.groupIdField.stringValue = [self uniqueIDFromName:groupID];
+    }
+    else
+    {
+        [self setStatus:[NSString stringWithFormat:@"Added %lu animation element%@ to %lu element%@. Turn on Animate to see them play. Undo reverses it.",
+                (unsigned long)added, added == 1 ? @"" : @"s", (unsigned long)targets.count, targets.count == 1 ? @"" : @"s"]];
+    }
     [self refreshSelectionState];
 }
 
 - (void)copyAnimationCode:(id)sender
 {
-    // the code for one element centered on the preview's first element, or the origin
-    double cx = 0.0, cy = 0.0;
-    NSArray * first = previewCenters.firstObject;
-    if (first.count > 1)
+    // the code for the first selected element (or the group), or for a center at the origin
+    NSPoint center = NSZeroPoint;
+    NSArray<NSValue *> * centers = [self targetCentersForGroup:(self.groupCheckbox.state == NSControlStateValueOn)];
+    if (centers.count > 0)
     {
-        cx = [first[0] doubleValue];
-        cy = [first[1] doubleValue];
+        center = centers.firstObject.pointValue;
     }
-    NSUInteger selectedCount = [self selectedXMLElements].count;
-    if (selectedCount > 0)
-    {
-        NSPoint center = [self centerOfSelectedElementAtIndex:0];
-        cx = center.x;
-        cy = center.y;
-    }
-    NSString * code = [[self allMarkupForCenterX:cx centerY:cy] componentsJoinedByString:@"\n"];
+    NSString * code = [[self allMarkupForCenterX:center.x centerY:center.y] componentsJoinedByString:@"\n"];
     NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
     [pasteboard clearContents];
     [pasteboard setString:code forType:NSPasteboardTypeString];
-    [self setStatus:@"Copied the animation elements to the clipboard. Paste them inside the element to animate."];
+    [self setStatus:@"Copied the animation elements to the clipboard. Paste them inside the element or group to animate."];
 }
 
 - (void)closeWindow:(id)sender

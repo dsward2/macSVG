@@ -4,7 +4,7 @@
 
 ### New
 
-* Utilities > SMIL Animation Helper… helps you get started with animation: choose a preset (fade, pulse, blink, grow and shrink, spin, wiggle, bounce, slide in, move along a path, color change) or build a list of animations, watch them play in a live preview, and add the animation elements to the selected elements as one Undo step. Spin and scale can be about each element's own center.
+* Utilities > SMIL Animation Helper… helps you get started with animation: choose a preset (fade, pulse, blink, grow and shrink, spin, wiggle, bounce, slide in, move along a path, color change) or build a list of animations, watch them play in a live preview, and add the animation elements to the selected elements as one Undo step. Spin and scale can be about each element's own center, a point you choose, or the center of a selected element. "Group the selected elements first" wraps the selection in a new group and animates the group, so groups can be nested for hierarchical motion such as a jointed arm.
 
 ### Fixed
 
