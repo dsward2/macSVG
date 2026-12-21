@@ -18,6 +18,7 @@
 		0E1D0C0129000001000B0003 /* JSUtilityLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */; };
 		0E1D0C0129000001000B0006 /* JSUtilityRunner.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0005 /* JSUtilityRunner.m */; };
 		0E1D0C012900000100100006 /* FilterGeneratorWindowController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C012900000100100005 /* FilterGeneratorWindowController.m */; };
+		0E1D0C012900000100110006 /* AnimationHelperWindowController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C012900000100110005 /* AnimationHelperWindowController.m */; };
 		0E1D0C0129000001000B0008 /* macsvg-utility-helpers.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0007 /* macsvg-utility-helpers.js */; };
 		0E1D0C0129000001000B000A /* crop-to-contents.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0009 /* crop-to-contents.macsvgutility.js */; };
 		0E1D0C0129000001000B000C /* round-numbers.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B000B /* round-numbers.macsvgutility.js */; };
@@ -1768,8 +1769,10 @@
 		0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityLibrary.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000B0004 /* JSUtilityRunner.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityRunner.h; sourceTree = "<group>"; };
 		0E1D0C012900000100100004 /* FilterGeneratorWindowController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FilterGeneratorWindowController.h; sourceTree = "<group>"; };
+		0E1D0C012900000100110004 /* AnimationHelperWindowController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AnimationHelperWindowController.h; sourceTree = "<group>"; };
 		0E1D0C0129000001000B0005 /* JSUtilityRunner.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityRunner.m; sourceTree = "<group>"; };
 		0E1D0C012900000100100005 /* FilterGeneratorWindowController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = FilterGeneratorWindowController.m; sourceTree = "<group>"; };
+		0E1D0C012900000100110005 /* AnimationHelperWindowController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AnimationHelperWindowController.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000B0007 /* macsvg-utility-helpers.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "macsvg-utility-helpers.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000B0009 /* crop-to-contents.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "crop-to-contents.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000B000B /* round-numbers.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "round-numbers.macsvgutility.js"; sourceTree = "<group>"; };
@@ -4600,8 +4603,10 @@
 				0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */,
 				0E1D0C0129000001000B0004 /* JSUtilityRunner.h */,
 				0E1D0C012900000100100004 /* FilterGeneratorWindowController.h */,
+				0E1D0C012900000100110004 /* AnimationHelperWindowController.h */,
 				0E1D0C0129000001000B0005 /* JSUtilityRunner.m */,
 				0E1D0C012900000100100005 /* FilterGeneratorWindowController.m */,
+				0E1D0C012900000100110005 /* AnimationHelperWindowController.m */,
 				0E1D0C0129000001000C0100 /* JSCodeEditorView.h */,
 				0E1D0C0129000001000C0101 /* JSCodeEditorView.m */,
 				0E1D0C0129000001000C0103 /* JSUtilityManagerController.h */,
@@ -6584,6 +6589,7 @@
 				0E1D0C0129000001000B0003 /* JSUtilityLibrary.m in Sources */,
 				0E1D0C0129000001000B0006 /* JSUtilityRunner.m in Sources */,
 				0E1D0C012900000100100006 /* FilterGeneratorWindowController.m in Sources */,
+				0E1D0C012900000100110006 /* AnimationHelperWindowController.m in Sources */,
 				0E1D0C0129000001000C0102 /* JSCodeEditorView.m in Sources */,
 				0E1D0C0129000001000C0105 /* JSUtilityManagerController.m in Sources */,
 						0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */,

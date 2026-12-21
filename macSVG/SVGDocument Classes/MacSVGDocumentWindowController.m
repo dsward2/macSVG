@@ -8,6 +8,7 @@
 
 #import "MacSVGDocumentWindowController.h"
 #import "FilterGeneratorWindowController.h"
+#import "AnimationHelperWindowController.h"
 #import "MacSVGDocument.h"
 
 #import "MacSVGPlugin/MacSVGPlugin.h"
@@ -186,9 +187,9 @@
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    while (plugInsMenu.numberOfItems > 4)   // keep the Utility Scripts and Filter Generator items, the separator and the Plug-ins heading
+    while (plugInsMenu.numberOfItems > 5)   // keep the Utility Scripts, Filter Generator and Animation Helper items, the separator and the Plug-ins heading
     {
-        [plugInsMenu removeItemAtIndex:4];
+        [plugInsMenu removeItemAtIndex:5];
     }
 
     NSString * itemTitle = @"No Plug-Ins Enabled";
@@ -336,9 +337,9 @@
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    while (plugInsMenu.numberOfItems > 4)   // keep the Utility Scripts and Filter Generator items, the separator and the Plug-ins heading
+    while (plugInsMenu.numberOfItems > 5)   // keep the Utility Scripts, Filter Generator and Animation Helper items, the separator and the Plug-ins heading
     {
-        [plugInsMenu removeItemAtIndex:4];
+        [plugInsMenu removeItemAtIndex:5];
     }
 
     NSString * itemTitle = @"No Plug-Ins Enabled";
@@ -424,9 +425,9 @@
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     [plugInsMenu setAutoenablesItems:NO];
-    while (plugInsMenu.numberOfItems > 4)   // keep the Utility Scripts and Filter Generator items, the separator and the Plug-ins heading
+    while (plugInsMenu.numberOfItems > 5)   // keep the Utility Scripts, Filter Generator and Animation Helper items, the separator and the Plug-ins heading
     {
-        [plugInsMenu removeItemAtIndex:4];
+        [plugInsMenu removeItemAtIndex:5];
     }
 
     if ((self.menuPlugInsArray).count == 0)
@@ -1010,7 +1011,7 @@
     NSMenu * plugInsMenu = plugInsMenuItem.submenu;
     
     // plug-in items follow the Utility Scripts item, its separator and the Plug-ins heading
-    NSInteger plugInIndex = [plugInsMenu indexOfItem:caller] - 4;
+    NSInteger plugInIndex = [plugInsMenu indexOfItem:caller] - 5;
     if ((plugInIndex < 0) || (plugInIndex >= (NSInteger)self.menuPlugInsArray.count))
     {
         return;
@@ -3164,6 +3165,15 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     self.timelinePopover.behavior = NSPopoverBehaviorTransient;
     self.timelinePopover.contentViewController = viewController;
     self.timelinePopover.contentSize = stack.frame.size;
+}
+
+- (IBAction)showAnimationHelper:(id)sender
+{
+    if (self.animationHelperWindowController == NULL)
+    {
+        self.animationHelperWindowController = [[AnimationHelperWindowController alloc] initWithDocumentWindowController:self];
+    }
+    [self.animationHelperWindowController showAnimationHelper];
 }
 
 - (IBAction)showFilterGenerator:(id)sender

@@ -2,6 +2,10 @@
 
 ## Next release (unreleased)
 
+### New
+
+* Utilities > SMIL Animation Helper… helps you get started with animation: choose a preset (fade, pulse, blink, grow and shrink, spin, wiggle, bounce, slide in, move along a path, color change) or build a list of animations, watch them play in a live preview, and add the animation elements to the selected elements as one Undo step. Spin and scale can be about each element's own center.
+
 ### Fixed
 
 * When the drawing is zoomed in and the web view reloads, for example when the Animate checkbox is turned on or off, or the timeline Restart button is pressed, the drawing stays scrolled to the same place instead of jumping back to the top left corner.
