@@ -4451,6 +4451,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
     [svgWebView setSVGZoomStyleWithFloat:1.0f];
 
+    [self.svgWebKitController setScrollToPoint:NSZeroPoint];    // back to the origin, not the old pan
+
     [self reloadAllViews];
     
     svgWebView.skipLiveDOMZoomUpdate = NO;
