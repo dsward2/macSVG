@@ -1,6 +1,8 @@
-# macSVG 1.4
+# macSVG 1.5
 
 <img src="https://cdn.rawgit.com/dsward2/macSVG/7cf2b09884673e1bb65a0a9ab5df184741bb7c65/README_images/macsvg-logo-animation.svg?sanitize=true" width="660" height="105">
+
+**December 20, 2026 – [macSVG 1.5](https://github.com/dsward2/macSVG/releases/tag/v1.5.0) adds a Utilities menu with JavaScript utilities, a Polygon Generator, a Filter Generator for SVG filters, and animation timeline tools: frame stepping, pause and play for JavaScript animation, breakpoints and zoom.**
 
 **December 19, 2026 – [macSVG 1.4](https://github.com/dsward2/macSVG/releases/tag/v1.4.0) adds a Script Element Editor and support for JavaScript animation libraries (SVG.js, GSAP, D3, Anime.js and Snap.svg), a roulette wheel example, and a Help > macSVG User Guide command.**
 
@@ -20,7 +22,7 @@ macSVG uses the standard macOS WebKit framework for interactive editing and rend
 
 **The latest version of macSVG.app – signed with a Developer ID and notarized by Apple – is available for download at the Github project release page:** 
 
-**[https://github.com/dsward2/macSVG/releases/tag/v1.4.0](https://github.com/dsward2/macSVG/releases/tag/v1.4.0)**
+**[https://github.com/dsward2/macSVG/releases/tag/v1.5.0](https://github.com/dsward2/macSVG/releases/tag/v1.5.0)**
 
 **See the macSVG website for more documentation and release notes - [https://macsvg.org/](https://macsvg.org/)**
 
