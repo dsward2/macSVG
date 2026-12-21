@@ -1813,10 +1813,38 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     return [self elementChildrenOf:item].count > 0;
 }
 
+// the element as XML, as in the main window's outline: its own tag and attributes with child elements shown as an ellipsis
+// (the helper's own working attributes are left out, since they are not part of the drawing)
+- (NSString *)toolTipXMLForElement:(NSXMLElement *)element
+{
+    NSXMLElement * copy = [element copy];
+    for (NSString * name in @[@"data-ah", @"data-pivot"])
+    {
+        [copy removeAttributeForName:name];
+    }
+    NSInteger removedChildren = 0;
+    for (NSXMLNode * child in [copy.children copy])
+    {
+        if (child.kind != NSXMLTextKind)
+        {
+            [child detach];
+            removedChildren++;
+        }
+    }
+    if (removedChildren > 0)
+    {
+        NSXMLNode * ellipsis = [[NSXMLNode alloc] initWithKind:NSXMLTextKind];
+        ellipsis.stringValue = @" … ";
+        [copy addChild:ellipsis];
+    }
+    return copy.XMLString;
+}
+
 - (NSView *)outlineView:(NSOutlineView *)outlineView viewForTableColumn:(NSTableColumn *)tableColumn item:(id)item
 {
     NSTextField * field = [NSTextField labelWithString:[self rowTitleForElement:item]];
     field.lineBreakMode = NSLineBreakByTruncatingTail;
+    field.toolTip = [self toolTipXMLForElement:item];
     if (IsAnimationNode(item))
     {
         field.textColor = NSColor.secondaryLabelColor;
