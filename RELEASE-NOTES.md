@@ -1,5 +1,15 @@
 # macSVG Release Notes
 
+## macSVG v1.5.1 - December 2026
+
+macSVG 1.5.1 is a small update to the Filter Generator. It requires macOS 14.6 or later.
+
+### New
+
+* Filter Generator: drag an effect up or down in the Effects list to change the order, in addition to the Up and Down buttons.
+
+For what was new in 1.5, see the [1.5 release](https://github.com/dsward2/macSVG/releases/tag/v1.5.0).
+
 ## macSVG v1.5 - December 2026
 
 macSVG 1.5 adds JavaScript utilities, a Filter Generator, and new animation timeline tools: frame stepping, pause and play for JavaScript animation, breakpoints and zoom. It requires macOS 14.6 or later.

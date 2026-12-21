@@ -269,6 +269,8 @@ static NSString * const PreviewFilterID = @"macsvg_filter_preview";
 
 #pragma mark - the window
 
+static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.filtergenerator.effectrow";
+
 @interface FilterGeneratorWindowController () <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, WKNavigationDelegate>
 {
     NSMutableArray<NSMutableDictionary *> * effects;     // the pipeline, first effect first
@@ -376,6 +378,8 @@ static NSString * const PreviewFilterID = @"macsvg_filter_preview";
     self.effectsTable.dataSource = self;
     self.effectsTable.delegate = self;
     self.effectsTable.rowHeight = 22;
+    [self.effectsTable registerForDraggedTypes:@[kEffectRowPasteboardType]];
+    [self.effectsTable setDraggingSourceOperationMask:NSDragOperationMove forLocal:YES];
     NSScrollView * tableScroll = [[NSScrollView alloc] init];
     tableScroll.documentView = self.effectsTable;
     tableScroll.hasVerticalScroller = YES;
@@ -657,6 +661,60 @@ static NSString * const PreviewFilterID = @"macsvg_filter_preview";
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView
 {
     return (NSInteger)effects.count;
+}
+
+// drag and drop to reorder the effects
+- (id<NSPasteboardWriting>)tableView:(NSTableView *)tableView pasteboardWriterForRow:(NSInteger)row
+{
+    NSPasteboardItem * item = [[NSPasteboardItem alloc] init];
+    [item setString:[NSString stringWithFormat:@"%ld", (long)row] forType:kEffectRowPasteboardType];
+    return item;
+}
+
+- (NSDragOperation)tableView:(NSTableView *)tableView validateDrop:(id<NSDraggingInfo>)info proposedRow:(NSInteger)row proposedDropOperation:(NSTableViewDropOperation)dropOperation
+{
+    if (info.draggingSource != tableView)
+    {
+        return NSDragOperationNone;
+    }
+    if (dropOperation == NSTableViewDropOn)
+    {
+        [tableView setDropRow:row dropOperation:NSTableViewDropAbove];
+    }
+    return NSDragOperationMove;
+}
+
+- (BOOL)tableView:(NSTableView *)tableView acceptDrop:(id<NSDraggingInfo>)info row:(NSInteger)row dropOperation:(NSTableViewDropOperation)dropOperation
+{
+    NSString * rowString = [info.draggingPasteboard.pasteboardItems.firstObject stringForType:kEffectRowPasteboardType];
+    if (rowString == nil)
+    {
+        return NO;
+    }
+    NSInteger from = rowString.integerValue;
+    if (from < 0 || from >= (NSInteger)effects.count)
+    {
+        return NO;
+    }
+    NSInteger to = row;
+    if (from < to)
+    {
+        to--;
+    }
+    if (to < 0) { to = 0; }
+    if (to >= (NSInteger)effects.count) { to = (NSInteger)effects.count - 1; }
+    if (to == from)
+    {
+        return NO;
+    }
+    NSMutableDictionary * moved = effects[from];
+    [effects removeObjectAtIndex:from];
+    [effects insertObject:moved atIndex:to];
+    [self fixInputReferences];
+    [self.effectsTable reloadData];
+    [self.effectsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:to] byExtendingSelection:NO];
+    [self effectSelectionChanged];
+    return YES;
 }
 
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row
