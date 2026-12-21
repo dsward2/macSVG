@@ -255,9 +255,30 @@ static NSString * const PreviewPageHTML =
     @"function fill(t,m){while(t.firstChild)t.removeChild(t.firstChild);var p=parse(m);if(p.getElementsByTagName('parsererror').length)return;"
     @"while(p.firstChild){t.appendChild(document.importNode(p.firstChild,true));p.removeChild(p.firstChild);}}"
     @"function setArt(o){document.getElementById('s').setAttribute('viewBox',o.viewBox);fill(document.getElementById('userdefs'),o.defs||'');fill(document.getElementById('art'),o.art);}"
-    @"function setFilter(o){fill(document.getElementById('fdefs'),o.markup);document.getElementById('art').setAttribute('filter','url(#'+o.id+')');}"
-    @"var paused=false;function pauseAnim(p){paused=p;var s=document.getElementById('s');if(p){s.pauseAnimations();}else{s.unpauseAnimations();}}"
-    @"function clearFilter(){fill(document.getElementById('fdefs'),'');document.getElementById('art').removeAttribute('filter');}"
+    @"function setFilter(o){fill(document.getElementById('fdefs'),o.markup);document.getElementById('art').setAttribute('filter','url(#'+o.id+')');startAnims();}"
+    // The filter's animate elements are written into the saved drawing as they are, but the preview plays them with script
+// instead: in a sandboxed app WebKit does not redraw an SVG filter that is animated by SMIL.
+@"var anims=[],t0=0,pt=0,paused=false,rafId=0;"
+    @"function nums(t){return t.trim().split(/[\\s,]+/).map(Number);}"
+    @"function ease(k,x){var x1=k[0],y1=k[1],x2=k[2],y2=k[3],lo=0,hi=1,t=x;for(var i=0;i<24;i++){var cx=3*x1*t*(1-t)*(1-t)+3*x2*t*t*(1-t)+t*t*t;if(cx<x){lo=t;}else{hi=t;}t=(lo+hi)/2;}return 3*y1*t*(1-t)*(1-t)+3*y2*t*t*(1-t)+t*t*t;}"
+    @"function pathOf(e,r){var p=[];while(e&&e!==r){var par=e.parentNode;p.unshift(Array.prototype.indexOf.call(par.children,e));e=par;}return p;}"
+    @"function at(r,p){for(var i=0;i<p.length;i++){r=r.children[p[i]];}return r;}"
+    @"function startAnims(){anims=[];var list=document.querySelectorAll('#fdefs animate');"
+    @"for(var i=0;i<list.length;i++){var a=list[i],spline=a.getAttribute('calcMode')==='spline';"
+    @"anims.push({el:a.parentNode,path:null,attr:a.getAttribute('attributeName'),vals:(a.getAttribute('values')||'').split(';').map(nums),"
+    @"ks:spline?(a.getAttribute('keySplines')||'').split(';').map(nums):null,dur:parseFloat(a.getAttribute('dur'))*1000,"
+    @"begin:parseFloat(a.getAttribute('begin')||'0')*1000,forever:a.getAttribute('repeatCount')==='indefinite'});}"
+    @"for(i=list.length-1;i>=0;i--){list[i].parentNode.removeChild(list[i]);}"
+    @"var root=document.getElementById('fdefs').firstElementChild;for(i=0;i<anims.length;i++){anims[i].path=pathOf(anims[i].el,root);}"
+    @"t0=performance.now();paused=false;if(!rafId&&anims.length){rafId=requestAnimationFrame(tick);}}"
+    @"function tick(now){rafId=0;if(!anims.length){return;}rafId=requestAnimationFrame(tick);if(paused){return;}"
+    @"var fd=document.getElementById('fdefs'),root=fd.firstElementChild;if(!root){return;}var clone=root.cloneNode(true);"
+    @"for(var i=0;i<anims.length;i++){var a=anims[i],e=now-t0-a.begin;if(e<0||!(a.dur>0)){continue;}var n=a.vals.length-1,ph;"
+    @"if(!a.forever&&e>=a.dur){ph=1;}else{ph=(e%a.dur)/a.dur;}var seg=Math.min(Math.floor(ph*n),n-1),loc=ph*n-seg;if(a.ks&&a.ks[seg]){loc=ease(a.ks[seg],loc);}"
+    @"var from=a.vals[seg],to=a.vals[seg+1],out=[];for(var j=0;j<from.length;j++){out.push(from[j]+(to[j]-from[j])*loc);}at(clone,a.path).setAttribute(a.attr,out.join(' '));}"
+    @"fd.replaceChild(clone,root);document.getElementById('art').setAttribute('filter','url(#'+clone.getAttribute('id')+')');}"
+    @"function pauseAnim(p){if(p&&!paused){pt=performance.now();}if(!p&&paused){t0+=performance.now()-pt;}paused=p;}"
+    @"function clearFilter(){anims=[];fill(document.getElementById('fdefs'),'');document.getElementById('art').removeAttribute('filter');}"
     @"</script></body></html>";
 
 static NSString * const SampleArtwork =
