@@ -766,6 +766,7 @@
 		5D0C5B1D9E0000000001C003 /* DNSPrefetchBlocker.c in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000001C001 /* DNSPrefetchBlocker.c */; };
 		5D0C5B1D9E0000000001C004 /* libMacSVGDNSPrefetchBlocker.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */; };
 		5D0C5B1D9E0000000001C005 /* libMacSVGDNSPrefetchBlocker.dylib in Copy Frameworks */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		5D0C5B1D9E0000000002B002 /* HiddenPageClock.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000002A002 /* HiddenPageClock.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -3546,6 +3547,8 @@
 		0EF62C2C1783F1AF00AAD355 /* SelectedElementsManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = SelectedElementsManager.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
 		5D0C5B1D9E0000000001C001 /* DNSPrefetchBlocker.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = DNSPrefetchBlocker.c; sourceTree = "<group>"; };
 		5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; includeInIndex = 0; path = libMacSVGDNSPrefetchBlocker.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
+		5D0C5B1D9E0000000002A001 /* HiddenPageClock.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = HiddenPageClock.h; path = "SVG Functions/HiddenPageClock.h"; sourceTree = "<group>"; };
+		5D0C5B1D9E0000000002A002 /* HiddenPageClock.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = HiddenPageClock.m; path = "SVG Functions/HiddenPageClock.m"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -3890,6 +3893,8 @@
 				0ED17E2F1D461A92001F9D8E /* SVGtoCoreGraphicsConverter.m */,
 				0E3B72F41D8272E700B10ECE /* SVGtoVideoConverter.h */,
 				0E3B72F51D8272E700B10ECE /* SVGtoVideoConverter.m */,
+				5D0C5B1D9E0000000002A001 /* HiddenPageClock.h */,
+				5D0C5B1D9E0000000002A002 /* HiddenPageClock.m */,
 				0E0E0B131D9718A40027DCAB /* SVGtoImagesConverter.h */,
 				0E0E0B141D9718A40027DCAB /* SVGtoImagesConverter.m */,
 			);
@@ -6617,6 +6622,7 @@
 				5D0C5B1D9E0000000000D001 /* MCPClientSetup.m in Sources */,
 				0EACF1DC1D4EE9F900CAB71E /* MacSVGIconButton.m in Sources */,
 				0E3B72F61D8272E700B10ECE /* SVGtoVideoConverter.m in Sources */,
+				5D0C5B1D9E0000000002B002 /* HiddenPageClock.m in Sources */,
 				0EC7C1A824299DAE00C16DFD /* GCDWebServerFileRequest.m in Sources */,
 				0EEE3A8017B9E3AA0040846F /* DFSSHConnector.m in Sources */,
 				0EB663EC142866C4003723F0 /* SVGWebKitController.m in Sources */,

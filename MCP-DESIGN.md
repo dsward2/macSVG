@@ -587,3 +587,26 @@ is not muted.
 Tested: timer, `requestAnimationFrame`, SMIL, CSS and `element.animate` stay together at 1, 2
 and 4 seconds; GSAP; a script that pauses SMIL and one that sets its time; one element; a
 run-time error; approved, withdrawn and unlimited scripts; JavaScript off; two at once.
+
+## The clock of video and image exports (2026-12-22)
+
+The exports set the SMIL time for each frame, but `requestAnimationFrame` and CSS animations
+stayed at their start, and script timers followed real time. `HiddenPageClock` now gives the
+hidden page of an export a time that stands still until the export moves it to the next frame.
+A script added before the page's own replaces `Date`, `performance.now`, timers,
+`requestAnimationFrame` and the SMIL time functions of the root element, and moves CSS
+animations. `requestAnimationFrame` is called 60 times for each second of the export, whatever
+its frame rate. Downloads take real time, within the two seconds before the first frame.
+
+- A single picture of time zero lets script timers go on for two seconds, as before, so that a
+  drawing made by scripts is not empty.
+- A script that waits in a loop on the clock would never end, so after 100,000 readings in one
+  step real time is added.
+- Pages inside `foreignObject` frames do not get the clock.
+
+`MCPScriptedPreview` has a simpler script that follows real time, because a preview must give
+downloads their time.
+
+Tested by measuring positions in MP4, GIF and PNG files: timers, `requestAnimationFrame`, SMIL,
+CSS, `element.animate`, GSAP, dates, `await`, SMIL paused by a script. Three SMIL files of the
+SVG test suite give the same pixels as before.
