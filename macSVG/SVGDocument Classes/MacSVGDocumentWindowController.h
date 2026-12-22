@@ -380,6 +380,7 @@
 
 - (IBAction)enableAnimationCheckboxAction:(id)sender;
 - (void)setUpFrameSteppingControls;
+@property(readonly) BOOL loopsAtExportLength;   // playback returns to zero at the export length
 - (IBAction)showFilterGenerator:(id)sender;
 - (IBAction)showAnimationHelper:(id)sender;
 + (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause;

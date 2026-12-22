@@ -163,6 +163,16 @@
                 float currentTime = [webKitInterface getCurrentTimeForSvgElement:svgElement];
 
                 [self pauseIfPassedBreakpointAtTime:currentTime svgElement:svgElement];
+
+                // loop mode: at the export length, start again from zero (unless a breakpoint has just paused)
+                double loopLength = self.macSVGDocumentWindowController.animationTimelineView.displayedExportSeconds;
+                if (self.macSVGDocumentWindowController.loopsAtExportLength && loopLength > 0 && currentTime >= loopLength &&
+                        [webKitInterface animationsPausedForSvgElement:svgElement] == NO)
+                {
+                    currentTime = 0.0f;
+                    [svgElement callWebScriptMethod:@"setCurrentTime" withArguments:@[@0.0]];
+                    [self controlPageClock:@"start" milliseconds:0 svgElement:svgElement];
+                }
                 
                 NSString * currentTimeString = [[NSString alloc] initWithFormat:@"%.2f", currentTime];
                 

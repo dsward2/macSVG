@@ -3158,6 +3158,16 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 }
 
 // the popover: frames per second, export length, and horizontal zoom of the timeline
+- (BOOL)loopsAtExportLength
+{
+    return [NSUserDefaults.standardUserDefaults boolForKey:@"TimelineLoopAtExportLength"];
+}
+
+- (void)timelinePopoverLoopChanged:(NSButton *)sender
+{
+    [NSUserDefaults.standardUserDefaults setBool:(sender.state == NSControlStateValueOn) forKey:@"TimelineLoopAtExportLength"];
+}
+
 - (void)buildTimelinePopover
 {
     NSFont * smallFont = [NSFont systemFontOfSize:11];
@@ -3212,6 +3222,13 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
     self.removeAllBreakpointsButton = button(@"Remove All Breakpoints", @selector(timelinePopoverRemoveAllBreakpoints:));
 
+    NSButton * loopCheckbox = [NSButton checkboxWithTitle:@"Loop playback at the export length" target:self
+            action:@selector(timelinePopoverLoopChanged:)];
+    loopCheckbox.controlSize = NSControlSizeSmall;
+    loopCheckbox.font = smallFont;
+    loopCheckbox.state = self.loopsAtExportLength ? NSControlStateValueOn : NSControlStateValueOff;
+    loopCheckbox.toolTip = @"When the running time reaches the export length, or the estimated loop length, the animation starts again from zero.";
+
     NSStackView * stack = [NSStackView stackViewWithViews:@[
         label(@"Frame rate", headingFont),
         row(@[self.framesPerSecondTextField, label(@"frames per second (1 to 50)", smallFont)]),
@@ -3220,6 +3237,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         row(@[self.exportLengthTextField, label(@"seconds", smallFont), button(@"Set", @selector(timelinePopoverSetExportLength:)),
                 button(@"Clear", @selector(clearExportLength:))]),
         self.useLoopLengthButton,
+        loopCheckbox,
         label(@"Timeline zoom", headingFont),
         row(@[zoomOut, self.timelineZoomSlider, zoomIn]),
         row(@[self.timelineZoomLabel, button(@"Fit to Export Length", @selector(timelineZoomFit:))]),
@@ -3231,8 +3249,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     stack.spacing = 6;
     stack.edgeInsets = NSEdgeInsetsMake(12, 14, 14, 14);
     [stack setCustomSpacing:12 afterView:stack.views[1]];
-    [stack setCustomSpacing:12 afterView:stack.views[5]];
-    [stack setCustomSpacing:12 afterView:stack.views[8]];
+    [stack setCustomSpacing:12 afterView:stack.views[6]];
+    [stack setCustomSpacing:12 afterView:stack.views[9]];
 
     NSViewController * viewController = [[NSViewController alloc] init];
     viewController.view = stack;
