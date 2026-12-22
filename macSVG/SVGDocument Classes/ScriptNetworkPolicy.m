@@ -137,6 +137,13 @@ static const NSUInteger kMaxBlockedRequests = 20;
     return policy;
 }
 
++ (instancetype)previewPolicyForXMLDocument:(NSXMLDocument *)xmlDocument
+{
+    ScriptNetworkPolicy * policy = [self policyForXMLDocument:xmlDocument];
+    policy.limitsNetwork = YES;
+    return policy;
+}
+
 // read each time, because the user can withdraw a permission while the page is open
 - (NSArray *)approvedAddresses
 {

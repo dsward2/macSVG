@@ -504,7 +504,7 @@ Not covered:
 - An endless loop can freeze the app: the legacy WebView runs scripts in macSVG's process.
 - "JavaScript Off" is a setting of the window, not of the file. The script runs when the file
   is opened again, exported or shown in a browser.
-- `render_preview` still runs no scripts, so an AI app cannot see scripted motion.
+- `render_preview` runs scripts only with `run_scripts`; see "Previews with scripts".
 
 Tested with a sandboxed test copy: each refusal; decline; insert and run with GSAP (code
 containing `]]>`) and with SVG.js in a file without the `xlink` prefix; changing a script; a
@@ -563,3 +563,27 @@ listed, because there is nothing to withdraw.
 Tested with a local server that recorded what arrived: 33 kinds of request, 11 ways round the
 removed features, 74 address checks, both exports, the review sheet with a forecast from
 api.weather.gov, a changed script, and reopening the file.
+
+## Previews with scripts (2026-12-22)
+
+`render_preview` with `run_scripts` plays the document in a hidden legacy WebView
+(`MCPScriptedPreview`) and takes pictures in real time, up to 20 seconds after loading. The
+normal preview is unchanged: its own process, no scripts, no network.
+
+- It is refused while JavaScript is off in the document's window. One plays at a time.
+- `previewPolicyForXMLDocument:` always limits the network, even for a document whose scripts
+  are not from an AI app, because the AI app and not the user starts it. Approved addresses
+  and the document's own links load, so each preview repeats those requests.
+- The result has the times at which the pictures were really taken, run-time errors, and
+  blocked requests.
+- WebKit stops `requestAnimationFrame`, SMIL and CSS animations in a page that is not on
+  screen, also in a window ordered in beyond the edge of the screen. A script added before the
+  page's own replaces `requestAnimationFrame`, starts SMIL unless a script paused it, and moves
+  CSS animations on, all from one timer. `document.hidden` reads false.
+
+Limits: an endless loop freezes macSVG, as on the canvas; no mouse or keyboard input; sound
+is not muted.
+
+Tested: timer, `requestAnimationFrame`, SMIL, CSS and `element.animate` stay together at 1, 2
+and 4 seconds; GSAP; a script that pauses SMIL and one that sets its time; one element; a
+run-time error; approved, withdrawn and unlimited scripts; JavaScript off; two at once.

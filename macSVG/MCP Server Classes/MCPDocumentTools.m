@@ -5,6 +5,7 @@
 
 #import "MCPDocumentTools.h"
 #import "MCPSnapshotRenderer.h"
+#import "MCPScriptedPreview.h"
 #import "MCPPreviewPanel.h"
 #import "MCPDocumentEditor.h"
 #import "MCPScriptReview.h"
@@ -89,7 +90,8 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
           @"annotations": readOnly},
         @{@"name": @"render_preview",
           @"description": @"Render an open SVG document to a PNG image on a white background, so you can see it. "
-                  @"Without time or times, an animated document is shown only as it is at time zero.",
+                  @"Without time or times, an animated document is shown only as it is at time zero. Scripts run only "
+                  @"with run_scripts.",
           @"inputSchema": @{@"type": @"object",
                   @"properties": @{
                       @"document": documentProperty,
@@ -99,7 +101,12 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                       @"time": @{@"type": @"number", @"minimum": @0,
                               @"description": @"Show the animation this many seconds after its start"},
                       @"times": @{@"type": @"array", @"items": @{@"type": @"number", @"minimum": @0}, @"minItems": @1,
-                              @"maxItems": @6, @"description": @"Several times in seconds, one image for each"}},
+                              @"maxItems": @6, @"description": @"Several times in seconds, one image for each"},
+                      @"run_scripts": @{@"type": @"boolean",
+                              @"description": @"Play the document from its start in a hidden page with its scripts, and take the "
+                                      @"images at time or times (at most 20 seconds), to check motion made by scripts. Takes as long as "
+                                      @"the last time. Needs JavaScript on in the document's window. There is no mouse or keyboard "
+                                      @"input. Only approved addresses load. Default false"}},
                   @"required": @[@"document"]},
           @"annotations": readOnly},
         @{@"name": @"add_elements",
@@ -217,7 +224,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
           @"description": @"Tell whether the user has answered the last propose_script for a document, whether JavaScript is on "
                   @"in its window, and the run-time errors its scripts have reported and the network requests macSVG has blocked since it "
                   @"was last loaded. Wait a "
-                  @"few seconds after an approval, so that errors have time to appear. render_preview does not run scripts.",
+                  @"few seconds after an approval, so that errors have time to appear. To see the motion, use render_preview with run_scripts.",
           @"inputSchema": @{@"type": @"object",
                   @"properties": @{@"document": documentProperty},
                   @"required": @[@"document"]},
@@ -1434,6 +1441,24 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         times = given;
     }
 
+    BOOL runScripts = [arguments[@"run_scripts"] isKindOfClass:[NSNumber class]] && [arguments[@"run_scripts"] boolValue];
+    if (runScripts)
+    {
+        if (target.macSVGDocumentWindowController.svgWebKitController.javaScriptIsDisabled)
+        {
+            completion([self textContent:@"JavaScript is off in this document's window, so its scripts may not run. "
+                    @"The user can turn it on with Enable JavaScript in macSVG's menus."], YES);
+            return;
+        }
+        times = times ?: @[@0];
+        if ([[times valueForKeyPath:@"@max.doubleValue"] doubleValue] > kMaxScriptedPreviewTime)
+        {
+            completion([self textContent:[NSString stringWithFormat:
+                    @"With run_scripts, times can be at most %g seconds.", kMaxScriptedPreviewTime]], YES);
+            return;
+        }
+    }
+
     NSNumber * maxNumber = arguments[@"max_dimension"];
     NSInteger maxDimension = [maxNumber isKindOfClass:[NSNumber class]] ? maxNumber.integerValue
             : (times.count > 1 ? 512 : 1024);
@@ -1442,8 +1467,8 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     NSString * svgString = element ? [self svgString:target showingOnly:element]
             : [target filteredSvgXmlDocumentStringWithOptions:NSXMLNodePreserveCDATA];
 
-    [self.renderer renderSVGString:svgString maxDimension:maxDimension times:times
-            completion:^(NSArray * images, NSSize pixelSize, NSString * errorMessage) {
+    void (^showImages)(NSArray *, NSArray *, NSSize, NSArray *, NSString *) =
+            ^(NSArray * images, NSArray * times, NSSize pixelSize, NSArray * notes, NSString * errorMessage) {
         if (images == nil)
         {
             completion([self textContent:errorMessage ?: @"The preview could not be rendered."], YES);
@@ -1459,15 +1484,31 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
             if (times != nil)
             {
                 [content addObject:@{@"type": @"text",
-                        @"text": [NSString stringWithFormat:@"At %g s:", [times[i] doubleValue]]}];
+                        @"text": [NSString stringWithFormat:@"At %.4g s:", [times[i] doubleValue]]}];
             }
             [content addObject:@{@"type": @"image", @"mimeType": @"image/png",
                     @"data": [images[i] base64EncodedStringWithOptions:0]}];
         }
         [content addObject:@{@"type": @"text", @"text": [NSString stringWithFormat:@"%.0f x %.0f pixels",
                 pixelSize.width, pixelSize.height]}];
+        for (NSString * note in notes)
+        {
+            [content addObject:@{@"type": @"text", @"text": [self shortened:[self singleLine:note] to:300]}];
+        }
         completion(content, NO);
-    }];
+    };
+
+    if (runScripts)
+    {
+        [MCPScriptedPreview playSVGString:svgString maxDimension:maxDimension times:times completion:showImages];
+    }
+    else
+    {
+        [self.renderer renderSVGString:svgString maxDimension:maxDimension times:times
+                completion:^(NSArray * images, NSSize pixelSize, NSString * errorMessage) {
+            showImages(images, times, pixelSize, nil, errorMessage);
+        }];
+    }
 }
 
 @end

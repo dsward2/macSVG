@@ -30,6 +30,9 @@
 // keeps the document, to notice links that the user adds later
 + (instancetype)policyForXMLDocument:(NSXMLDocument *)xmlDocument;
 
+// Always limits, also a document whose scripts are not from an AI app
++ (instancetype)previewPolicyForXMLDocument:(NSXMLDocument *)xmlDocument;
+
 - (BOOL)allowsRequest:(NSURLRequest *)request redirectResponse:(NSURLResponse *)redirectResponse;
 
 // Call for every frame, before its scripts run

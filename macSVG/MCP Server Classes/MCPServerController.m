@@ -143,6 +143,7 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             @"sent together all appear at once.\n"
             @"- After changing something, call render_preview, look at it and correct what is wrong.\n"
             @"- render_preview shows time zero unless you give a time, so check animations at a few times.\n"
+            @"- After a proposed script is approved, check its motion with render_preview, run_scripts and a few times.\n"
             @"- After adding animation elements and checking them, start them at once with "
             @"set_animation_state playing, without asking first. Set it to off again before more editing.\n"
             @"- Use new_document for a new drawing. First read the width and height of the svg element of "
