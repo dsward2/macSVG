@@ -37,39 +37,6 @@
 }
 
 //==================================================================================
-// init
-//==================================================================================
-
-- (instancetype)init
-{
-    self = [super init];
-    if (self)
-    {
-        self.currentIconsetArray = NULL;
-        
-        self.macOSIconsetArray = [NSMutableArray array];
-        [self.macOSIconsetArray addObject:@"icon_512x512@2x.png 1024"];
-        [self.macOSIconsetArray addObject:@"icon_512x512.png 512"];
-        [self.macOSIconsetArray addObject:@"icon_256x256@2x.png 512"];
-        [self.macOSIconsetArray addObject:@"icon_256x256.png 256"];
-        [self.macOSIconsetArray addObject:@"icon_128x128@2x.png 256"];
-        [self.macOSIconsetArray addObject:@"icon_128x128.png 128"];
-        [self.macOSIconsetArray addObject:@"icon_32x32@2x.png 64"];
-        [self.macOSIconsetArray addObject:@"icon_32x32.png 32"];
-        [self.macOSIconsetArray addObject:@"icon_16x16@2x.png 32"];
-        [self.macOSIconsetArray addObject:@"icon_16x16.png 16"];
-        
-        self.iOSIconsetArray = [NSMutableArray array];
-        [self.iOSIconsetArray addObject:@"icon_1024x1024.png 1024"];
-        [self.iOSIconsetArray addObject:@"icon_180x180.png 180"];
-        [self.iOSIconsetArray addObject:@"icon_167x167.png 167"];
-        [self.iOSIconsetArray addObject:@"icon_152x152.png 152"];
-        [self.iOSIconsetArray addObject:@"icon_120x120.png 120"];
-    }
-    return self;
-}
-
-//==================================================================================
 // writeSVGAnimationAsImages:svgXmlString:width:height:startTime:endTime:framesPerSecond:outputFormat:
 //        outputOptions:includeAlpha:currentTimeTextLabel:exportingImagesSheet:hostWindow:
 //==================================================================================
@@ -126,69 +93,6 @@
     {
         [self createOffscreenWindow];
     }
-    else if ([outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
-    {
-        self.currentIconsetArray = self.macOSIconsetArray;
-        self.iconsetIndex = 0;
-        
-        [self createOffscreenWindowForIconset];
-    }
-    else if ([outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
-    {
-        self.currentIconsetArray = self.iOSIconsetArray;
-        self.iconsetIndex = 0;
-        
-        [self createOffscreenWindowForIconset];
-    }
-}
-
-//==================================================================================
-// createOffscreenWindowForIconset
-//==================================================================================
-
-- (void) createOffscreenWindowForIconset
-{
-    NSInteger currentIconsetArrayCount = (self.currentIconsetArray).count;
-    
-    if (self.iconsetIndex < currentIconsetArrayCount)
-    {
-        NSString * iconsetItemString = (self.currentIconsetArray)[self.iconsetIndex];
-        
-        NSArray * iconsetItemArray = [iconsetItemString componentsSeparatedByString:@" "];
-        
-        self.imageWidth = [iconsetItemArray[1] floatValue];
-        self.imageHeight = self.imageWidth;
-        
-        self.imageScale = self.imageWidth / 512.0f;
-
-        if (self.hiddenWebView != NULL)
-        {
-            [self.hiddenWebView stopLoading:self];
-            [self.hiddenWebView close];     // ends the page while its network policy still applies
-        
-            self.hiddenWebView.downloadDelegate = NULL;
-            self.hiddenWebView.frameLoadDelegate = NULL;
-            self.hiddenWebView.policyDelegate = NULL;
-            self.hiddenWebView.UIDelegate = NULL;
-            self.hiddenWebView.resourceLoadDelegate = NULL;
-            
-            [self.hiddenWebView removeFromSuperview];
-
-            self.hiddenWebView = NULL;
-        }
-
-        if (self.hiddenWindow != NULL)
-        {
-            [self.hiddenWindow close];
-            self.hiddenWindow = NULL;
-        }
-        
-        [self createOffscreenWindow];
-    }
-    else
-    {
-        [self.macSVGDocumentWindowController exportingImagesDoneAction:self];
-    }
 }
 
 //==================================================================================
@@ -221,15 +125,6 @@
     NSError * xmlError;
     NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:xmlData options:NSXMLNodePreserveCDATA error:&xmlError];
     
-    if ([self.outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
-    {
-        [self adjustIconDocumentSize:tempXMLDocument];
-    }
-    else if ([self.outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
-    {
-        [self adjustIconDocumentSize:tempXMLDocument];
-    }
-
     xmlData = tempXMLDocument.XMLData;
     
     NSURL * baseURL = NULL;
@@ -247,42 +142,6 @@
             baseURL:baseURL];
 
     [self performSelector:@selector(getNextFrameImage) withObject:NULL afterDelay:2.0f];
-}
-
-//==================================================================================
-// adjustIconDocumentSize:
-//==================================================================================
-
-- (void)adjustIconDocumentSize:(NSXMLDocument *)xmlDocument
-{
-    NSXMLElement * rootElement = [xmlDocument rootElement];
-    
-    NSString * rootElementName = rootElement.name;
-    
-    if ([rootElementName isEqualToString:@"svg"] == YES)
-    {
-        NSXMLNode * widthAttributeNode = [rootElement attributeForName:@"width"];
-        NSXMLNode * heightAttributeNode = [rootElement attributeForName:@"height"];
-        NSXMLNode * viewBoxAttributeNode = [rootElement attributeForName:@"viewBox"];
-        
-        if ((widthAttributeNode != NULL) && (heightAttributeNode != NULL) && (viewBoxAttributeNode != NULL))
-        {
-            NSString * tempWidthString = [NSString stringWithFormat:@"%fpx", self.imageWidth];
-            widthAttributeNode.stringValue = tempWidthString;
-            
-            NSString * tempHeightString = [NSString stringWithFormat:@"%fpx", self.imageHeight];
-            heightAttributeNode.stringValue = tempHeightString;
-            
-            NSString * tempViewBoxString = @"0 0 512 512";
-            viewBoxAttributeNode.stringValue = tempViewBoxString;
-
-            NSString * styleString = @"overflow: hidden;";
-            NSXMLNode * styleAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            styleAttributeNode.name = @"style";
-            styleAttributeNode.stringValue = styleString;
-            [rootElement addAttribute:styleAttributeNode];
-        }
-    }
 }
 
 //==================================================================================
@@ -360,15 +219,7 @@
     
     NSString * outputPath = self.path;
     
-    if ([self.outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
-    {
-        outputPath = [self pathForIconset:outputPath];
-    }
-    else if ([self.outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
-    {
-        outputPath = [self pathForIconset:outputPath];
-    }
-    else if ([self.outputOptionsString isEqualToString:@"Animation Images"] == YES)
+    if ([self.outputOptionsString isEqualToString:@"Animation Images"] == YES)
     {
         outputPath = [self pathForFrame];
     }
@@ -410,16 +261,15 @@
             [self getNextFrameImage];
         }
     }
-    else if ([self.outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
-    {
-        self.iconsetIndex++;
-        [self createOffscreenWindowForIconset];
-    }
-    else if ([self.outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
-    {
-        self.iconsetIndex++;
-        [self createOffscreenWindowForIconset];
-    }
+}
+
+//==================================================================================
+// fileExtensionForFormat:
+//==================================================================================
+
++ (NSString *)fileExtensionForFormat:(NSString *)formatString
+{
+    return @{@"JPEG": @"jpg", @"TIFF": @"tiff"}[formatString] ?: @"png";
 }
 
 //==================================================================================
@@ -430,41 +280,11 @@
 // image sequences
 - (NSString *)pathForFrame
 {
-    NSString * extension = @{@"JPEG": @"jpg", @"TIFF": @"tiff"}[self.outputFormatString] ?: @"png";
+    NSString * extension = [SVGtoImagesConverter fileExtensionForFormat:self.outputFormatString];
     NSString * lastNumber = [NSString stringWithFormat:@"%ld", (long)self.totalFrameCount];
     int digits = MAX(4, (int)lastNumber.length);
     NSString * fileName = [NSString stringWithFormat:@"frame_%0*ld.%@", digits, (long)self.frameCount + 1, extension];
     return [self.path stringByAppendingPathComponent:fileName];
-}
-
-//==================================================================================
-// pathForIconset:
-//==================================================================================
-
-- (NSString *)pathForIconset:(NSString *)originalPath
-{
-    NSString * result = originalPath;
-
-    NSArray * originalPathComponents = originalPath.pathComponents;
-    
-    NSInteger originalPathComponentsCount = originalPathComponents.count;
-    
-    if (originalPathComponentsCount > 0)
-    {
-        NSString * newFileNameTemplate = (self.currentIconsetArray)[self.iconsetIndex];
-        
-        NSArray * templateComponents = [newFileNameTemplate componentsSeparatedByString:@" "];
-        
-        NSString * newFileName = templateComponents[0];
-        
-        NSMutableArray * newPathComponents = [originalPathComponents mutableCopy];
-        
-        [newPathComponents addObject:newFileName];
-        
-        result = [NSString pathWithComponents:newPathComponents];
-    }
-    
-    return result;
 }
 
 //==================================================================================
