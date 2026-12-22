@@ -311,6 +311,9 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     BOOL animationPaused;
     BOOL previewLoaded;
     BOOL rebuildingSettings;
+    double loopDelay;       // of the animation that takes longest to get through once, for the scrub slider
+    double loopDuration;
+    BOOL loopForever;       // whether that animation repeats
 }
 
 @property (weak) MacSVGDocumentWindowController * documentWindowController;
@@ -325,6 +328,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 @property (strong) NSButton * pauseButton;
 @property (strong) MacSVGTimeField * timeLabel;
 @property (strong) NSTimer * timeTimer;
+@property (strong) NSSlider * scrubSlider;
 @property (strong) NSTextField * filterIdField;
 @property (strong) NSSlider * marginSlider;
 @property (strong) NSTextField * marginLabel;
@@ -487,6 +491,15 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     self.previewView.layer.borderColor = NSColor.separatorColor.CGColor;
     [self.previewView loadHTMLString:PreviewPageHTML baseURL:nil];
 
+    self.scrubSlider = [NSSlider sliderWithValue:0 minValue:0 maxValue:1 target:self action:@selector(scrubChanged:)];
+    self.scrubSlider.controlSize = NSControlSizeSmall;
+    self.scrubSlider.enabled = NO;
+    self.scrubSlider.accessibilityLabel = @"Scrub through the animation";
+    self.scrubSlider.toolTip = @"Drag to step through the animation by hand. The preview pauses where you leave it.";
+    NSStackView * scrubRow = [NSStackView stackViewWithViews:@[[self label:@"Scrub" bold:NO], self.scrubSlider]];
+    scrubRow.spacing = 8;
+    scrubRow.alignment = NSLayoutAttributeCenterY;
+
     self.filterIdField = [[NSTextField alloc] initWithFrame:NSZeroRect];
     self.filterIdField.stringValue = @"filter1";
     self.filterIdField.delegate = self;
@@ -516,7 +529,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     self.statusLabel.font = [NSFont systemFontOfSize:11];
     self.statusLabel.lineBreakMode = NSLineBreakByTruncatingTail;
 
-    NSStackView * rightStack = [NSStackView stackViewWithViews:@[previewRow, self.previewView, optionsRow, self.statusLabel, buttonRow]];
+    NSStackView * rightStack = [NSStackView stackViewWithViews:@[previewRow, self.previewView, scrubRow, optionsRow, self.statusLabel, buttonRow]];
     rightStack.orientation = NSUserInterfaceLayoutOrientationVertical;
     rightStack.alignment = NSLayoutAttributeLeading;
     rightStack.spacing = 8;
@@ -528,6 +541,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         [rightStack.leadingAnchor constraintEqualToAnchor:right.leadingAnchor],
         [rightStack.trailingAnchor constraintEqualToAnchor:right.trailingAnchor],
         [self.previewView.widthAnchor constraintEqualToAnchor:rightStack.widthAnchor],
+        [scrubRow.widthAnchor constraintEqualToAnchor:rightStack.widthAnchor],
         [buttonRow.trailingAnchor constraintEqualToAnchor:rightStack.trailingAnchor],
         [self.statusLabel.widthAnchor constraintEqualToAnchor:rightStack.widthAnchor],
     ]];
@@ -1794,8 +1808,66 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     [self performSelector:@selector(sendFilterToPreview) withObject:nil afterDelay:0.03];
 }
 
+// the scrub slider runs from the start to the end of one pass through the longest animation
+- (void)updateScrubRange
+{
+    double longest = 0;
+    loopForever = NO;
+    for (NSDictionary * effect in effects)
+    {
+        NSDictionary * animation = effect[@"anim"];
+        if ([animation[@"to"] count] == 0)
+        {
+            continue;
+        }
+        double delay = [animation[@"delay"] doubleValue], duration = [animation[@"dur"] doubleValue];
+        BOOL forever = [animation[@"forever"] boolValue];
+        // of two that take equally long, the one that repeats decides
+        if (delay + duration > longest || (delay + duration == longest && forever))
+        {
+            longest = delay + duration;
+            loopDelay = delay;
+            loopDuration = duration;
+            loopForever = forever;
+        }
+    }
+    self.scrubSlider.enabled = (longest > 0);
+    self.scrubSlider.maxValue = (longest > 0) ? longest : 1;
+    if (longest == 0)
+    {
+        self.scrubSlider.doubleValue = 0;
+    }
+}
+
+- (void)scrubChanged:(NSSlider *)sender
+{
+    double seconds = sender.doubleValue;
+    if (loopForever)
+    {
+        // the exact end is already the start of the next pass, so stop just before it to show the end
+        seconds = MAX(0, MIN(seconds, sender.maxValue - 0.001));
+    }
+    [self setPreviewPaused:YES];
+    [self runPreviewScript:@"seekAnim" payload:@{@"t": @(seconds)}];
+}
+
+// keeps the slider in step with the preview, except while the mouse is held down on something
+- (void)showScrubTime:(double)seconds
+{
+    if (!self.scrubSlider.enabled || (NSEvent.pressedMouseButtons & 1) != 0)
+    {
+        return;
+    }
+    if (seconds > self.scrubSlider.maxValue && loopForever && loopDuration > 0)
+    {
+        seconds = loopDelay + fmod(seconds - loopDelay, loopDuration);
+    }
+    self.scrubSlider.doubleValue = seconds;
+}
+
 - (void)sendFilterToPreview
 {
+    [self updateScrubRange];
     if (effects.count == 0)
     {
         [self runPreviewScript:@"clearFilter" payload:@{}];
@@ -1858,6 +1930,7 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
             if ([result isKindOfClass:[NSNumber class]])
             {
                 weakSelf.timeLabel.stringValue = [NSString stringWithFormat:@"%.2f s", [result doubleValue]];
+                [weakSelf showScrubTime:[result doubleValue]];
             }
         }];
     }];
