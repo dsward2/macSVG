@@ -3282,6 +3282,19 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
             accessibilityDescription:(showsPause ? @"Pause" : @"Play")];
 }
 
++ (NSButton *)transportButtonWithSymbol:(NSString *)symbol toolTip:(NSString *)toolTip target:(id)target action:(SEL)action
+{
+    NSButton * button = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:toolTip]
+            target:target action:action];
+    button.bezelStyle = NSBezelStyleShadowlessSquare;
+    button.imageScaling = NSImageScaleProportionallyDown;
+    button.toolTip = toolTip;
+    button.accessibilityLabel = toolTip;
+    [button.widthAnchor constraintEqualToConstant:24].active = YES;
+    [button.heightAnchor constraintEqualToConstant:24].active = YES;
+    return button;
+}
+
 - (IBAction)frameStepButtonClicked:(NSButton *)sender
 {
     [self applyFramesPerSecondField];

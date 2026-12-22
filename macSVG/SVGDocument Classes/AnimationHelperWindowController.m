@@ -236,11 +236,14 @@ static NSString * const PreviewPageHTML =
     @"document.addEventListener('mousedown',function(ev){var g=ev.target.parentNode;if(g&&g.parentNode&&g.parentNode.id==='marks'&&g.__k!==null&&g.__k!==undefined){drag=g;ev.preventDefault();}});"
     @"document.addEventListener('mousemove',function(ev){if(!drag)return;var p=svgPoint(ev);drag.__x=p.x;drag.__y=p.y;drag.setAttribute('transform','translate('+p.x+' '+p.y+')');});"
     @"document.addEventListener('mouseup',function(ev){if(!drag)return;var g=drag;drag=null;window.webkit.messageHandlers.pivot.postMessage({k:g.__k,x:g.__x,y:g.__y});});"
-    @"var held=false;"
+    @"var held=false,paused=false;"
     @"function stripAnims(){var an=artEl().querySelectorAll('animate,animateTransform,animateMotion,animateColor,set');for(var j=0;j<an.length;j++)an[j].parentNode.removeChild(an[j]);}"
-    @"function restart(s){s.setCurrentTime(0);if(held){stripAnims();s.pauseAnimations();}else{s.unpauseAnimations();}}"
-    @"function replay(){held=false;restart(document.getElementById('s'));}"
-    @"function hold(h){held=h;if(h){var s=document.getElementById('s');stripAnims();s.pauseAnimations();s.setCurrentTime(0);}}"
+    // while paused, new artwork and animations are shown at the same time; while playing they start from the beginning
+    @"function restart(s){if(held){stripAnims();}s.setCurrentTime(paused?s.getCurrentTime():0);if(paused){s.pauseAnimations();}else{s.unpauseAnimations();}}"
+    @"function pauseAnim(o){paused=o.p;var s=document.getElementById('s');if(paused){s.pauseAnimations();}else{s.unpauseAnimations();}}"
+    @"function goStart(){document.getElementById('s').setCurrentTime(0);}"
+    @"function stepAnim(o){pauseAnim({p:true});var s=document.getElementById('s');s.setCurrentTime(Math.max(0,s.getCurrentTime()+o.dt));}"
+    @"function hold(o){held=o.h;if(held){stripAnims();}}"
     @"</script></body></html>";
 
 static NSString * const SampleArtwork =
@@ -304,6 +307,7 @@ static NSString * ExampleArmMarkup(BOOL animated)
 {
     NSMutableArray<NSMutableDictionary *> * animations;     // the list, first animation first
     BOOL previewLoaded;
+    BOOL previewPaused;
     NSXMLElement * workRoot;                        // a copy of the selected elements, edited here before going back
     NSArray<NSXMLElement *> * originals;            // the drawing elements the copy came from
     BOOL workDirty;
@@ -323,6 +327,7 @@ static NSString * ExampleArmMarkup(BOOL animated)
 @property (strong) NSPopUpButton * addAnimationButton;
 @property (strong) NSPopUpButton * previewSourcePopup;
 @property (strong) NSButton * pauseButton;
+@property (strong) NSButton * restPoseCheckbox;
 @property (strong) NSTextField * timeLabel;
 @property (strong) NSTimer * timeTimer;
 @property (strong) NSTextField * statusLabel;
@@ -548,10 +553,7 @@ static NSString * ExampleArmMarkup(BOOL animated)
     [self.previewSourcePopup addItemsWithTitles:@[@"Sample artwork", @"Working copy, with the animations to add", @"Working copy, as it will be"]];
     self.previewSourcePopup.target = self;
     self.previewSourcePopup.action = @selector(previewSourceChanged:);
-    NSButton * replayButton = [self button:@"Replay" action:@selector(replayPreview:)];
-    self.pauseButton = [self button:@"Pause" action:@selector(pausePreview:)];
-    self.pauseButton.toolTip = @"Shows the artwork at rest, without its animations, so a pivot marker sits exactly on its joint and can be dragged. Play brings the animations back.";
-    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, replayButton, self.pauseButton, [self makeTimeLabel]]];
+    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, [self makeTransportRow], [self makeTimeLabel]]];
     previewRow.spacing = 8;
 
     WKWebViewConfiguration * configuration = [[WKWebViewConfiguration alloc] init];
@@ -588,7 +590,9 @@ static NSString * ExampleArmMarkup(BOOL animated)
     self.pivotElementPopup.font = [NSFont systemFontOfSize:11];
     self.pivotElementPopup.target = self;
     self.pivotElementPopup.action = @selector(optionsChanged:);
-    NSStackView * pivotRow = [NSStackView stackViewWithViews:@[[self label:@"Pivot" bold:NO], self.pivotPopup]];
+    self.restPoseCheckbox = [NSButton checkboxWithTitle:@"Rest pose" target:self action:@selector(restPoseChanged:)];
+    self.restPoseCheckbox.toolTip = @"Shows the artwork without its animations, so a pivot marker sits exactly on its joint and can be dragged.";
+    NSStackView * pivotRow = [NSStackView stackViewWithViews:@[[self label:@"Pivot" bold:NO], self.pivotPopup, self.restPoseCheckbox]];
     pivotRow.spacing = 8;
     pivotRow.alignment = NSLayoutAttributeCenterY;
     self.pivotDetailRow = [NSStackView stackViewWithViews:@[[self label:@"x" bold:NO], self.pivotXField, [self label:@"y" bold:NO], self.pivotYField, self.pivotElementPopup]];
@@ -2151,31 +2155,47 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     [self updatePreviewArtwork];
 }
 
-- (void)replayPreview:(id)sender
+- (void)setPreviewPaused:(BOOL)paused
 {
-    BOOL wasPaused = [self.pauseButton.title isEqualToString:@"Play"];
-    self.pauseButton.title = @"Pause";
-    if (wasPaused)
-    {
-        // the animations were taken out of the preview while it was paused; send the artwork again
-        [self.previewView evaluateJavaScript:@"held=false;" completionHandler:nil];
-        [self updatePreviewArtwork];
-        return;
-    }
-    [self.previewView evaluateJavaScript:@"replay();" completionHandler:nil];
+    previewPaused = paused;
+    self.pauseButton.image = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:!paused];
 }
 
-- (void)pausePreview:(id)sender
+- (void)togglePause:(id)sender
 {
-    BOOL pausing = [self.pauseButton.title isEqualToString:@"Pause"];
-    self.pauseButton.title = pausing ? @"Play" : @"Pause";
-    if (pausing)
+    [self setPreviewPaused:!previewPaused];
+    [self runPreviewScript:@"pauseAnim" payload:@{@"p": @(previewPaused)}];
+}
+
+- (void)goToStart:(id)sender
+{
+    [self runPreviewScript:@"goStart" payload:@{}];
+}
+
+- (void)stepByFrames:(NSInteger)frames
+{
+    NSInteger rate = self.documentWindowController.animationFramesPerSecond;
+    [self setPreviewPaused:YES];
+    [self runPreviewScript:@"stepAnim" payload:@{@"dt": @((double)frames / (rate > 0 ? rate : 30))}];
+}
+
+- (void)previousFrame:(id)sender
+{
+    [self stepByFrames:-1];
+}
+
+- (void)nextFrame:(id)sender
+{
+    [self stepByFrames:1];
+}
+
+- (void)restPoseChanged:(id)sender
+{
+    BOOL rest = (self.restPoseCheckbox.state == NSControlStateValueOn);
+    [self runPreviewScript:@"hold" payload:@{@"h": @(rest)}];
+    if (!rest)
     {
-        [self.previewView evaluateJavaScript:@"hold(true);" completionHandler:nil];
-    }
-    else
-    {
-        [self.previewView evaluateJavaScript:@"held=false;" completionHandler:nil];
+        // the animations were taken out of the preview; send the artwork again
         [self updatePreviewArtwork];
     }
 }
@@ -2269,6 +2289,22 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
         [strongSelf runPreviewScript:@"setPending" payload:@{@"items": items, @"pivots": pivots}];
         [strongSelf sendPose];
     }];
+}
+
+// go to start, previous frame, pause or play, next frame: the same controls as the main window's timeline
+- (NSStackView *)makeTransportRow
+{
+    NSButton * startButton = [MacSVGDocumentWindowController transportButtonWithSymbol:@"backward.end.fill"
+            toolTip:@"Go to the start of the animation" target:self action:@selector(goToStart:)];
+    NSButton * previousButton = [MacSVGDocumentWindowController transportButtonWithSymbol:@"backward.frame.fill"
+            toolTip:@"Previous frame" target:self action:@selector(previousFrame:)];
+    self.pauseButton = [MacSVGDocumentWindowController transportButtonWithSymbol:@"pause.fill"
+            toolTip:@"Pause or resume the animation" target:self action:@selector(togglePause:)];
+    NSButton * nextButton = [MacSVGDocumentWindowController transportButtonWithSymbol:@"forward.frame.fill"
+            toolTip:@"Next frame" target:self action:@selector(nextFrame:)];
+    NSStackView * row = [NSStackView stackViewWithViews:@[startButton, previousButton, self.pauseButton, nextButton]];
+    row.spacing = 1;
+    return row;
 }
 
 - (NSTextField *)makeTimeLabel
