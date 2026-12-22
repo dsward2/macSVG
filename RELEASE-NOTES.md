@@ -1,5 +1,31 @@
 # macSVG Release Notes
 
+## macSVG v1.7 - December 2026
+
+macSVG 1.7 lets AI apps propose scripts that you review and approve, limits what those scripts can reach on the network, animates more in the Filter Generator, and fixes the image and video exports. It requires macOS 14.6 or later.
+
+### New
+
+* AI apps can propose scripts. When the new setting "Allow AI apps to propose scripts, which you approve" is on, an AI app connected to macSVG can suggest JavaScript for a drawing. A sheet shows the complete code, and you choose Decline, Insert with JavaScript Off, or Insert and Run. The script is inserted as one Undo step, and the AI app can read its run-time errors to correct it. The setting is off by default.
+* Scripts from AI apps have limited network access. In macSVG, a drawing that contains one can load only the addresses the drawing itself links to and the https addresses you approved with the script. Changing the code ends its approval. These limits do not apply when the file is opened in a web browser.
+* Settings > Approved Scripts… lists the scripts you gave network access, with their addresses, and can withdraw that access.
+* AI apps can ask for previews that play the drawing's scripts, so they can check scripted motion. These previews always have the network limits.
+* The Filter Generator can animate color settings, in addition to numbers.
+* The Filter Generator has a Scrub slider under the preview, to step through an animated filter by hand.
+
+### Changed
+
+* SVG > Export Images no longer has the iOS and macOS icon set options. Apple's Icon Composer, which comes with Xcode, makes app icons from SVG files.
+* macSVG no longer lets drawings look up host names in advance (DNS prefetch), because a script could use that to send data out. Links and images load as before.
+
+### Fixed
+
+* Video, GIF and image exports show CSS animations and JavaScript animation at the right time in each frame. Before, they could stay at their start or run at the wrong speed.
+* SVG > Export Images: "Animation Images" saves every frame as its own numbered file in a new folder. Before, only the last frame was left.
+* SVG > Export Images: Width and Height resize the drawing, and are kept when you change another option. Sizes in cm, mm, in, pt and pc are understood.
+* SVG > Export Images suggests a file name with the right extension for the chosen format.
+* The HTML5 video and GIF export suggests the right size for drawings sized in units such as cm.
+
 ## macSVG v1.6 - December 2026
 
 macSVG 1.6 is about animation: a new SMIL Animation Helper, animated SVG filters, and more control over time in the previews and the timeline. It requires macOS 14.6 or later.
