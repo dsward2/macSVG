@@ -243,6 +243,7 @@ static NSString * const PreviewPageHTML =
     @"function pauseAnim(o){paused=o.p;var s=document.getElementById('s');if(paused){s.pauseAnimations();}else{s.unpauseAnimations();}}"
     @"function goStart(){document.getElementById('s').setCurrentTime(0);}"
     @"function stepAnim(o){pauseAnim({p:true});var s=document.getElementById('s');s.setCurrentTime(Math.max(0,s.getCurrentTime()+o.dt));}"
+    @"function seekAnim(o){pauseAnim({p:true});document.getElementById('s').setCurrentTime(o.t);}"
     @"function hold(o){held=o.h;if(held){stripAnims();}}"
     @"</script></body></html>";
 
@@ -328,7 +329,7 @@ static NSString * ExampleArmMarkup(BOOL animated)
 @property (strong) NSPopUpButton * previewSourcePopup;
 @property (strong) NSButton * pauseButton;
 @property (strong) NSButton * restPoseCheckbox;
-@property (strong) NSTextField * timeLabel;
+@property (strong) MacSVGTimeField * timeLabel;
 @property (strong) NSTimer * timeTimer;
 @property (strong) NSTextField * statusLabel;
 @property (strong) NSButton * applyButton;
@@ -2309,10 +2310,17 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
 
 - (NSTextField *)makeTimeLabel
 {
-    self.timeLabel = [NSTextField labelWithString:@"0.00 s"];
+    self.timeLabel = [[MacSVGTimeField alloc] initWithFrame:NSZeroRect];
+    self.timeLabel.stringValue = @"0.00 s";
+    self.timeLabel.controlSize = NSControlSizeSmall;
     self.timeLabel.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
-    self.timeLabel.toolTip = @"Current time of the preview, in seconds";
-    [self.timeLabel.widthAnchor constraintGreaterThanOrEqualToConstant:56].active = YES;
+    self.timeLabel.toolTip = @"Current time of the preview, in seconds. Type a time and press Return to go there.";
+    [self.timeLabel.widthAnchor constraintEqualToConstant:66].active = YES;
+    __weak typeof(self) weakSelf = self;
+    self.timeLabel.commitTime = ^(double seconds) {
+        [weakSelf setPreviewPaused:YES];
+        [weakSelf runPreviewScript:@"seekAnim" payload:@{@"t": @(seconds)}];
+    };
     return self.timeLabel;
 }
 

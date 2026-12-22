@@ -283,6 +283,7 @@ static NSString * const PreviewPageHTML =
     @"function seek(t){var s=document.getElementById('s');s.setCurrentTime(t/1000);if(paused){t0=pt-t;render(pt);}else{t0=performance.now()-t;}}"
     @"function goStart(){seek(0);}"
     @"function stepAnim(o){pauseAnim({p:true});seek(Math.max(0,pt-t0+o.dt*1000));}"
+    @"function seekAnim(o){pauseAnim({p:true});seek(o.t*1000);}"
     @"function resetClock(){var s=document.getElementById('s');s.setCurrentTime(0);s.unpauseAnimations();}"
     @"function previewTime(){return ((paused?pt:performance.now())-t0)/1000;}"
     @"function clearFilter(){anims=[];if(!paused){t0=performance.now();resetClock();}fill(document.getElementById('fdefs'),'');document.getElementById('art').removeAttribute('filter');}"
@@ -321,7 +322,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 @property (strong) NSPopUpButton * addEffectButton;
 @property (strong) NSPopUpButton * previewSourcePopup;
 @property (strong) NSButton * pauseButton;
-@property (strong) NSTextField * timeLabel;
+@property (strong) MacSVGTimeField * timeLabel;
 @property (strong) NSTimer * timeTimer;
 @property (strong) NSTextField * filterIdField;
 @property (strong) NSSlider * marginSlider;
@@ -1742,10 +1743,17 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
 
 - (NSTextField *)makeTimeLabel
 {
-    self.timeLabel = [NSTextField labelWithString:@"0.00 s"];
+    self.timeLabel = [[MacSVGTimeField alloc] initWithFrame:NSZeroRect];
+    self.timeLabel.stringValue = @"0.00 s";
+    self.timeLabel.controlSize = NSControlSizeSmall;
     self.timeLabel.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
-    self.timeLabel.toolTip = @"Current time of the preview, in seconds";
-    [self.timeLabel.widthAnchor constraintGreaterThanOrEqualToConstant:56].active = YES;
+    self.timeLabel.toolTip = @"Current time of the preview, in seconds. Type a time and press Return to go there.";
+    [self.timeLabel.widthAnchor constraintEqualToConstant:66].active = YES;
+    __weak typeof(self) weakSelf = self;
+    self.timeLabel.commitTime = ^(double seconds) {
+        [weakSelf setPreviewPaused:YES];
+        [weakSelf runPreviewScript:@"seekAnim" payload:@{@"t": @(seconds)}];
+    };
     return self.timeLabel;
 }
 

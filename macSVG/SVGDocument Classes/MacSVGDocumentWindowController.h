@@ -27,6 +27,12 @@
 @class SVGtoCoreGraphicsConverter;
 @class PathFunctions;
 
+// The current time of an animation: it shows the running time, and accepts a new time typed by the user.
+// Return jumps to the typed time; Escape, Tab or a click elsewhere leaves the time unchanged.
+@interface MacSVGTimeField : NSTextField
+@property (copy) void (^commitTime)(double seconds);
+@end
+
 @interface MacSVGDocumentWindowController : NSWindowController <NSSplitViewDelegate, NSMenuDelegate, NSSharingServiceDelegate, NSSharingServicePickerDelegate, NSMenuItemValidation>
 {
     IBOutlet NSView * infoView;
@@ -377,6 +383,7 @@
 - (IBAction)showFilterGenerator:(id)sender;
 - (IBAction)showAnimationHelper:(id)sender;
 + (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause;
++ (double)secondsFromTimeString:(NSString *)string;   // -1 when it does not start with a time
 // a small icon button in the style of the timeline's transport controls, for the helper windows
 + (NSButton *)transportButtonWithSymbol:(NSString *)symbol toolTip:(NSString *)toolTip target:(id)target action:(SEL)action;
 
