@@ -96,7 +96,7 @@ static const NSUInteger kMaxComparedLines = 4000000;     // old lines times new 
 + (NSArray *)notableFeaturesInCode:(NSString *)code
 {
     NSArray * features = @[
-        @[@"\\bfetch\\b|XMLHttpRequest|WebSocket|EventSource|sendBeacon|RTCPeerConnection|\\bimport\\s*\\(|importScripts",
+        @[@"\\bfetch\\b|XMLHttpRequest|WebSocket|EventSource|sendBeacon|RTCPeerConnection|\\bimport\\s*\\(|importScripts|prefetch|preconnect",
                 @"mentions the network"],
         @[@"\\beval\\b|\\bFunction\\s*\\(|set(Timeout|Interval)\\s*\\(\\s*['\"`]", @"runs text as code"],
         @[@"https?:|wss?:|['\"`]//", @"contains a web address"],

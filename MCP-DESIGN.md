@@ -540,8 +540,18 @@ documents work as before.
   `get_script_status`.
 
 Limits: nothing applies in a web browser; an approved site can receive data in the address of
-a request; name lookups (DNS prefetch) are not covered; scripts inserted before this change
+a request; scripts inserted before this change
 are not marked.
+
+**DNS prefetch.** `<link rel="dns-prefetch">` makes WebKit look up a host name without asking
+`willSendRequest`, and a script can put data in the name. `setDNSPrefetchingEnabled:` does
+nothing. `DNSPrefetchBlocker.c` replaces `nw_endpoint_create_host`, which WebCore's
+`DNSResolveQueue` calls with port "0", and gives it a numeric address, so that no lookup is
+made. This applies to every document, because macSVG has no use for prefetching. dyld applies
+such a replacement only from a library loaded at launch, so the file is a target of its own,
+`libMacSVGDNSPrefetchBlocker.dylib`. If a new macOS makes WebKit use another function, the
+block stops working without an error: repeat the lookup test after a major macOS update. It
+must log `dnssd_getaddrinfo_set_hostname`; `getaddrinfo` is only a check for numeric addresses.
 
 **Approved Scripts…** in Settings (`ApprovedScriptsList`) lists the scripts that may use the
 network, with the drawing's name when approved, the AI app's description, the addresses and
