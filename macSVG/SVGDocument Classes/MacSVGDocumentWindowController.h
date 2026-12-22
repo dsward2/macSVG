@@ -373,6 +373,7 @@
 
 - (IBAction) cancelExportingImagesButtonAction:(id)sender;
 - (IBAction) exportingImagesDoneAction:(id)sender;
+- (void)showImagesExportError:(NSError *)error;
 
 - (NSMutableArray *) contextMenuItemsForPlugin;
 

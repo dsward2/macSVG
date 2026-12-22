@@ -21,7 +21,7 @@
 
 @property (weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
-@property (strong) NSString * path;
+@property (strong) NSString * path;    // a folder for Animation Images and icon sets
 @property (strong) NSString * svgXmlString;
 @property (assign) float imageWidth;
 @property (assign) float imageHeight;
@@ -32,6 +32,8 @@
 @property (assign) float frameTimeInterval;
 @property (assign) float currentTime;
 @property (assign) NSInteger frameCount;
+@property (assign) NSInteger totalFrameCount;
+@property (assign) BOOL cancelled;
 @property (assign) CGSize webFrameSize;
 
 @property (strong) NSString * outputFormatString;

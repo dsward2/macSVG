@@ -99,6 +99,13 @@
     self.currentTime = self.startTime;
     self.frameCount = 0;
     self.frameTimeInterval = 1.0f / self.framesPerSecond;
+
+    // The start and the end are both included
+    self.totalFrameCount = 1;
+    if (framesPerSecond > 0 && endTime > startTime)
+    {
+        self.totalFrameCount += (NSInteger)floor((endTime - startTime) * framesPerSecond + 0.001);
+    }
     
     self.currentTimeTextLabel = currentTimeTextLabel;
     self.exportingImagesSheet = exportingImagesSheet;
@@ -284,6 +291,11 @@
 
 - (void)getNextFrameImage
 {
+    if (self.cancelled)
+    {
+        return;
+    }
+
     DOMDocument * domDocument = (self.hiddenWebView).mainFrame.DOMDocument;
     DOMElement * svgElement = domDocument.documentElement;
     
@@ -313,6 +325,11 @@
 
 - (void)webViewDidFinishLoad
 {
+    if (self.cancelled)
+    {
+        return;
+    }
+
     NSImage * webImage = [self imageFromWebView];
 
     CGImageRef cgImageRef = [webImage CGImageForProposedRect:NULL context:nil hints:nil];
@@ -351,14 +368,27 @@
     {
         outputPath = [self pathForIconset:outputPath];
     }
+    else if ([self.outputOptionsString isEqualToString:@"Animation Images"] == YES)
+    {
+        outputPath = [self pathForFrame];
+    }
     
     self.macSVGDocumentWindowController.exportingImagesPathTextField.stringValue = outputPath;
     
-    BOOL writeResult = [imageData writeToFile:outputPath atomically:NO];
+    NSError * writeError = nil;
+    BOOL writeResult = [imageData writeToFile:outputPath options:0 error:&writeError];
     
     if (writeResult == NO)
     {
-        NSLog(@"SVGtoImagesConverter writeToFile failed - %@", self.path);
+        NSLog(@"SVGtoImagesConverter writeToFile failed - %@", outputPath);
+
+        if ([self.outputOptionsString isEqualToString:@"Animation Images"] == YES)
+        {
+            // the other frames would most likely fail as well
+            [self.macSVGDocumentWindowController exportingImagesDoneAction:self];
+            [self.macSVGDocumentWindowController showImagesExportError:writeError];
+            return;
+        }
     }
 
     if ([self.outputOptionsString isEqualToString:@"Current Image Only"] == YES)
@@ -368,9 +398,9 @@
     else if ([self.outputOptionsString isEqualToString:@"Animation Images"] == YES)
     {
         self.frameCount++;
-        self.currentTime += self.frameTimeInterval;
+        self.currentTime = self.startTime + (self.frameCount / self.framesPerSecond);
 
-        if (self.currentTime > self.endTime)
+        if (self.frameCount >= self.totalFrameCount)
         {
             // process is completed
             [self.macSVGDocumentWindowController exportingImagesDoneAction:self];
@@ -390,6 +420,21 @@
         self.iconsetIndex++;
         [self createOffscreenWindowForIconset];
     }
+}
+
+//==================================================================================
+// pathForFrame
+//==================================================================================
+
+// Numbers of the same length keep the files in order everywhere, and suit apps that import
+// image sequences
+- (NSString *)pathForFrame
+{
+    NSString * extension = @{@"JPEG": @"jpg", @"TIFF": @"tiff"}[self.outputFormatString] ?: @"png";
+    NSString * lastNumber = [NSString stringWithFormat:@"%ld", (long)self.totalFrameCount];
+    int digits = MAX(4, (int)lastNumber.length);
+    NSString * fileName = [NSString stringWithFormat:@"frame_%0*ld.%@", digits, (long)self.frameCount + 1, extension];
+    return [self.path stringByAppendingPathComponent:fileName];
 }
 
 //==================================================================================
