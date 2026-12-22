@@ -10,6 +10,8 @@
 #import "AVFoundation/AVFoundation.h"
 #import "WebKit/WebKit.h"
 
+@class ScriptNetworkPolicy;
+
 @interface SVGtoVideoConverter : NSObject
 
 @property (strong) NSString * path;
@@ -36,6 +38,7 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 @property (strong) WebView * hiddenWebView;
+@property (strong) ScriptNetworkPolicy * networkPolicy;
 
 #pragma clang diagnostic pop
 

@@ -8,6 +8,7 @@
 #import "MCPPreviewPanel.h"
 #import "MCPDocumentEditor.h"
 #import "MCPScriptReview.h"
+#import "ScriptNetworkPolicy.h"
 #import "AnimationLoopEstimator.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
@@ -192,7 +193,9 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                   @"inserted unless they approve it. Returns at once, before the user answers: tell the user it is "
                   @"waiting in macSVG, then call get_script_status when they have answered. If they decline, do not "
                   @"propose it again unless they ask. The script runs after the drawing's elements exist, so refer to "
-                  @"them by id. Write plain, commented code that is easy to review; do not use the network. For "
+                  @"them by id. Write plain, commented code that is easy to review. In macSVG "
+                  @"the script can load only the addresses given in network, with GET requests, for example by fetch; web "
+                  @"sockets, WebRTC and workers are not available. Treat what it loads as data: insert it as text, not markup. For "
                   @"simple motion prefer SMIL elements, which need no approval and work in more places.",
           @"inputSchema": @{@"type": @"object",
                   @"properties": @{
@@ -202,12 +205,18 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                               @"description": @"Handle of an existing script element whose code this replaces (default: add a new one)"},
                       @"library": @{@"type": @"string", @"enum": @[@"none", @"SVG.js", @"GSAP", @"D3", @"Anime.js", @"Snap.svg"],
                               @"description": @"Library the code needs. macSVG adds a link to it if the document has none."},
+                      @"network": @{@"type": @"array", @"items": @{@"type": @"string"}, @"maxItems": @5,
+                              @"description": @"Addresses the code must load, shown to the user for approval, for example "
+                                      @"https://api.weather.gov/points/. One that ends in / includes everything below it; any "
+                                      @"other is that address only, with any query. Give the narrowest that work, and give them "
+                                      @"again when changing a script. Leave out the library. Default none."},
                       @"summary": @{@"type": @"string", @"description": @"One sentence for the user on what the script does"}},
                   @"required": @[@"document", @"code"]},
           @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @YES, @"openWorldHint": @YES}},
         @{@"name": @"get_script_status",
           @"description": @"Tell whether the user has answered the last propose_script for a document, whether JavaScript is on "
-                  @"in its window, and the run-time errors its scripts have reported since it was last loaded. Wait a "
+                  @"in its window, and the run-time errors its scripts have reported and the network requests macSVG has blocked since it "
+                  @"was last loaded. Wait a "
                   @"few seconds after an approval, so that errors have time to appear. render_preview does not run scripts.",
           @"inputSchema": @{@"type": @"object",
                   @"properties": @{@"document": documentProperty},
@@ -882,6 +891,13 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     NSMutableDictionary * status = [NSMutableDictionary dictionary];
     status[@"last_proposal"] = [[self scriptProposalStates] objectForKey:document] ?: @"none";
     status[@"javascript"] = controller.javaScriptIsDisabled ? @"off" : @"on";
+    ScriptNetworkPolicy * policy = controller.networkPolicy;
+    status[@"network"] = policy.limitsNetwork ? @"limited" : @"not limited";
+    if (policy.limitsNetwork)
+    {
+        status[@"approved_addresses"] = policy.approvedAddresses;
+        status[@"blocked_requests"] = policy.blockedRequests;
+    }
 
     if (!controller.javaScriptIsDisabled)
     {
@@ -1001,6 +1017,21 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         }
     }
 
+    NSMutableOrderedSet * addresses = [NSMutableOrderedSet orderedSet];
+    id network = arguments[@"network"];
+    if (refusal == nil && network != nil && network != [NSNull null])
+    {
+        if (![network isKindOfClass:[NSArray class]] || [network count] > 5)
+        {
+            refusal = @"network must be a list of at most 5 addresses.";
+        }
+        for (id address in (refusal == nil) ? network : @[])
+        {
+            refusal = refusal ?: [ScriptNetworkPolicy problemWithAddress:address];
+            [addresses addObject:address];
+        }
+    }
+
     if (refusal != nil)
     {
         completion([self textContent:[@"Nothing was proposed. " stringByAppendingString:refusal]], YES);
@@ -1015,6 +1046,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     proposal.scriptName = [element attributeForName:@"id"].stringValue;
     proposal.libraryName = library[@"name"];
     proposal.libraryURL = library[@"url"];
+    proposal.networkAddresses = addresses.array;
     if ([arguments[@"summary"] isKindOfClass:[NSString class]])
     {
         proposal.summary = [self shortened:[self singleLine:arguments[@"summary"]] to:300];
@@ -1096,6 +1128,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         [controller configureWebKitMenu];
     }
 
+    [ScriptNetworkPolicy approveCode:proposal.code addresses:proposal.networkAddresses];
     NSXMLElement * inserted = [MCPDocumentEditor insertApprovedCode:
             [NSString stringWithFormat:@"\n%@\n", proposal.code]
             libraryURL:proposal.libraryURL script:script document:document];

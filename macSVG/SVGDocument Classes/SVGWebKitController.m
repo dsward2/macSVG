@@ -18,6 +18,7 @@
 #import "DOMMouseEventsController.h"
 #import "MacSVGAppDelegate.h"
 #import "WebKitInterface.h"
+#import "ScriptNetworkPolicy.h"
 #import "DOMSelectionControlsManager.h"
 #import "HorizontalRulerView.h"
 #import "VerticalRulerView.h"
@@ -423,6 +424,36 @@ static NSString * pageClockControlScript(void)
 }
 
 //==================================================================================
+//	updateNetworkPolicy
+//==================================================================================
+
+// Call before a load, which the policy then applies to
+- (void)updateNetworkPolicy
+{
+    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
+    ScriptNetworkPolicy * policy = [ScriptNetworkPolicy policyForXMLDocument:macSVGDocument.svgXmlDocument];
+
+    // show blocked requests with the script errors, in the Script Element Editor plug-in
+    __weak SVGWebKitController * weakSelf = self;
+    __weak ScriptNetworkPolicy * weakPolicy = policy;
+    policy.blockedHandler = ^(NSString * request) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            SVGWebKitController * controller = weakSelf;
+            if (controller == nil || controller.networkPolicy != weakPolicy)
+            {
+                return;
+            }
+            NSString * message = [NSString stringWithFormat:@"macSVG blocked a network request that was not approved: %@", request];
+            NSData * json = [NSJSONSerialization dataWithJSONObject:@[message] options:0 error:NULL];
+            [controller.svgWebView stringByEvaluatingJavaScriptFromString:[NSString stringWithFormat:
+                    @"if (window.__macSVGScriptErrors) { window.__macSVGScriptErrors.push({message: %@[0], line: 0}); }",
+                    [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]]];
+        });
+    };
+    self.networkPolicy = policy;
+}
+
+//==================================================================================
 //	reloadXML
 //==================================================================================
 
@@ -465,6 +496,7 @@ static NSString * pageClockControlScript(void)
         mimeType = @"application/xhtml+xml";
     }
 
+    [self updateNetworkPolicy];
     [self rememberScrollPositionForReload];
     [(self.svgWebView).mainFrame loadData:xmlData
             MIMEType:mimeType
@@ -568,6 +600,7 @@ static NSString * pageClockControlScript(void)
         mimeType = @"application/xhtml+xml";
     }
 
+    [self updateNetworkPolicy];
     [self rememberScrollPositionForReload];
     [(self.svgWebView).mainFrame loadData:finalXmlData
             MIMEType:mimeType
@@ -1302,6 +1335,8 @@ static NSString * pageClockControlScript(void)
 
 - (void)webView:(WebView *)sender didClearWindowObject:(WebScriptObject *)windowObject forFrame:(WebFrame *)frame
 {
+    [self.networkPolicy removeFeaturesFromWindowObject:windowObject];
+
     if (frame != sender.mainFrame)
     {
         return;
@@ -2747,6 +2782,11 @@ function deltaTransformPoint(matrix, x, y) {
 - (NSURLRequest *)webView:(WebView *)sender resource:(id)identifier willSendRequest:(NSURLRequest *)request
         redirectResponse:(NSURLResponse *)redirectResponse fromDataSource:(WebDataSource *)dataSource
 {
+    if (self.networkPolicy != nil && ![self.networkPolicy allowsRequest:request redirectResponse:redirectResponse])
+    {
+        return nil;     // cancels the request
+    }
+
     NSString * urlRequestString = request.URL.absoluteString;
     if ([urlRequestString isEqualToString:@"about:blank"] == NO)
     {

@@ -22,6 +22,7 @@ typedef NS_ENUM(NSInteger, MCPScriptDecision)
 @property (copy) NSString * scriptName;         // the id of the script being replaced, or nil
 @property (copy) NSString * libraryName;        // nil if no library link is to be added
 @property (copy) NSString * libraryURL;
+@property (copy) NSArray * networkAddresses;    // that the script asks to load, may be empty
 @property (copy) NSString * summary;            // the AI app's own words, or nil
 @property (assign) BOOL hasUnsavedChanges;
 @property (assign) BOOL canSaveFirst;           // the document already has a file

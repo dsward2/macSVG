@@ -4,6 +4,7 @@
 //
 
 #import "MCPDocumentEditor.h"
+#import "ScriptNetworkPolicy.h"
 #import "MCPSVGSanitizer.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
@@ -696,6 +697,7 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
             [root addChild:target];
         }
         [self setCode:code ofScript:target];
+        [ScriptNetworkPolicy markScript:target];
         if (libraryURL != nil)
         {
             NSXMLElement * link = [NSXMLElement elementWithName:@"script"];
