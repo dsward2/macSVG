@@ -259,13 +259,14 @@ static NSString * const PreviewPageHTML =
     // The filter's animate elements are written into the saved drawing as they are, but the preview plays them with script
 // instead: in a sandboxed app WebKit does not redraw an SVG filter that is animated by SMIL.
 @"var anims=[],t0=0,pt=0,paused=false,rafId=0;"
-    @"function nums(t){return t.trim().split(/[\\s,]+/).map(Number);}"
+    @"function nums(t){t=t.trim();if(t.charAt(0)==='#'){return [1,3,5].map(function(i){return parseInt(t.substr(i,2),16);});}return t.split(/[\\s,]+/).map(Number);}"
+    @"function hex(c){return '#'+c.map(function(v){return ('0'+Math.max(0,Math.min(255,Math.round(v))).toString(16)).slice(-2);}).join('');}"
     @"function ease(k,x){var x1=k[0],y1=k[1],x2=k[2],y2=k[3],lo=0,hi=1,t=x;for(var i=0;i<24;i++){var cx=3*x1*t*(1-t)*(1-t)+3*x2*t*t*(1-t)+t*t*t;if(cx<x){lo=t;}else{hi=t;}t=(lo+hi)/2;}return 3*y1*t*(1-t)*(1-t)+3*y2*t*t*(1-t)+t*t*t;}"
     @"function pathOf(e,r){var p=[];while(e&&e!==r){var par=e.parentNode;p.unshift(Array.prototype.indexOf.call(par.children,e));e=par;}return p;}"
     @"function at(r,p){for(var i=0;i<p.length;i++){r=r.children[p[i]];}return r;}"
     @"function startAnims(){anims=[];var list=document.querySelectorAll('#fdefs animate');"
     @"for(var i=0;i<list.length;i++){var a=list[i],spline=a.getAttribute('calcMode')==='spline';"
-    @"anims.push({el:a.parentNode,path:null,attr:a.getAttribute('attributeName'),vals:(a.getAttribute('values')||'').split(';').map(nums),"
+    @"anims.push({el:a.parentNode,path:null,color:(a.getAttribute('values')||'').trim().charAt(0)==='#',attr:a.getAttribute('attributeName'),vals:(a.getAttribute('values')||'').split(';').map(nums),"
     @"ks:spline?(a.getAttribute('keySplines')||'').split(';').map(nums):null,dur:parseFloat(a.getAttribute('dur'))*1000,"
     @"begin:parseFloat(a.getAttribute('begin')||'0')*1000,forever:a.getAttribute('repeatCount')==='indefinite'});}"
     @"for(i=list.length-1;i>=0;i--){list[i].parentNode.removeChild(list[i]);}"
@@ -276,7 +277,7 @@ static NSString * const PreviewPageHTML =
     @"var fd=document.getElementById('fdefs'),root=fd.firstElementChild;if(!root){return;}var clone=root.cloneNode(true);"
     @"for(var i=0;i<anims.length;i++){var a=anims[i],e=now-t0-a.begin;if(!(a.dur>0)){continue;}if(e<0){e=0;}var n=a.vals.length-1,ph;"
     @"if(!a.forever&&e>=a.dur){ph=1;}else{ph=(e%a.dur)/a.dur;}var seg=Math.min(Math.floor(ph*n),n-1),loc=ph*n-seg;if(a.ks&&a.ks[seg]){loc=ease(a.ks[seg],loc);}"
-    @"var from=a.vals[seg],to=a.vals[seg+1],out=[];for(var j=0;j<from.length;j++){out.push(from[j]+(to[j]-from[j])*loc);}at(clone,a.path).setAttribute(a.attr,out.join(' '));}"
+    @"var from=a.vals[seg],to=a.vals[seg+1],out=[];for(var j=0;j<from.length;j++){out.push(from[j]+(to[j]-from[j])*loc);}at(clone,a.path).setAttribute(a.attr,a.color?hex(out):out.join(' '));}"
     @"fd.replaceChild(clone,root);document.getElementById('art').setAttribute('filter','url(#'+clone.getAttribute('id')+')');}"
     @"function pauseAnim(o){var p=o.p;if(p&&!paused){pt=performance.now();}if(!p&&paused){t0+=performance.now()-pt;}paused=p;"
     @"var s=document.getElementById('s');if(p){s.pauseAnimations();}else{s.unpauseAnimations();}}"
@@ -821,6 +822,11 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         NSColorWell * well = controls[@"well"];
         [well deactivate];
     }
+    for (NSDictionary * controls in animControls.allValues)
+    {
+        NSColorWell * well = controls[@"well"];
+        [well deactivate];
+    }
     [paramControls removeAllObjects];
     [animControls removeAllObjects];
     [self.settingsStack removeFromSuperview];
@@ -1137,11 +1143,12 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     return animation;
 }
 
-- (NSDictionary *)sliderDefinitionForEffect:(NSDictionary *)effect key:(NSString *)key
+// the settings that can be animated: numbers (sliders) and colors
+- (NSDictionary *)animatableDefinitionForEffect:(NSDictionary *)effect key:(NSString *)key
 {
     for (NSDictionary * param in DefinitionForType(effect[@"type"])[@"params"])
     {
-        if ([param[@"key"] isEqualToString:key] && [param[@"kind"] isEqualToString:@"slider"])
+        if ([param[@"key"] isEqualToString:key] && ![param[@"kind"] isEqualToString:@"popup"])
         {
             return param;
         }
@@ -1157,7 +1164,7 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     BOOL any = NO;
     for (NSString * key in animation[@"to"])
     {
-        if ([self sliderDefinitionForEffect:effect key:key] != nil)
+        if ([self animatableDefinitionForEffect:effect key:key] != nil)
         {
             toParams[key] = animation[@"to"][key];
             any = YES;
@@ -1228,10 +1235,10 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
 // the "to" values and timing, under the ordinary settings of the selected effect
 - (void)addAnimationSectionToStack:(NSStackView *)stack effect:(NSMutableDictionary *)effect definition:(NSDictionary *)definition
 {
-    NSMutableArray * sliderParams = [NSMutableArray array];
+    NSMutableArray * animatableParams = [NSMutableArray array];
     for (NSDictionary * param in definition[@"params"])
     {
-        if (![param[@"kind"] isEqualToString:@"slider"])
+        if ([param[@"kind"] isEqualToString:@"popup"])
         {
             continue;
         }
@@ -1239,9 +1246,9 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
         {
             continue;
         }
-        [sliderParams addObject:param];
+        [animatableParams addObject:param];
     }
-    if (sliderParams.count == 0)
+    if (animatableParams.count == 0)
     {
         return;
     }
@@ -1260,7 +1267,7 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     note.preferredMaxLayoutWidth = 290;
     [stack addArrangedSubview:note];
 
-    for (NSDictionary * param in sliderParams)
+    for (NSDictionary * param in animatableParams)
     {
         NSString * key = param[@"key"];
         BOOL on = (toValues[key] != nil);
@@ -1268,6 +1275,37 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
         check.identifier = key;
         check.state = on ? NSControlStateValueOn : NSControlStateValueOff;
         check.controlSize = NSControlSizeSmall;
+        if ([param[@"kind"] isEqualToString:@"color"])
+        {
+            NSString * hex = on ? toValues[key] : effect[@"params"][key];
+            NSColorWell * well = [[NSColorWell alloc] initWithFrame:NSMakeRect(0, 0, 40, 22)];
+            if (@available(macOS 13.0, *))
+            {
+                well.colorWellStyle = NSColorWellStyleMinimal;
+            }
+            well.color = ColorForHex(hex) ?: NSColor.blackColor;
+            well.identifier = key;
+            well.enabled = on;
+            well.target = self;
+            well.action = @selector(animToChanged:);
+            [well.widthAnchor constraintEqualToConstant:40].active = YES;
+            [well.heightAnchor constraintEqualToConstant:22].active = YES;
+            NSTextField * field = [[NSTextField alloc] initWithFrame:NSZeroRect];
+            field.controlSize = NSControlSizeSmall;
+            field.font = [NSFont systemFontOfSize:11];
+            field.identifier = key;
+            field.stringValue = hex;
+            field.enabled = on;
+            field.target = self;
+            field.action = @selector(animToChanged:);
+            [field.widthAnchor constraintEqualToConstant:80].active = YES;
+            NSStackView * colorPair = [NSStackView stackViewWithViews:@[check, well, field]];
+            colorPair.spacing = 4;
+            colorPair.alignment = NSLayoutAttributeCenterY;
+            animControls[key] = @{@"check": check, @"well": well, @"field": field};
+            [stack addArrangedSubview:[self rowWithLabel:param[@"label"] control:colorPair]];
+            continue;
+        }
         NSSlider * slider = [NSSlider sliderWithValue:on ? [toValues[key] doubleValue] : [effect[@"params"][key] doubleValue]
                 minValue:[param[@"min"] doubleValue] maxValue:[param[@"max"] doubleValue] target:self action:@selector(animToChanged:)];
         slider.controlSize = NSControlSizeSmall;
@@ -1344,9 +1382,31 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     NSMutableDictionary * toValues = animation[@"to"];
     NSDictionary * controls = animControls[key];
     BOOL on = (sender.state == NSControlStateValueOn);
+    NSDictionary * param = [self animatableDefinitionForEffect:effect key:key];
+    if ([param[@"kind"] isEqualToString:@"color"])
+    {
+        if (on)
+        {
+            // start with a color that is easy to tell apart from the normal one
+            NSColor * from = ColorForHex(effect[@"params"][key]) ?: NSColor.blackColor;
+            double luminance = 0.299 * from.redComponent + 0.587 * from.greenComponent + 0.114 * from.blueComponent;
+            NSString * target = (luminance < 0.5) ? @"#ff9900" : @"#3366ff";
+            toValues[key] = target;
+            ((NSColorWell *)controls[@"well"]).color = ColorForHex(target);
+            ((NSTextField *)controls[@"field"]).stringValue = target;
+        }
+        else
+        {
+            [toValues removeObjectForKey:key];
+            [(NSColorWell *)controls[@"well"] deactivate];
+        }
+        ((NSColorWell *)controls[@"well"]).enabled = on;
+        ((NSTextField *)controls[@"field"]).enabled = on;
+        [self updatePreview];
+        return;
+    }
     if (on)
     {
-        NSDictionary * param = [self sliderDefinitionForEffect:effect key:key];
         double minimum = [param[@"min"] doubleValue], maximum = [param[@"max"] doubleValue];
         double value = [effect[@"params"][key] doubleValue];
         double target = value + 0.25 * (maximum - minimum);
@@ -1374,10 +1434,31 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
 {
     NSMutableDictionary * effect = [self selectedEffect];
     NSString * key = [(NSControl *)sender identifier];
-    NSDictionary * param = [self sliderDefinitionForEffect:effect key:key];
+    NSDictionary * param = [self animatableDefinitionForEffect:effect key:key];
     NSMutableDictionary * animation = [self animationOfEffect:effect create:NO];
     if (effect == nil || param == nil || animation[@"to"][key] == nil)
     {
+        return;
+    }
+    if ([param[@"kind"] isEqualToString:@"color"])
+    {
+        NSDictionary * controls = animControls[key];
+        NSColorWell * well = controls[@"well"];
+        NSColor * color = (sender == well) ? well.color : ColorForHex([(NSControl *)sender stringValue]);
+        if (color == nil)
+        {
+            NSBeep();
+            ((NSTextField *)controls[@"field"]).stringValue = animation[@"to"][key];
+            return;
+        }
+        NSString * hex = HexForColor(color);
+        animation[@"to"][key] = hex;
+        ((NSTextField *)controls[@"field"]).stringValue = hex;
+        if (sender != well)
+        {
+            well.color = color;
+        }
+        [self updatePreview];
         return;
     }
     double value = [(NSControl *)sender doubleValue];
