@@ -1,14 +1,17 @@
 # macSVG Release Notes
 
-## Next release (unreleased)
+## macSVG v1.6 - December 2026
+
+macSVG 1.6 is about animation: a new SMIL Animation Helper, animated SVG filters, and more control over time in the previews and the timeline. It requires macOS 14.6 or later.
 
 ### New
 
-* Utilities > SMIL Animation Helper… helps you get started with animation: choose a preset (fade, pulse, blink, grow and shrink, spin, wiggle, bounce, slide in, move along a path, color change) or build a list of animations, watch them play in a live preview, and add the animation elements to the selected elements as one Undo step. Spin and scale can be about each element's own center, a point you choose, or the center of a selected element. The helper works on an outline of a working copy of the selected elements: group and ungroup rows, drag rows into groups, attach animations to any highlighted rows, and apply the result to the drawing as one Undo step, so groups can be nested for hierarchical motion such as a jointed arm. Two jointed-arm examples (shoulder, elbow, wrist and finger groups with their pivots), one plain and one with its animation elements already in place, can be loaded, pivots can be dragged in the preview (the Rest pose checkbox shows the artwork without its animations so a marker can be placed exactly), hovering a row in the outline shows its element as XML, and a test pose with sliders for rotation, movement, scale and opacity previews values and copies them into an animation's From or To.
-* Utilities > Filter Generator… can animate filters. Under the settings of each effect, tick any slider setting to make it move from its value to a second value, and set the duration, delay, repeat, easing and back-and-forth. The preview plays the animation, and the animate elements are written into the filter's primitives, so every element using the filter animates.
-* The previews in the SMIL Animation Helper and the Filter Generator have the main window's timeline controls (go to start, previous frame, pause or resume, next frame) and show the current time in seconds.
-* The current time in the main window's timeline, the SMIL Animation Helper and the Filter Generator can be typed: click it, enter a number of seconds, and press Return to go there. The animation pauses at that time.
-* Optional loop playback in the main window: in the timeline options, tick "Loop playback at the export length" to have the time, the timeline marker and the animation start again from zero at the export length (or the estimated loop length).
+* Utilities > SMIL Animation Helper… helps you get started with animation. Choose a preset (fade, pulse, blink, grow and shrink, spin, wiggle, bounce, slide in, move along a path, color change) or build your own list of animations, watch them in a live preview, and add them to the selected elements as one Undo step. Spin and scale can be about each element's own center, a point you choose, or the center of a selected element.
+* The helper works on an outline of a working copy of your selection: group and ungroup rows, drag rows into groups, and attach animations to any highlighted rows, so nested groups can move like a jointed arm. Hover a row to see its element as XML. Pivots can be dragged in the preview (Rest pose shows the artwork without its animations), and test sliders preview rotation, movement, scale and opacity values and copy them into an animation. Two jointed-arm examples can be loaded, one of them already animated.
+* The Filter Generator can animate filters. Tick any slider setting to make it move to a second value, and set the duration, delay, repeat, easing and back-and-forth. Every element using the filter animates.
+* The previews in both windows have the timeline's controls: go to start, previous frame, pause or resume, next frame, and the current time in seconds.
+* Type a time: click the current time in the main window, the SMIL Animation Helper or the Filter Generator, enter a number of seconds and press Return. The animation goes there and pauses.
+* Loop playback: in the timeline options, tick "Loop playback at the export length" to start again from zero at the export length (or the estimated loop length).
 
 ### Fixed
 
