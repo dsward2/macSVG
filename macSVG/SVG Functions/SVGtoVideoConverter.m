@@ -9,6 +9,7 @@
 // adapted from http://stackoverflow.com/questions/10647091/how-to-create-video-from-its-frames-iphone/19166876#19166876
 // and http://chrisjdavis.org/capturing-the-contents-of-a-webview
 
+#import "ScriptNetworkPolicy.h"
 #import "SVGtoVideoConverter.h"
 //#import "CoreGraphics/CoreGraphics.h"
 #import <VideoToolbox/VTCompressionProperties.h>
@@ -24,6 +25,7 @@
 
 - (void)dealloc
 {
+    [self.hiddenWebView close];     // ends the page while its network policy still applies
     self.hiddenWebView.downloadDelegate = NULL;
     self.hiddenWebView.frameLoadDelegate = NULL;
     self.hiddenWebView.policyDelegate = NULL;
@@ -130,6 +132,12 @@
     NSURL * baseURL = NULL;
     
     NSString * mimeType = @"image/svg+xml";
+
+    // the web view does not retain its delegates
+    self.networkPolicy = [ScriptNetworkPolicy policyForXMLDocument:
+            [[NSXMLDocument alloc] initWithData:xmlData options:0 error:NULL]];
+    self.hiddenWebView.resourceLoadDelegate = self.networkPolicy;
+    self.hiddenWebView.frameLoadDelegate = self.networkPolicy;
 
     [(self.hiddenWebView).mainFrame loadData:xmlData
             MIMEType:mimeType	

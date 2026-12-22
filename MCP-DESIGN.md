@@ -501,9 +501,6 @@ refuse scripts.
 
 Not covered:
 
-- **Network access is not blocked.** An approved script has the same access as a pasted one.
-  Next step to try: refuse requests other than the known library addresses in
-  `webView:resource:willSendRequest:`, and check fetch, XMLHttpRequest, images and WebSocket.
 - An endless loop can freeze the app: the legacy WebView runs scripts in macSVG's process.
 - "JavaScript Off" is a setting of the window, not of the file. The script runs when the file
   is opened again, exported or shown in a browser.
@@ -514,3 +511,38 @@ containing `]]>`) and with SVG.js in a file without the `xlink` prefix; changing
 run-time error reported back; JavaScript off; save first (file written without the script);
 undo (through the debugger); the setting switched on in the Settings window. Not tested: the
 Escape key, and use from a real AI app.
+
+## Network limits for scripts from AI apps (2026-12-22)
+
+A document that contains a script from an AI app can load only the addresses the document
+itself links to and those the user approved with the script (`ScriptNetworkPolicy`). Other
+documents work as before.
+
+- **Which documents:** an approved script gets `data-macsvg-source="ai"`, and its code's
+  SHA-256 goes into macSVG's settings (`MCPApprovedScripts`). Either one is enough to limit
+  the document. macSVG cannot tell which script made a request, so the whole document is
+  limited, including scripts the user wrote.
+- **Permissions** are kept only in the settings, with the code's hash, so a file cannot bring
+  its own, and any change to the code ends them, also one made by hand. They last when the
+  document is closed. `propose_script` takes up to five in `network`, and the review sheet
+  shows them.
+- **Addresses:** https only, full host name, no port, query or wildcard. One that ends in `/`
+  includes everything below it; any other is that address with any query. Paths with encoded
+  dots, slashes or percent signs are refused, because a server may read them differently.
+- **Requests:** only GET. An approved address cannot redirect to another. A link in the
+  document can, since the script does not control it. Google Fonts style sheets may load
+  their font files.
+- **Two layers are needed.** `willSendRequest` sees every ordinary load, but not WebSocket or
+  WebRTC, so those are removed from each frame before its scripts run, with Worker and
+  SharedWorker, whose own WebSocket is out of reach.
+- **Where:** the canvas, and the hidden web views of the video and image exports.
+- **Blocked requests** appear with the run-time errors in the Script Element Editor, and in
+  `get_script_status`.
+
+Limits: nothing applies in a web browser; an approved site can receive data in the address of
+a request; name lookups (DNS prefetch) are not covered; scripts inserted before this change
+are not marked. There is no list of permissions to look at or take back in Settings yet.
+
+Tested with a local server that recorded what arrived: 33 kinds of request, 11 ways round the
+removed features, 74 address checks, both exports, the review sheet with a forecast from
+api.weather.gov, a changed script, and reopening the file.

@@ -14,6 +14,8 @@
 
 @class MacSVGDocumentWindowController;
 
+@class ScriptNetworkPolicy;
+
 @interface SVGtoImagesConverter : NSObject
 
 @property (weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
@@ -37,6 +39,7 @@
 
 @property (strong) NSWindow * hiddenWindow;
 @property (strong) WebView * hiddenWebView;
+@property (strong) ScriptNetworkPolicy * networkPolicy;
 
 @property (strong) NSMutableArray * iOSIconsetArray;
 @property (strong) NSMutableArray * macOSIconsetArray;

@@ -6,6 +6,7 @@
 //
 //
 
+#import "ScriptNetworkPolicy.h"
 #import "SVGtoImagesConverter.h"
 #import "MacSVGDocumentWindowController.h"
 
@@ -20,6 +21,7 @@
 
 - (void)dealloc
 {
+    [self.hiddenWebView close];     // ends the page while its network policy still applies
     [self.hiddenWebView stopLoading:self];
 
     self.hiddenWebView.downloadDelegate = NULL;
@@ -154,6 +156,7 @@
         if (self.hiddenWebView != NULL)
         {
             [self.hiddenWebView stopLoading:self];
+            [self.hiddenWebView close];     // ends the page while its network policy still applies
         
             self.hiddenWebView.downloadDelegate = NULL;
             self.hiddenWebView.frameLoadDelegate = NULL;
@@ -224,6 +227,12 @@
     NSURL * baseURL = NULL;
     
     NSString * mimeType = @"image/svg+xml";
+
+    // the web view does not retain its delegates
+    self.networkPolicy = [ScriptNetworkPolicy policyForXMLDocument:
+            tempXMLDocument];
+    self.hiddenWebView.resourceLoadDelegate = self.networkPolicy;
+    self.hiddenWebView.frameLoadDelegate = self.networkPolicy;
 
     [(self.hiddenWebView).mainFrame loadData:xmlData
             MIMEType:mimeType	

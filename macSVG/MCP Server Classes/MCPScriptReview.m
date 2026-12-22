@@ -97,7 +97,7 @@ static const NSUInteger kMaxComparedLines = 4000000;     // old lines times new 
 {
     NSArray * features = @[
         @[@"\\bfetch\\b|XMLHttpRequest|WebSocket|EventSource|sendBeacon|RTCPeerConnection|\\bimport\\s*\\(|importScripts",
-                @"can use the network"],
+                @"mentions the network"],
         @[@"\\beval\\b|\\bFunction\\s*\\(|set(Timeout|Interval)\\s*\\(\\s*['\"`]", @"runs text as code"],
         @[@"https?:|wss?:|['\"`]//", @"contains a web address"],
         @[@"\\b(Image|Audio|Worker)\\s*\\(|createElement|\\binnerHTML\\b|insertAdjacentHTML|\\bhref\\b|\\bsrc\\b",
@@ -290,8 +290,8 @@ static const NSUInteger kMaxComparedLines = 4000000;     // old lines times new 
     [views addObject:[MCPScriptReview labelWithString:title font:[NSFont boldSystemFontOfSize:14]
             color:[NSColor labelColor]]];
     [views addObject:[MCPScriptReview labelWithString:
-            @"An AI app wrote this code. Scripts can use the network, and they also run in web pages that show this "
-            @"drawing. Read the code before you insert it."
+            @"An AI app wrote this code. Read it before you insert it. Scripts also run in web pages that show this "
+            @"drawing, where macSVG cannot limit their use of the network."
             font:regularFont color:[NSColor labelColor]]];
 
     if (proposal.summary.length > 0)
@@ -305,6 +305,29 @@ static const NSUInteger kMaxComparedLines = 4000000;     // old lines times new 
         [views addObject:[MCPScriptReview labelWithString:
                 [NSString stringWithFormat:@"Also adds a link to %@: %@", proposal.libraryName, proposal.libraryURL]
                 font:regularFont color:[NSColor labelColor]]];
+    }
+
+    if (proposal.networkAddresses.count == 0)
+    {
+        [views addObject:[MCPScriptReview labelWithString:
+                @"Network: none. In macSVG, this document will load only the addresses it links to."
+                font:regularFont color:[NSColor labelColor]]];
+    }
+    else
+    {
+        NSMutableString * network = [NSMutableString stringWithString:
+                @"Network: inserting this script lets it load data from"];
+        for (NSString * address in proposal.networkAddresses)
+        {
+            [network appendFormat:@"\n    %@%@", address,
+                    [address hasSuffix:@"/"] ? @"  (and everything below it)" : @""];
+        }
+        [network appendString:@"\nThose sites could also receive information from the drawing. "
+                @"Other addresses stay blocked in macSVG."];
+        NSTextField * label = [MCPScriptReview labelWithString:network
+                font:[NSFont boldSystemFontOfSize:[NSFont systemFontSize]] color:[NSColor labelColor]];
+        label.selectable = YES;
+        [views addObject:label];
     }
 
     NSArray * features = [MCPScriptReview notableFeaturesInCode:proposal.code];

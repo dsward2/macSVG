@@ -11,6 +11,7 @@
 
 @class MacSVGDocumentWindowController;
 @class SVGWebView;
+@class ScriptNetworkPolicy;
 @class DOMMouseEventsController;
 @class DOMNode;
 @class DOMElement;
@@ -44,6 +45,7 @@
 @property (assign) BOOL debugNamesForScripts;   // YES: the web view's copy runs each inline script by name so the WebKit Inspector can show it
 @property (assign) BOOL webKitInspectorIsAttached;
 @property (assign) BOOL javaScriptIsDisabled;
+@property (strong) ScriptNetworkPolicy * networkPolicy;   // for the page that was loaded last
 @property (assign) double lastBreakpointCheckTime;   // the animation time at the previous timer tick
 @property (assign) BOOL pageClockPaused;   // YES: the drawing's scripts are held by the pause button, and a reload starts paused
 
