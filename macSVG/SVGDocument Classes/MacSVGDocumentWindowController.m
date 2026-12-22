@@ -67,6 +67,69 @@
 }
 @end
 
+@implementation MacSVGTimeField
+{
+    NSString * timeBeforeEditing;
+}
+
+// the running time must not overwrite what is being typed
+- (void)setStringValue:(NSString *)stringValue
+{
+    if (self.currentEditor == nil)
+    {
+        super.stringValue = stringValue;
+    }
+}
+
+- (BOOL)becomeFirstResponder
+{
+    if (self.currentEditor == nil)
+    {
+        timeBeforeEditing = [self.stringValue copy];
+    }
+    BOOL result = [super becomeFirstResponder];
+    if (result)
+    {
+        // after the click that started editing: offer only the number, selected, ready to be typed over
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSText * editor = self.currentEditor;
+            double seconds = [MacSVGDocumentWindowController secondsFromTimeString:editor.string];
+            if (seconds >= 0)
+            {
+                editor.string = [NSString stringWithFormat:@"%.2f", seconds];
+            }
+            [editor selectAll:nil];
+        });
+    }
+    return result;
+}
+
+- (void)textDidEndEditing:(NSNotification *)notification
+{
+    [super textDidEndEditing:notification];
+    super.stringValue = timeBeforeEditing ?: @"0.00";
+}
+
+- (BOOL)textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector
+{
+    if (commandSelector == @selector(insertNewline:) || commandSelector == @selector(cancelOperation:))
+    {
+        double seconds = (commandSelector == @selector(insertNewline:)) ?
+                [MacSVGDocumentWindowController secondsFromTimeString:textView.string] : -1;
+        [self abortEditing];
+        super.stringValue = timeBeforeEditing ?: @"0.00";
+        [self.window makeFirstResponder:nil];
+        if (seconds >= 0 && self.commitTime != nil)
+        {
+            self.commitTime(seconds);
+        }
+        return YES;
+    }
+    return NO;
+}
+
+@end
+
 @implementation MacSVGDocumentWindowController
 {
     BOOL _exportingAnimatedGIF;     // the video export sheets are also used for GIFs
@@ -2998,6 +3061,21 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         return;
     }
 
+    if ([timeField isKindOfClass:[MacSVGTimeField class]])
+    {
+        timeField.editable = YES;
+        timeField.selectable = YES;
+        timeField.bordered = YES;
+        timeField.drawsBackground = YES;
+        // a little taller than the plain label it replaces, so the border does not crowd the digits
+        timeField.frame = NSInsetRect(timeField.frame, 0, -2);
+        timeField.toolTip = @"Current time in seconds. Type a time and press Return to go there.";
+        __weak SVGWebKitController * webKitController = self.svgWebKitController;
+        ((MacSVGTimeField *)timeField).commitTime = ^(double seconds) {
+            [webKitController seekAnimationToTime:seconds];
+        };
+    }
+
     // one row of five buttons in the same style: restart, go to start, previous frame, play/pause, next frame
     NSButton * restartButton = NULL;
     for (NSView * subview in header.subviews)
@@ -3280,6 +3358,17 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 {
     return [NSImage imageWithSystemSymbolName:(showsPause ? @"pause.fill" : @"play.fill")
             accessibilityDescription:(showsPause ? @"Pause" : @"Play")];
+}
+
++ (double)secondsFromTimeString:(NSString *)string
+{
+    NSScanner * scanner = [NSScanner scannerWithString:string ?: @""];
+    double seconds = 0;
+    if (![scanner scanDouble:&seconds] || !isfinite(seconds) || seconds < 0)
+    {
+        return -1;
+    }
+    return seconds;
 }
 
 + (NSButton *)transportButtonWithSymbol:(NSString *)symbol toolTip:(NSString *)toolTip target:(id)target action:(SEL)action
