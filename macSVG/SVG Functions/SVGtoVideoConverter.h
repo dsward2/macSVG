@@ -11,6 +11,7 @@
 #import "WebKit/WebKit.h"
 
 @class ScriptNetworkPolicy;
+@class HiddenPageClock;
 
 @interface SVGtoVideoConverter : NSObject
 
@@ -39,6 +40,7 @@
 
 @property (strong) WebView * hiddenWebView;
 @property (strong) ScriptNetworkPolicy * networkPolicy;
+@property (strong) HiddenPageClock * clock;
 
 #pragma clang diagnostic pop
 

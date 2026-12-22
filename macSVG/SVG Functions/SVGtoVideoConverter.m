@@ -10,6 +10,7 @@
 // and http://chrisjdavis.org/capturing-the-contents-of-a-webview
 
 #import "ScriptNetworkPolicy.h"
+#import "HiddenPageClock.h"
 #import "SVGtoVideoConverter.h"
 //#import "CoreGraphics/CoreGraphics.h"
 #import <VideoToolbox/VTCompressionProperties.h>
@@ -136,8 +137,7 @@
     // the web view does not retain its delegates
     self.networkPolicy = [ScriptNetworkPolicy policyForXMLDocument:
             [[NSXMLDocument alloc] initWithData:xmlData options:0 error:NULL]];
-    self.hiddenWebView.resourceLoadDelegate = self.networkPolicy;
-    self.hiddenWebView.frameLoadDelegate = self.networkPolicy;
+    self.clock = [[HiddenPageClock alloc] initWithWebView:self.hiddenWebView networkPolicy:self.networkPolicy];
 
     [(self.hiddenWebView).mainFrame loadData:xmlData
             MIMEType:mimeType	
@@ -252,19 +252,13 @@
         return;
     }
 
-    // TODO: FIXME: Investigate use of RequestAnimationFrame() and callback, instead of setCurrentTime() and delay
-
     DOMDocument * domDocument = (self.hiddenWebView).mainFrame.DOMDocument;
     DOMElement * svgElement = domDocument.documentElement;
     
     NSString * currentTimeString = [NSString stringWithFormat:@"%f", self.currentTime];
     self.currentTimeTextLabel.stringValue = currentTimeString;
-    NSNumber * newTimeValueNumber = @(self.currentTime);
 
-    [svgElement callWebScriptMethod:@"pauseAnimations" withArguments:NULL];  // call JavaScript function
-    
-    NSArray * setCurrentTimeArgumentsArray = @[newTimeValueNumber];
-    [svgElement callWebScriptMethod:@"setCurrentTime" withArguments:setCurrentTimeArgumentsArray];  // call JavaScript function
+    [self.clock advanceToTime:self.currentTime];
 
     [svgElement callWebScriptMethod:@"forceRedraw" withArguments:NULL];  // call JavaScript function
 

@@ -15,6 +15,7 @@
 @class MacSVGDocumentWindowController;
 
 @class ScriptNetworkPolicy;
+@class HiddenPageClock;
 
 @interface SVGtoImagesConverter : NSObject
 
@@ -40,6 +41,7 @@
 @property (strong) NSWindow * hiddenWindow;
 @property (strong) WebView * hiddenWebView;
 @property (strong) ScriptNetworkPolicy * networkPolicy;
+@property (strong) HiddenPageClock * clock;
 
 @property (strong) NSMutableArray * iOSIconsetArray;
 @property (strong) NSMutableArray * macOSIconsetArray;

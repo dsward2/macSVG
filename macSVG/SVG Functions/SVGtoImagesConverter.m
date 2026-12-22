@@ -7,6 +7,7 @@
 //
 
 #import "ScriptNetworkPolicy.h"
+#import "HiddenPageClock.h"
 #import "SVGtoImagesConverter.h"
 #import "MacSVGDocumentWindowController.h"
 
@@ -231,8 +232,7 @@
     // the web view does not retain its delegates
     self.networkPolicy = [ScriptNetworkPolicy policyForXMLDocument:
             tempXMLDocument];
-    self.hiddenWebView.resourceLoadDelegate = self.networkPolicy;
-    self.hiddenWebView.frameLoadDelegate = self.networkPolicy;
+    self.clock = [[HiddenPageClock alloc] initWithWebView:self.hiddenWebView networkPolicy:self.networkPolicy];
 
     [(self.hiddenWebView).mainFrame loadData:xmlData
             MIMEType:mimeType	
@@ -289,12 +289,14 @@
     
     NSString * currentTimeString = [NSString stringWithFormat:@"%f", self.currentTime];
     self.currentTimeTextLabel.stringValue = currentTimeString;
-    NSNumber * newTimeValueNumber = @(self.currentTime);
 
-    [svgElement callWebScriptMethod:@"pauseAnimations" withArguments:NULL];  // call JavaScript function
-    
-    NSArray * setCurrentTimeArgumentsArray = @[newTimeValueNumber];
-    [svgElement callWebScriptMethod:@"setCurrentTime" withArguments:setCurrentTimeArgumentsArray];  // call JavaScript function
+    [self.clock advanceToTime:self.currentTime];
+
+    if (self.currentTime == 0 && [self.outputOptionsString isEqualToString:@"Animation Images"] == NO)
+    {
+        // a drawing made by scripts may need a moment
+        [self.clock advanceTimersToTime:2.0];
+    }
 
     [svgElement callWebScriptMethod:@"forceRedraw" withArguments:NULL];  // call JavaScript function
 
