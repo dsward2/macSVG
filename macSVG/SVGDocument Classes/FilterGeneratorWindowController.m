@@ -270,15 +270,17 @@ static NSString * const PreviewPageHTML =
     @"begin:parseFloat(a.getAttribute('begin')||'0')*1000,forever:a.getAttribute('repeatCount')==='indefinite'});}"
     @"for(i=list.length-1;i>=0;i--){list[i].parentNode.removeChild(list[i]);}"
     @"var root=document.getElementById('fdefs').firstElementChild;for(i=0;i<anims.length;i++){anims[i].path=pathOf(anims[i].el,root);}"
-    @"t0=performance.now();paused=false;if(!rafId&&anims.length){rafId=requestAnimationFrame(tick);}}"
+    @"t0=performance.now();paused=false;resetClock();if(!rafId&&anims.length){rafId=requestAnimationFrame(tick);}}"
     @"function tick(now){rafId=0;if(!anims.length){return;}rafId=requestAnimationFrame(tick);if(paused){return;}"
     @"var fd=document.getElementById('fdefs'),root=fd.firstElementChild;if(!root){return;}var clone=root.cloneNode(true);"
     @"for(var i=0;i<anims.length;i++){var a=anims[i],e=now-t0-a.begin;if(e<0||!(a.dur>0)){continue;}var n=a.vals.length-1,ph;"
     @"if(!a.forever&&e>=a.dur){ph=1;}else{ph=(e%a.dur)/a.dur;}var seg=Math.min(Math.floor(ph*n),n-1),loc=ph*n-seg;if(a.ks&&a.ks[seg]){loc=ease(a.ks[seg],loc);}"
     @"var from=a.vals[seg],to=a.vals[seg+1],out=[];for(var j=0;j<from.length;j++){out.push(from[j]+(to[j]-from[j])*loc);}at(clone,a.path).setAttribute(a.attr,out.join(' '));}"
     @"fd.replaceChild(clone,root);document.getElementById('art').setAttribute('filter','url(#'+clone.getAttribute('id')+')');}"
-    @"function pauseAnim(p){if(p&&!paused){pt=performance.now();}if(!p&&paused){t0+=performance.now()-pt;}paused=p;}"
-    @"function clearFilter(){anims=[];fill(document.getElementById('fdefs'),'');document.getElementById('art').removeAttribute('filter');}"
+    @"function pauseAnim(p){if(p&&!paused){pt=performance.now();}if(!p&&paused){t0+=performance.now()-pt;}paused=p;var s=document.getElementById('s');if(p){s.pauseAnimations();}else{s.unpauseAnimations();}}"
+    @"function resetClock(){var s=document.getElementById('s');s.setCurrentTime(0);s.unpauseAnimations();}"
+    @"function previewTime(){return ((paused?pt:performance.now())-t0)/1000;}"
+    @"function clearFilter(){anims=[];t0=performance.now();paused=false;resetClock();fill(document.getElementById('fdefs'),'');document.getElementById('art').removeAttribute('filter');}"
     @"</script></body></html>";
 
 static NSString * const SampleArtwork =
@@ -314,6 +316,8 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 @property (strong) NSPopUpButton * addEffectButton;
 @property (strong) NSPopUpButton * previewSourcePopup;
 @property (strong) NSButton * pauseButton;
+@property (strong) NSTextField * timeLabel;
+@property (strong) NSTimer * timeTimer;
 @property (strong) NSTextField * filterIdField;
 @property (strong) NSSlider * marginSlider;
 @property (strong) NSTextField * marginLabel;
@@ -467,7 +471,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     NSButton * replayButton = [self button:@"Replay" action:@selector(replayAnimation:)];
     replayButton.toolTip = @"Starts the filter's animation again from the beginning.";
     self.pauseButton = [self button:@"Pause" action:@selector(pauseAnimationToggled:)];
-    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, replayButton, self.pauseButton]];
+    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, replayButton, self.pauseButton, [self makeTimeLabel]]];
     previewRow.spacing = 8;
 
     WKWebViewConfiguration * configuration = [[WKWebViewConfiguration alloc] init];
@@ -1691,18 +1695,57 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     if (effects.count == 0)
     {
         [self runPreviewScript:@"clearFilter" payload:@{}];
-        return;
     }
-    [self runPreviewScript:@"setFilter" payload:@{@"markup": [self filterMarkupWithID:PreviewFilterID], @"id": PreviewFilterID}];
+    else
+    {
+        [self runPreviewScript:@"setFilter" payload:@{@"markup": [self filterMarkupWithID:PreviewFilterID], @"id": PreviewFilterID}];
+    }
     if (animationPaused)
     {
         [self runPreviewScript:@"pauseAnim" payload:@{@"p": @YES}];
     }
 }
 
+- (NSTextField *)makeTimeLabel
+{
+    self.timeLabel = [NSTextField labelWithString:@"0.00 s"];
+    self.timeLabel.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
+    self.timeLabel.toolTip = @"Current time of the preview, in seconds";
+    [self.timeLabel.widthAnchor constraintGreaterThanOrEqualToConstant:56].active = YES;
+    return self.timeLabel;
+}
+
+// like the main window's time display: the seconds are read from the web view while the window is showing
+- (void)startTimeReadout
+{
+    [self.timeTimer invalidate];
+    __weak typeof(self) weakSelf = self;
+    self.timeTimer = [NSTimer timerWithTimeInterval:0.05 repeats:YES block:^(NSTimer * timer) {
+        typeof(self) strongSelf = weakSelf;
+        if (strongSelf == nil)
+        {
+            [timer invalidate];
+            return;
+        }
+        if (!strongSelf.window.visible)
+        {
+            return;
+        }
+        [strongSelf.previewView evaluateJavaScript:@"previewTime()" completionHandler:^(id result, NSError * error) {
+            if ([result isKindOfClass:[NSNumber class]])
+            {
+                weakSelf.timeLabel.stringValue = [NSString stringWithFormat:@"%.2f s", [result doubleValue]];
+            }
+        }];
+    }];
+    // common modes, so the time keeps running while a slider or marker is being dragged
+    [NSRunLoop.mainRunLoop addTimer:self.timeTimer forMode:NSRunLoopCommonModes];
+}
+
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
 {
     previewLoaded = YES;
+    [self startTimeReadout];
     [self updatePreviewArtwork];
     [self sendFilterToPreview];
 }

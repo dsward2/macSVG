@@ -240,7 +240,7 @@ static NSString * const PreviewPageHTML =
     @"function stripAnims(){var an=artEl().querySelectorAll('animate,animateTransform,animateMotion,animateColor,set');for(var j=0;j<an.length;j++)an[j].parentNode.removeChild(an[j]);}"
     @"function restart(s){s.setCurrentTime(0);if(held){stripAnims();s.pauseAnimations();}else{s.unpauseAnimations();}}"
     @"function replay(){held=false;restart(document.getElementById('s'));}"
-    @"function hold(h){held=h;if(h){stripAnims();document.getElementById('s').pauseAnimations();}}"
+    @"function hold(h){held=h;if(h){var s=document.getElementById('s');stripAnims();s.pauseAnimations();s.setCurrentTime(0);}}"
     @"</script></body></html>";
 
 static NSString * const SampleArtwork =
@@ -323,6 +323,8 @@ static NSString * ExampleArmMarkup(BOOL animated)
 @property (strong) NSPopUpButton * addAnimationButton;
 @property (strong) NSPopUpButton * previewSourcePopup;
 @property (strong) NSButton * pauseButton;
+@property (strong) NSTextField * timeLabel;
+@property (strong) NSTimer * timeTimer;
 @property (strong) NSTextField * statusLabel;
 @property (strong) NSButton * applyButton;
 @property (strong) NSButton * removeButton;
@@ -549,7 +551,7 @@ static NSString * ExampleArmMarkup(BOOL animated)
     NSButton * replayButton = [self button:@"Replay" action:@selector(replayPreview:)];
     self.pauseButton = [self button:@"Pause" action:@selector(pausePreview:)];
     self.pauseButton.toolTip = @"Shows the artwork at rest, without its animations, so a pivot marker sits exactly on its joint and can be dragged. Play brings the animations back.";
-    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, replayButton, self.pauseButton]];
+    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, replayButton, self.pauseButton, [self makeTimeLabel]]];
     previewRow.spacing = 8;
 
     WKWebViewConfiguration * configuration = [[WKWebViewConfiguration alloc] init];
@@ -2269,9 +2271,46 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     }];
 }
 
+- (NSTextField *)makeTimeLabel
+{
+    self.timeLabel = [NSTextField labelWithString:@"0.00 s"];
+    self.timeLabel.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
+    self.timeLabel.toolTip = @"Current time of the preview, in seconds";
+    [self.timeLabel.widthAnchor constraintGreaterThanOrEqualToConstant:56].active = YES;
+    return self.timeLabel;
+}
+
+// like the main window's time display: the seconds are read from the web view while the window is showing
+- (void)startTimeReadout
+{
+    [self.timeTimer invalidate];
+    __weak typeof(self) weakSelf = self;
+    self.timeTimer = [NSTimer timerWithTimeInterval:0.05 repeats:YES block:^(NSTimer * timer) {
+        typeof(self) strongSelf = weakSelf;
+        if (strongSelf == nil)
+        {
+            [timer invalidate];
+            return;
+        }
+        if (!strongSelf.window.visible)
+        {
+            return;
+        }
+        [strongSelf.previewView evaluateJavaScript:@"document.getElementById('s').getCurrentTime()" completionHandler:^(id result, NSError * error) {
+            if ([result isKindOfClass:[NSNumber class]])
+            {
+                weakSelf.timeLabel.stringValue = [NSString stringWithFormat:@"%.2f s", [result doubleValue]];
+            }
+        }];
+    }];
+    // common modes, so the time keeps running while a slider or marker is being dragged
+    [NSRunLoop.mainRunLoop addTimer:self.timeTimer forMode:NSRunLoopCommonModes];
+}
+
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
 {
     previewLoaded = YES;
+    [self startTimeReadout];
     [self updatePreviewArtwork];
 }
 
