@@ -270,17 +270,22 @@ static NSString * const PreviewPageHTML =
     @"begin:parseFloat(a.getAttribute('begin')||'0')*1000,forever:a.getAttribute('repeatCount')==='indefinite'});}"
     @"for(i=list.length-1;i>=0;i--){list[i].parentNode.removeChild(list[i]);}"
     @"var root=document.getElementById('fdefs').firstElementChild;for(i=0;i<anims.length;i++){anims[i].path=pathOf(anims[i].el,root);}"
-    @"t0=performance.now();paused=false;resetClock();if(!rafId&&anims.length){rafId=requestAnimationFrame(tick);}}"
-    @"function tick(now){rafId=0;if(!anims.length){return;}rafId=requestAnimationFrame(tick);if(paused){return;}"
+    @"if(!paused){t0=performance.now();resetClock();}else{render(pt);}if(!rafId&&anims.length){rafId=requestAnimationFrame(tick);}}"
+    @"function tick(now){rafId=0;if(!anims.length){return;}rafId=requestAnimationFrame(tick);if(!paused){render(now);}}"
+    @"function render(now){"
     @"var fd=document.getElementById('fdefs'),root=fd.firstElementChild;if(!root){return;}var clone=root.cloneNode(true);"
-    @"for(var i=0;i<anims.length;i++){var a=anims[i],e=now-t0-a.begin;if(e<0||!(a.dur>0)){continue;}var n=a.vals.length-1,ph;"
+    @"for(var i=0;i<anims.length;i++){var a=anims[i],e=now-t0-a.begin;if(!(a.dur>0)){continue;}if(e<0){e=0;}var n=a.vals.length-1,ph;"
     @"if(!a.forever&&e>=a.dur){ph=1;}else{ph=(e%a.dur)/a.dur;}var seg=Math.min(Math.floor(ph*n),n-1),loc=ph*n-seg;if(a.ks&&a.ks[seg]){loc=ease(a.ks[seg],loc);}"
     @"var from=a.vals[seg],to=a.vals[seg+1],out=[];for(var j=0;j<from.length;j++){out.push(from[j]+(to[j]-from[j])*loc);}at(clone,a.path).setAttribute(a.attr,out.join(' '));}"
     @"fd.replaceChild(clone,root);document.getElementById('art').setAttribute('filter','url(#'+clone.getAttribute('id')+')');}"
-    @"function pauseAnim(p){if(p&&!paused){pt=performance.now();}if(!p&&paused){t0+=performance.now()-pt;}paused=p;var s=document.getElementById('s');if(p){s.pauseAnimations();}else{s.unpauseAnimations();}}"
+    @"function pauseAnim(o){var p=o.p;if(p&&!paused){pt=performance.now();}if(!p&&paused){t0+=performance.now()-pt;}paused=p;"
+    @"var s=document.getElementById('s');if(p){s.pauseAnimations();}else{s.unpauseAnimations();}}"
+    @"function seek(t){var s=document.getElementById('s');s.setCurrentTime(t/1000);if(paused){t0=pt-t;render(pt);}else{t0=performance.now()-t;}}"
+    @"function goStart(){seek(0);}"
+    @"function stepAnim(o){pauseAnim({p:true});seek(Math.max(0,pt-t0+o.dt*1000));}"
     @"function resetClock(){var s=document.getElementById('s');s.setCurrentTime(0);s.unpauseAnimations();}"
     @"function previewTime(){return ((paused?pt:performance.now())-t0)/1000;}"
-    @"function clearFilter(){anims=[];t0=performance.now();paused=false;resetClock();fill(document.getElementById('fdefs'),'');document.getElementById('art').removeAttribute('filter');}"
+    @"function clearFilter(){anims=[];if(!paused){t0=performance.now();resetClock();}fill(document.getElementById('fdefs'),'');document.getElementById('art').removeAttribute('filter');}"
     @"</script></body></html>";
 
 static NSString * const SampleArtwork =
@@ -468,10 +473,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     [self.previewSourcePopup addItemsWithTitles:@[@"Sample artwork", @"Selected elements"]];
     self.previewSourcePopup.target = self;
     self.previewSourcePopup.action = @selector(previewSourceChanged:);
-    NSButton * replayButton = [self button:@"Replay" action:@selector(replayAnimation:)];
-    replayButton.toolTip = @"Starts the filter's animation again from the beginning.";
-    self.pauseButton = [self button:@"Pause" action:@selector(pauseAnimationToggled:)];
-    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, replayButton, self.pauseButton, [self makeTimeLabel]]];
+    NSStackView * previewRow = [NSStackView stackViewWithViews:@[[self label:@"Preview" bold:YES], self.previewSourcePopup, [self makeTransportRow], [self makeTimeLabel]]];
     previewRow.spacing = 8;
 
     WKWebViewConfiguration * configuration = [[WKWebViewConfiguration alloc] init];
@@ -1188,18 +1190,38 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     return NO;
 }
 
-- (void)replayAnimation:(id)sender
+- (void)setPreviewPaused:(BOOL)paused
 {
-    animationPaused = NO;
-    self.pauseButton.title = @"Pause";
-    [self sendFilterToPreview];
+    animationPaused = paused;
+    self.pauseButton.image = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:!paused];
 }
 
 - (void)pauseAnimationToggled:(id)sender
 {
-    animationPaused = !animationPaused;
-    self.pauseButton.title = animationPaused ? @"Play" : @"Pause";
+    [self setPreviewPaused:!animationPaused];
     [self runPreviewScript:@"pauseAnim" payload:@{@"p": @(animationPaused)}];
+}
+
+- (void)goToStart:(id)sender
+{
+    [self runPreviewScript:@"goStart" payload:@{}];
+}
+
+- (void)stepByFrames:(NSInteger)frames
+{
+    NSInteger rate = self.documentWindowController.animationFramesPerSecond;
+    [self setPreviewPaused:YES];
+    [self runPreviewScript:@"stepAnim" payload:@{@"dt": @((double)frames / (rate > 0 ? rate : 30))}];
+}
+
+- (void)previousFrame:(id)sender
+{
+    [self stepByFrames:-1];
+}
+
+- (void)nextFrame:(id)sender
+{
+    [self stepByFrames:1];
 }
 
 // the "to" values and timing, under the ordinary settings of the selected effect
@@ -1700,10 +1722,22 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     {
         [self runPreviewScript:@"setFilter" payload:@{@"markup": [self filterMarkupWithID:PreviewFilterID], @"id": PreviewFilterID}];
     }
-    if (animationPaused)
-    {
-        [self runPreviewScript:@"pauseAnim" payload:@{@"p": @YES}];
-    }
+}
+
+// go to start, previous frame, pause or play, next frame: the same controls as the main window's timeline
+- (NSStackView *)makeTransportRow
+{
+    NSButton * startButton = [MacSVGDocumentWindowController transportButtonWithSymbol:@"backward.end.fill"
+            toolTip:@"Go to the start of the animation" target:self action:@selector(goToStart:)];
+    NSButton * previousButton = [MacSVGDocumentWindowController transportButtonWithSymbol:@"backward.frame.fill"
+            toolTip:@"Previous frame" target:self action:@selector(previousFrame:)];
+    self.pauseButton = [MacSVGDocumentWindowController transportButtonWithSymbol:@"pause.fill"
+            toolTip:@"Pause or resume the animation" target:self action:@selector(pauseAnimationToggled:)];
+    NSButton * nextButton = [MacSVGDocumentWindowController transportButtonWithSymbol:@"forward.frame.fill"
+            toolTip:@"Next frame" target:self action:@selector(nextFrame:)];
+    NSStackView * row = [NSStackView stackViewWithViews:@[startButton, previousButton, self.pauseButton, nextButton]];
+    row.spacing = 1;
+    return row;
 }
 
 - (NSTextField *)makeTimeLabel

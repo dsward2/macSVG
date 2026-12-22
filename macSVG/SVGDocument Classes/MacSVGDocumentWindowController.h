@@ -377,6 +377,8 @@
 - (IBAction)showFilterGenerator:(id)sender;
 - (IBAction)showAnimationHelper:(id)sender;
 + (NSImage *)playPauseButtonImageShowingPause:(BOOL)showsPause;
+// a small icon button in the style of the timeline's transport controls, for the helper windows
++ (NSButton *)transportButtonWithSymbol:(NSString *)symbol toolTip:(NSString *)toolTip target:(id)target action:(SEL)action;
 
 @end
 
