@@ -4635,11 +4635,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
             }
             else if ([outputOptionsString isEqualToString:@"Animation Images"] == YES)
             {
-                [self exportImagesLocationToType:@"public.png"];    // a folder, for one file per frame
-            }
-            else if ([outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
-            {
-                [self exportImagesLocationToType:@"public.png"]; // kUTTypePNG ?
+                [self exportAnimationImagesLocation];
             }
         }
     }];
@@ -4717,30 +4713,20 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 }
 
 //==================================================================================
-//	exportImagesLocationWithDefaultName:toType:
+//	exportAnimationImagesLocation
 //==================================================================================
 
-- (void)exportImagesLocationToType:(NSString *)typeUTI
+- (void)exportAnimationImagesLocation
 {
-    // Use NSOpenPanel to select a directory for output
+    // Use NSOpenPanel to select a directory for output, for one file per frame
 
     NSOpenPanel * panel = [NSOpenPanel openPanel];
 
     panel.canChooseFiles = NO;
     panel.canChooseDirectories = YES;
     panel.canCreateDirectories = YES;
-
-    BOOL isAnimation = [self.exportImagesOutputOptionsPopUpButton.titleOfSelectedItem isEqualToString:@"Animation Images"];
-    if (isAnimation)
-    {
-        panel.message = @"Choose where to save the animation images. macSVG makes a new folder there for the numbered files.";
-        panel.prompt = @"Save Animation Images";
-    }
-    else
-    {
-        panel.message = @"Choose a folder for the icon image output files.";
-        panel.prompt = @"Save Icon Image Files";
-    }
+    panel.message = @"Choose where to save the animation images. macSVG makes a new folder there for the numbered files.";
+    panel.prompt = @"Save Animation Images";
 
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSInteger result){
         if (result == NSFileHandlingPanelOKButton)
@@ -4749,20 +4735,15 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
  
             // Write the contents in the new format.
             
-            NSString * directoryPath = directoryURL.path;
-
-            if (isAnimation)
+            NSError * folderError = nil;
+            NSString * directoryPath = [self createFolderForAnimationImagesIn:directoryURL.path error:&folderError];
+            if (directoryPath == nil)
             {
-                NSError * folderError = nil;
-                directoryPath = [self createFolderForAnimationImagesIn:directoryPath error:&folderError];
-                if (directoryPath == nil)
-                {
-                    // after the panel has gone
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        [self showImagesExportError:folderError];
-                    });
-                    return;
-                }
+                // after the panel has gone
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self showImagesExportError:folderError];
+                });
+                return;
             }
             
             self.exportingImagesPathTextField.stringValue = directoryPath;
@@ -4788,7 +4769,6 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
             {
                 if (returnCode == NSModalResponseContinue)
                 {
-                    //[self exportImagesLocationWithDefaultName:@"Untitled" toType:@"public.png"]; // kUTTypePNG?
                 }
             }];
 
@@ -4930,9 +4910,6 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     
     BOOL hideStartEndTimes = NO;
     BOOL hideAlpha = NO;
-    BOOL sizeIsEditable = YES;
-    
-    NSString * formatString = self.exportImagesFormatPopUpButton.titleOfSelectedItem;
     
     BOOL includeAlpha = self.exportImagesAlphaChannelCheckBoxButton.state;
     
@@ -4944,16 +4921,6 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     else if ([outputOptionsString isEqualToString:@"Animation Images"] == YES)
     {
         hideStartEndTimes = NO;
-    }
-    else if ([outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
-    {
-        hideStartEndTimes = YES;
-        hideAlpha = YES;
-        includeAlpha = YES;
-        sizeIsEditable = NO;
-        formatString = @"PNG";
-        imageWidthString = @"512";
-        imageHeightString = @"512";
     }
 
     // evaluate user output format after options
@@ -4975,14 +4942,6 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     self.exportImagesWidthTextField.stringValue = imageWidthString;
     self.exportImagesHeightTextField.stringValue = imageHeightString;
     
-    self.exportImagesWidthTextField.editable = sizeIsEditable;
-    self.exportImagesHeightTextField.editable = sizeIsEditable;
-
-    self.exportImagesWidthTextField.enabled = sizeIsEditable;
-    self.exportImagesHeightTextField.enabled = sizeIsEditable;
-
-    [self.exportImagesFormatPopUpButton selectItemWithTitle:formatString];
-
     (self.exportImagesStartTimeTextField).hidden = hideStartEndTimes;
     (self.exportImagesStartTimeLabelTextField).hidden = hideStartEndTimes;
 

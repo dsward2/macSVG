@@ -2982,9 +2982,6 @@ Gw
                                 <items>
                                     <menuItem title="Current Image Only" state="on" id="R8x-Qh-SbD"/>
                                     <menuItem title="Animation Images" id="B4T-Vm-uLB"/>
-                                    <menuItem title="macOS .iconset" id="CML-w6-Qcm">
-                                        <modifierMask key="keyEquivalentModifierMask"/>
-                                    </menuItem>
                                 </items>
                             </menu>
                         </popUpButtonCell>

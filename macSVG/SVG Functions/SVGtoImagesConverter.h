@@ -21,11 +21,10 @@
 
 @property (weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
-@property (strong) NSString * path;    // a folder for Animation Images and icon sets
+@property (strong) NSString * path;    // a folder for Animation Images
 @property (strong) NSString * svgXmlString;
 @property (assign) float imageWidth;
 @property (assign) float imageHeight;
-@property (assign) float imageScale;
 @property (assign) float startTime;
 @property (assign) float endTime;
 @property (assign) float framesPerSecond;
@@ -44,10 +43,6 @@
 @property (strong) WebView * hiddenWebView;
 @property (strong) ScriptNetworkPolicy * networkPolicy;
 @property (strong) HiddenPageClock * clock;
-
-@property (strong) NSMutableArray * macOSIconsetArray;
-@property (strong) NSArray * currentIconsetArray;
-@property (assign) NSInteger iconsetIndex;
 
 @property (weak) NSTextField * currentTimeTextLabel;
 @property (weak) NSWindow * exportingImagesSheet;
