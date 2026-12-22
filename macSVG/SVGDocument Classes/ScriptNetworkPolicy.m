@@ -17,7 +17,7 @@ static const NSUInteger kMaxBlockedRequests = 20;
 @interface ScriptNetworkPolicy ()
 @property (strong) NSXMLDocument * xmlDocument;
 @property (assign) BOOL limitsNetwork;
-@property (copy) NSArray * approvedAddresses;
+@property (copy) NSArray * scriptIdentifiers;           // of the scripts from AI apps
 @property (strong) NSSet * linkedAddresses;             // whole addresses, from the document
 @property (strong) NSMutableSet * redirectedAddresses;  // where those led
 @property (assign) CFAbsoluteTime linksReadTime;
@@ -46,12 +46,16 @@ static const NSUInteger kMaxBlockedRequests = 20;
     return identifier;
 }
 
-+ (void)approveCode:(NSString *)code addresses:(NSArray *)addresses
++ (void)approveCode:(NSString *)code addresses:(NSArray *)addresses documentName:(NSString *)documentName
+        summary:(NSString *)summary
 {
     NSUserDefaults * defaults = [NSUserDefaults standardUserDefaults];
     NSMutableDictionary * scripts = [[defaults dictionaryForKey:kApprovedScriptsKey] mutableCopy]
             ?: [NSMutableDictionary dictionary];
-    scripts[[self identifierForCode:code]] = @{@"addresses": addresses ?: @[], @"date": [NSDate date]};
+    NSMutableDictionary * script = [@{@"addresses": addresses ?: @[], @"date": [NSDate date]} mutableCopy];
+    script[@"document"] = documentName;
+    script[@"summary"] = summary;
+    scripts[[self identifierForCode:code]] = script;
 
     // a forgotten script stays limited by its attribute, and loses its addresses
     if (scripts.count > kMaxApprovedScripts)
@@ -61,6 +65,37 @@ static const NSUInteger kMaxBlockedRequests = 20;
         }];
         [scripts removeObjectsForKeys:[oldestFirst subarrayWithRange:
                 NSMakeRange(0, scripts.count - kMaxApprovedScripts)]];
+    }
+    [defaults setObject:scripts forKey:kApprovedScriptsKey];
+}
+
++ (NSArray *)scriptsWithApprovedAddresses
+{
+    NSDictionary * scripts = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kApprovedScriptsKey];
+    NSMutableArray * result = [NSMutableArray array];
+    for (NSString * identifier in scripts)
+    {
+        if ([scripts[identifier][@"addresses"] count] > 0)
+        {
+            NSMutableDictionary * script = [scripts[identifier] mutableCopy];
+            script[@"identifier"] = identifier;
+            [result addObject:script];
+        }
+    }
+    [result sortUsingDescriptors:@[[NSSortDescriptor sortDescriptorWithKey:@"date" ascending:NO]]];
+    return result;
+}
+
+// The script stays in the list, so that a document without the attribute remains limited
++ (void)withdrawAddressesOfScripts:(NSArray *)identifiers
+{
+    NSUserDefaults * defaults = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary * scripts = [[defaults dictionaryForKey:kApprovedScriptsKey] mutableCopy];
+    for (NSString * identifier in identifiers)
+    {
+        NSMutableDictionary * script = [scripts[identifier] mutableCopy];
+        script[@"addresses"] = @[];
+        scripts[identifier] = script;
     }
     [defaults setObject:scripts forKey:kApprovedScriptsKey];
 }
@@ -83,20 +118,35 @@ static const NSUInteger kMaxBlockedRequests = 20;
     policy.redirectedAddresses = [NSMutableSet set];
 
     NSDictionary * approvedScripts = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kApprovedScriptsKey];
-    NSMutableOrderedSet * addresses = [NSMutableOrderedSet orderedSet];
+    NSMutableArray * identifiers = [NSMutableArray array];
     for (NSXMLElement * script in [xmlDocument nodesForXPath:@"//*[local-name()='script']" error:NULL])
     {
         BOOL isMarked = [[script attributeForName:kSourceAttributeName].stringValue isEqualToString:@"ai"];
-        NSDictionary * approval = approvedScripts.count
-                ? approvedScripts[[self identifierForCode:script.stringValue ?: @""]] : nil;
-        if (isMarked || approval != nil)
+        if (!isMarked && approvedScripts.count == 0)
+        {
+            continue;
+        }
+        NSString * identifier = [self identifierForCode:script.stringValue ?: @""];
+        if (isMarked || approvedScripts[identifier] != nil)
         {
             policy.limitsNetwork = YES;
-            [addresses addObjectsFromArray:approval[@"addresses"] ?: @[]];
+            [identifiers addObject:identifier];
         }
     }
-    policy.approvedAddresses = addresses.array;
+    policy.scriptIdentifiers = identifiers;
     return policy;
+}
+
+// read each time, because the user can withdraw a permission while the page is open
+- (NSArray *)approvedAddresses
+{
+    NSDictionary * approvedScripts = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kApprovedScriptsKey];
+    NSMutableOrderedSet * addresses = [NSMutableOrderedSet orderedSet];
+    for (NSString * identifier in self.scriptIdentifiers)
+    {
+        [addresses addObjectsFromArray:approvedScripts[identifier][@"addresses"] ?: @[]];
+    }
+    return addresses.array;
 }
 
 //==================================================================================

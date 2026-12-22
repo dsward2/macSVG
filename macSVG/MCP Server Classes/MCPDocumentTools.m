@@ -1128,7 +1128,8 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         [controller configureWebKitMenu];
     }
 
-    [ScriptNetworkPolicy approveCode:proposal.code addresses:proposal.networkAddresses];
+    [ScriptNetworkPolicy approveCode:proposal.code addresses:proposal.networkAddresses
+            documentName:proposal.documentName summary:proposal.summary];
     NSXMLElement * inserted = [MCPDocumentEditor insertApprovedCode:
             [NSString stringWithFormat:@"\n%@\n", proposal.code]
             libraryURL:proposal.libraryURL script:script document:document];

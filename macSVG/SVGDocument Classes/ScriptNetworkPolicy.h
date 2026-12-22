@@ -39,8 +39,16 @@
 + (NSString *)problemWithAddress:(NSString *)address;
 
 // Records the user's approval of exactly this code with these addresses, and marks the element
-+ (void)approveCode:(NSString *)code addresses:(NSArray *)addresses;
+// (the document name and summary are only shown to the user)
++ (void)approveCode:(NSString *)code addresses:(NSArray *)addresses documentName:(NSString *)documentName
+        summary:(NSString *)summary;
 + (void)markScript:(NSXMLElement *)script;
+
+// Newest first; each has identifier, addresses and date, and document and summary if known
++ (NSArray *)scriptsWithApprovedAddresses;
+
+// Takes effect at once, also for pages that are already loaded
++ (void)withdrawAddressesOfScripts:(NSArray *)identifiers;
 
 @end
 

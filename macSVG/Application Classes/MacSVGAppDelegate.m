@@ -23,6 +23,7 @@
 #import "NetworkConnectionManager.h"
 #import "ToolSettingsPopoverViewController.h"
 #import "WebServerController.h"
+#import "ApprovedScriptsList.h"
 #import "MCPServerController.h"
 #import "MCPPreviewPanel.h"
 #import "MCPClientSetup.h"
@@ -664,6 +665,11 @@
                     appName:@"Google Antigravity" afterSheet:panel];
         }];
     }];
+}
+
+- (IBAction)showApprovedScripts:(id)sender
+{
+    [ApprovedScriptsList showOnWindow:self.macSVGPreferencesWindow];
 }
 
 - (NSUInteger)mcpPortFromPreferencesWindow

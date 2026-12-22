@@ -541,7 +541,14 @@ documents work as before.
 
 Limits: nothing applies in a web browser; an approved site can receive data in the address of
 a request; name lookups (DNS prefetch) are not covered; scripts inserted before this change
-are not marked. There is no list of permissions to look at or take back in Settings yet.
+are not marked.
+
+**Approved Scripts…** in Settings (`ApprovedScriptsList`) lists the scripts that may use the
+network, with the drawing's name when approved, the AI app's description, the addresses and
+the date. **Withdraw** removes the addresses at once, also for open pages, whether or not
+Settings is then closed with OK. The code's hash stays in the settings, so that a document
+without the attribute does not become unlimited. Scripts approved without addresses are not
+listed, because there is nothing to withdraw.
 
 Tested with a local server that recorded what arrived: 33 kinds of request, 11 ways round the
 removed features, 74 address checks, both exports, the review sheet with a forecast from
