@@ -4603,8 +4603,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     NSString * imageWidthString = [documentElement getAttribute:@"width"];
     NSString * imageHeightString = [documentElement getAttribute:@"height"];
     
-    NSInteger imageWidth = imageWidthString.integerValue;
-    NSInteger imageHeight = imageHeightString.integerValue;
+    NSInteger imageWidth = lround([self pixelsForSVGLength:imageWidthString]) ?: imageWidthString.integerValue;
+    NSInteger imageHeight = lround([self pixelsForSVGLength:imageHeightString]) ?: imageHeightString.integerValue;
     
     imageWidthString = [NSString stringWithFormat:@"%ld", imageWidth];
     imageHeightString = [NSString stringWithFormat:@"%ld", imageHeight];
@@ -4864,6 +4864,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     MacSVGDocument * macSVGDocument = self.document;
     NSString * svgXmlString = [macSVGDocument.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
     
+    svgXmlString = [self svgXmlString:svgXmlString sizedForExportWidth:imageWidth height:imageHeight];
+
     NSString * outputFormatString = self.exportingImagesFormatTextField.stringValue;
     NSString * outputOptionsString = self.exportingImagesOutputOptionsTextField.stringValue;
     
@@ -4896,18 +4898,6 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     NSString * outputOptionsString = self.exportImagesOutputOptionsPopUpButton.titleOfSelectedItem;
     NSString * outputFormatString = self.exportImagesFormatPopUpButton.titleOfSelectedItem;
 
-    DOMDocument * domDocument = (self.svgWebKitController.svgWebView).mainFrame.DOMDocument;
-    DOMElement * documentElement = domDocument.documentElement;
-    
-    NSString * imageWidthString = [documentElement getAttribute:@"width"];
-    NSString * imageHeightString = [documentElement getAttribute:@"height"];
-    
-    NSInteger imageWidth = imageWidthString.integerValue;
-    NSInteger imageHeight = imageHeightString.integerValue;
-    
-    imageWidthString = [NSString stringWithFormat:@"%ld", imageWidth];
-    imageHeightString = [NSString stringWithFormat:@"%ld", imageHeight];
-    
     BOOL hideStartEndTimes = NO;
     BOOL hideAlpha = NO;
     
@@ -4939,9 +4929,6 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         hideAlpha = NO;
     }
 
-    self.exportImagesWidthTextField.stringValue = imageWidthString;
-    self.exportImagesHeightTextField.stringValue = imageHeightString;
-    
     (self.exportImagesStartTimeTextField).hidden = hideStartEndTimes;
     (self.exportImagesStartTimeLabelTextField).hidden = hideStartEndTimes;
 
@@ -5156,11 +5143,32 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 }
 
 //==================================================================================
-// svgXmlString:sizedForVideoWidth:height:
+// pixelsForSVGLength:
 //==================================================================================
 
-// Returns a copy of the document that fills the video frame, without the editor's zoom
-- (NSString *)svgXmlString:(NSString *)svgXmlString sizedForVideoWidth:(NSInteger)movieWidth height:(NSInteger)movieHeight
+// Returns 0 for lengths that depend on something else, such as percentages
+- (CGFloat)pixelsForSVGLength:(NSString *)lengthString
+{
+    NSScanner * scanner = [NSScanner scannerWithString:lengthString ?: @""];
+    double number = 0;
+    if (![scanner scanDouble:&number])
+    {
+        return 0;
+    }
+
+    NSString * unit = [[lengthString substringFromIndex:scanner.scanLocation]
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].lowercaseString;
+    NSNumber * pixels = @{@"": @1, @"px": @1, @"pt": @(96.0 / 72.0), @"pc": @16, @"in": @96,
+            @"cm": @(96.0 / 2.54), @"mm": @(96.0 / 25.4)}[unit];
+    return number * pixels.doubleValue;
+}
+
+//==================================================================================
+// svgXmlString:sizedForExportWidth:height:
+//==================================================================================
+
+// Returns a copy of the document that fills the exported picture or video frame, without the editor's zoom
+- (NSString *)svgXmlString:(NSString *)svgXmlString sizedForExportWidth:(NSInteger)exportWidth height:(NSInteger)exportHeight
 {
     NSXMLDocument * xmlDocument = [[NSXMLDocument alloc] initWithXMLString:svgXmlString
             options:NSXMLNodePreserveCDATA error:NULL];
@@ -5180,11 +5188,9 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     }
 
     // Without a viewBox, changing the size would not scale the drawing
-    CGFloat width = [rootElement attributeForName:@"width"].stringValue.doubleValue;
-    CGFloat height = [rootElement attributeForName:@"height"].stringValue.doubleValue;
-    BOOL percentSize = [[rootElement attributeForName:@"width"].stringValue hasSuffix:@"%"]
-            || [[rootElement attributeForName:@"height"].stringValue hasSuffix:@"%"];
-    if (([rootElement attributeForName:@"viewBox"] == nil) && (width > 0) && (height > 0) && !percentSize)
+    CGFloat width = [self pixelsForSVGLength:[rootElement attributeForName:@"width"].stringValue];
+    CGFloat height = [self pixelsForSVGLength:[rootElement attributeForName:@"height"].stringValue];
+    if (([rootElement attributeForName:@"viewBox"] == nil) && (width > 0) && (height > 0))
     {
         [rootElement addAttribute:[NSXMLNode attributeWithName:@"viewBox"
                 stringValue:[NSString stringWithFormat:@"0 0 %g %g", width, height]]];
@@ -5193,9 +5199,9 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     [rootElement removeAttributeForName:@"width"];
     [rootElement removeAttributeForName:@"height"];
     [rootElement addAttribute:[NSXMLNode attributeWithName:@"width"
-            stringValue:[NSString stringWithFormat:@"%ld", (long)movieWidth]]];
+            stringValue:[NSString stringWithFormat:@"%ld", (long)exportWidth]]];
     [rootElement addAttribute:[NSXMLNode attributeWithName:@"height"
-            stringValue:[NSString stringWithFormat:@"%ld", (long)movieHeight]]];
+            stringValue:[NSString stringWithFormat:@"%ld", (long)exportHeight]]];
 
     return [xmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
 }
@@ -5227,7 +5233,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     
     MacSVGDocument * macSVGDocument = self.document;
     NSString * svgXmlString = [macSVGDocument.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
-    svgXmlString = [self svgXmlString:svgXmlString sizedForVideoWidth:movieWidth height:movieHeight];
+    svgXmlString = [self svgXmlString:svgXmlString sizedForExportWidth:movieWidth height:movieHeight];
 
     svgToVideoConverter.outputAnimatedGIF = _exportingAnimatedGIF;
     _videoConverter = svgToVideoConverter;
