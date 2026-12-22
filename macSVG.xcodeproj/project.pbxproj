@@ -762,6 +762,9 @@
 		0EF420E31D7561CE00A667D9 /* gaussian_blur_filter_element.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0EF420E01D75618400A667D9 /* gaussian_blur_filter_element.svg */; };
 		0EF420E51D758E4100A667D9 /* clipPath_element_and_clip-path_attribute.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0EF420E41D758E3400A667D9 /* clipPath_element_and_clip-path_attribute.svg */; };
 		0EF62C2D1783F1AF00AAD355 /* SelectedElementsManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EF62C2C1783F1AF00AAD355 /* SelectedElementsManager.m */; };
+		5D0C5B1D9E0000000001C003 /* DNSPrefetchBlocker.c in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000001C001 /* DNSPrefetchBlocker.c */; };
+		5D0C5B1D9E0000000001C004 /* libMacSVGDNSPrefetchBlocker.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */; };
+		5D0C5B1D9E0000000001C005 /* libMacSVGDNSPrefetchBlocker.dylib in Copy Frameworks */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1135,6 +1138,13 @@
 			proxyType = 2;
 			remoteGlobalIDString = E24039251BA09207000B7089;
 			remoteInfo = "Tests (Mac)";
+		};
+		5D0C5B1D9E0000000001C00C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0EB6636F14286398003723F0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5D0C5B1D9E0000000001C008;
+			remoteInfo = MacSVGDNSPrefetchBlocker;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -1750,6 +1760,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
+				5D0C5B1D9E0000000001C005 /* libMacSVGDNSPrefetchBlocker.dylib in Copy Frameworks */,
 				0E770CC21D7E395F000401C9 /* MacSVGPlugin.framework in Copy Frameworks */,
 			);
 			name = "Copy Frameworks";
@@ -3530,6 +3541,8 @@
 		0EF420E41D758E3400A667D9 /* clipPath_element_and_clip-path_attribute.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "clipPath_element_and_clip-path_attribute.svg"; sourceTree = "<group>"; };
 		0EF62C2B1783F1AF00AAD355 /* SelectedElementsManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = SelectedElementsManager.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		0EF62C2C1783F1AF00AAD355 /* SelectedElementsManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = SelectedElementsManager.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
+		5D0C5B1D9E0000000001C001 /* DNSPrefetchBlocker.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = DNSPrefetchBlocker.c; sourceTree = "<group>"; };
+		5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; includeInIndex = 0; path = libMacSVGDNSPrefetchBlocker.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -3537,6 +3550,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5D0C5B1D9E0000000001C004 /* libMacSVGDNSPrefetchBlocker.dylib in Frameworks */,
 				0EC7C1FF242A8A8D00C16DFD /* libxml2.tbd in Frameworks */,
 				0E3B72FC1D8296DE00B10ECE /* CoreMedia.framework in Frameworks */,
 				0E0F5E042346AD5500BCA3B1 /* VideoToolbox.framework in Frameworks */,
@@ -3552,6 +3566,13 @@
 				0EDDC382178DDAE1003B014D /* libstdc++.dylib in Frameworks */,
 				0E9637AF17868B3A0011861A /* Security.framework in Frameworks */,
 				0EB6637D14286398003723F0 /* Cocoa.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5D0C5B1D9E0000000001C007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4522,6 +4543,7 @@
 				0E1F13BD1436BE610068BC62 /* SVGWebView.m */,
 				5D0C5B1D9E0000000000A0F5 /* ScriptNetworkPolicy.h */,
 				5D0C5B1D9E0000000000A0F6 /* ScriptNetworkPolicy.m */,
+				5D0C5B1D9E0000000001C001 /* DNSPrefetchBlocker.c */,
 				0E00EBE31467E5BE0051B0C4 /* SVGWebKitController.h */,
 				0EB663E7142866C4003723F0 /* SVGWebKitController.m */,
 				0EDF157514D0950700E872DA /* DOMMouseEventsController.h */,
@@ -4759,6 +4781,7 @@
 			isa = PBXGroup;
 			children = (
 				0EB6637814286398003723F0 /* macSVG.app */,
+				5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -6066,6 +6089,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				5D0C5B1D9E0000000001C00D /* PBXTargetDependency */,
 				0E3F0F241E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E3F0F261E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E3F0F281E442C9E001FDDD7 /* PBXTargetDependency */,
@@ -6097,6 +6121,22 @@
 			productName = "SVG Composer";
 			productReference = 0EB6637814286398003723F0 /* macSVG.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5D0C5B1D9E0000000001C008 /* MacSVGDNSPrefetchBlocker */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5D0C5B1D9E0000000001C009 /* Build configuration list for PBXNativeTarget "MacSVGDNSPrefetchBlocker" */;
+			buildPhases = (
+				5D0C5B1D9E0000000001C006 /* Sources */,
+				5D0C5B1D9E0000000001C007 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MacSVGDNSPrefetchBlocker;
+			productName = MacSVGDNSPrefetchBlocker;
+			productReference = 5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */;
+			productType = "com.apple.product-type.library.dynamic";
 		};
 /* End PBXNativeTarget section */
 
@@ -6234,6 +6274,7 @@
 			projectRoot = "";
 			targets = (
 				0EB6637714286398003723F0 /* macSVG */,
+				5D0C5B1D9E0000000001C008 /* MacSVGDNSPrefetchBlocker */,
 			);
 		};
 /* End PBXProject section */
@@ -6651,6 +6692,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5D0C5B1D9E0000000001C006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5D0C5B1D9E0000000001C003 /* DNSPrefetchBlocker.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -6768,6 +6817,11 @@
 			isa = PBXTargetDependency;
 			name = TransformElementsDialog;
 			targetProxy = 0E3F0F471E442C9E001FDDD7 /* PBXContainerItemProxy */;
+		};
+		5D0C5B1D9E0000000001C00D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5D0C5B1D9E0000000001C008 /* MacSVGDNSPrefetchBlocker */;
+			targetProxy = 5D0C5B1D9E0000000001C00C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -7091,6 +7145,48 @@
 			};
 			name = Release;
 		};
+		5D0C5B1D9E0000000001C00A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "Mac Developer";
+				DEVELOPMENT_TEAM = MMFBWVS455;
+				ENABLE_HARDENED_RUNTIME = YES;
+				EXECUTABLE_PREFIX = lib;
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_PATH)";
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				OTHER_LDFLAGS = (
+					"-framework",
+					Network,
+				);
+				PRODUCT_NAME = MacSVGDNSPrefetchBlocker;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SYMROOT = build;
+			};
+			name = Debug;
+		};
+		5D0C5B1D9E0000000001C00B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "Mac Developer";
+				DEVELOPMENT_TEAM = MMFBWVS455;
+				ENABLE_HARDENED_RUNTIME = YES;
+				EXECUTABLE_PREFIX = lib;
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(EXECUTABLE_PATH)";
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				OTHER_LDFLAGS = (
+					"-framework",
+					Network,
+				);
+				PRODUCT_NAME = MacSVGDNSPrefetchBlocker;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SYMROOT = build;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -7108,6 +7204,15 @@
 			buildConfigurations = (
 				0EB6639A14286399003723F0 /* Debug */,
 				0EB6639B14286399003723F0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5D0C5B1D9E0000000001C009 /* Build configuration list for PBXNativeTarget "MacSVGDNSPrefetchBlocker" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5D0C5B1D9E0000000001C00A /* Debug */,
+				5D0C5B1D9E0000000001C00B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
