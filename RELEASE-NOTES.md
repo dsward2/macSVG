@@ -8,6 +8,7 @@
 * Utilities > Filter Generator… can animate filters. Under the settings of each effect, tick any slider setting to make it move from its value to a second value, and set the duration, delay, repeat, easing and back-and-forth. The preview plays the animation, and the animate elements are written into the filter's primitives, so every element using the filter animates.
 * The previews in the SMIL Animation Helper and the Filter Generator have the main window's timeline controls (go to start, previous frame, pause or resume, next frame) and show the current time in seconds.
 * The current time in the main window's timeline, the SMIL Animation Helper and the Filter Generator can be typed: click it, enter a number of seconds, and press Return to go there. The animation pauses at that time.
+* Optional loop playback in the main window: in the timeline options, tick "Loop playback at the export length" to have the time, the timeline marker and the animation start again from zero at the export length (or the estimated loop length).
 
 ### Fixed
 
