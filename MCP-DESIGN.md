@@ -125,6 +125,8 @@ and, if careless, by web pages in a browser.
 - Reject any request carrying an `Origin` header (the intended clients are not
   browsers), and any `Host` other than `localhost` or `127.0.0.1`.
 - Limit request size (for example 2 MB).
+- **Scripts need the user's approval each time** (`propose_script`, see "Proposed scripts"
+  at the end). Every other tool refuses them.
 - **Sanitize incoming SVG.** The model may be steered by text it has read, and
   the canvas is a web view. Reject `script`, `foreignObject`, `on*` attributes,
   `javascript:` URLs, and any `href` or `url()` that points outside the document
@@ -473,3 +475,42 @@ server that needs elicitation and is not offered it answers -32021.
 
 First check, with a logging server, whether Claude Code and Claude desktop ever
 open these streams.
+
+## Proposed scripts (2026-12-22)
+
+The sanitizer refuses `script`, so the user had to paste scripted animations by hand.
+Two tools now cover this; `add_elements`, `replace_element` and `set_attributes` still
+refuse scripts.
+
+- `propose_script` (`document`, `code`, optional `element`, `library`, `summary`) shows the
+  code in a sheet (`MCPScriptReview`) and returns at once. The user chooses **Decline**,
+  **Insert with JavaScript Off** or **Insert and Run**. Exactly the code shown is inserted,
+  as one Undo step. No button answers to Return, so typing cannot approve a script.
+- `get_script_status` reports the answer, whether JavaScript is on in that window, and up to
+  ten run-time errors (`window.__macSVGScriptErrors`), so the AI app can correct its code.
+- Setting: "Allow AI apps to propose scripts, which you approve" (`MCPServerAllowScripts`),
+  off by default. It also needs "Allow AI apps to change documents".
+- Refused before the user sees anything: syntax errors (`JSCheckScriptSyntax`, which never
+  runs the code), more than 100,000 characters, and invisible or text-reordering characters,
+  which could make the code on screen differ from the code that runs.
+- The sheet shows line numbers, changed lines when it replaces a script, the library link to
+  be added, the AI app's own description (marked as such), and warnings from a simple text
+  search (network, `eval`, endless loops). The search is a reading aid, not protection.
+- For a document with a file and unsaved changes, the sheet offers to save first.
+- A library link is one of `starterLibraries`, with its pinned version.
+
+Not covered:
+
+- **Network access is not blocked.** An approved script has the same access as a pasted one.
+  Next step to try: refuse requests other than the known library addresses in
+  `webView:resource:willSendRequest:`, and check fetch, XMLHttpRequest, images and WebSocket.
+- An endless loop can freeze the app: the legacy WebView runs scripts in macSVG's process.
+- "JavaScript Off" is a setting of the window, not of the file. The script runs when the file
+  is opened again, exported or shown in a browser.
+- `render_preview` still runs no scripts, so an AI app cannot see scripted motion.
+
+Tested with a sandboxed test copy: each refusal; decline; insert and run with GSAP (code
+containing `]]>`) and with SVG.js in a file without the `xlink` prefix; changing a script; a
+run-time error reported back; JavaScript off; save first (file written without the script);
+undo (through the debugger); the setting switched on in the Settings window. Not tested: the
+Escape key, and use from a real AI app.

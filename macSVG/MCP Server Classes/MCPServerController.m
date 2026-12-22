@@ -153,6 +153,7 @@ static const NSUInteger kMaxRequestBytes = 2 * 1024 * 1024;
             @"loop (for example 4, 8 and 16 seconds in a 16 second loop), then call set_export_duration with "
             @"the loop length, so video and GIF exports loop seamlessly.\n"
             @"- save_document asks the user; do not say a file is saved until list_documents shows it.\n"
+            @"- Scripts go in only through propose_script, which shows the user the code to approve.\n"
             @"- Changes work only if the user has allowed them.";
 }
 

@@ -135,7 +135,8 @@ user pressing a button and confirming.
   entry is marked "not verified".
 - The MCP rule stays: `add_elements` continues to refuse `<script>`. Claude
   proposes script as text for the user to paste into this editor. Revisit only
-  if the user asks for it.
+  if the user asks for it. (Revisited 2026-12-22: `propose_script` shows the user
+  the code to approve. See "Proposed scripts" in `MCP-DESIGN.md`.)
 - Opening a document that contains script already runs it in the preview. A
   later option could ask first for documents from unknown sources; out of scope
   here.

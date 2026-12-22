@@ -35,6 +35,7 @@
                 <outlet property="mcpServerPortTextField" destination="Mcp-Pt-Fld" id="Mcp-Pt-Out"/>
                 <outlet property="mcpSetupCommandButton" destination="Mcp-Cp-Btn" id="Mcp-Cp-Out"/>
                 <outlet property="allowMCPEditingCheckboxButton" destination="Mcp-Ed-Chk" id="Mcp-Ed-Out"/>
+                <outlet property="allowMCPScriptsCheckboxButton" destination="Mcp-Sc-Chk" id="Mcp-Sc-Out"/>
                 <outlet property="showPreviewPanelCheckboxButton" destination="Mcp-Pv-Chk" id="Mcp-Pv-Out"/>
                 <outlet property="resetMCPTokenButton" destination="Mcp-Rs-Btn" id="Mcp-Rs-Out"/>
                 <outlet property="mcpDesktopSetupButton" destination="Mcp-Dt-Btn" id="Mcp-Dt-Out"/>
@@ -2448,14 +2449,14 @@ Gw
         <window title="macSVG Preferences" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="Sl7-Oq-I1h" userLabel="MacSVG Preferences Window">
             <windowStyleMask key="styleMask" titled="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
-            <rect key="contentRect" x="196" y="240" width="880" height="500"/>
+            <rect key="contentRect" x="196" y="240" width="880" height="524"/>
             <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1057"/>
             <view key="contentView" id="scM-Ph-qdZ">
-                <rect key="frame" x="0.0" y="0.0" width="880" height="500"/>
+                <rect key="frame" x="0.0" y="0.0" width="880" height="524"/>
                 <autoresizingMask key="autoresizingMask"/>
                 <subviews>
                     <textField verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Img-St-Lbl">
-                    <rect key="frame" x="18" y="435" width="140" height="17"/>
+                    <rect key="frame" x="18" y="459" width="140" height="17"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Image placement:" id="Img-St-LbC">
                         <font key="font" metaFont="system"/>
@@ -2464,7 +2465,7 @@ Gw
                     </textFieldCell>
                 </textField>
                 <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Img-St-Pop">
-                    <rect key="frame" x="161" y="430" width="262" height="25"/>
+                    <rect key="frame" x="161" y="454" width="262" height="25"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <popUpButtonCell key="cell" type="push" title="Image on the canvas" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="Img-St-It0" id="Img-St-PoC">
                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
@@ -2478,7 +2479,7 @@ Gw
                     </popUpButtonCell>
                 </popUpButton>
                 <textField verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Img-Sr-Lbl">
-                    <rect key="frame" x="18" y="465" width="140" height="17"/>
+                    <rect key="frame" x="18" y="489" width="140" height="17"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="New image elements:" id="Img-Sr-LbC">
                         <font key="font" metaFont="system"/>
@@ -2487,7 +2488,7 @@ Gw
                     </textFieldCell>
                 </textField>
                 <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Img-Sr-Pop">
-                    <rect key="frame" x="161" y="460" width="262" height="25"/>
+                    <rect key="frame" x="161" y="484" width="262" height="25"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <popUpButtonCell key="cell" type="push" title="Link to web address" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="Img-Sr-It0" id="Img-Sr-PoC">
                         <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
@@ -2502,7 +2503,7 @@ Gw
                     </popUpButtonCell>
                 </popUpButton>
                 <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gle-9n-EAp">
-                        <rect key="frame" x="18" y="396" width="144" height="18"/>
+                        <rect key="frame" x="18" y="420" width="144" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Enable HTTP Server" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="fY3-F8-6qw">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -2513,7 +2514,7 @@ Gw
                         </connections>
                     </button>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Mcp-In-Lbl">
-                        <rect key="frame" x="458" y="468" width="250" height="17"/>
+                        <rect key="frame" x="458" y="492" width="250" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" title="Instructions for AI apps:" id="Mcp-In-Lbc">
                             <font key="font" metaFont="system"/>
@@ -2522,7 +2523,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Puts back the instructions that come with macSVG." id="Mcp-In-Btn">
-                        <rect key="frame" x="719" y="460" width="147" height="32"/>
+                        <rect key="frame" x="719" y="484" width="147" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="push" title="Restore Default" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-In-Bcl">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
@@ -2533,14 +2534,14 @@ Gw
                         </connections>
                     </button>
                     <scrollView fixedFrame="YES" borderType="bezel" horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Mcp-In-Scr">
-                        <rect key="frame" x="460" y="268" width="400" height="188"/>
+                        <rect key="frame" x="460" y="268" width="400" height="212"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <clipView key="contentView" drawsBackground="NO" id="Mcp-In-Clp">
-                            <rect key="frame" x="1" y="1" width="398" height="186"/>
+                            <rect key="frame" x="1" y="1" width="398" height="210"/>
                             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                             <subviews>
                                 <textView importsGraphics="NO" richText="NO" verticallyResizable="YES" allowsUndo="YES" id="Mcp-In-Txv">
-                                    <rect key="frame" x="0.0" y="0.0" width="398" height="186"/>
+                                    <rect key="frame" x="0.0" y="0" width="398" height="210"/>
                                     <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                     <color key="textColor" name="textColor" catalog="System" colorSpace="catalog"/>
                                     <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
@@ -2555,7 +2556,7 @@ Gw
                             <autoresizingMask key="autoresizingMask"/>
                         </scroller>
                         <scroller key="verticalScroller" verticalHuggingPriority="750" horizontal="NO" id="Mcp-In-Vsc">
-                            <rect key="frame" x="383" y="1" width="16" height="186"/>
+                            <rect key="frame" x="383" y="1" width="16" height="210"/>
                             <autoresizingMask key="autoresizingMask"/>
                         </scroller>
                     </scrollView>
@@ -2569,7 +2570,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Lets an AI app you have set up list, read and preview your open documents." id="Mcp-En-Chk">
-                        <rect key="frame" x="18" y="332" width="404" height="18"/>
+                        <rect key="frame" x="18" y="356" width="404" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Allow AI apps to view documents (MCP)" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Mcp-En-Cel">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -2580,9 +2581,20 @@ Gw
                         </connections>
                     </button>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Lets the AI app add, change and delete elements. Each change can be undone." id="Mcp-Ed-Chk">
-                        <rect key="frame" x="36" y="305" width="296" height="18"/>
+                        <rect key="frame" x="36" y="329" width="296" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Allow AI apps to change documents" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Mcp-Ed-Cel">
+                            <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                            <font key="font" metaFont="system"/>
+                        </buttonCell>
+                        <connections>
+                            <action selector="refreshMacSVGPreferences:" target="530" id="Mcp-Ed-Act"/>
+                        </connections>
+                    </button>
+                    <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Lets the AI app suggest JavaScript. macSVG shows you the code each time, and inserts it only if you approve it." id="Mcp-Sc-Chk">
+                        <rect key="frame" x="54" y="305" width="366" height="18"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                        <buttonCell key="cell" type="check" title="Allow AI apps to propose scripts, which you approve" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Mcp-Sc-Cel">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                             <font key="font" metaFont="system"/>
                         </buttonCell>
@@ -2704,7 +2716,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Lan-Ac-Chk">
-                        <rect key="frame" x="36" y="368" width="260" height="18"/>
+                        <rect key="frame" x="36" y="392" width="260" height="18"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="check" title="Allow access from other devices" bezelStyle="regularSquare" imagePosition="left" inset="2" id="Lan-Ac-Cel">
                             <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -2712,7 +2724,7 @@ Gw
                         </buttonCell>
                     </button>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="m6G-6J-sWt">
-                        <rect key="frame" x="194" y="397" width="34" height="17"/>
+                        <rect key="frame" x="194" y="421" width="34" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Port:" id="Q9m-xw-B7a">
                             <font key="font" metaFont="system"/>
@@ -2721,7 +2733,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="jxj-pt-Jrx">
-                        <rect key="frame" x="234" y="394" width="96" height="22"/>
+                        <rect key="frame" x="234" y="418" width="96" height="22"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="myc-aK-4zq">
                             <numberFormatter key="formatter" formatterBehavior="default10_4" localizesFormat="NO" usesGroupingSeparator="NO" groupingSize="0" minimumIntegerDigits="0" maximumIntegerDigits="42" id="wvw-zH-tUC">

@@ -7,6 +7,7 @@
 #import "MCPSnapshotRenderer.h"
 #import "MCPPreviewPanel.h"
 #import "MCPDocumentEditor.h"
+#import "MCPScriptReview.h"
 #import "AnimationLoopEstimator.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
@@ -16,6 +17,7 @@
 #import "MacSVGAppDelegate.h"
 #import "WebKitInterface.h"
 #import "SVGWebKitController.h"
+#import "SVGWebView.h"
 #import <WebKit/WebKit.h>
 
 static const NSUInteger kMaxOutlineLines = 500;
@@ -28,6 +30,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 @property (strong) MCPSnapshotRenderer * renderer;
 @property (strong) NSMutableDictionary * elementHandles;     // macsvgid -> short element handle
 @property (strong) NSMutableDictionary * macsvgids;          // element handle -> macsvgid
+@property (copy) void (^afterSaving)(BOOL saved);            // while a document is being saved before a script goes in
 @end
 
 @implementation MCPDocumentTools
@@ -99,8 +102,8 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                   @"required": @[@"document"]},
           @"annotations": readOnly},
         @{@"name": @"add_elements",
-          @"description": @"Insert one or more SVG elements. Scripts, event handlers and links outside the document are "
-                  @"refused. The user can undo the whole call in one step. Look at render_preview afterwards. "
+          @"description": @"Insert one or more SVG elements. Scripts (see propose_script), event handlers and links outside "
+                  @"the document are refused. The user can undo the whole call in one step. Look at render_preview afterwards. "
                   @"When drawing in steps, send one call at a time and wait for its result, so that the user sees "
                   @"each part appear. On image elements, xlink:href=\"macsvg:sample-image\" inserts a sample picture.",
           @"inputSchema": @{@"type": @"object",
@@ -183,6 +186,33 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                                       @"a script, id animation-script, that animates the sample text as a starting point. "
                                       @"Default none. Not needed for SMIL animation (animate and animateTransform elements)."}}},
           @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @NO, @"openWorldHint": @NO}},
+        @{@"name": @"propose_script",
+          @"description": @"Propose JavaScript for a document, as a new script element or as new code for an existing one. "
+                  @"This is the only way to add or change a script. macSVG shows the user the code, and nothing is "
+                  @"inserted unless they approve it. Returns at once, before the user answers: tell the user it is "
+                  @"waiting in macSVG, then call get_script_status when they have answered. If they decline, do not "
+                  @"propose it again unless they ask. The script runs after the drawing's elements exist, so refer to "
+                  @"them by id. Write plain, commented code that is easy to review; do not use the network. For "
+                  @"simple motion prefer SMIL elements, which need no approval and work in more places.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{
+                      @"document": documentProperty,
+                      @"code": @{@"type": @"string", @"description": @"The complete JavaScript, without script tags"},
+                      @"element": @{@"type": @"string",
+                              @"description": @"Handle of an existing script element whose code this replaces (default: add a new one)"},
+                      @"library": @{@"type": @"string", @"enum": @[@"none", @"SVG.js", @"GSAP", @"D3", @"Anime.js", @"Snap.svg"],
+                              @"description": @"Library the code needs. macSVG adds a link to it if the document has none."},
+                      @"summary": @{@"type": @"string", @"description": @"One sentence for the user on what the script does"}},
+                  @"required": @[@"document", @"code"]},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @YES, @"openWorldHint": @YES}},
+        @{@"name": @"get_script_status",
+          @"description": @"Tell whether the user has answered the last propose_script for a document, whether JavaScript is on "
+                  @"in its window, and the run-time errors its scripts have reported since it was last loaded. Wait a "
+                  @"few seconds after an approval, so that errors have time to appear. render_preview does not run scripts.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{@"document": documentProperty},
+                  @"required": @[@"document"]},
+          @"annotations": readOnly},
         @{@"name": @"save_document",
           @"description": @"Ask the user to save a document. macSVG shows a confirmation, or the Save panel for a new "
                   @"document, and nothing is written unless the user agrees. Returns at once, before the user answers; "
@@ -833,6 +863,247 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     completion([self textContent:@"macSVG is asking the user whether to save the file."], NO);
 }
 
+#pragma mark - scripts
+
+// What became of the last proposal for each document, shared like the document handles
+- (NSMapTable *)scriptProposalStates
+{
+    static NSMapTable * states;
+    if (states == nil)
+    {
+        states = [NSMapTable weakToStrongObjectsMapTable];
+    }
+    return states;
+}
+
+- (NSString *)scriptStatusOfDocument:(MacSVGDocument *)document
+{
+    SVGWebKitController * controller = document.macSVGDocumentWindowController.svgWebKitController;
+    NSMutableDictionary * status = [NSMutableDictionary dictionary];
+    status[@"last_proposal"] = [[self scriptProposalStates] objectForKey:document] ?: @"none";
+    status[@"javascript"] = controller.javaScriptIsDisabled ? @"off" : @"on";
+
+    if (!controller.javaScriptIsDisabled)
+    {
+        // The page's scripts could put anything here, so its size and types are checked
+        NSString * json = [controller.svgWebView stringByEvaluatingJavaScriptFromString:
+                @"JSON.stringify((window.__macSVGScriptErrors || []).slice(0, 10))"];
+        NSData * data = [(json.length <= 100000 ? json : @"") dataUsingEncoding:NSUTF8StringEncoding];
+        id reported = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+        NSMutableArray * errors = [NSMutableArray array];
+        for (id error in [reported isKindOfClass:[NSArray class]] ? reported : @[])
+        {
+            if ([error isKindOfClass:[NSDictionary class]] && [error[@"message"] isKindOfClass:[NSString class]])
+            {
+                [errors addObject:[self shortened:[self singleLine:error[@"message"]] to:300]];
+            }
+        }
+        status[@"errors"] = errors;
+    }
+
+    NSData * data = [NSJSONSerialization dataWithJSONObject:status options:NSJSONWritingPrettyPrinted error:NULL];
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+}
+
+- (NSString *)hrefOfScript:(NSXMLElement *)script
+{
+    return [script attributeForName:@"href"].stringValue ?: [script attributeForName:@"xlink:href"].stringValue;
+}
+
+// links and embedded copies, as the Script Element Editor makes them, both name the library's address
+- (BOOL)document:(MacSVGDocument *)document hasLibrary:(NSDictionary *)library
+{
+    NSString * url = library[@"url"];
+    NSRange version = [url rangeOfString:@"@" options:NSBackwardsSearch];
+    NSString * package = [url substringToIndex:NSMaxRange(version)];       // "https://cdn.jsdelivr.net/npm/gsap@"
+
+    for (NSXMLElement * script in [document.svgXmlDocument nodesForXPath:@"//*[local-name()='script']" error:NULL])
+    {
+        NSString * code = script.stringValue ?: @"";
+        NSString * head = [code substringToIndex:MIN(code.length, 400)];
+        if ([[self hrefOfScript:script] hasPrefix:package]
+                || ([head rangeOfString:@"/* macSVG embedded library: "].location != NSNotFound
+                        && [head rangeOfString:package].location != NSNotFound))
+        {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+// why the element cannot be given new code, or nil
+- (NSString *)problemWithReplacingScript:(NSXMLElement *)script
+{
+    if (![script.name isEqualToString:@"script"])
+    {
+        return [NSString stringWithFormat:@"<%@> is not a script element.", script.name];
+    }
+    if ([self hrefOfScript:script] != nil)
+    {
+        return @"That script element links a library. Propose a new script, or give the element that holds the code.";
+    }
+    NSString * type = [script attributeForName:@"type"].stringValue.lowercaseString;
+    if (type.length > 0 && ![@[@"text/javascript", @"application/javascript", @"text/ecmascript",
+            @"application/ecmascript"] containsObject:type])
+    {
+        return @"That script element has a type other than ordinary JavaScript, so it cannot be changed here.";
+    }
+    return nil;
+}
+
+- (void)proposeScript:(NSDictionary *)arguments element:(NSXMLElement *)element document:(MacSVGDocument *)document
+        completion:(void (^)(NSArray * content, BOOL isError))completion
+{
+    NSString * refusal = [self editingRefusal];
+    if (refusal == nil && ![[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowScripts"])
+    {
+        refusal = @"Proposing scripts is turned off. The user can turn on \"Allow AI apps to propose scripts\" in "
+                @"macSVG's settings, or paste the code into the Script Element Editor.";
+    }
+    refusal = refusal ?: [MCPDocumentEditor busyReasonForDocument:document];
+    if (refusal == nil && self.afterSaving != nil)
+    {
+        refusal = @"macSVG is still saving a document. Try again in a moment.";
+    }
+    if (refusal == nil && element == nil && ![document.svgXmlDocument.rootElement.name isEqualToString:@"svg"])
+    {
+        refusal = @"A new script can only be added when the document's root element is svg.";
+    }
+    if (refusal == nil && element != nil)
+    {
+        refusal = [self problemWithReplacingScript:element];
+    }
+
+    NSString * code = [arguments[@"code"] isKindOfClass:[NSString class]] ? arguments[@"code"] : @"";
+    code = [[code stringByReplacingOccurrencesOfString:@"\r\n" withString:@"\n"]
+            stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]];
+    refusal = refusal ?: [MCPScriptReview problemWithCode:code];
+
+    NSDictionary * library = nil;
+    id libraryName = arguments[@"library"];
+    if (refusal == nil && libraryName != nil && ![libraryName isEqual:@"none"])
+    {
+        for (NSDictionary * known in [(MacSVGAppDelegate *)NSApp.delegate starterLibraries])
+        {
+            // names are such as "GSAP 3.12.5"
+            if ([[known[@"name"] componentsSeparatedByString:@" "].firstObject isEqual:libraryName])
+            {
+                library = known;
+            }
+        }
+        if (library == nil)
+        {
+            refusal = @"library must be none, SVG.js, GSAP, D3, Anime.js or Snap.svg.";
+        }
+        else if ([self document:document hasLibrary:library])
+        {
+            library = nil;
+        }
+    }
+
+    if (refusal != nil)
+    {
+        completion([self textContent:[@"Nothing was proposed. " stringByAppendingString:refusal]], YES);
+        return;
+    }
+
+    MCPScriptProposal * proposal = [[MCPScriptProposal alloc] init];
+    proposal.documentName = document.displayName;
+    proposal.code = code;
+    proposal.previousCode = element ? [element.stringValue ?: @""
+            stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]] : nil;
+    proposal.scriptName = [element attributeForName:@"id"].stringValue;
+    proposal.libraryName = library[@"name"];
+    proposal.libraryURL = library[@"url"];
+    if ([arguments[@"summary"] isKindOfClass:[NSString class]])
+    {
+        proposal.summary = [self shortened:[self singleLine:arguments[@"summary"]] to:300];
+    }
+    proposal.hasUnsavedChanges = document.documentEdited;
+    proposal.canSaveFirst = (document.fileURL != nil) && ![document.storageKind isEqualToString:@"network"];
+
+    NSString * macsvgid = [element attributeForName:@"macsvgid"].stringValue;
+    NSMapTable * states = [self scriptProposalStates];
+    [states setObject:@"waiting for the user" forKey:document];
+
+    [MCPScriptReview showProposal:proposal onWindow:document.macSVGDocumentWindowController.window
+            completion:^(MCPScriptDecision decision, BOOL saveFirst) {
+        if (decision == MCPScriptDeclined)
+        {
+            [states setObject:@"declined by the user" forKey:document];
+            return;
+        }
+        void (^insert)(BOOL) = ^(BOOL saved) {
+            if (!saved)
+            {
+                [states setObject:@"not inserted, because the document could not be saved first" forKey:document];
+                return;
+            }
+            [self insertProposal:proposal macsvgid:macsvgid run:(decision == MCPScriptInsertAndRun) document:document];
+        };
+        if (saveFirst)
+        {
+            self.afterSaving = insert;
+            [document saveDocumentWithDelegate:self didSaveSelector:@selector(document:didSave:contextInfo:)
+                    contextInfo:NULL];
+        }
+        else
+        {
+            insert(YES);
+        }
+    }];
+
+    completion([self textContent:@"macSVG is showing the script to the user, who can insert or decline it. Nothing "
+            @"has been inserted yet. Call get_script_status after they have answered."], NO);
+}
+
+- (void)document:(NSDocument *)document didSave:(BOOL)didSave contextInfo:(void *)contextInfo
+{
+    void (^next)(BOOL) = self.afterSaving;
+    self.afterSaving = nil;
+    if (next != nil)
+    {
+        next(didSave);
+    }
+}
+
+// Inserts exactly the code that the user was shown
+- (void)insertProposal:(MCPScriptProposal *)proposal macsvgid:(NSString *)macsvgid run:(BOOL)run
+        document:(MacSVGDocument *)document
+{
+    NSMapTable * states = [self scriptProposalStates];
+    NSXMLElement * script = nil;
+    if (proposal.previousCode != nil)
+    {
+        script = macsvgid ? [self findMacsvgid:macsvgid under:document.svgXmlDocument.rootElement] : nil;
+        if (script == nil)
+        {
+            [states setObject:@"not inserted, because the script element is gone" forKey:document];
+            return;
+        }
+    }
+
+    // before the insertion, which reloads the page
+    SVGWebKitController * controller = document.macSVGDocumentWindowController.svgWebKitController;
+    if (run && controller.javaScriptIsDisabled)
+    {
+        [controller enableJavaScript];
+        [controller configureWebKitMenu];
+    }
+    else if (!run && !controller.javaScriptIsDisabled)
+    {
+        [controller disableJavaScript];
+        [controller configureWebKitMenu];
+    }
+
+    NSXMLElement * inserted = [MCPDocumentEditor insertApprovedCode:
+            [NSString stringWithFormat:@"\n%@\n", proposal.code]
+            libraryURL:proposal.libraryURL script:script document:document];
+    [states setObject:[NSString stringWithFormat:@"%@ (script element %@)",
+            run ? @"inserted, with JavaScript on" : @"inserted, with JavaScript turned off by the user",
+            [self handleForElement:inserted]] forKey:document];
+}
+
 #pragma mark - editing
 
 - (void)editDocument:(MacSVGDocument *)document element:(NSXMLElement *)element tool:(NSString *)name
@@ -1000,6 +1271,12 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         return;
     }
 
+    if ([name isEqualToString:@"get_script_status"])
+    {
+        completion([self textContent:[self scriptStatusOfDocument:target]], NO);
+        return;
+    }
+
     NSXMLElement * root = target.svgXmlDocument.rootElement;
 
     NSXMLElement * element = nil;
@@ -1011,6 +1288,12 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
             completion([self textContent:[self unknownElementMessage:arguments[@"element"]]], YES);
             return;
         }
+    }
+
+    if ([name isEqualToString:@"propose_script"])
+    {
+        [self proposeScript:arguments element:element document:target completion:completion];
+        return;
     }
 
     if ([name isEqualToString:@"get_outline"])

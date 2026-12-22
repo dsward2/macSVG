@@ -31,6 +31,7 @@
 @property (weak) IBOutlet NSTextField * mcpServerPortTextField;
 @property (weak) IBOutlet NSButton * mcpSetupCommandButton;
 @property (weak) IBOutlet NSButton * allowMCPEditingCheckboxButton;
+@property (weak) IBOutlet NSButton * allowMCPScriptsCheckboxButton;
 @property (weak) IBOutlet NSButton * resetMCPTokenButton;
 @property (weak) IBOutlet NSButton * mcpDesktopSetupButton;
 @property (weak) IBOutlet NSButton * mcpVSCodeSetupButton;
