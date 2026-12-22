@@ -248,6 +248,7 @@
             @"HTTPServerAllowLANAccess": [NSNumber numberWithBool:0],
             @"MCPServerEnabled": [NSNumber numberWithBool:0],
             @"MCPServerAllowEditing": [NSNumber numberWithBool:0],
+            @"MCPServerAllowScripts": [NSNumber numberWithBool:0],
             @"MCPShowPreviewPanel": [NSNumber numberWithBool:0],
             @"NewImageSource": @"link",
             @"NewImageStructure": @"inline"};
@@ -273,6 +274,7 @@
     self.enableMCPServerCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerEnabled"];
     self.mcpServerPortTextField.integerValue = [MCPServerController port];
     self.allowMCPEditingCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowEditing"];
+    self.allowMCPScriptsCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:@"MCPServerAllowScripts"];
     self.showPreviewPanelCheckboxButton.state = [[NSUserDefaults standardUserDefaults] boolForKey:MCPShowPreviewPanelKey];
     self.mcpInstructionsTextView.string = [MCPServerController instructions];
 
@@ -326,6 +328,7 @@
         [[NSUserDefaults standardUserDefaults] setBool:self.enableMCPServerCheckboxButton.state forKey:@"MCPServerEnabled"];
         [[NSUserDefaults standardUserDefaults] setInteger:self.mcpServerPortTextField.integerValue forKey:@"MCPServerPort"];
         [[NSUserDefaults standardUserDefaults] setBool:self.allowMCPEditingCheckboxButton.state forKey:@"MCPServerAllowEditing"];
+        [[NSUserDefaults standardUserDefaults] setBool:self.allowMCPScriptsCheckboxButton.state forKey:@"MCPServerAllowScripts"];
         [[NSUserDefaults standardUserDefaults] setBool:self.showPreviewPanelCheckboxButton.state forKey:MCPShowPreviewPanelKey];
         if (self.showPreviewPanelCheckboxButton.state != NSControlStateValueOn)
         {
@@ -366,6 +369,8 @@
     self.mcpGrokSetupButton.enabled = enableMCP;
     self.mcpAntigravitySetupButton.enabled = enableMCP;
     self.allowMCPEditingCheckboxButton.enabled = enableMCP;
+    self.allowMCPScriptsCheckboxButton.enabled = enableMCP
+            && (self.allowMCPEditingCheckboxButton.state == NSControlStateValueOn);
     self.showPreviewPanelCheckboxButton.enabled = enableMCP;
     self.resetMCPTokenButton.enabled = enableMCP;
     self.restoreMCPInstructionsButton.enabled = enableMCP;
@@ -2173,6 +2178,14 @@
     */
     
     SEL action = menuItem.action;
+    if (action == @selector(disableJavaScriptAction:))
+    {
+        // each window has its own setting, which an approved AI script can also change
+        MacSVGDocumentWindowController * frontmost = [self findFrontmostMacSVGWindowController];
+        menuItem.title = frontmost.svgWebKitController.javaScriptIsDisabled ? @"Enable JavaScript" : @"Disable JavaScript";
+        return YES;
+    }
+
     BOOL isExportLengthCommand = (action == @selector(setExportLength:)) ||
             (action == @selector(setExportLengthToEstimatedLoop:)) || (action == @selector(clearExportLength:));
     if (isExportLengthCommand == NO)

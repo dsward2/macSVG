@@ -667,6 +667,50 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     return nil;
 }
 
+// "]]>" cannot appear inside one CDATA section, so the code is split there
++ (void)setCode:(NSString *)code ofScript:(NSXMLElement *)script
+{
+    [script setChildren:nil];
+    NSString * remaining = code;
+    while (remaining.length > 0)
+    {
+        NSRange end = [remaining rangeOfString:@"]]>"];
+        NSUInteger split = (end.location == NSNotFound) ? remaining.length : end.location + 2;
+        NSXMLNode * section = [[NSXMLNode alloc] initWithKind:NSXMLTextKind options:NSXMLNodeIsCDATA];
+        section.stringValue = [remaining substringToIndex:split];
+        [script addChild:section];
+        remaining = [remaining substringFromIndex:split];
+    }
+}
+
++ (NSXMLElement *)insertApprovedCode:(NSString *)code libraryURL:(NSString *)libraryURL
+        script:(NSXMLElement *)script document:(MacSVGDocument *)document
+{
+    NSXMLElement * root = document.svgXmlDocument.rootElement;
+    BOOL isNew = (script == nil);
+    NSXMLElement * target = script ?: [NSXMLElement elementWithName:@"script"];
+
+    [self changeDocument:document actionName:isNew ? @"AI Add Script" : @"AI Change Script" block:^{
+        if (isNew)
+        {
+            [root addChild:target];
+        }
+        [self setCode:code ofScript:target];
+        if (libraryURL != nil)
+        {
+            NSXMLElement * link = [NSXMLElement elementWithName:@"script"];
+            [link addAttribute:[NSXMLNode attributeWithName:@"xlink:href" stringValue:libraryURL]];
+            [(NSXMLElement *)target.parent insertChild:link atIndex:target.index];
+            [self assignIdentifiers:@[link] document:document];
+        }
+        if (isNew)
+        {
+            [self assignIdentifiers:@[target] document:document];
+        }
+    }];
+    return target;
+}
+
 + (NSString *)deleteElements:(NSArray *)elements document:(MacSVGDocument *)document
 {
     if (elements.count == 0)

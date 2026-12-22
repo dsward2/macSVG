@@ -37,6 +37,11 @@
 // runs a change as one Undo step, then refreshes the window and keeps the selection
 + (void)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName block:(void (^)(void))change;
 
+// Puts code that the user has approved into the script element, or into a new one at the end of the drawing
+// if script is nil. A library URL adds a link just before it. Call only with the user's approval.
++ (NSXMLElement *)insertApprovedCode:(NSString *)code libraryURL:(NSString *)libraryURL
+        script:(NSXMLElement *)script document:(MacSVGDocument *)document;
+
 + (NSString *)deleteElements:(NSArray *)elements document:(MacSVGDocument *)document;
 
 @end
