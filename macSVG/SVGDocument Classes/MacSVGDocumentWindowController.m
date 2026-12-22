@@ -4600,17 +4600,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     DOMDocument * domDocument = (self.svgWebKitController.svgWebView).mainFrame.DOMDocument;
     DOMElement * documentElement = domDocument.documentElement;
     
-    NSString * imageWidthString = [documentElement getAttribute:@"width"];
-    NSString * imageHeightString = [documentElement getAttribute:@"height"];
-    
-    NSInteger imageWidth = lround([self pixelsForSVGLength:imageWidthString]) ?: imageWidthString.integerValue;
-    NSInteger imageHeight = lround([self pixelsForSVGLength:imageHeightString]) ?: imageHeightString.integerValue;
-    
-    imageWidthString = [NSString stringWithFormat:@"%ld", imageWidth];
-    imageHeightString = [NSString stringWithFormat:@"%ld", imageHeight];
-    
-    self.exportImagesWidthTextField.stringValue = imageWidthString;
-    self.exportImagesHeightTextField.stringValue = imageHeightString;
+    self.exportImagesWidthTextField.stringValue = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"width"]];
+    self.exportImagesHeightTextField.stringValue = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"height"]];
     
     self.exportImagesStartTimeTextField.stringValue = @"0.0";
     [self applyDefaultExportLengthToField:self.exportImagesEndTimeTextField];
@@ -5038,17 +5029,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     DOMDocument * domDocument = (self.svgWebKitController.svgWebView).mainFrame.DOMDocument;
     DOMElement * documentElement = domDocument.documentElement;
     
-    NSString * movieWidthString = [documentElement getAttribute:@"width"];
-    NSString * movieHeightString = [documentElement getAttribute:@"height"];
-    
-    NSInteger movieWidth = movieWidthString.integerValue;
-    NSInteger movieHeight = movieHeightString.integerValue;
-    
-    movieWidthString = [NSString stringWithFormat:@"%ld", movieWidth];
-    movieHeightString = [NSString stringWithFormat:@"%ld", movieHeight];
-    
-    self.videoWidthTextField.stringValue = movieWidthString;
-    self.videoHeightTextField.stringValue = movieHeightString;
+    self.videoWidthTextField.stringValue = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"width"]];
+    self.videoHeightTextField.stringValue = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"height"]];
     
     self.videoStartTimeTextField.stringValue = @"0.0";
     [self applyDefaultExportLengthToField:self.videoEndTimeTextField];
@@ -5161,6 +5143,17 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     NSNumber * pixels = @{@"": @1, @"px": @1, @"pt": @(96.0 / 72.0), @"pc": @16, @"in": @96,
             @"cm": @(96.0 / 2.54), @"mm": @(96.0 / 25.4)}[unit];
     return number * pixels.doubleValue;
+}
+
+//==================================================================================
+// exportSizeStringForSVGLength:
+//==================================================================================
+
+// The size in whole pixels that the export sheets suggest for the document's width or height
+- (NSString *)exportSizeStringForSVGLength:(NSString *)lengthString
+{
+    NSInteger pixels = lround([self pixelsForSVGLength:lengthString]) ?: lengthString.integerValue;
+    return [NSString stringWithFormat:@"%ld", (long)pixels];
 }
 
 //==================================================================================
