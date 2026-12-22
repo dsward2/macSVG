@@ -134,6 +134,7 @@
 {
     BOOL _exportingAnimatedGIF;     // the video export sheets are also used for GIFs
     __weak SVGtoVideoConverter * _videoConverter;
+    __weak SVGtoImagesConverter * _imagesConverter;
 }
 
 // ================================================================
@@ -4633,7 +4634,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
             }
             else if ([outputOptionsString isEqualToString:@"Animation Images"] == YES)
             {
-                [self exportImagesLocationWithDefaultName:@"Untitled" toType:@"public.png"]; // kUTTypePNG ?
+                [self exportImagesLocationToType:@"public.png"];    // a folder, for one file per frame
             }
             else if ([outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
             {
@@ -4737,8 +4738,18 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     panel.canChooseFiles = NO;
     panel.canChooseDirectories = YES;
     panel.canCreateDirectories = YES;
-    panel.message = @"Choose a folder for the icon image output files.";
-    panel.prompt = @"Save Icon Image Files";
+
+    BOOL isAnimation = [self.exportImagesOutputOptionsPopUpButton.titleOfSelectedItem isEqualToString:@"Animation Images"];
+    if (isAnimation)
+    {
+        panel.message = @"Choose where to save the animation images. macSVG makes a new folder there for the numbered files.";
+        panel.prompt = @"Save Animation Images";
+    }
+    else
+    {
+        panel.message = @"Choose a folder for the icon image output files.";
+        panel.prompt = @"Save Icon Image Files";
+    }
 
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSInteger result){
         if (result == NSFileHandlingPanelOKButton)
@@ -4748,6 +4759,20 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
             // Write the contents in the new format.
             
             NSString * directoryPath = directoryURL.path;
+
+            if (isAnimation)
+            {
+                NSError * folderError = nil;
+                directoryPath = [self createFolderForAnimationImagesIn:directoryPath error:&folderError];
+                if (directoryPath == nil)
+                {
+                    // after the panel has gone
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [self showImagesExportError:folderError];
+                    });
+                    return;
+                }
+            }
             
             self.exportingImagesPathTextField.stringValue = directoryPath;
             self.exportingImagesWidthTextField.stringValue = self.exportImagesWidthTextField.stringValue;
@@ -4782,11 +4807,48 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 }
 
 //==================================================================================
+//	createFolderForAnimationImagesIn:error:
+//==================================================================================
+
+// A new folder each time, so that frames of an earlier export are never replaced or mixed in
+- (NSString *)createFolderForAnimationImagesIn:(NSString *)parentPath error:(NSError **)error
+{
+    NSString * documentName = [self.document displayName].stringByDeletingPathExtension;
+    documentName = [documentName stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
+    NSString * folderName = [NSString stringWithFormat:@"%@ frames", (documentName.length > 0) ? documentName : @"Untitled"];
+    NSFileManager * fileManager = [NSFileManager defaultManager];
+
+    NSString * folderPath = [parentPath stringByAppendingPathComponent:folderName];
+    for (NSInteger number = 2; [fileManager fileExistsAtPath:folderPath]; number++)
+    {
+        folderPath = [parentPath stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"%@ %ld", folderName, (long)number]];
+    }
+
+    BOOL created = [fileManager createDirectoryAtPath:folderPath withIntermediateDirectories:NO
+            attributes:nil error:error];
+    return created ? folderPath : nil;
+}
+
+//==================================================================================
+//	showImagesExportError:
+//==================================================================================
+
+- (void)showImagesExportError:(NSError *)error
+{
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = @"The animation images could not be saved.";
+    alert.informativeText = error.localizedDescription ?: @"";
+    [alert beginSheetModalForWindow:self.window completionHandler:nil];
+}
+
+//==================================================================================
 //	cancelExportingImagesButtonAction:
 //==================================================================================
 
 - (IBAction) cancelExportingImagesButtonAction:(id)sender
 {
+    _imagesConverter.cancelled = YES;
     [self.window endSheet:self.exportingImagesSheet returnCode:NSModalResponseCancel];
     [self.exportingImagesSheet orderOut:sender];
 }
@@ -4809,6 +4871,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 {
     SVGtoImagesConverter * svgToImagesConverter = [[SVGtoImagesConverter alloc] init];
     svgToImagesConverter.macSVGDocumentWindowController = self;
+    _imagesConverter = svgToImagesConverter;
     
     NSInteger imageWidth = (self.exportImagesWidthTextField.stringValue).integerValue;
     NSInteger imageHeight = (self.exportImagesHeightTextField.stringValue).integerValue;
