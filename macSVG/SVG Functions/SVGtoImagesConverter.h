@@ -45,7 +45,6 @@
 @property (strong) ScriptNetworkPolicy * networkPolicy;
 @property (strong) HiddenPageClock * clock;
 
-@property (strong) NSMutableArray * iOSIconsetArray;
 @property (strong) NSMutableArray * macOSIconsetArray;
 @property (strong) NSArray * currentIconsetArray;
 @property (assign) NSInteger iconsetIndex;
@@ -53,6 +52,9 @@
 @property (weak) NSTextField * currentTimeTextLabel;
 @property (weak) NSWindow * exportingImagesSheet;
 @property (weak) NSWindow * hostWindow;
+
+// For the formats PNG, JPEG and TIFF of the Export Images sheet
++ (NSString *)fileExtensionForFormat:(NSString *)formatString;
 
 - (void) writeSVGAnimationAsImages:(NSString*)path svgXmlString:(NSString *)svgXmlString
         width:(NSInteger)imageWidth height:(NSInteger)imageHeight

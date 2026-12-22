@@ -4630,15 +4630,12 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
             
             if ([outputOptionsString isEqualToString:@"Current Image Only"] == YES)
             {
-                [self exportImagesLocationWithDefaultName:@"Untitled" toType:@"public.png"]; // kUTTypePNG ?
+                [self exportImagesLocationWithDefaultName:@"Untitled"
+                        extension:[SVGtoImagesConverter fileExtensionForFormat:self.exportImagesFormatPopUpButton.titleOfSelectedItem]];
             }
             else if ([outputOptionsString isEqualToString:@"Animation Images"] == YES)
             {
                 [self exportImagesLocationToType:@"public.png"];    // a folder, for one file per frame
-            }
-            else if ([outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
-            {
-                [self exportImagesLocationWithDefaultName:@"Untitled" toType:@"public.png"]; // kUTTypePNG ?
             }
             else if ([outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
             {
@@ -4669,18 +4666,12 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 }
 
 //==================================================================================
-//	exportImagesLocationWithDefaultName:toType:
+//	exportImagesLocationWithDefaultName:extension:
 //==================================================================================
 
-- (void)exportImagesLocationWithDefaultName:(NSString*)name toType:(NSString *)typeUTI
+- (void)exportImagesLocationWithDefaultName:(NSString*)name extension:(NSString *)extension
 {
-   // Build a new name for the file using the current name and
-   // the filename extension associated with the specified UTI.
-   CFStringRef newExtension = UTTypeCopyPreferredTagWithClass((__bridge CFStringRef)typeUTI,
-                                   kUTTagClassFilenameExtension);
-   NSString * newName = [name.stringByDeletingPathExtension
-                       stringByAppendingPathExtension:(__bridge NSString*)newExtension];
-   CFRelease(newExtension);
+   NSString * newName = [name stringByAppendingPathExtension:extension];
  
    // Set the default name for the file and show the panel.
    NSSavePanel*    panel = [NSSavePanel savePanel];
@@ -4955,16 +4946,6 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         hideStartEndTimes = NO;
     }
     else if ([outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
-    {
-        hideStartEndTimes = YES;
-        hideAlpha = YES;
-        includeAlpha = YES;
-        sizeIsEditable = NO;
-        formatString = @"PNG";
-        imageWidthString = @"512";
-        imageHeightString = @"512";
-    }
-    else if ([outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
     {
         hideStartEndTimes = YES;
         hideAlpha = YES;

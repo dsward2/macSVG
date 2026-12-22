@@ -2985,9 +2985,6 @@ Gw
                                     <menuItem title="macOS .iconset" id="CML-w6-Qcm">
                                         <modifierMask key="keyEquivalentModifierMask"/>
                                     </menuItem>
-                                    <menuItem title="iOS .iconset" id="hKA-HF-Hbn">
-                                        <modifierMask key="keyEquivalentModifierMask"/>
-                                    </menuItem>
                                 </items>
                             </menu>
                         </popUpButtonCell>

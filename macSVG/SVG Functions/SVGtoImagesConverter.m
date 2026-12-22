@@ -58,13 +58,6 @@
         [self.macOSIconsetArray addObject:@"icon_32x32.png 32"];
         [self.macOSIconsetArray addObject:@"icon_16x16@2x.png 32"];
         [self.macOSIconsetArray addObject:@"icon_16x16.png 16"];
-        
-        self.iOSIconsetArray = [NSMutableArray array];
-        [self.iOSIconsetArray addObject:@"icon_1024x1024.png 1024"];
-        [self.iOSIconsetArray addObject:@"icon_180x180.png 180"];
-        [self.iOSIconsetArray addObject:@"icon_167x167.png 167"];
-        [self.iOSIconsetArray addObject:@"icon_152x152.png 152"];
-        [self.iOSIconsetArray addObject:@"icon_120x120.png 120"];
     }
     return self;
 }
@@ -129,13 +122,6 @@
     else if ([outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
     {
         self.currentIconsetArray = self.macOSIconsetArray;
-        self.iconsetIndex = 0;
-        
-        [self createOffscreenWindowForIconset];
-    }
-    else if ([outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
-    {
-        self.currentIconsetArray = self.iOSIconsetArray;
         self.iconsetIndex = 0;
         
         [self createOffscreenWindowForIconset];
@@ -222,10 +208,6 @@
     NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:xmlData options:NSXMLNodePreserveCDATA error:&xmlError];
     
     if ([self.outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
-    {
-        [self adjustIconDocumentSize:tempXMLDocument];
-    }
-    else if ([self.outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
     {
         [self adjustIconDocumentSize:tempXMLDocument];
     }
@@ -360,11 +342,7 @@
     
     NSString * outputPath = self.path;
     
-    if ([self.outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
-    {
-        outputPath = [self pathForIconset:outputPath];
-    }
-    else if ([self.outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
+    if ([self.outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
     {
         outputPath = [self pathForIconset:outputPath];
     }
@@ -410,16 +388,20 @@
             [self getNextFrameImage];
         }
     }
-    else if ([self.outputOptionsString isEqualToString:@"iOS .iconset"] == YES)
-    {
-        self.iconsetIndex++;
-        [self createOffscreenWindowForIconset];
-    }
     else if ([self.outputOptionsString isEqualToString:@"macOS .iconset"] == YES)
     {
         self.iconsetIndex++;
         [self createOffscreenWindowForIconset];
     }
+}
+
+//==================================================================================
+// fileExtensionForFormat:
+//==================================================================================
+
++ (NSString *)fileExtensionForFormat:(NSString *)formatString
+{
+    return @{@"JPEG": @"jpg", @"TIFF": @"tiff"}[formatString] ?: @"png";
 }
 
 //==================================================================================
@@ -430,7 +412,7 @@
 // image sequences
 - (NSString *)pathForFrame
 {
-    NSString * extension = @{@"JPEG": @"jpg", @"TIFF": @"tiff"}[self.outputFormatString] ?: @"png";
+    NSString * extension = [SVGtoImagesConverter fileExtensionForFormat:self.outputFormatString];
     NSString * lastNumber = [NSString stringWithFormat:@"%ld", (long)self.totalFrameCount];
     int digits = MAX(4, (int)lastNumber.length);
     NSString * fileName = [NSString stringWithFormat:@"frame_%0*ld.%@", digits, (long)self.frameCount + 1, extension];
