@@ -9,11 +9,20 @@
 
 #import <Cocoa/Cocoa.h>
 
+@class MacSVGDocument;
 @class MacSVGDocumentWindowController;
 
 @interface JSUtilityRunner : NSObject
 
 // asks for the utility's parameters in a sheet, then runs it
 + (void)runUtility:(NSDictionary *)utility forWindowController:(MacSVGDocumentWindowController *)windowController;
+
+// Runs a utility for an AI app, without any sheets. The caller checks that the document may be edited, and that
+// the parameters fit the utility. The utility cannot load anything that the document does not link to, and its
+// changes must pass the same checks as other changes by AI apps. The completion gets either error, or result with
+// the keys message (NSString), changed and added (arrays of NSXMLElement), and removed (NSNumber, a count).
++ (void)runUtility:(NSDictionary *)utility forAIOnDocument:(MacSVGDocument *)document
+        parameters:(NSDictionary *)parameters macsvgids:(NSArray<NSString *> *)macsvgids
+        completion:(void (^)(NSDictionary * result, NSString * error))completion;
 
 @end

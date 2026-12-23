@@ -42,6 +42,9 @@
 + (NSXMLElement *)insertApprovedCode:(NSString *)code libraryURL:(NSString *)libraryURL
         script:(NSXMLElement *)script document:(MacSVGDocument *)document;
 
+// Why an AI app, or a utility that it runs, may not give the attribute this value
++ (NSString *)problemWithSettingAttribute:(NSString *)name value:(NSString *)value onElement:(NSXMLElement *)element;
+
 + (NSString *)deleteElements:(NSArray *)elements document:(MacSVGDocument *)document;
 
 @end

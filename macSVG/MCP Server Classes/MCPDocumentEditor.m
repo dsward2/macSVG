@@ -717,6 +717,20 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     return target;
 }
 
++ (NSString *)problemWithSettingAttribute:(NSString *)name value:(NSString *)value onElement:(NSXMLElement *)element
+{
+    NSString * animated = [element attributeForName:@"attributeName"].stringValue.lowercaseString;
+    if ([animated hasSuffix:@"href"] || [animated hasPrefix:@"on"] || [element.localName isEqualToString:@"script"])
+    {
+        return [NSString stringWithFormat:@"<%@> elements like this one cannot be changed.", element.name];
+    }
+    if ([self hasControlCharacters:value])
+    {
+        return [NSString stringWithFormat:@"The value of %@ contains control characters.", name];
+    }
+    return [MCPSVGSanitizer problemWithAttributeName:name value:value elementName:element.name];
+}
+
 + (NSString *)deleteElements:(NSArray *)elements document:(MacSVGDocument *)document
 {
     if (elements.count == 0)
