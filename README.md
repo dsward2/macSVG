@@ -1,6 +1,8 @@
-# macSVG 1.7.1
+# macSVG 1.8
 
 <img src="https://cdn.rawgit.com/dsward2/macSVG/7cf2b09884673e1bb65a0a9ab5df184741bb7c65/README_images/macsvg-logo-animation.svg?sanitize=true" width="660" height="105">
+
+**December 23, 2026 – [macSVG 1.8](https://github.com/dsward2/macSVG/releases/tag/v1.8.0) edits filters already in a drawing with the Filter Generator, including their animations, embeds animation libraries in new documents so they work offline, and improves Look Up and script debugging.**
 
 **December 22, 2026 – [macSVG 1.7.1](https://github.com/dsward2/macSVG/releases/tag/v1.7.1) adds a "Show Token…" button for connecting any AI app that supports MCP, and lets AI apps connect as soon as macSVG opens.**
 
@@ -30,7 +32,7 @@ macSVG uses the standard macOS WebKit framework for interactive editing and rend
 
 **The latest version of macSVG.app – signed with a Developer ID and notarized by Apple – is available for download at the Github project release page:** 
 
-**[https://github.com/dsward2/macSVG/releases/tag/v1.7.1](https://github.com/dsward2/macSVG/releases/tag/v1.7.1)**
+**[https://github.com/dsward2/macSVG/releases/tag/v1.8.0](https://github.com/dsward2/macSVG/releases/tag/v1.8.0)**
 
 **See the macSVG website for more documentation and release notes - [https://macsvg.org/](https://macsvg.org/)**
 
