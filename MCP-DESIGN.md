@@ -635,3 +635,20 @@ SVG test suite give the same pixels as before.
   a reload could turn JavaScript off under a running utility, and running one could turn it on in the windows.
 
 Tested by calling the tools in a test copy, not through a connected AI app.
+
+## Preview and sliders in the settings sheet of a utility (2026-12-23)
+
+Two options in a utility's definition, both optional; `run` stays the same. AI apps do not see them.
+
+- `preview: true` shows the drawing with the changes beside the settings (`JSUtilityRunner`). The utility runs in
+  the hidden page, as Run does, and its changes go into a copy held by a `MacSVGDocument` that has no window. Run
+  and the preview share `stepsFromResult` and `performSteps`, so they cannot differ. Run starts again with a new
+  copy of the document.
+- `slider: [from, to]` or `[from, to, step]` in a number parameter puts a slider beside the field. It does not
+  limit what can be typed; `min` and `max` are still what AI apps are held to.
+- The preview has no scripts or event handlers, does not take clicks, and shows animations paused at the time that
+  the document window shows. Messages and errors of the utility appear below it.
+- It follows a slider while it moves, with a pause of twice the time the last picture took (0.04 to 1 second).
+
+Limit: a utility runs in macSVG's process, so one that never ends freezes the app, in the preview as with Run.
+Therefore the preview is an option and not shown for every utility.
