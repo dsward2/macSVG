@@ -1,5 +1,27 @@
 # macSVG Release Notes
 
+## macSVG v1.8 - December 2026
+
+macSVG 1.8 edits the SVG filters already in a drawing, and makes new documents with an animation library that works offline. It requires macOS 14.6 or later.
+
+### New
+
+* The Filter Generator can edit filters that are already in the drawing, including their animations. Choose one from the new Edit menu, or select the filter before you open the window. "Update Filter" changes it as one Undo step, and "Save as New Filter" leaves the original alone. Effects that the window cannot edit are kept as they are, and can still be moved or removed.
+* The Create New MacSVG Document window can put the animation library inside the new file, instead of linking to it, so the drawing works without an internet connection. Tick "Embed a copy in the file (works offline)". macSVG downloads a library the first time you embed it, checks it, and keeps it for later documents.
+* The Filter Generator preview plays more kinds of filter animation, such as those with several steps or a set number of repeats.
+
+### Changed
+
+* The Snap.svg starter code has a comment that explains which animations do not work with Snap.svg's `element.animate`, and what to use instead.
+
+### Fixed
+
+* Look Up keeps names with hyphens whole, such as `stroke-width`. Before, it offered only `stroke` or `width`.
+* Look Up marks the right library with "(used here)" when a library is embedded in the drawing, and no longer offers MDN pages that do not exist.
+* Debug in WebKit Inspector no longer changes how scripts run. Before, a script could not see names that an earlier script made with `let`, `const` or `class`, or in strict mode, and scripts that hold data, such as JSON, were run as code. Saved files were not affected.
+* The Script Element Editor says that the drawing is still loading while it waits for a linked library. Before, it could say that the script ran without errors.
+* Filter Generator: animating Levels / Alpha Curve from its neutral setting works.
+
 ## macSVG v1.7.1 - December 2026
 
 macSVG 1.7.1 makes it easier to connect AI apps. It requires macOS 14.6 or later.
