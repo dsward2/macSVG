@@ -33,6 +33,7 @@
 @property (weak) IBOutlet NSButton * allowMCPEditingCheckboxButton;
 @property (weak) IBOutlet NSButton * allowMCPScriptsCheckboxButton;
 @property (weak) IBOutlet NSButton * resetMCPTokenButton;
+@property (weak) IBOutlet NSButton * showMCPTokenButton;
 @property (weak) IBOutlet NSButton * mcpDesktopSetupButton;
 @property (weak) IBOutlet NSButton * mcpVSCodeSetupButton;
 @property (weak) IBOutlet NSButton * mcpCodexSetupButton;
@@ -100,6 +101,7 @@
 - (IBAction)cancelMacSVGPreferences:(id)sender;
 - (IBAction)saveMacSVGPreferences:(id)sender;
 - (IBAction)refreshMacSVGPreferences:(id)sender;
+- (IBAction)showMCPToken:(id)sender;
 - (IBAction)resetMCPToken:(id)sender;
 - (IBAction)restoreMCPInstructions:(id)sender;
 

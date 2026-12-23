@@ -38,6 +38,7 @@
                 <outlet property="allowMCPScriptsCheckboxButton" destination="Mcp-Sc-Chk" id="Mcp-Sc-Out"/>
                 <outlet property="showPreviewPanelCheckboxButton" destination="Mcp-Pv-Chk" id="Mcp-Pv-Out"/>
                 <outlet property="resetMCPTokenButton" destination="Mcp-Rs-Btn" id="Mcp-Rs-Out"/>
+                <outlet property="showMCPTokenButton" destination="Mcp-St-Btn" id="Mcp-St-Out"/>
                 <outlet property="mcpDesktopSetupButton" destination="Mcp-Dt-Btn" id="Mcp-Dt-Out"/>
                 <outlet property="mcpVSCodeSetupButton" destination="Mcp-Vs-Btn" id="Mcp-Vs-Out"/>
                 <outlet property="mcpCodexSetupButton" destination="Mcp-Cx-Btn" id="Mcp-Cx-Out"/>
@@ -2563,7 +2564,7 @@ Gw
                     <textField verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Mcp-Hp-Txt">
                         <rect key="frame" x="458" y="52" width="404" height="206"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                        <textFieldCell key="cell" selectable="YES" title="To let an AI app use macSVG:&#10;&#10;1. Turn on “Allow AI apps to view documents”. Also turn on “change documents” if it may edit your drawings.&#10;&#10;2. Click the button for your AI app and follow the steps. macSVG adds itself to the app’s settings.&#10;&#10;3. Click OK, and keep macSVG open while the AI works. Each document’s title bar shows what AI apps may do.&#10;&#10;The setup contains a private token. Reset Token… disconnects every app until you set it up again." id="Mcp-Hp-Cel">
+                        <textFieldCell key="cell" selectable="YES" title="To let an AI app use macSVG:&#10;&#10;1. Turn on “Allow AI apps to view documents”. Also turn on “change documents” if it may edit your drawings.&#10;&#10;2. Click the button for your AI app and follow the steps. macSVG adds itself to the app’s settings. For any other app, use Show Token… to copy the token or setup.&#10;&#10;3. Click OK, and keep macSVG open while the AI works. Each document’s title bar shows what AI apps may do.&#10;&#10;The setup contains a private token. Reset Token… disconnects every app until you set it up again." id="Mcp-Hp-Cel">
                             <font key="font" metaFont="smallSystem"/>
                             <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
                             <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
@@ -2640,8 +2641,19 @@ Gw
                             <action selector="setUpClaudeCode:" target="530" id="Mcp-Cp-Act"/>
                         </connections>
                     </button>
+                    <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Shows the private token and lets you copy it, for AI apps without a button here." id="Mcp-St-Btn">
+                        <rect key="frame" x="156" y="269" width="127" height="32"/>
+                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                        <buttonCell key="cell" type="push" title="Show Token…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-St-Cel">
+                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
+                            <font key="font" metaFont="system"/>
+                        </buttonCell>
+                        <connections>
+                            <action selector="showMCPToken:" target="530" id="Mcp-St-Act"/>
+                        </connections>
+                    </button>
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" toolTip="Makes a new private token. AI apps already set up stop working." id="Mcp-Rs-Btn">
-                        <rect key="frame" x="227" y="269" width="192" height="32"/>
+                        <rect key="frame" x="292" y="269" width="127" height="32"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <buttonCell key="cell" type="push" title="Reset Token…" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="Mcp-Rs-Cel">
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
