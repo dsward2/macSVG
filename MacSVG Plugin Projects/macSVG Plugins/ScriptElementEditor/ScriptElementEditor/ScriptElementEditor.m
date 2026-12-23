@@ -1448,7 +1448,15 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     NSArray * scripts = [xmlDocument nodesForXPath:@"//*[local-name()='script']" error:NULL];
     for (NSXMLElement * script in scripts)
     {
-        [text appendFormat:@"\n%@", script.stringValue ?: @""];
+        NSString * code = script.stringValue ?: @"";
+        if ([code hasPrefix:@"/* macSVG embedded library: "])
+        {
+            // The code of one library can look like the use of another, so take only its address
+            NSArray * parts = [[code componentsSeparatedByString:@"\n"].firstObject componentsSeparatedByString:@" | "];
+            [text appendFormat:@"\nHREF:%@", (parts.count > 1) ? parts[1] : @""];
+            continue;
+        }
+        [text appendFormat:@"\n%@", code];
         NSString * href = [[script attributeForName:@"href"] stringValue] ?: [[script attributeForName:@"xlink:href"] stringValue];
         if (href.length > 0)
         {
@@ -1581,7 +1589,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
             title = [NSString stringWithFormat:@"Open %@ documentation page", name];
         }
 
-        BOOL inUse = [self text:scriptText matchesPattern:library[@"codePattern"]] ||
+        BOOL inUse = [self text:scriptText matchesPattern:[@"(?-i)" stringByAppendingString:library[@"codePattern"]]] ||
                 [self text:scriptText matchesPattern:[@"HREF:[^\\n]*(" stringByAppendingString:[library[@"hrefPattern"] stringByAppendingString:@")"]]];
 
         NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:inUse ? [title stringByAppendingString:@"  (used here)"] : title
@@ -1616,7 +1624,9 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     // the SVG element or attribute of the same name
     NSMutableArray * svgItems = [NSMutableArray array];
-    if (self.elementsDictionary[word] != NULL)
+    NSSet * missingPages = NULL;
+    @try { missingPages = [(NSObject *)NSApp.delegate valueForKey:@"svgNamesWithoutMDNPage"]; } @catch (NSException * e) { }
+    if (self.elementsDictionary[word] != NULL && ![missingPages containsObject:[@"Element/" stringByAppendingString:word]])
     {
         NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"SVG element <%@> (MDN)", word]
                 action:@selector(lookUpDocumentationAction:) keyEquivalent:@""];
@@ -1634,7 +1644,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
             break;
         }
     }
-    if (isAttribute)
+    if (isAttribute && ![missingPages containsObject:[@"Attribute/" stringByAppendingString:word]])
     {
         NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"SVG attribute \u201c%@\u201d (MDN)", word]
                 action:@selector(lookUpDocumentationAction:) keyEquivalent:@""];
@@ -2627,6 +2637,19 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     if (errors.count == 0)
     {
+        // a library that has not arrived yet holds up the scripts after it
+        if ([[self.svgWebView stringByEvaluatingJavaScriptFromString:@"document.readyState"] isEqualToString:@"loading"])
+        {
+            if ([self.syntaxTextField.stringValue hasPrefix:@"Syntax looks fine"] || [self.syntaxTextField.stringValue hasPrefix:@"Run-time"])
+            {
+                self.syntaxTextField.stringValue = @"Syntax looks fine. The drawing is still loading, so the script may not have run yet.";
+                self.syntaxTextField.textColor = [NSColor secondaryLabelColor];
+            }
+            [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(runRuntimeCheck) object:NULL];
+            [self performSelector:@selector(runRuntimeCheck) withObject:NULL afterDelay:2.0];
+            return;
+        }
+
         // keep a syntax error that is already shown
         if ([self.syntaxTextField.stringValue hasPrefix:@"Syntax looks fine"] || [self.syntaxTextField.stringValue hasPrefix:@"Run-time"])
         {

@@ -1192,6 +1192,33 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
     [helpMenu insertItem:parentItem atIndex:insertIndex];
 }
 
+// Names in the SVG 1.1 DTD that have no page of their own on MDN (checked on December 23, 2026), so
+// Look Up does not offer one. Its MDN search finds what there is, such as the events for onclick.
+
+- (NSSet *)svgNamesWithoutMDNPage
+{
+    static NSSet * names = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        names = [NSSet setWithArray:@[
+            @"Attribute/color-profile", @"Attribute/color-rendering", @"Attribute/contentScriptType",
+            @"Attribute/contentStyleType", @"Attribute/enable-background",
+            @"Attribute/externalResourcesRequired", @"Attribute/filterRes", @"Attribute/format",
+            @"Attribute/glyphRef", @"Attribute/local", @"Attribute/offset", @"Attribute/onabort",
+            @"Attribute/onactivate", @"Attribute/onbegin", @"Attribute/onclick", @"Attribute/onend",
+            @"Attribute/onerror", @"Attribute/onfocusin", @"Attribute/onfocusout", @"Attribute/onload",
+            @"Attribute/onmousedown", @"Attribute/onmousemove", @"Attribute/onmouseout",
+            @"Attribute/onmouseover", @"Attribute/onmouseup", @"Attribute/onrepeat", @"Attribute/onresize",
+            @"Attribute/onscroll", @"Attribute/onunload", @"Attribute/onzoom", @"Attribute/rendering-intent",
+            @"Attribute/requiredExtensions", @"Attribute/title", @"Attribute/viewTarget",
+            @"Attribute/xlink:actuate", @"Attribute/xlink:role", @"Attribute/xml:base", @"Attribute/xmlns",
+            @"Attribute/xmlns:xlink", @"Element/altGlyph", @"Element/altGlyphDef", @"Element/altGlyphItem",
+            @"Element/color-profile"
+        ]];
+    });
+    return names;
+}
+
 - (void)launchLibraryDocumentation:(id)sender
 {
     NSString * urlString = [(NSMenuItem *)sender representedObject];

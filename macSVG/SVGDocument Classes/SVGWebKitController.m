@@ -7,6 +7,7 @@
 //
 
 #import "SVGWebKitController.h"
+#import <JavaScriptCore/JavaScriptCore.h>
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
 #import "SVGXMLDOMSelectionManager.h"
@@ -350,9 +351,34 @@ static NSString * pageClockControlScript(void)
 
 // The WebKit Inspector cannot show this drawing's own source: it is loaded from memory with no
 // address, and the Inspector cannot display an SVG document as a page.  So while debugging is on,
-// the copy sent to the web view (never the saved document) runs each inline script through a
-// global eval that carries a sourceURL name.  The Inspector then lists each script by name under
-// Sources, with its text, its own line numbers (from 1) and working breakpoints.
+// the copy sent to the web view (never the saved document) passes each inline script, with a
+// sourceURL name, to a native function that runs it.  The Inspector then lists each script by name
+// under Sources, with its text, its own line numbers (from 1) and working breakpoints.
+// An eval would do the same, but would hide let, const and class names, and everything in a strict
+// script, from the scripts after it.
+
+static NSString * const kRunNamedScript = @"__macSVGRunNamedScript";
+
+static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSObjectRef thisObject,
+        size_t argumentCount, const JSValueRef arguments[], JSValueRef * exception)
+{
+    JSStringRef code = (argumentCount > 0) ? JSValueToStringCopy(context, arguments[0], exception) : NULL;
+    if (code != NULL)
+    {
+        JSEvaluateScript(context, code, NULL, NULL, 1, exception);
+        JSStringRelease(code);
+    }
+    return JSValueMakeUndefined(context);
+}
+
+// NO for data, such as JSON, for modules, and for types with parameters, which WebKit does not run
+- (BOOL)isOrdinaryScript:(NSXMLElement *)scriptElement
+{
+    NSString * type = [scriptElement attributeForName:@"type"].stringValue.lowercaseString;
+    type = [type stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    return (type.length == 0) || [type hasSuffix:@"/javascript"] || [type hasSuffix:@"/ecmascript"]
+            || [type hasSuffix:@"/x-javascript"] || [type hasSuffix:@"/x-ecmascript"];
+}
 
 - (NSData *)dataByNamingInlineScripts:(NSData *)xmlData
 {
@@ -387,7 +413,8 @@ static NSString * pageClockControlScript(void)
     for (NSXMLElement * scriptElement in scriptElements)
     {
         scriptIndex++;
-        if (([scriptElement attributeForName:@"href"] != NULL) || ([scriptElement attributeForName:@"xlink:href"] != NULL))
+        if (([scriptElement attributeForName:@"href"] != NULL) || ([scriptElement attributeForName:@"xlink:href"] != NULL)
+                || ([scriptElement attributeForName:@"src"] != NULL) || ([self isOrdinaryScript:scriptElement] == NO))
         {
             continue;
         }
@@ -417,7 +444,7 @@ static NSString * pageClockControlScript(void)
         NSString * literal = [jsonArray substringWithRange:NSMakeRange(1, jsonArray.length - 2)];
 
         scriptElement.stringValue = [NSString stringWithFormat:
-                @"(0, eval)(%@ + \"\\n//# sourceURL=macsvg-%@.js\");", literal, safeName];
+                @"%@(%@ + \"\\n//# sourceURL=macsvg-%@.js\");", kRunNamedScript, literal, safeName];
     }
 
     return tempDocument.XMLData;
@@ -1340,6 +1367,15 @@ static NSString * pageClockControlScript(void)
     if (frame != sender.mainFrame)
     {
         return;
+    }
+
+    if (self.debugNamesForScripts == YES)
+    {
+        JSContextRef context = frame.globalContext;
+        JSStringRef name = JSStringCreateWithCFString((__bridge CFStringRef)kRunNamedScript);
+        JSObjectSetProperty(context, JSContextGetGlobalObject(context), name,
+                JSObjectMakeFunctionWithCallback(context, name, runNamedScript), kJSPropertyAttributeDontEnum, NULL);
+        JSStringRelease(name);
     }
 
     NSString * script =
