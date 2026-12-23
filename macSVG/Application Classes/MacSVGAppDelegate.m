@@ -2422,6 +2422,12 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
           @"sha256": @"a08f9e973fac226fa3a67f05fea12ca4aa0abde4dce6e29e14734d55ec5ee9df", @"bytes": @82374,
           @"code": @"// Snap.svg: http://snapsvg.io/docs/\n"
                    @"// Change the sample text colour and size, back and forth, forever.\n"
+                   @"//\n"
+                   @"// This uses Snap.animate, because text.animate({...}) in Snap.svg 0.5.1 has two faults:\n"
+                   @"// - fill and stroke: it stops with an error if the element already has a colour.\n"
+                   @"// - font-size: it does nothing, unless you first set the size with\n"
+                   @"//   text.attr({'font-size': '30px'}) and then animate to a size with px, such as '42px'.\n"
+                   @"// Position, size, opacity and transform work with text.animate.\n\n"
                    @"var text = Snap('#sample_text_element');\n\n"
                    @"function pulse(from, to) {\n"
                    @"    Snap.animate(from, to, function (v) {\n"
