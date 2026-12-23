@@ -246,16 +246,35 @@ static NSString * const PreviewPageHTML =
     @"body{background-color:#fff;background-image:linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),"
     @"linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%);"
     @"background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}"
-    @"svg{width:100%;height:100%;display:block;overflow:visible}"
+    @"#s{width:100%;height:100%;display:block;overflow:visible}#drawing{overflow:visible}"
     @"</style></head><body>"
     @"<svg id='s' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 300 220'>"
-    @"<defs id='userdefs'></defs><defs id='fdefs'></defs><g id='art'></g></svg>"
+    // the inner svg has the size of the drawing, so that percentages mean the same there; the outer one zooms
+    @"<svg id='drawing' x='0' y='0' width='300' height='220' viewBox='0 0 300 220'>"
+    @"<defs id='userdefs'></defs><defs id='fdefs'></defs><g id='art'></g></svg></svg>"
     @"<script>"
     @"var NS='http://www.w3.org/2000/svg';"
     @"function parse(m){var d=new DOMParser().parseFromString('<svg xmlns=\"'+NS+'\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">'+m+'</svg>','image/svg+xml');return d.documentElement;}"
     @"function fill(t,m){while(t.firstChild)t.removeChild(t.firstChild);var p=parse(m);if(p.getElementsByTagName('parsererror').length)return;"
     @"while(p.firstChild){t.appendChild(document.importNode(p.firstChild,true));p.removeChild(p.firstChild);}}"
-    @"function setArt(o){document.getElementById('s').setAttribute('viewBox',o.viewBox);fill(document.getElementById('userdefs'),o.defs||'');fill(document.getElementById('art'),o.art);}"
+    @"var artBox='0 0 300 220',artFit=false;"
+    @"function setArt(o){artBox=o.viewBox;artFit=!!o.fit;var d=document.getElementById('drawing'),b=o.viewBox.split(' ');"
+    @"d.setAttribute('x',b[0]);d.setAttribute('y',b[1]);d.setAttribute('width',b[2]);d.setAttribute('height',b[3]);d.setAttribute('viewBox',o.viewBox);"
+    @"fill(document.getElementById('userdefs'),o.defs||'');fill(document.getElementById('art'),o.art);zoomToArt();"
+    // an image without a size of its own has none until it is loaded
+    @"var l=document.querySelectorAll('#drawing image');for(var i=0;i<l.length;i++){l[i].addEventListener('load',zoomToArt);}}"
+    @"function moves(e,seen){var l=e.querySelectorAll('animateTransform,animateMotion,animate,set'),i;for(i=0;i<l.length;i++){"
+    @"if(l[i].localName==='animateTransform'||l[i].localName==='animateMotion'||"
+    @"/^(x|y|x1|y1|x2|y2|dx|dy|cx|cy|r|rx|ry|width|height|d|points|transform|viewBox|font-size|stroke-width|startOffset)$/.test(l[i].getAttribute('attributeName'))){return true;}}"
+    @"l=Array.prototype.slice.call(e.querySelectorAll('use'));if(e.localName==='use'){l.push(e);}for(i=0;i<l.length;i++){"
+    @"var h=l[i].getAttribute('href')||l[i].getAttributeNS('http://www.w3.org/1999/xlink','href')||'',t=h.charAt(0)==='#'?document.getElementById(h.slice(1)):null;"
+    @"if(t&&seen.indexOf(t)<0){seen.push(t);if(moves(t,seen)){return true;}}}return false;}"
+    // Zooms to the artwork, with room around it for shadows and glows.  Artwork that moves could leave
+    // such a close view, so it is shown in the whole drawing.
+    @"function zoomToArt(){var s=document.getElementById('s'),art=document.getElementById('art'),box=artBox;"
+    @"if(artFit&&!moves(art,[])&&!(document.getAnimations&&document.getAnimations().length)){var b=null;try{b=art.getBBox();}catch(e){}"
+    @"if(b&&(b.width>0||b.height>0)){var w=0,l=art.querySelectorAll('*');for(var i=0;i<l.length;i++){var c=getComputedStyle(l[i]);if(c.stroke!=='none'){w=Math.max(w,parseFloat(c.strokeWidth)||0);}}"
+    @"var m=0.22*Math.max(b.width,b.height)+w/2;box=[b.x-m,b.y-m,b.width+2*m,b.height+2*m].join(' ');}}s.setAttribute('viewBox',box);}"
     @"function setFilter(o){fill(document.getElementById('fdefs'),o.markup);document.getElementById('art').setAttribute('filter','url(#'+o.id+')');startAnims();}"
     // The filter's animate elements are written into the saved drawing as they are, but the preview plays them with script
 // instead: in a sandboxed app WebKit does not redraw an SVG filter that is animated by SMIL.
@@ -2048,7 +2067,7 @@ static void SetAttributeText(NSXMLElement * element, NSString * name, NSString *
             }
         }
     }
-    [self runPreviewScript:@"setArt" payload:@{@"viewBox": [self documentViewBox], @"defs": defs, @"art": art}];
+    [self runPreviewScript:@"setArt" payload:@{@"viewBox": [self documentViewBox], @"defs": defs, @"art": art, @"fit": @YES}];
 }
 
 - (void)previewSourceChanged:(id)sender
