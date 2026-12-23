@@ -130,6 +130,9 @@
 
 - (void)applicationWillFinishLaunching:(NSNotification *)aNotification 
 {
+    // The Create New MacSVG Document window can run its modal loop before
+    // applicationDidFinishLaunching, and AI apps should be able to connect while it is open
+    [self enableMCPServer];
 }
 
 //==================================================================================
@@ -142,8 +145,6 @@
 
     //NSString * localizedName = [[NSHost currentHost] localizedName];
     [self enableHTTPServer];
-
-    [self enableMCPServer];
 }
 
 
