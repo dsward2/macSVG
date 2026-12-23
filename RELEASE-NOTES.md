@@ -1,5 +1,18 @@
 # macSVG Release Notes
 
+## macSVG v1.7.1 - December 2026
+
+macSVG 1.7.1 makes it easier to connect AI apps. It requires macOS 14.6 or later.
+
+### New
+
+* Settings has a new "Show Token…" button, for AI apps that have no setup button in macSVG or that ask you for the token. It shows the private token, command and arguments. "Copy Token" copies only the token, and "Copy Setup" copies the complete setup to paste into the AI app.
+
+### Fixed
+
+* AI apps can connect as soon as macSVG opens. Before, they could not connect until you closed the "Create New MacSVG Document" window that appears at startup.
+* When macSVG refuses an AI app's token, the message now says where to find the current one.
+
 ## macSVG v1.7 - December 2026
 
 macSVG 1.7 lets AI apps propose scripts that you review and approve, limits what those scripts can reach on the network, animates more in the Filter Generator, and fixes the image and video exports. It requires macOS 14.6 or later.
