@@ -38,28 +38,30 @@ macsvgUtility({
         var sum = inside ? (R - r) : (R + r);
         var ratio = sum / r;
 
-        // 40 points for each period of the fastest part of the motion, at most 20000 points in all
-        var pointsPerTurn = 40 * Math.max(1, ratio);
-        var count = Math.max(8, Math.min(20000, Math.round(turns * pointsPerTurn)));
+        // The path is made of curves, at least 12 for each period of the fastest part of the motion, and at most
+        // about 20000 in all. Each petal gets a whole number of them, so that a sharp tip is at the end of a curve.
+        var petals = turns * R / r;
+        var curvesPerPetal = Math.ceil(12 * Math.max(1, ratio) * r / R - 1e-9);
+        var count = Math.max(8, Math.round(petals * curvesPerPetal));
+        if (count > 20000) {
+            count = Math.max(1, Math.floor(20000 / petals)) * petals;
+            count = Math.max(8, Math.min(20000, Math.round(count)));
+        }
 
+        // the place of the pen, and its velocity times a third of the time of one curve, which gives the control points
+        var step = 2 * Math.PI * turns / count;
+        var sign = inside ? 1 : -1;
         var points = [];
-        var maxRadius = 0;
         for (var i = 0; i <= count; i++) {
-            var t = 2 * Math.PI * turns * i / count;
-            var x, y;
-            if (inside) {
-                x = sum * Math.cos(t) + d * Math.cos(ratio * t);
-                y = sum * Math.sin(t) - d * Math.sin(ratio * t);
-            } else {
-                x = sum * Math.cos(t) - d * Math.cos(ratio * t);
-                y = sum * Math.sin(t) - d * Math.sin(ratio * t);
-            }
-            points.push([x, y]);
-            maxRadius = Math.max(maxRadius, Math.sqrt(x * x + y * y));
+            var t = step * i;
+            points.push({
+                x: sum * Math.cos(t) + sign * d * Math.cos(ratio * t),
+                y: sum * Math.sin(t) - d * Math.sin(ratio * t),
+                dx: (-sum * Math.sin(t) - sign * d * ratio * Math.sin(ratio * t)) * step / 3,
+                dy: (sum * Math.cos(t) - d * ratio * Math.cos(ratio * t)) * step / 3
+            });
         }
-        if (!(maxRadius > 0)) {
-            return {message: 'The path has no size.'};
-        }
+        var maxRadius = sum + d;
 
         // the size and center of the document, in user units
         var svg = context.svg;
@@ -80,10 +82,17 @@ macsvgUtility({
         }
         var factor = (half * Math.max(1, Math.min(100, Number(p.fit) || 90)) / 100) / maxRadius;
 
+        function place(x, y) {
+            return (cx + x * factor).toFixed(2) + ',' + (cy + y * factor).toFixed(2);
+        }
+
+        // S mirrors the control point before it, so only the first curve needs both of its own
         var data = points.map(function (point, index) {
-            var px = (cx + point[0] * factor).toFixed(2);
-            var py = (cy + point[1] * factor).toFixed(2);
-            return (index === 0 ? 'M' : 'L') + px + ',' + py;
+            var end = place(point.x, point.y);
+            if (index === 0) {
+                return 'M' + end + ' C' + place(point.x + point.dx, point.y + point.dy);
+            }
+            return (index === 1 ? '' : 'S') + place(point.x - point.dx, point.y - point.dy) + ' ' + end;
         }).join(' ') + ' Z';
 
         function attribute(text) {
