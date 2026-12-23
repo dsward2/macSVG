@@ -4483,6 +4483,50 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
     return [string substringWithRange:NSMakeRange(start, end - start)];
 }
 
+// A right-click selects only one part of a name such as stroke-width, so the whole name is found from the click.
+// A hyphen can also be a minus sign (a-b), so the parts count as one name only if SVG has an attribute or element
+// of that name, or if the text around it is that of an attribute (name=") or a CSS property (name:).
+- (NSString *)hyphenatedNameInText:(NSString *)string atIndex:(NSUInteger)charIndex elements:(NSDictionary *)elements
+{
+    static NSRegularExpression * expression = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        expression = [NSRegularExpression regularExpressionWithPattern:
+                @"(?<![\\w$.-])[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+(?![\\w$-])" options:0 error:NULL];
+    });
+    if (charIndex >= string.length)
+    {
+        return NULL;
+    }
+    NSRange line = [string lineRangeForRange:NSMakeRange(charIndex, 0)];
+    NSUInteger start = MAX(line.location, (charIndex > 100) ? charIndex - 100 : 0);
+    NSUInteger end = MIN(NSMaxRange(line), charIndex + 100);
+    NSRange found = NSMakeRange(NSNotFound, 0);
+    for (NSTextCheckingResult * match in [expression matchesInString:string
+            options:(NSMatchingWithTransparentBounds) range:NSMakeRange(start, end - start)])
+    {
+        // a click just after the name counts too, as it does for a single word
+        if (charIndex >= match.range.location && charIndex <= NSMaxRange(match.range))
+        {
+            found = match.range;
+        }
+    }
+    if (found.location == NSNotFound || found.length > 60)
+    {
+        return NULL;
+    }
+    NSString * name = [string substringWithRange:found];
+    BOOL known = (elements[name] != NULL);
+    for (NSString * elementName in elements)
+    {
+        NSDictionary * attributes = elements[elementName][@"attributes"];
+        known = known || ([attributes isKindOfClass:[NSDictionary class]] && (attributes[name] != NULL));
+    }
+    NSString * after = [string substringWithRange:NSMakeRange(NSMaxRange(found), MIN(2, string.length - NSMaxRange(found)))];
+    BOOL named = [after hasPrefix:@":"] || [after isEqualToString:@"=\""] || [after isEqualToString:@"='"];
+    return (known || named) ? name : NULL;
+}
+
 - (NSMenuItem *)lookupItemWithTitle:(NSString *)title URL:(NSString *)urlString
 {
     NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:title action:@selector(lookUpDocumentationAction:) keyEquivalent:@""];
@@ -4494,7 +4538,8 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
 
 - (NSMenu *)textView:(NSTextView *)view menu:(NSMenu *)menu forEvent:(NSEvent *)event atIndex:(NSUInteger)charIndex
 {
-    NSString * word = [self lookupWordInTextView:view atIndex:charIndex];
+    NSString * word = [self hyphenatedNameInText:view.string atIndex:charIndex elements:((MacSVGAppDelegate *)NSApp.delegate).svgDtdData.elementsDictionary]
+            ?: [self lookupWordInTextView:view atIndex:charIndex];
     if (word == NULL)
     {
         return menu;
