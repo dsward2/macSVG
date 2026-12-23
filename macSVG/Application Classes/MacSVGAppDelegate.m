@@ -9,6 +9,7 @@
 #import "MacSVGAppDelegate.h"
 #import "AnimationLoopEstimator.h"
 #import "JSUtilityLibrary.h"
+#import "AnimationLibraryStore.h"
 #import "JSUtilityManagerController.h"
 #import "MacSVGDocumentController.h"
 #import "MacSVGDocument.h"
@@ -28,6 +29,8 @@
 #import "MCPPreviewPanel.h"
 #import "MCPClientSetup.h"
 #import <pwd.h>
+
+static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 
 @implementation MacSVGAppDelegate
 
@@ -2355,13 +2358,15 @@
 //	starter animation libraries for new documents
 //==================================================================================
 
-// name, link, and starter code that animates the sample text element (id sample_text_element)
+// name, link, fingerprint and size of the file, and starter code that animates the sample text element
+// (id sample_text_element)
 
 - (NSArray *)starterLibraries
 {
     return @[
         @{@"name": @"SVG.js 3.2.4",
           @"url": @"https://cdn.jsdelivr.net/npm/@svgdotjs/svg.js@3.2.4/dist/svg.min.js",
+          @"sha256": @"5c7085c694811f1c6382d2a83959a1638818112ebca6ae6c1c260661aea05ffc", @"bytes": @79539,
           @"code": @"// SVG.js: https://svgjs.dev/docs/3.2/\n"
                    @"// Change the sample text colour and size, back and forth, forever.\n"
                    @"var text = SVG('#sample_text_element');\n\n"
@@ -2371,6 +2376,7 @@
                    @"    .loop(Infinity, true);\n"},
         @{@"name": @"GSAP 3.12.5",
           @"url": @"https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js",
+          @"sha256": @"28033e449a31ebcc396e5be8b13b63152bf03094288fb5867034321927bce087", @"bytes": @72214,
           @"code": @"// GSAP: https://gsap.com/docs/v3/\n"
                    @"// Change the sample text colour and size, back and forth, forever.\n"
                    @"gsap.to('#sample_text_element', {\n"
@@ -2384,6 +2390,7 @@
                    @"});\n"},
         @{@"name": @"D3 7.9.0",
           @"url": @"https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js",
+          @"sha256": @"f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539", @"bytes": @279706,
           @"code": @"// D3: https://d3js.org\n"
                    @"// Change the sample text colour and size, back and forth, forever.\n"
                    @"var text = d3.select('#sample_text_element');\n\n"
@@ -2398,6 +2405,7 @@
                    @"pulse(true);\n"},
         @{@"name": @"Anime.js 3.2.2",
           @"url": @"https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js",
+          @"sha256": @"b5ce1be3c3f530f192e0f2571d1942846096d66119cbada34bfdc912c4873f35", @"bytes": @17384,
           @"code": @"// Anime.js 3.2: https://github.com/juliangarnier/anime/tree/v3.2.2/documentation\n"
                    @"// Change the sample text colour and size, back and forth, forever.\n"
                    @"anime({\n"
@@ -2411,6 +2419,7 @@
                    @"});\n"},
         @{@"name": @"Snap.svg 0.5.1",
           @"url": @"https://cdn.jsdelivr.net/npm/snapsvg@0.5.1/dist/snap.svg-min.js",
+          @"sha256": @"a08f9e973fac226fa3a67f05fea12ca4aa0abde4dce6e29e14734d55ec5ee9df", @"bytes": @82374,
           @"code": @"// Snap.svg: http://snapsvg.io/docs/\n"
                    @"// Change the sample text colour and size, back and forth, forever.\n"
                    @"var text = Snap('#sample_text_element');\n\n"
@@ -2439,7 +2448,7 @@
 
     // grow the window; the controls anchored to the top keep their place, and the buttons
     // go back to the bottom
-    CGFloat extra = 80.0;
+    CGFloat extra = 104.0;
     NSRect frame = self.createNewDocumentWindow.frame;
     frame.size.height += extra;
     frame.origin.y -= extra;
@@ -2455,23 +2464,33 @@
     CGFloat rowBottom = NSMaxY(self.createNewDocumentButton.frame);
 
     NSTextField * label = [NSTextField labelWithString:@"Animation library:"];
-    label.frame = NSMakeRect(18, rowBottom + 45, 120, 17);
+    label.frame = NSMakeRect(18, rowBottom + 69, 120, 17);
     label.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
     [contentView addSubview:label];
 
-    NSPopUpButton * popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, rowBottom + 40, 190, 26) pullsDown:NO];
+    NSPopUpButton * popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, rowBottom + 64, 190, 26) pullsDown:NO];
     popUp.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
     [popUp addItemWithTitle:@"None"];
     for (NSDictionary * library in [self starterLibraries])
     {
         [popUp addItemWithTitle:library[@"name"]];
     }
-    popUp.toolTip = @"Adds a link to the library and starter code that animates the sample text. SVG XML documents only.";
+    popUp.toolTip = @"Adds the library and starter code that animates the sample text. SVG XML documents only.";
+    popUp.target = self;
+    popUp.action = @selector(updateLibraryControls:);
     [contentView addSubview:popUp];
     self.starterLibraryPopUpButton = popUp;
 
-    NSTextField * note = [NSTextField labelWithString:
-            @"Adds a link to the library and a script that animates the sample text. No library is needed for SMIL animation."];
+    NSButton * embedCheckBox = [NSButton checkboxWithTitle:@"Embed a copy in the file (works offline)"
+            target:self action:@selector(updateLibraryControls:)];
+    embedCheckBox.frame = NSMakeRect(131, rowBottom + 41, 380, 18);
+    embedCheckBox.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    embedCheckBox.state = [[NSUserDefaults standardUserDefaults] boolForKey:kEmbedStarterLibraryKey]
+            ? NSControlStateValueOn : NSControlStateValueOff;
+    [contentView addSubview:embedCheckBox];
+    self.embedStarterLibraryCheckBox = embedCheckBox;
+
+    NSTextField * note = [NSTextField labelWithString:@""];
     note.font = [NSFont systemFontOfSize:11];
     note.textColor = [NSColor secondaryLabelColor];
     note.lineBreakMode = NSLineBreakByWordWrapping;
@@ -2479,30 +2498,125 @@
     note.frame = NSMakeRect(133, rowBottom + 6, 380, 30);
     note.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
     [contentView addSubview:note];
+    self.starterLibraryNoteTextField = note;
 }
 
-// links the chosen library and adds the starter script, after the drawing, in a new document
-- (void)addStarterLibraryNamed:(NSString *)libraryName toRootElement:(NSXMLElement *)rootElement
+- (NSDictionary *)starterLibraryNamed:(NSString *)libraryName
 {
     for (NSDictionary * library in [self starterLibraries])
     {
-        if ([library[@"name"] isEqualToString:libraryName] == NO)
+        if ([library[@"name"] isEqualToString:libraryName])
         {
-            continue;
+            return library;
+        }
+    }
+    return NULL;
+}
+
+- (void)updateLibraryControls:(id)sender
+{
+    NSDictionary * library = [self starterLibraryNamed:self.starterLibraryPopUpButton.titleOfSelectedItem];
+    BOOL isDownloading = (self.starterLibraryDownload != NULL);
+    BOOL embeds = (self.embedStarterLibraryCheckBox.state == NSControlStateValueOn);
+
+    if (sender == self.embedStarterLibraryCheckBox)
+    {
+        [[NSUserDefaults standardUserDefaults] setBool:embeds forKey:kEmbedStarterLibraryKey];
+    }
+
+    self.createNewDocumentButton.enabled = !isDownloading;
+    self.documentKindPopUpButton.enabled = !isDownloading;
+    self.starterLibraryPopUpButton.enabled = !isDownloading;
+    self.embedStarterLibraryCheckBox.enabled = (library != NULL) && !isDownloading;
+
+    NSString * note = @"Adds a script that animates the sample text. No library is needed for SMIL animation.";
+    if (isDownloading)
+    {
+        note = [NSString stringWithFormat:@"Downloading %@…", library[@"name"]];
+    }
+    else if (library != NULL && embeds)
+    {
+        note = [NSString stringWithFormat:@"Adds a script that animates the sample text, and about %.0f KB for the library. "
+                @"It is downloaded once, then kept for later documents.", [library[@"bytes"] doubleValue] / 1000.0];
+    }
+    else if (library != NULL)
+    {
+        note = @"Adds a script that animates the sample text, and a link to the library. "
+                @"The animation needs an internet connection.";
+    }
+    self.starterLibraryNoteTextField.stringValue = note;
+}
+
+// Downloads the library while the Create New MacSVG Document window stays open, then creates the document
+
+- (void)downloadStarterLibrary:(NSDictionary *)library
+{
+    self.starterLibraryDownload = [AnimationLibraryStore downloadLibrary:library
+            completion:^(NSString * source, NSString * problem, BOOL isWrongFile)
+    {
+        if (self.starterLibraryDownload == NULL)
+        {
+            return;     // the window was closed meanwhile
+        }
+        self.starterLibraryDownload = NULL;
+        [self updateLibraryControls:NULL];
+
+        if (source != NULL)
+        {
+            self.starterLibrarySource = source;
+            [NSApp stopModalWithCode:1];
+            return;
         }
 
-        NSXMLElement * linkScript = [NSXMLElement elementWithName:@"script"];
-        [linkScript addAttribute:[NSXMLNode attributeWithName:@"xlink:href" stringValue:library[@"url"]]];
-        [rootElement addChild:linkScript];
+        NSAlert * alert = [[NSAlert alloc] init];
+        alert.messageText = [NSString stringWithFormat:@"%@ could not be embedded.", library[@"name"]];
+        alert.informativeText = problem;
+        if (isWrongFile)
+        {
+            [alert addButtonWithTitle:@"OK"];       // a link would load that same file
+        }
+        else
+        {
+            alert.informativeText = [problem stringByAppendingString:
+                    @"\n\nThe document can link to the library instead. Its animation then needs an internet connection."];
+            [alert addButtonWithTitle:@"Use a Link"];
+            [alert addButtonWithTitle:@"Cancel"];
+        }
+        if ([alert runModal] == NSAlertFirstButtonReturn && !isWrongFile)
+        {
+            [NSApp stopModalWithCode:1];
+        }
+    }];
+    [self updateLibraryControls:NULL];
+}
 
-        NSXMLElement * codeScript = [NSXMLElement elementWithName:@"script"];
-        [codeScript addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:@"animation-script"]];
-        NSXMLNode * cdataNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind options:NSXMLNodeIsCDATA];
-        cdataNode.stringValue = [NSString stringWithFormat:@"\n%@", library[@"code"]];
-        [codeScript addChild:cdataNode];
-        [rootElement addChild:codeScript];
+// adds the chosen library, as a link or a copy, and the starter script, after the drawing, in a new document
+- (void)addStarterLibraryNamed:(NSString *)libraryName toRootElement:(NSXMLElement *)rootElement
+{
+    NSDictionary * library = [self starterLibraryNamed:libraryName];
+    if (library == NULL)
+    {
         return;
     }
+
+    NSXMLElement * libraryScript = NULL;
+    if (self.starterLibrarySource != NULL)
+    {
+        libraryScript = [AnimationLibraryStore scriptElementForLibrary:library source:self.starterLibrarySource];
+    }
+    else
+    {
+        libraryScript = [NSXMLElement elementWithName:@"script"];
+        [libraryScript addAttribute:[NSXMLNode attributeWithName:@"xlink:href" stringValue:library[@"url"]]];
+    }
+    [rootElement addChild:libraryScript];
+
+    NSXMLElement * codeScript = [NSXMLElement elementWithName:@"script"];
+    [codeScript addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:@"animation-script"]];
+    NSXMLNode * cdataNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind options:NSXMLNodeIsCDATA];
+    cdataNode.stringValue = [NSString stringWithFormat:@"\n%@", library[@"code"]];
+    [codeScript addChild:cdataNode];
+    [rootElement addChild:codeScript];
 }
 
 //==================================================================================
@@ -2514,12 +2628,17 @@
     [self configureLibraryControlsInNewDocumentWindow];
     [self configureOpenRecentPopUpInNewDocumentWindow];
     self.recentDocumentURLToOpen = NULL;
+    self.starterLibrarySource = NULL;
+    [self updateLibraryControls:NULL];
 
     NSModalSession modalSession = [NSApp beginModalSessionForWindow:self.createNewDocumentWindow];
     NSInteger resultCode = [NSApp runModalForWindow: self.createNewDocumentWindow];
     
     [NSApp endModalSession:modalSession];
     [self.createNewDocumentWindow orderOut: self];
+
+    [self.starterLibraryDownload cancel];
+    self.starterLibraryDownload = NULL;
 
     NSString * documentKindString = (self.documentKindPopUpButton).titleOfSelectedItem;
     
@@ -2568,6 +2687,7 @@
                     openUntitledDocumentAndDisplay:YES error:&docError];
 
             self.starterLibraryName = NULL;
+            self.starterLibrarySource = NULL;
 
             if (macSVGDocument == NULL)
             {
@@ -2900,6 +3020,18 @@
 
 - (IBAction)createNewDocumentButtonAction:(id)sender
 {
+    NSDictionary * library = [self starterLibraryNamed:self.starterLibraryPopUpButton.titleOfSelectedItem];
+    if (library != NULL && self.embedStarterLibraryCheckBox.state == NSControlStateValueOn
+            && [self.documentKindPopUpButton.titleOfSelectedItem isEqualToString:@"SVG XML"])
+    {
+        self.starterLibrarySource = [AnimationLibraryStore sourceOfLibrary:library];
+        if (self.starterLibrarySource == NULL)
+        {
+            [self downloadStarterLibrary:library];
+            return;
+        }
+    }
+
     [NSApp stopModalWithCode:1];
 }
 

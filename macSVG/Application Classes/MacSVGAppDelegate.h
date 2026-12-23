@@ -84,6 +84,10 @@
 @property (strong) NSURL * recentDocumentURLToOpen;
 @property (strong) NSPopUpButton * starterLibraryPopUpButton;   // added in code, animation library choice in the new document window
 @property (strong) NSString * starterLibraryName;               // library chosen for the document being created, else NULL
+@property (strong) NSString * starterLibrarySource;             // its code, if a copy is embedded, else NULL
+@property (strong) NSButton * embedStarterLibraryCheckBox;
+@property (strong) NSTextField * starterLibraryNoteTextField;
+@property (strong) NSURLSessionTask * starterLibraryDownload;
 @property (weak) IBOutlet NSPopUpButton * documentKindPopUpButton;
 @property (weak) IBOutlet NSPopUpButton * presetSizesPopUpButton;
 @property (weak) IBOutlet NSTextField * widthTextField;
@@ -93,7 +97,7 @@
 @property (weak) IBOutlet NSButton * cancelCreateNewDocumentButton;
 @property (weak) IBOutlet NSButton * createNewDocumentButton;
 
-- (NSArray *)starterLibraries;   // name, url and starter code of the libraries offered for new documents
+- (NSArray *)starterLibraries;   // name, url, fingerprint and starter code of the libraries offered for new documents
 
 - (void)enableHTTPServer;
 
