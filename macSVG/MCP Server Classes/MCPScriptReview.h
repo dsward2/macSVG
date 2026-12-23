@@ -26,6 +26,7 @@ typedef NS_ENUM(NSInteger, MCPScriptDecision)
 @property (copy) NSString * summary;            // the AI app's own words, or nil
 @property (assign) BOOL hasUnsavedChanges;
 @property (assign) BOOL canSaveFirst;           // the document already has a file
+@property (assign) NSUInteger otherScriptCount; // scripts that are off now and that Insert and Run also starts
 @end
 
 @interface MCPScriptReview : NSObject

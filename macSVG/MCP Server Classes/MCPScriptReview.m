@@ -339,6 +339,17 @@ static const NSUInteger kMaxComparedLines = 4000000;     // old lines times new 
                 font:regularFont color:[NSColor systemOrangeColor]]];
     }
 
+    if (proposal.otherScriptCount > 0)
+    {
+        NSString * others = (proposal.otherScriptCount == 1) ? @"1 other script, which will also run"
+                : [NSString stringWithFormat:@"%lu other scripts, which will also run",
+                        (unsigned long)proposal.otherScriptCount];
+        [views addObject:[MCPScriptReview labelWithString:
+                [NSString stringWithFormat:@"JavaScript is off in this document’s window. Insert and Run turns it on, "
+                        @"and the document has %@.", others]
+                font:regularFont color:[NSColor systemOrangeColor]]];
+    }
+
     NSScrollView * scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 680, 320)];
     scrollView.hasVerticalScroller = YES;
     scrollView.borderType = NSBezelBorder;

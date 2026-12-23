@@ -934,24 +934,65 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 }
 
 // links and embedded copies, as the Script Element Editor makes them, both name the library's address
-- (BOOL)document:(MacSVGDocument *)document hasLibrary:(NSDictionary *)library
+- (BOOL)script:(NSXMLElement *)script isLibrary:(NSDictionary *)library
 {
     NSString * url = library[@"url"];
     NSRange version = [url rangeOfString:@"@" options:NSBackwardsSearch];
     NSString * package = [url substringToIndex:NSMaxRange(version)];       // "https://cdn.jsdelivr.net/npm/gsap@"
 
-    for (NSXMLElement * script in [document.svgXmlDocument nodesForXPath:@"//*[local-name()='script']" error:NULL])
+    NSString * code = script.stringValue ?: @"";
+    NSString * head = [code substringToIndex:MIN(code.length, 400)];
+    return [[self hrefOfScript:script] hasPrefix:package]
+            || ([head rangeOfString:@"/* macSVG embedded library: "].location != NSNotFound
+                    && [head rangeOfString:package].location != NSNotFound);
+}
+
+- (NSArray *)scriptsInDocument:(MacSVGDocument *)document
+{
+    return [document.svgXmlDocument nodesForXPath:@"//*[local-name()='script']" error:NULL];
+}
+
+- (BOOL)document:(MacSVGDocument *)document hasLibrary:(NSDictionary *)library
+{
+    for (NSXMLElement * script in [self scriptsInDocument:document])
     {
-        NSString * code = script.stringValue ?: @"";
-        NSString * head = [code substringToIndex:MIN(code.length, 400)];
-        if ([[self hrefOfScript:script] hasPrefix:package]
-                || ([head rangeOfString:@"/* macSVG embedded library: "].location != NSNotFound
-                        && [head rangeOfString:package].location != NSNotFound))
+        if ([self script:script isLibrary:library])
         {
             return YES;
         }
     }
     return NO;
+}
+
+- (BOOL)isJavaScriptType:(NSString *)type
+{
+    return type.length == 0 || [@[@"text/javascript", @"application/javascript", @"text/ecmascript",
+            @"application/ecmascript"] containsObject:type.lowercaseString];
+}
+
+// The scripts that start when JavaScript is turned on, apart from the one to be replaced.  The known
+// libraries are left out, because they do nothing until a script uses them, and so are blocks of data.
+- (NSUInteger)countOfScriptsInDocument:(MacSVGDocument *)document otherThan:(NSXMLElement *)replaced
+{
+    NSUInteger count = 0;
+    NSArray * libraries = [(MacSVGAppDelegate *)NSApp.delegate starterLibraries];
+    for (NSXMLElement * script in [self scriptsInDocument:document])
+    {
+        NSString * type = [script attributeForName:@"type"].stringValue;
+        BOOL runs = [self isJavaScriptType:type] || [type.lowercaseString isEqualToString:@"module"];
+        BOOL isEmpty = [self hrefOfScript:script] == nil && [script.stringValue stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0;
+        BOOL isLibrary = NO;
+        for (NSDictionary * library in libraries)
+        {
+            isLibrary = isLibrary || [self script:script isLibrary:library];
+        }
+        if (script != replaced && runs && !isEmpty && !isLibrary)
+        {
+            count++;
+        }
+    }
+    return count;
 }
 
 // why the element cannot be given new code, or nil
@@ -965,9 +1006,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     {
         return @"That script element links a library. Propose a new script, or give the element that holds the code.";
     }
-    NSString * type = [script attributeForName:@"type"].stringValue.lowercaseString;
-    if (type.length > 0 && ![@[@"text/javascript", @"application/javascript", @"text/ecmascript",
-            @"application/ecmascript"] containsObject:type])
+    if (![self isJavaScriptType:[script attributeForName:@"type"].stringValue])
     {
         return @"That script element has a type other than ordinary JavaScript, so it cannot be changed here.";
     }
@@ -1060,6 +1099,10 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     }
     proposal.hasUnsavedChanges = document.documentEdited;
     proposal.canSaveFirst = (document.fileURL != nil) && ![document.storageKind isEqualToString:@"network"];
+    if (document.macSVGDocumentWindowController.svgWebKitController.javaScriptIsDisabled)
+    {
+        proposal.otherScriptCount = [self countOfScriptsInDocument:document otherThan:element];
+    }
 
     NSString * macsvgid = [element attributeForName:@"macsvgid"].stringValue;
     NSMapTable * states = [self scriptProposalStates];
