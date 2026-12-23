@@ -164,7 +164,7 @@
     NSString * problem;
     if (status == 401)
     {
-        problem = @"macSVG refused the token. Copy the desktop setup again from macSVG's Settings.";
+        problem = @"macSVG refused the token. In macSVG's Settings, click Show Token… to copy the current token or the whole setup.";
     }
     else if (status == 0)
     {

@@ -374,6 +374,7 @@
             && (self.allowMCPEditingCheckboxButton.state == NSControlStateValueOn);
     self.showPreviewPanelCheckboxButton.enabled = enableMCP;
     self.resetMCPTokenButton.enabled = enableMCP;
+    self.showMCPTokenButton.enabled = enableMCP;
     self.restoreMCPInstructionsButton.enabled = enableMCP;
     self.mcpInstructionsTextView.editable = enableMCP;
     self.mcpInstructionsTextView.textColor = enableMCP ? [NSColor textColor] : [NSColor disabledControlTextColor];
@@ -708,10 +709,7 @@
         }
         else if (response == NSAlertThirdButtonReturn)
         {
-            NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
-            [pasteboard clearContents];
-            [pasteboard setString:copyText forType:NSPasteboardTypeString];
-            [self showMCPSetupAlert:@"Copied" message:copiedMessage afterSheet:nil];
+            [self copyMCPText:copyText message:copiedMessage];
         }
     }];
 }
@@ -755,6 +753,77 @@
 - (IBAction)restoreMCPInstructions:(id)sender
 {
     self.mcpInstructionsTextView.string = [MCPServerController defaultInstructions];
+}
+
+//==================================================================================
+//	showMCPToken:
+//==================================================================================
+
+// For AI apps that have no button of their own, or that ask the user for the token
+- (IBAction)showMCPToken:(id)sender
+{
+    NSUInteger port = [self mcpPortFromPreferencesWindow];
+    NSString * token = [MCPServerController token];
+    NSDictionary * entry = [MCPServerController desktopServerEntryForPort:port];
+
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = @"macSVG’s MCP token";
+    alert.informativeText = @"If an AI app asks for the token, click Copy Token and paste it there. To give the app "
+            @"everything it needs at once, click Copy Setup. The token is private: share it only with AI apps "
+            @"you want to use macSVG.";
+    alert.accessoryView = [self mcpDetailsViewWithRows:@[
+            @[@"Token:", token],
+            @[@"Command:", entry[@"command"]],
+            @[@"Arguments:", [entry[@"args"] componentsJoinedByString:@" "]]]];
+    [alert addButtonWithTitle:@"Copy Token"];
+    [alert addButtonWithTitle:@"Done"].keyEquivalent = @"\e";
+    [alert addButtonWithTitle:@"Copy Setup"];
+
+    [alert beginSheetModalForWindow:self.macSVGPreferencesWindow completionHandler:^(NSModalResponse response) {
+        [alert.window orderOut:nil];
+        if (response == NSAlertFirstButtonReturn)
+        {
+            [self copyMCPText:token message:@"The token is on the clipboard. Paste it into your AI app."];
+        }
+        else if (response == NSAlertThirdButtonReturn)
+        {
+            [self copyMCPText:[MCPServerController desktopSetupConfigurationForPort:port]
+                    message:@"The setup, with the token, is on the clipboard. Paste it into your AI app’s MCP "
+                            @"settings, or into its chat if the app offers to set up macSVG for you."];
+        }
+    }];
+}
+
+// Labels and selectable values, in two columns
+- (NSView *)mcpDetailsViewWithRows:(NSArray<NSArray<NSString *> *> *)rows
+{
+    NSMutableArray * views = [NSMutableArray array];
+    for (NSArray<NSString *> * row in rows)
+    {
+        NSTextField * label = [NSTextField labelWithString:row[0]];
+        NSTextField * value = [NSTextField wrappingLabelWithString:row[1]];
+        value.font = [NSFont monospacedSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
+        value.lineBreakMode = NSLineBreakByCharWrapping;
+        value.accessibilityLabel = row[0];
+        [value.widthAnchor constraintEqualToConstant:360].active = YES;
+        value.preferredMaxLayoutWidth = 360;
+        [views addObject:@[label, value]];
+    }
+
+    NSGridView * grid = [NSGridView gridViewWithViews:views];
+    grid.rowSpacing = 6;
+    grid.columnSpacing = 8;
+    [grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
+    grid.frame = NSMakeRect(0, 0, grid.fittingSize.width, grid.fittingSize.height);
+    return grid;
+}
+
+- (void)copyMCPText:(NSString *)text message:(NSString *)message
+{
+    NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
+    [pasteboard clearContents];
+    [pasteboard setString:text forType:NSPasteboardTypeString];
+    [self showMCPSetupAlert:@"Copied" message:message afterSheet:nil];
 }
 
 //==================================================================================

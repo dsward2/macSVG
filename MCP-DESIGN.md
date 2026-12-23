@@ -304,6 +304,12 @@ Tested with an ad-hoc signed test copy and scripted input: app closed, app open,
 wrong token, both protocol generations, an unknown method and an unreadable line.
 Not tried: the Claude desktop app itself.
 
+"Show Token…" in Settings (2026-12-22) is for AI apps with no button of their own, or that
+ask the user for the token. Its sheet shows the token, command and arguments, with Copy Token
+and Copy Setup (the same JSON as the Claude desktop setup). An app that cannot store
+environment values can run `/usr/bin/env MACSVG_MCP_TOKEN=<token> <command> --mcp-stdio`.
+Not tried with Grok.
+
 The in-app prompt box is not started. It needs a choice of AI service and a place
 to keep an API key, and calling model APIs was out of scope for the first version.
 
