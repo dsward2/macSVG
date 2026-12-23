@@ -9,6 +9,8 @@
 #import "MCPPreviewPanel.h"
 #import "MCPDocumentEditor.h"
 #import "MCPScriptReview.h"
+#import "JSUtilityLibrary.h"
+#import "JSUtilityRunner.h"
 #import "ScriptNetworkPolicy.h"
 #import "AnimationLoopEstimator.h"
 #import "MacSVGDocument.h"
@@ -26,6 +28,7 @@ static const NSUInteger kMaxOutlineLines = 500;
 static const NSUInteger kMaxSourceCharacters = 45000;     // clients limit the size of tool results
 static const NSUInteger kLongAttributeValue = 300;
 static const NSUInteger kMaxPreviewTimes = 6;
+static const NSUInteger kMaxUtilityLines = 40;           // elements listed after a utility has run
 static NSString * const kResourcePrefix = @"macsvg://document/";
 
 @interface MCPDocumentTools ()
@@ -151,6 +154,27 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                       @"document": documentProperty,
                       @"elements": @{@"type": @"array", @"items": @{@"type": @"string"}}},
                   @"required": @[@"document", @"elements"]},
+          @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @YES, @"openWorldHint": @NO}},
+        @{@"name": @"list_utilities",
+          @"description": @"List macSVG's utilities with their parameters: ready-made operations such as merging paths, "
+                  @"converting shapes to paths, aligning, copying in a grid, cropping the canvas and rounding numbers. The list "
+                  @"includes any the user has written. Prefer one of them to working out the same change by hand. Run them "
+                  @"with run_utility.",
+          @"inputSchema": @{@"type": @"object", @"properties": @{}},
+          @"annotations": readOnly},
+        @{@"name": @"run_utility",
+          @"description": @"Run one of the utilities from list_utilities on a document. The user can undo it in one step. "
+                  @"Look at render_preview afterwards.",
+          @"inputSchema": @{@"type": @"object",
+                  @"properties": @{
+                      @"document": documentProperty,
+                      @"utility": @{@"type": @"string", @"description": @"Name from list_utilities"},
+                      @"parameters": @{@"type": @"object",
+                              @"description": @"Values by parameter name. The defaults are used for those left out."},
+                      @"elements": @{@"type": @"array", @"items": @{@"type": @"string"},
+                              @"description": @"Handles of the elements to work on, with everything inside them, in place of the "
+                                      @"user's selection. Without them the utility works on the whole document."}},
+                  @"required": @[@"document", @"utility"]},
           @"annotations": @{@"readOnlyHint": @NO, @"destructiveHint": @YES, @"openWorldHint": @NO}},
         @{@"name": @"set_animation_state",
           @"description": @"Play or stop a document's SMIL animation in its macSVG window, as the Animate checkbox does, "
@@ -1248,6 +1272,254 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     completion([self textContent:[lines componentsJoinedByString:@"\n"]], NO);
 }
 
+#pragma mark - utilities
+
+- (NSString *)listOfUtilities
+{
+    NSMutableArray * list = [NSMutableArray array];
+    NSMutableSet * names = [NSMutableSet set];
+    for (NSDictionary * utility in [[JSUtilityLibrary sharedLibrary] utilities])
+    {
+        NSString * name = utility[@"name"];
+        if (utility[@"error"] != nil || [names containsObject:name.lowercaseString])
+        {
+            continue;       // of two with the same name, run_utility finds the first
+        }
+        [names addObject:name.lowercaseString];
+
+        NSMutableArray * parameters = [NSMutableArray array];
+        for (NSDictionary * parameter in [self parametersOfUtility:utility])
+        {
+            NSMutableDictionary * entry = [NSMutableDictionary dictionary];
+            for (NSString * key in @[@"name", @"label", @"type", @"options", @"default", @"min", @"max"])
+            {
+                entry[key] = parameter[key];
+            }
+            [parameters addObject:entry];
+        }
+        [list addObject:@{@"name": name,
+                @"description": [utility[@"summary"] isKindOfClass:[NSString class]] ? utility[@"summary"] : @"",
+                @"takes_elements": [utility[@"usesSelection"] boolValue] ? @YES : @NO,
+                @"built_in": [utility[@"builtIn"] boolValue] ? @YES : @NO,
+                @"parameters": parameters}];
+    }
+    NSData * data = [NSJSONSerialization dataWithJSONObject:@{@"utilities": list}
+            options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys error:NULL];
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+}
+
+// a utility that the user wrote may have anything in its list of parameters
+- (NSArray *)parametersOfUtility:(NSDictionary *)utility
+{
+    NSMutableArray * parameters = [NSMutableArray array];
+    for (id parameter in [utility[@"parameters"] isKindOfClass:[NSArray class]] ? utility[@"parameters"] : @[])
+    {
+        if ([parameter isKindOfClass:[NSDictionary class]] && [parameter[@"name"] isKindOfClass:[NSString class]])
+        {
+            [parameters addObject:parameter];
+        }
+    }
+    return parameters;
+}
+
+// The values for a utility, with its defaults for those not given. Returns nil and sets problem if one does not fit.
+- (NSDictionary *)valuesForUtility:(NSDictionary *)utility given:(NSDictionary *)given problem:(NSString **)problem
+{
+    NSMutableDictionary * values = [NSMutableDictionary dictionary];
+    NSArray * parameters = [self parametersOfUtility:utility];
+    NSArray * names = [parameters valueForKey:@"name"];
+    for (NSString * name in given)
+    {
+        if (![names containsObject:name])
+        {
+            *problem = [NSString stringWithFormat:@"There is no parameter \"%@\". %@", [self shortened:name to:60],
+                    names.count ? [NSString stringWithFormat:@"This utility has: %@.", [names componentsJoinedByString:@", "]]
+                            : @"This utility has none."];
+            return nil;
+        }
+    }
+
+    for (NSDictionary * parameter in parameters)
+    {
+        NSString * name = parameter[@"name"];
+        NSString * type = [parameter[@"type"] isKindOfClass:[NSString class]] ? parameter[@"type"] : @"string";
+        id value = given[name];
+        if (value == nil)
+        {
+            values[name] = parameter[@"default"] ?: ([type isEqualToString:@"number"] ? @0 :
+                    [type isEqualToString:@"boolean"] ? @NO : @"");
+            continue;
+        }
+
+        BOOL isNumber = [value isKindOfClass:[NSNumber class]];
+        BOOL isBoolean = isNumber && CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID();
+        if ([type isEqualToString:@"number"])
+        {
+            if (!isNumber || isBoolean)
+            {
+                *problem = [NSString stringWithFormat:@"The value of %@ must be a number.", name];
+                return nil;
+            }
+            id minimum = parameter[@"min"];
+            id maximum = parameter[@"max"];
+            if (([minimum isKindOfClass:[NSNumber class]] && [value doubleValue] < [minimum doubleValue])
+                    || ([maximum isKindOfClass:[NSNumber class]] && [value doubleValue] > [maximum doubleValue]))
+            {
+                *problem = [NSString stringWithFormat:@"The value of %@ is out of range. See list_utilities.", name];
+                return nil;
+            }
+        }
+        else if ([type isEqualToString:@"boolean"])
+        {
+            if (!isBoolean)
+            {
+                *problem = [NSString stringWithFormat:@"The value of %@ must be true or false.", name];
+                return nil;
+            }
+        }
+        else if (![value isKindOfClass:[NSString class]])
+        {
+            *problem = [NSString stringWithFormat:@"The value of %@ must be a string.", name];
+            return nil;
+        }
+        else if ([type isEqualToString:@"choice"])
+        {
+            NSArray * options = [parameter[@"options"] isKindOfClass:[NSArray class]] ?
+                    [parameter[@"options"] valueForKey:@"description"] : @[];
+            if (![options containsObject:value])
+            {
+                *problem = [NSString stringWithFormat:@"The value of %@ must be one of: %@.", name,
+                        [options componentsJoinedByString:@", "]];
+                return nil;
+            }
+        }
+        values[name] = value;
+    }
+    return values;
+}
+
+- (void)runUtilityWithArguments:(NSDictionary *)arguments document:(MacSVGDocument *)document
+        completion:(void (^)(NSArray * content, BOOL isError))completion
+{
+    NSString * problem = [self editingRefusal] ?: [MCPDocumentEditor busyReasonForDocument:document];
+
+    NSString * name = [arguments[@"utility"] isKindOfClass:[NSString class]] ? arguments[@"utility"] : @"";
+    NSDictionary * utility = nil;
+    NSDictionary * values = nil;
+    NSMutableArray * macsvgids = [NSMutableArray array];
+    if (problem == nil)
+    {
+        for (NSDictionary * candidate in [[JSUtilityLibrary sharedLibrary] utilities])
+        {
+            if (utility == nil && candidate[@"error"] == nil
+                    && [candidate[@"name"] caseInsensitiveCompare:name] == NSOrderedSame)
+            {
+                utility = candidate;
+            }
+        }
+        if (utility == nil)
+        {
+            problem = @"There is no utility with that name. Call list_utilities.";
+        }
+    }
+
+    id given = arguments[@"parameters"];
+    if (problem == nil && given != nil && ![given isKindOfClass:[NSDictionary class]])
+    {
+        problem = @"Give parameters as an object, with values by parameter name.";
+    }
+    if (problem == nil)
+    {
+        values = [self valuesForUtility:utility given:given ?: @{} problem:&problem];
+    }
+
+    id handles = arguments[@"elements"];
+    if (problem == nil && handles != nil)
+    {
+        if (![handles isKindOfClass:[NSArray class]] || [handles count] == 0)
+        {
+            problem = @"Give elements as a list of handles, or leave it out for the whole document.";
+        }
+        else if (![utility[@"usesSelection"] boolValue])
+        {
+            problem = @"This utility works on the whole document. Leave out elements.";
+        }
+        else
+        {
+            for (id handle in handles)
+            {
+                NSXMLElement * element = [handle isKindOfClass:[NSString class]] ?
+                        [self elementForHandle:handle under:document.svgXmlDocument.rootElement] : nil;
+                NSString * macsvgid = [element attributeForName:@"macsvgid"].stringValue;
+                if (macsvgid == nil)
+                {
+                    problem = [self unknownElementMessage:handle];
+                    break;
+                }
+                [macsvgids addObject:macsvgid];
+            }
+        }
+    }
+
+    if (problem != nil)
+    {
+        completion([self textContent:[@"Nothing was changed. " stringByAppendingString:problem]], YES);
+        return;
+    }
+
+    [JSUtilityRunner runUtility:utility forAIOnDocument:document parameters:values macsvgids:macsvgids
+            completion:^(NSDictionary * result, NSString * error) {
+        if (result == nil)
+        {
+            completion([self textContent:[NSString stringWithFormat:@"Nothing was changed. %@", error]], YES);
+            return;
+        }
+
+        NSArray * changed = result[@"changed"];
+        NSArray * added = result[@"added"];
+        NSUInteger removed = [result[@"removed"] unsignedIntegerValue];
+        NSMutableArray * lines = [NSMutableArray array];
+        if ([result[@"message"] length] > 0)
+        {
+            [lines addObject:result[@"message"]];
+        }
+        if (changed.count + added.count + removed == 0)
+        {
+            [lines addObject:@"Nothing was changed."];
+            if ([utility[@"usesSelection"] boolValue] && macsvgids.count == 0)
+            {
+                [lines addObject:@"To select elements for a utility, give their handles in elements."];
+            }
+        }
+        NSUInteger left = kMaxUtilityLines;
+        for (NSArray * part in @[@[@"Changed:", changed], @[@"Added:", added]])
+        {
+            NSArray * elements = part[1];
+            if (elements.count > 0)
+            {
+                [lines addObject:part[0]];
+                NSUInteger count = MIN(left, elements.count);
+                for (NSXMLElement * element in [elements subarrayWithRange:NSMakeRange(0, count)])
+                {
+                    [lines addObject:[self lineForElement:element]];
+                }
+                if (count < elements.count)
+                {
+                    [lines addObject:[NSString stringWithFormat:@"(and %lu more: see get_outline)",
+                            (unsigned long)(elements.count - count)]];
+                }
+                left -= count;
+            }
+        }
+        if (removed > 0)
+        {
+            [lines addObject:[NSString stringWithFormat:@"Removed: %lu element(s). Their handles no longer work.",
+                    (unsigned long)removed]];
+        }
+        completion([self textContent:[lines componentsJoinedByString:@"\n"]], NO);
+    }];
+}
+
 #pragma mark - tools
 
 - (void)callToolNamed:(NSString *)name arguments:(NSDictionary *)arguments
@@ -1270,6 +1542,12 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         NSData * data = [NSJSONSerialization dataWithJSONObject:@{@"documents": list}
                 options:NSJSONWritingPrettyPrinted error:NULL];
         completion([self textContent:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]], NO);
+        return;
+    }
+
+    if ([name isEqualToString:@"list_utilities"])
+    {
+        completion([self textContent:[self listOfUtilities]], NO);
         return;
     }
 
@@ -1303,6 +1581,12 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     if ([name isEqualToString:@"set_export_duration"])
     {
         [self setExportDurationOfDocument:target arguments:arguments completion:completion];
+        return;
+    }
+
+    if ([name isEqualToString:@"run_utility"])
+    {
+        [self runUtilityWithArguments:arguments document:target completion:completion];
         return;
     }
 

@@ -616,3 +616,19 @@ downloads their time.
 Tested by measuring positions in MP4, GIF and PNG files: timers, `requestAnimationFrame`, SMIL,
 CSS, `element.animate`, GSAP, dates, `await`, SMIL paused by a script. Three SMIL files of the
 SVG test suite give the same pixels as before.
+
+## Utilities (2026-12-23)
+
+- `list_utilities` gives the name, description and parameters of the JavaScript utilities, built-in ones and the
+  user's own. A file that cannot be read as a utility, or a second one with the same name, is left out.
+- `run_utility` (`document`, `utility`, optional `parameters`, `elements`) runs one without a sheet, as one Undo
+  step. It needs "Allow AI apps to change documents". An AI app cannot add or change the code of a utility here.
+- Parameters are checked against the utility's definition: unknown names, types, choices, `min` and `max`.
+- The utility works on a copy, as always. For an AI app the hidden page is also limited by `ScriptNetworkPolicy`
+  (only addresses the drawing links to; no web sockets, WebRTC or workers), and attribute values must pass
+  `MCPSVGSanitizer`, as new elements already did. One refused value refuses the whole run.
+- Nothing is applied if the document was changed or closed, or became busy, while the utility ran.
+- The hidden page has its own `WebPreferences`. It used the standard ones, shared with the document windows, so
+  a reload could turn JavaScript off under a running utility, and running one could turn it on in the windows.
+
+Tested by calling the tools in a test copy, not through a connected AI app.

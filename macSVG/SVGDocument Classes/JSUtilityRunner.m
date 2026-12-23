@@ -13,6 +13,7 @@
 #import "SVGXMLDOMSelectionManager.h"
 #import "SelectedElementsManager.h"
 #import "MCPDocumentEditor.h"
+#import "ScriptNetworkPolicy.h"
 
 @interface JSUtilityRunner () <WebFrameLoadDelegate>
 
@@ -25,6 +26,11 @@
 @property (strong) WebView * hiddenWebView;
 @property (strong) NSWindow * hiddenWindow;
 @property (assign) BOOL finished;
+
+// only when an AI app runs the utility
+@property (copy) void (^completion)(NSDictionary * result, NSString * error);
+@property (strong) ScriptNetworkPolicy * networkPolicy;
+@property (copy) NSString * sourceAtStart;
 
 @end
 
@@ -48,6 +54,27 @@ static NSMutableSet * activeRunners = nil;
     [activeRunners addObject:runner];
 
     [runner askForParameters];
+}
+
++ (void)runUtility:(NSDictionary *)utility forAIOnDocument:(MacSVGDocument *)document
+        parameters:(NSDictionary *)parameters macsvgids:(NSArray<NSString *> *)macsvgids
+        completion:(void (^)(NSDictionary * result, NSString * error))completion
+{
+    JSUtilityRunner * runner = [[JSUtilityRunner alloc] init];
+    runner.utility = utility;
+    runner.windowController = document.macSVGDocumentWindowController;
+    runner.parameterValues = parameters;
+    runner.selectedIds = macsvgids;
+    runner.completion = completion;
+    runner.sourceAtStart = document.svgXmlDocument.XMLString;
+
+    if (activeRunners == nil)
+    {
+        activeRunners = [NSMutableSet set];
+    }
+    [activeRunners addObject:runner];
+
+    [runner startHiddenWebView];
 }
 
 #pragma mark - parameters
@@ -216,8 +243,20 @@ static NSMutableSet * activeRunners = nil;
     self.hiddenWebView = [[WebView alloc] initWithFrame:frame];
     self.hiddenWebView.drawsBackground = NO;
     self.hiddenWebView.frameLoadDelegate = self;
-    [self.hiddenWebView.preferences setJavaScriptEnabled:YES];
+
+    // its own preferences: the standard ones are shared with the document windows, where JavaScript may be off
+    WebPreferences * preferences = [[WebPreferences alloc] initWithIdentifier:@"JSUtilityRunner"];
+    preferences.javaScriptEnabled = YES;
+    preferences.javaScriptCanOpenWindowsAutomatically = NO;
+    self.hiddenWebView.preferences = preferences;
     self.hiddenWindow.contentView = self.hiddenWebView;
+
+    if (self.completion != nil)
+    {
+        // the web view does not retain its delegates
+        self.networkPolicy = [ScriptNetworkPolicy previewPolicyForXMLDocument:copy];
+        self.hiddenWebView.resourceLoadDelegate = self.networkPolicy;
+    }
 
     [self.hiddenWebView.mainFrame loadData:copy.XMLData MIMEType:@"image/svg+xml"
             textEncodingName:@"UTF-8" baseURL:nil];
@@ -228,6 +267,11 @@ static NSMutableSet * activeRunners = nil;
 - (void)timedOut
 {
     [self showError:@"The utility did not finish in 20 seconds and was stopped."];
+}
+
+- (void)webView:(WebView *)sender didClearWindowObject:(WebScriptObject *)windowObject forFrame:(WebFrame *)frame
+{
+    [self.networkPolicy removeFeaturesFromWindowObject:windowObject];
 }
 
 - (void)webView:(WebView *)sender didFinishLoadForFrame:(WebFrame *)frame
@@ -327,6 +371,50 @@ static NSString * attributeValueString(id value)
     return nil;
 }
 
+// why the changes of a utility that an AI app runs cannot be applied
+- (NSString *)problemWithApplyingPlan:(NSArray *)plan
+{
+    MacSVGDocument * document = self.windowController.document;
+    if (document == nil)
+    {
+        return @"The document was closed.";
+    }
+    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    if (busy != nil)
+    {
+        return busy;
+    }
+    if ([document.svgXmlDocument.XMLString isEqualToString:self.sourceAtStart] == NO)
+    {
+        return @"The document changed while the utility was running. Try again.";
+    }
+    for (NSDictionary * step in plan)
+    {
+        NSDictionary * set = step[@"set"];
+        for (NSString * name in set)
+        {
+            NSString * value = attributeValueString(set[name]);
+            NSString * problem = (value == nil) ? nil :
+                    [MCPDocumentEditor problemWithSettingAttribute:name value:value onElement:step[@"element"]];
+            if (problem != nil)
+            {
+                return problem;
+            }
+        }
+    }
+    return nil;
+}
+
+static NSArray * elementsWithIds(MacSVGDocument * document)
+{
+    return [document.svgXmlDocument nodesForXPath:@"//*[@macsvgid]" error:NULL] ?: @[];
+}
+
+static NSString * idOfElement(NSXMLElement * element)
+{
+    return [element attributeForName:@"macsvgid"].stringValue ?: @"";
+}
+
 - (void)applyResult:(NSDictionary *)result
 {
     MacSVGDocument * document = self.windowController.document;
@@ -406,10 +494,27 @@ static NSString * attributeValueString(id value)
         }
     }
 
+    NSMutableSet * idsBefore = nil;
+    if (self.completion != nil)
+    {
+        NSString * problem = [self problemWithApplyingPlan:plan];
+        if (problem != nil)
+        {
+            [self showError:problem];
+            return;
+        }
+        idsBefore = [NSMutableSet set];
+        for (NSXMLElement * element in elementsWithIds(document))
+        {
+            [idsBefore addObject:idOfElement(element)];
+        }
+    }
+
     __block NSString * additionProblem = nil;
     if ((plan.count > 0) || (additions.count > 0) || (replacements.count > 0) || (deletions.count > 0))
     {
-        [MCPDocumentEditor changeDocument:document actionName:self.utility[@"name"] block:^{
+        [MCPDocumentEditor changeDocument:document actionName:(self.completion != nil) ?
+                [@"AI " stringByAppendingString:self.utility[@"name"]] : self.utility[@"name"] block:^{
             for (NSDictionary * step in plan)
             {
                 NSXMLElement * element = step[@"element"];
@@ -482,6 +587,41 @@ static NSString * attributeValueString(id value)
         message = @"The utility made no changes.";
     }
 
+    if (self.completion != nil)
+    {
+        NSMutableArray * changed = [NSMutableArray array];
+        NSMutableArray * added = [NSMutableArray array];
+        NSMutableSet * idsAfter = [NSMutableSet set];
+        NSMutableSet * changedIds = [NSMutableSet set];
+        for (NSDictionary * step in plan)
+        {
+            [changedIds addObject:idOfElement(step[@"element"])];
+        }
+        for (NSXMLElement * element in elementsWithIds(document))
+        {
+            NSString * macsvgid = idOfElement(element);
+            [idsAfter addObject:macsvgid];
+            if ([idsBefore containsObject:macsvgid] == NO)
+            {
+                // not the ones inside another new element
+                if ((element.parent.kind != NSXMLElementKind) ||
+                        [idsBefore containsObject:idOfElement((NSXMLElement *)element.parent)])
+                {
+                    [added addObject:element];
+                }
+            }
+            else if ([changedIds containsObject:macsvgid])
+            {
+                [changed addObject:element];
+            }
+        }
+        [idsBefore minusSet:idsAfter];
+        void (^completion)(NSDictionary *, NSString *) = self.completion;
+        [self finish];
+        completion(@{@"message": message, @"changed": changed, @"added": added, @"removed": @(idsBefore.count)}, nil);
+        return;
+    }
+
     NSWindow * window = self.windowController.window;
     [self cleanUp];
     if (message.length > 0)
@@ -507,6 +647,13 @@ static NSString * attributeValueString(id value)
     {
         return;
     }
+    if (self.completion != nil)
+    {
+        void (^completion)(NSDictionary *, NSString *) = self.completion;
+        [self finish];
+        completion(nil, text ?: @"The utility could not finish.");
+        return;
+    }
     NSWindow * window = self.windowController.window;
     [self cleanUp];
     NSAlert * alert = [[NSAlert alloc] init];
@@ -525,6 +672,7 @@ static NSString * attributeValueString(id value)
     self.finished = YES;
     [self.hiddenWebView stopLoading:self];
     self.hiddenWebView.frameLoadDelegate = nil;
+    self.hiddenWebView.resourceLoadDelegate = nil;
     self.hiddenWindow.contentView = [[NSView alloc] init];
     [self.hiddenWindow close];
     self.hiddenWebView = nil;
