@@ -502,6 +502,9 @@ refuse scripts.
 - The sheet shows line numbers, changed lines when it replaces a script, the library link to
   be added, the AI app's own description (marked as such), and warnings from a simple text
   search (network, `eval`, endless loops). The search is a reading aid, not protection.
+- When JavaScript is off in the window, the sheet says how many other scripts Insert and Run
+  will also start. Linked or embedded copies of the known libraries, blocks of data, empty
+  scripts and the script being replaced are not counted.
 - For a document with a file and unsaved changes, the sheet offers to save first.
 - A library link is one of `starterLibraries`, with its pinned version.
 
