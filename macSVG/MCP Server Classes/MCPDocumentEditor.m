@@ -89,7 +89,11 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     for (NSInteger row = 0; row < outlineView.numberOfRows; row++)
     {
         id item = [outlineView itemAtRow:row];
-        if ([outlineView isItemExpanded:item])
+        // After a change, isItemExpanded: can say NO for an element whose content changed even though its
+        // children are showing, so look at the rows too
+        BOOL showsChildren = (row + 1 < outlineView.numberOfRows) &&
+                ([outlineView levelForRow:row + 1] > [outlineView levelForRow:row]);
+        if (showsChildren || [outlineView isItemExpanded:item])
         {
             [expanded addObject:item];
         }
