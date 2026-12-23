@@ -10,6 +10,7 @@
 #import "SVGXMLDOMSelectionManager.h"
 #import "SelectedElementsManager.h"
 #import "MCPDocumentEditor.h"
+#import "FilterMarkup.h"
 
 #pragma mark - small helpers
 
@@ -264,20 +265,37 @@ static NSString * const PreviewPageHTML =
     @"function ease(k,x){var x1=k[0],y1=k[1],x2=k[2],y2=k[3],lo=0,hi=1,t=x;for(var i=0;i<24;i++){var cx=3*x1*t*(1-t)*(1-t)+3*x2*t*t*(1-t)+t*t*t;if(cx<x){lo=t;}else{hi=t;}t=(lo+hi)/2;}return 3*y1*t*(1-t)*(1-t)+3*y2*t*t*(1-t)+t*t*t;}"
     @"function pathOf(e,r){var p=[];while(e&&e!==r){var par=e.parentNode;p.unshift(Array.prototype.indexOf.call(par.children,e));e=par;}return p;}"
     @"function at(r,p){for(var i=0;i<p.length;i++){r=r.children[p[i]];}return r;}"
+    @"function css(c){var x=document.createElement('canvas').getContext('2d');x.fillStyle='#000';x.fillStyle=c;return x.fillStyle;}"
+    @"function secs(t){var m=/^([+-]?[\\d.]+)(h|min|ms|s)?$/.exec((t||'').trim());return m?parseFloat(m[1])*{h:3600000,min:60000,ms:1,s:1000}[m[2]||'s']:NaN;}"
+    // An animation that waits for an event, or that adds to a value, is not played; the ordinary value shows.
     @"function startAnims(){anims=[];var list=document.querySelectorAll('#fdefs animate');"
-    @"for(var i=0;i<list.length;i++){var a=list[i],spline=a.getAttribute('calcMode')==='spline';"
-    @"anims.push({el:a.parentNode,path:null,color:(a.getAttribute('values')||'').trim().charAt(0)==='#',attr:a.getAttribute('attributeName'),vals:(a.getAttribute('values')||'').split(';').map(nums),"
-    @"ks:spline?(a.getAttribute('keySplines')||'').split(';').map(nums):null,dur:parseFloat(a.getAttribute('dur'))*1000,"
-    @"begin:parseFloat(a.getAttribute('begin')||'0')*1000,forever:a.getAttribute('repeatCount')==='indefinite'});}"
+    @"for(var i=0;i<list.length;i++){var a=list[i],el=a.parentNode,attr=a.getAttribute('attributeName'),mode=a.getAttribute('calcMode')||'linear',"
+    @"t=a.getAttribute('values'),to=a.getAttribute('to'),base=el.getAttribute(attr);"
+    @"if(t===null&&to!==null){t=(a.getAttribute('from')||base||'')+';'+to;}"
+    @"var raw=(t||'').split(';').map(function(v){return v.trim();});if(raw[raw.length-1]===''){raw.pop();}"
+    @"var dur=secs(a.getAttribute('dur')),begin=secs((a.getAttribute('begin')||'0').split(';')[0]);"
+    @"if(!raw.length||!(dur>0)||isNaN(begin)){continue;}"
+    @"var color=/color$/.test(attr),vals=(color?raw.map(css):raw).map(nums),len=Math.max.apply(null,vals.map(function(v){return v.length;}));"
+    @"vals=vals.map(function(v){return v.length===1&&len===2?[v[0],v[0]]:v;});"
+    @"var plain=vals.some(function(v){return v.length!==len||v.some(isNaN);});"
+    @"var kt=a.getAttribute('keyTimes');kt=kt?kt.split(';').map(Number):null;if(kt&&(kt.length!==raw.length||kt.some(isNaN))){kt=null;}"
+    @"var rc=a.getAttribute('repeatCount'),count=rc==='indefinite'||a.getAttribute('repeatDur')==='indefinite'?Infinity:(parseFloat(rc)||1);"
+    @"anims.push({el:el,path:null,base:base,raw:raw,color:color,attr:attr,vals:vals,kt:kt,discrete:plain||mode==='discrete',"
+    @"ks:mode==='spline'?(a.getAttribute('keySplines')||'').split(';').map(nums):null,dur:dur,begin:begin,count:count,freeze:a.getAttribute('fill')==='freeze'});}"
     @"for(i=list.length-1;i>=0;i--){list[i].parentNode.removeChild(list[i]);}"
     @"var root=document.getElementById('fdefs').firstElementChild;for(i=0;i<anims.length;i++){anims[i].path=pathOf(anims[i].el,root);}"
     @"if(!paused){t0=performance.now();resetClock();}else{render(pt);}if(!rafId&&anims.length){rafId=requestAnimationFrame(tick);}}"
     @"function tick(now){rafId=0;if(!anims.length){return;}rafId=requestAnimationFrame(tick);if(!paused){render(now);}}"
     @"function render(now){"
     @"var fd=document.getElementById('fdefs'),root=fd.firstElementChild;if(!root){return;}var clone=root.cloneNode(true);"
-    @"for(var i=0;i<anims.length;i++){var a=anims[i],e=now-t0-a.begin;if(!(a.dur>0)){continue;}if(e<0){e=0;}var n=a.vals.length-1,ph;"
-    @"if(!a.forever&&e>=a.dur){ph=1;}else{ph=(e%a.dur)/a.dur;}var seg=Math.min(Math.floor(ph*n),n-1),loc=ph*n-seg;if(a.ks&&a.ks[seg]){loc=ease(a.ks[seg],loc);}"
-    @"var from=a.vals[seg],to=a.vals[seg+1],out=[];for(var j=0;j<from.length;j++){out.push(from[j]+(to[j]-from[j])*loc);}at(clone,a.path).setAttribute(a.attr,a.color?hex(out):out.join(' '));}"
+    @"var i,a,el;for(i=0;i<anims.length;i++){a=anims[i];el=at(clone,a.path);if(a.base===null){el.removeAttribute(a.attr);}else{el.setAttribute(a.attr,a.base);}}"
+    @"for(i=0;i<anims.length;i++){a=anims[i];var e=now-t0-a.begin,ph,total=a.dur*a.count;if(e<0){continue;}"
+    @"if(e>=total){if(!a.freeze){continue;}ph=(a.count%1)||1;}else{ph=(e%a.dur)/a.dur;}"
+    @"var n=a.vals.length-1,seg,loc,k=a.kt;el=at(clone,a.path);"
+    @"if(a.discrete||n===0){seg=Math.min(Math.floor(ph*(n+1)),n);if(k){for(seg=n;seg>0&&k[seg]>ph;seg--){}}el.setAttribute(a.attr,a.raw[seg]);continue;}"
+    @"if(k){for(seg=n-1;seg>0&&k[seg]>ph;seg--){}loc=k[seg+1]>k[seg]?Math.min(1,(ph-k[seg])/(k[seg+1]-k[seg])):1;}else{seg=Math.min(Math.floor(ph*n),n-1);loc=ph*n-seg;}"
+    @"if(a.ks&&a.ks[seg]){loc=ease(a.ks[seg],loc);}"
+    @"var from=a.vals[seg],to=a.vals[seg+1],out=[];for(var j=0;j<from.length;j++){out.push(from[j]+(to[j]-from[j])*loc);}el.setAttribute(a.attr,a.color?hex(out):out.join(' '));}"
     @"fd.replaceChild(clone,root);document.getElementById('art').setAttribute('filter','url(#'+clone.getAttribute('id')+')');}"
     @"function pauseAnim(o){var p=o.p;if(p&&!paused){pt=performance.now();}if(!p&&paused){t0+=performance.now()-pt;}paused=p;"
     @"var s=document.getElementById('s');if(p){s.pauseAnimations();}else{s.unpauseAnimations();}}"
@@ -314,6 +332,18 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     double loopDelay;       // of the animation that takes longest to get through once, for the scrub slider
     double loopDuration;
     BOOL loopForever;       // whether that animation repeats
+
+    // while a filter that is already in the drawing is being edited
+    NSString * editingFilterID;             // nil when making a new filter
+    NSXMLElement * filterShell;             // its element with its attributes and no children
+    NSArray<NSXMLNode *> * filterKeptNodes; // what it contains besides effects, such as a title
+    NSArray<NSXMLNode *> * filterLastComments;  // after the last effect
+    NSString * loadedDocumentText;          // the filter in the drawing when it was read
+    NSString * loadedMarkup;                // what the generator wrote before any change
+    BOOL regionChanged;                     // the margin has been moved, so the original region no longer counts
+    BOOL loadedAsSRGB;
+    BOOL warnedAboutOutsideChange;
+    BOOL writingPlainMarkup;                // leave out what other editors added, such as inkscape:label
 }
 
 @property (weak) MacSVGDocumentWindowController * documentWindowController;
@@ -322,6 +352,8 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 @property (strong) NSScrollView * settingsScrollView;
 @property (strong) NSStackView * settingsStack;
 @property (strong) WKWebView * previewView;
+@property (strong) NSPopUpButton * editPopup;
+@property (strong) NSButton * addButton;
 @property (strong) NSPopUpButton * presetPopup;
 @property (strong) NSPopUpButton * addEffectButton;
 @property (strong) NSPopUpButton * previewSourcePopup;
@@ -400,6 +432,14 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     NSView * left = [[NSView alloc] init];
     left.translatesAutoresizingMaskIntoConstraints = NO;
 
+    self.editPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    self.editPopup.target = self;
+    self.editPopup.action = @selector(editPopupChosen:);
+    self.editPopup.toolTip = @"Make a new filter, or choose one that is already in the drawing to change it.";
+    [self.editPopup setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView * editRow = [NSStackView stackViewWithViews:@[[self label:@"Edit" bold:NO], self.editPopup]];
+    editRow.spacing = 8;
+
     self.presetPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     for (NSDictionary * preset in PresetDefinitions())
     {
@@ -454,7 +494,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     NSTextField * pipelineLabel = [self label:@"Effects, applied from the top down" bold:YES];
     NSTextField * settingsLabel = [self label:@"Settings of the selected effect" bold:YES];
 
-    NSStackView * leftStack = [NSStackView stackViewWithViews:@[presetRow, pipelineLabel, tableScroll, pipelineButtons, settingsLabel, self.settingsScrollView]];
+    NSStackView * leftStack = [NSStackView stackViewWithViews:@[editRow, presetRow, pipelineLabel, tableScroll, pipelineButtons, settingsLabel, self.settingsScrollView]];
     leftStack.orientation = NSUserInterfaceLayoutOrientationVertical;
     leftStack.alignment = NSLayoutAttributeLeading;
     leftStack.spacing = 6;
@@ -465,6 +505,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         [leftStack.bottomAnchor constraintEqualToAnchor:left.bottomAnchor],
         [leftStack.leadingAnchor constraintEqualToAnchor:left.leadingAnchor],
         [leftStack.trailingAnchor constraintEqualToAnchor:left.trailingAnchor],
+        [editRow.widthAnchor constraintLessThanOrEqualToAnchor:leftStack.widthAnchor],
         [tableScroll.widthAnchor constraintEqualToAnchor:leftStack.widthAnchor],
         [tableScroll.heightAnchor constraintEqualToConstant:150],
         [self.settingsScrollView.widthAnchor constraintEqualToAnchor:leftStack.widthAnchor],
@@ -518,10 +559,10 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 
     self.applyButton = [self button:@"Apply to Selection" action:@selector(applyToSelection:)];
     self.applyButton.keyEquivalent = @"\r";
-    NSButton * addButton = [self button:@"Add to Defs Only" action:@selector(addToDefs:)];
+    self.addButton = [self button:@"Add to Defs Only" action:@selector(addToDefs:)];
     NSButton * copyButton = [self button:@"Copy Filter Code" action:@selector(copyFilterCode:)];
     NSButton * closeButton = [self button:@"Close" action:@selector(closeWindow:)];
-    NSStackView * buttonRow = [NSStackView stackViewWithViews:@[copyButton, addButton, self.applyButton, closeButton]];
+    NSStackView * buttonRow = [NSStackView stackViewWithViews:@[copyButton, self.addButton, self.applyButton, closeButton]];
     buttonRow.spacing = 8;
 
     self.statusLabel = [self label:@"" bold:NO];
@@ -624,6 +665,64 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     [self effectSelectionChanged];
 }
 
+#pragma mark - what an effect is made of
+
+static BOOL IsOtherStandardInput(NSString * name)
+{
+    return [@[@"BackgroundImage", @"BackgroundAlpha", @"FillPaint", @"StrokePaint"] containsObject:name];
+}
+
+// The definition of the effect's type. A slider reaches further than usual if a value read from the drawing needs it,
+// and an effect that the generator has no controls for ("custom") gets a definition of its own.
+- (NSDictionary *)definitionOfEffect:(NSDictionary *)effect
+{
+    if ([effect[@"type"] isEqualToString:@"custom"])
+    {
+        return @{@"type": @"custom", @"title": effect[@"title"], @"params": @[]};
+    }
+    NSDictionary * definition = DefinitionForType(effect[@"type"]);
+    NSDictionary * limits = effect[@"limits"];
+    if (limits.count == 0)
+    {
+        return definition;
+    }
+    NSMutableArray * params = [NSMutableArray array];
+    for (NSDictionary * param in definition[@"params"])
+    {
+        NSArray<NSNumber *> * range = limits[param[@"key"]];
+        if (range == nil)
+        {
+            [params addObject:param];
+            continue;
+        }
+        NSMutableDictionary * wider = [param mutableCopy];
+        wider[@"min"] = @(MIN([param[@"min"] doubleValue], range[0].doubleValue));
+        wider[@"max"] = @(MAX([param[@"max"] doubleValue], range[1].doubleValue));
+        [params addObject:wider];
+    }
+    NSMutableDictionary * result = [definition mutableCopy];
+    result[@"params"] = params;
+    return result;
+}
+
+// @{key, label, attribute, node}: where each input is kept in the effect, and where it goes in the markup
+// (node is the index of a feMergeNode, or -1 for the effect's own element)
+- (NSArray<NSDictionary *> *)inputsOfEffect:(NSDictionary *)effect
+{
+    if (effect[@"inputs"] != nil)
+    {
+        return effect[@"inputs"];
+    }
+    NSMutableArray * inputs = [NSMutableArray array];
+    BOOL merge = [effect[@"type"] isEqualToString:@"merge"];
+    for (NSString * label in DefinitionForType(effect[@"type"])[@"inputs"])
+    {
+        NSString * key = (inputs.count == 0) ? @"in" : @"in2";
+        [inputs addObject:@{@"key": key, @"label": label, @"attribute": (merge ? @"in" : key), @"node": @(merge ? (NSInteger)inputs.count : -1)}];
+    }
+    return inputs;
+}
+
 - (void)presetChosen:(NSPopUpButton *)sender
 {
     if (sender.indexOfSelectedItem > 0)
@@ -684,8 +783,9 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 {
     for (NSUInteger index = 0; index < effects.count; index++)
     {
-        for (NSString * key in @[@"in", @"in2"])
+        for (NSDictionary * input in [self inputsOfEffect:effects[index]])
         {
+            NSString * key = input[@"key"];
             NSString * spec = effects[index][key];
             if ([spec hasPrefix:@"uid:"] && [self indexOfEarlierEffectWithSpec:spec before:index] < 0)
             {
@@ -770,7 +870,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row
 {
-    NSDictionary * definition = DefinitionForType(effects[row][@"type"]);
+    NSDictionary * definition = [self definitionOfEffect:effects[row]];
     NSTextField * field = [NSTextField labelWithString:[NSString stringWithFormat:@"%ld.  %@", (long)row + 1, definition[@"title"]]];
     field.lineBreakMode = NSLineBreakByTruncatingTail;
     return field;
@@ -807,7 +907,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     [items addObject:item];
     for (NSInteger earlier = 0; earlier < index; earlier++)
     {
-        NSDictionary * definition = DefinitionForType(effects[earlier][@"type"]);
+        NSDictionary * definition = [self definitionOfEffect:effects[earlier]];
         item = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"Effect %ld: %@", (long)earlier + 1, definition[@"title"]]
                 action:nil keyEquivalent:@""];
         item.representedObject = [NSString stringWithFormat:@"uid:%@", effects[earlier][@"uid"]];
@@ -870,11 +970,10 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     }
 
     NSMutableDictionary * effect = effects[row];
-    NSDictionary * definition = DefinitionForType(effect[@"type"]);
+    NSDictionary * definition = [self definitionOfEffect:effect];
 
     // inputs
-    NSArray * inputLabels = definition[@"inputs"];
-    for (NSUInteger i = 0; i < inputLabels.count && i < 2; i++)
+    for (NSDictionary * input in [self inputsOfEffect:effect])
     {
         NSPopUpButton * popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
         popup.controlSize = NSControlSizeSmall;
@@ -883,8 +982,13 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         {
             [popup.menu addItem:item];
         }
-        NSString * key = (i == 0) ? @"in" : @"in2";
+        NSString * key = input[@"key"];
         NSString * current = effect[key];
+        if (IsOtherStandardInput(current))
+        {
+            [popup addItemWithTitle:current];
+            popup.lastItem.representedObject = current;
+        }
         for (NSMenuItem * item in popup.itemArray)
         {
             if ([item.representedObject isEqualToString:current])
@@ -896,7 +1000,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         popup.target = self;
         popup.action = @selector(inputChanged:);
         [popup.widthAnchor constraintGreaterThanOrEqualToConstant:150].active = YES;
-        [stack addArrangedSubview:[self rowWithLabel:[NSString stringWithFormat:@"%@ from", inputLabels[i]] control:popup]];
+        [stack addArrangedSubview:[self rowWithLabel:[NSString stringWithFormat:@"%@ from", input[@"label"]] control:popup]];
     }
 
     NSDictionary * values = effect[@"params"];
@@ -971,15 +1075,27 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
             [stack addArrangedSubview:[self rowWithLabel:param[@"label"] control:pair]];
         }
     }
-    if (definition[@"params"] == nil || [definition[@"params"] count] == 0)
+    if ([effect[@"type"] isEqualToString:@"custom"])
     {
-        NSTextField * note = [self label:@"This effect has no settings of its own; choose its inputs above." bold:NO];
-        note.font = [NSFont systemFontOfSize:11];
-        note.textColor = NSColor.secondaryLabelColor;
-        [stack addArrangedSubview:note];
+        [stack addArrangedSubview:[self note:@"The generator has no controls for this effect, so it stays exactly as it is in the drawing. You can still move it, remove it or change its inputs."]];
+    }
+    else if ([definition[@"params"] count] == 0)
+    {
+        [stack addArrangedSubview:[self note:@"This effect has no settings of its own; choose its inputs above."]];
     }
     [self addAnimationSectionToStack:stack effect:effect definition:definition];
+    [self addKeptAnimationsToStack:stack effect:effect];
     [self sizeSettingsContainer];
+}
+
+- (NSTextField *)note:(NSString *)text
+{
+    NSTextField * note = [self label:text bold:NO];
+    note.font = [NSFont systemFontOfSize:11];
+    note.textColor = NSColor.secondaryLabelColor;
+    note.lineBreakMode = NSLineBreakByWordWrapping;
+    note.preferredMaxLayoutWidth = 290;
+    return note;
 }
 
 - (void)sizeSettingsContainer
@@ -1083,7 +1199,12 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
 
 - (void)marginChanged:(id)sender
 {
-    self.marginLabel.stringValue = [NSString stringWithFormat:@"%.0f%%", self.marginSlider.doubleValue];
+    if (sender == self.marginSlider)
+    {
+        regionChanged = YES;
+        self.marginLabel.stringValue = [NSString stringWithFormat:@"%.0f%%", self.marginSlider.doubleValue];
+        self.marginLabel.toolTip = nil;
+    }
     [self updatePreview];
 }
 
@@ -1160,7 +1281,7 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
 // the settings that can be animated: numbers (sliders) and colors
 - (NSDictionary *)animatableDefinitionForEffect:(NSDictionary *)effect key:(NSString *)key
 {
-    for (NSDictionary * param in DefinitionForType(effect[@"type"])[@"params"])
+    for (NSDictionary * param in [self definitionOfEffect:effect][@"params"])
     {
         if ([param[@"key"] isEqualToString:key] && ![param[@"kind"] isEqualToString:@"popup"])
         {
@@ -1170,7 +1291,8 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     return nil;
 }
 
-- (NSString *)animatedMarkupForEffectAtIndex:(NSUInteger)index
+// the effect as the generator writes it, with its animations
+- (NSXMLElement *)generatedElementForEffectAtIndex:(NSUInteger)index
 {
     NSMutableDictionary * effect = effects[index];
     NSDictionary * animation = effect[@"anim"];
@@ -1184,32 +1306,30 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
             any = YES;
         }
     }
-    NSString * plain = [self plainMarkupForEffectAtIndex:index params:nil];
-    if (!any)
+    NSXMLElement * fromElement = [[NSXMLElement alloc] initWithXMLString:[self plainMarkupForEffectAtIndex:index params:nil] error:NULL];
+    if (any)
     {
-        return plain;
-    }
-    NSString * ending = [self plainMarkupForEffectAtIndex:index params:toParams];
-    NSXMLElement * fromElement = [[NSXMLElement alloc] initWithXMLString:plain error:NULL];
-    NSXMLElement * toElement = [[NSXMLElement alloc] initWithXMLString:ending error:NULL];
-    if (fromElement == nil || toElement == nil)
-    {
-        return plain;
-    }
-    AddAnimateElements(fromElement, toElement, animation);
-    return [fromElement XMLStringWithOptions:NSXMLNodePrettyPrint];
-}
-
-- (BOOL)filterHasAnimation
-{
-    for (NSDictionary * effect in effects)
-    {
-        if ([effect[@"anim"][@"to"] count] > 0)
+        NSXMLElement * toElement = [[NSXMLElement alloc] initWithXMLString:[self plainMarkupForEffectAtIndex:index params:toParams] error:NULL];
+        if (fromElement != nil && toElement != nil)
         {
-            return YES;
+            AddAnimateElements(fromElement, toElement, animation);
         }
     }
-    return NO;
+    return fromElement;
+}
+
+- (NSString *)animatedMarkupForEffectAtIndex:(NSUInteger)index
+{
+    NSMutableDictionary * effect = effects[index];
+    if (effect[@"source"] != nil)
+    {
+        return [self markupForLoadedEffectAtIndex:index];
+    }
+    if ([effect[@"anim"][@"to"] count] == 0)
+    {
+        return [self plainMarkupForEffectAtIndex:index params:nil];
+    }
+    return [[self generatedElementForEffectAtIndex:index] XMLStringWithOptions:NSXMLNodePrettyPrint] ?: @"";
 }
 
 - (void)setPreviewPaused:(BOOL)paused
@@ -1274,12 +1394,7 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     [stack addArrangedSubview:rule];
     [rule.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
     [stack addArrangedSubview:[self label:@"Animation" bold:YES]];
-    NSTextField * note = [self label:@"Tick a setting to make it move from its value above to the value here." bold:NO];
-    note.font = [NSFont systemFontOfSize:11];
-    note.textColor = NSColor.secondaryLabelColor;
-    note.lineBreakMode = NSLineBreakByWordWrapping;
-    note.preferredMaxLayoutWidth = 290;
-    [stack addArrangedSubview:note];
+    [stack addArrangedSubview:[self note:@"Tick a setting to make it move from its value above to the value here."]];
 
     for (NSDictionary * param in animatableParams)
     {
@@ -1525,9 +1640,14 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
 
 #pragma mark - writing the filter
 
+static NSString * ResultName(NSDictionary * effect)
+{
+    return effect[@"result"] ?: [NSString stringWithFormat:@"fx%@", effect[@"uid"]];
+}
+
 - (NSString *)inputReference:(NSString *)spec forEffectAtIndex:(NSUInteger)index
 {
-    if ([spec isEqualToString:@"SourceGraphic"] || [spec isEqualToString:@"SourceAlpha"])
+    if ([spec isEqualToString:@"SourceGraphic"] || [spec isEqualToString:@"SourceAlpha"] || IsOtherStandardInput(spec))
     {
         return spec;
     }
@@ -1536,10 +1656,10 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
         NSInteger earlier = [self indexOfEarlierEffectWithSpec:spec before:index];
         if (earlier >= 0)
         {
-            return [NSString stringWithFormat:@"fx%@", effects[earlier][@"uid"]];
+            return ResultName(effects[earlier]);
         }
     }
-    return (index == 0) ? @"SourceGraphic" : [NSString stringWithFormat:@"fx%@", effects[index - 1][@"uid"]];
+    return (index == 0) ? @"SourceGraphic" : ResultName(effects[index - 1]);
 }
 
 - (NSString *)markupForEffectAtIndex:(NSUInteger)index
@@ -1554,7 +1674,7 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     NSDictionary * p = overrideParams ?: effect[@"params"];
     NSString * in1 = [self inputReference:effect[@"in"] forEffectAtIndex:index];
     NSString * in2 = [self inputReference:effect[@"in2"] forEffectAtIndex:index];
-    NSString * result = [NSString stringWithFormat:@"fx%@", effect[@"uid"]];
+    NSString * result = ResultName(effect);
 
     if ([type isEqualToString:@"blur"])
     {
@@ -1621,14 +1741,21 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
         double slope = [p[@"slope"] doubleValue], intercept = [p[@"intercept"] doubleValue];
         double alphaSlope = [p[@"alphaSlope"] doubleValue], alphaIntercept = [p[@"alphaIntercept"] doubleValue];
         NSMutableString * functions = [NSMutableString string];
-        if (fabs(slope - 1) > 0.0001 || fabs(intercept) > 0.0001)
+        // a setting that is animated from or to its neutral value needs its function too
+        NSDictionary * to = effect[@"anim"][@"to"], * from = effect[@"params"];
+        BOOL (^inUse)(NSString *, double) = ^BOOL(NSString * key, double neutral)
+        {
+            return fabs([p[key] doubleValue] - neutral) > 0.0001 ||
+                    (to[key] != nil && (fabs([to[key] doubleValue] - neutral) > 0.0001 || fabs([from[key] doubleValue] - neutral) > 0.0001));
+        };
+        if (inUse(@"slope", 1) || inUse(@"intercept", 0))
         {
             for (NSString * channel in @[@"R", @"G", @"B"])
             {
                 [functions appendFormat:@"\n      <feFunc%@ type=\"linear\" slope=\"%@\" intercept=\"%@\"/>", channel, Num(slope), Num(intercept)];
             }
         }
-        if (fabs(alphaSlope - 1) > 0.0001 || fabs(alphaIntercept) > 0.0001)
+        if (inUse(@"alphaSlope", 1) || inUse(@"alphaIntercept", 0))
         {
             [functions appendFormat:@"\n      <feFuncA type=\"linear\" slope=\"%@\" intercept=\"%@\"/>", Num(alphaSlope), Num(alphaIntercept)];
         }
@@ -1689,8 +1816,108 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     return @"";
 }
 
+// a filter that only has to work, without attributes from other editors whose prefixes would need declaring
+- (NSString *)plainFilterMarkupWithID:(NSString *)filterID
+{
+    writingPlainMarkup = YES;
+    NSString * markup = [self filterMarkupWithID:filterID];
+    writingPlainMarkup = NO;
+    return markup;
+}
+
+static void RemoveForeignAttributes(NSXMLElement * element)
+{
+    for (NSXMLNode * attribute in [element.attributes copy])
+    {
+        NSString * prefix = attribute.prefix;
+        if (prefix.length > 0 && ![prefix isEqualToString:@"xlink"] && ![prefix isEqualToString:@"xml"])
+        {
+            [element removeAttributeForName:attribute.name];
+        }
+    }
+    for (NSXMLElement * child in FilterChildElements(element))
+    {
+        RemoveForeignAttributes(child);
+    }
+}
+
+- (NSString *)textOfNode:(NSXMLNode *)node
+{
+    if (writingPlainMarkup && node.kind == NSXMLElementKind)
+    {
+        node = [node copy];
+        RemoveForeignAttributes((NSXMLElement *)node);
+    }
+    return [node XMLStringWithOptions:NSXMLNodePrettyPrint];
+}
+
+static void SetAttributeText(NSXMLElement * element, NSString * name, NSString * value)
+{
+    NSXMLNode * existing = [element attributeForName:name];
+    if (existing != nil)
+    {
+        existing.stringValue = value;
+    }
+    else
+    {
+        [element addAttribute:[NSXMLNode attributeWithName:name stringValue:value]];
+    }
+}
+
+// the start tag of the filter being edited, changed only as far as the margin and color controls were
+- (NSString *)startTagOfEditedFilterWithID:(NSString *)filterID
+{
+    NSXMLElement * shell = [filterShell copy];
+    if (writingPlainMarkup)
+    {
+        RemoveForeignAttributes(shell);
+    }
+    NSMutableDictionary * changes = [@{@"id": filterID} mutableCopy];
+    if (regionChanged)
+    {
+        NSString * margin = Num(self.marginSlider.doubleValue), * size = Num(100 + 2 * self.marginSlider.doubleValue);
+        [shell removeAttributeForName:@"filterUnits"];
+        changes[@"x"] = changes[@"y"] = [NSString stringWithFormat:@"-%@%%", margin];
+        changes[@"width"] = changes[@"height"] = [NSString stringWithFormat:@"%@%%", size];
+    }
+    BOOL sRGB = (self.srgbCheckbox.state == NSControlStateValueOn);
+    if (sRGB != loadedAsSRGB)
+    {
+        changes[@"color-interpolation-filters"] = sRGB ? @"sRGB" : @"linearRGB";
+    }
+    for (NSString * name in [changes.allKeys sortedArrayUsingSelector:@selector(compare:)])
+    {
+        SetAttributeText(shell, name, changes[name]);
+    }
+    NSString * text = [shell XMLStringWithOptions:NSXMLNodeCompactEmptyElement];
+    return [[text substringToIndex:text.length - 2] stringByAppendingString:@">"];
+}
+
 - (NSString *)filterMarkupWithID:(NSString *)filterID
 {
+    if (editingFilterID != nil)
+    {
+        NSMutableString * edited = [[self startTagOfEditedFilterWithID:filterID] mutableCopy];
+        for (NSXMLNode * node in filterKeptNodes)
+        {
+            [edited appendFormat:@"\n    %@", [self textOfNode:node]];
+        }
+        for (NSUInteger index = 0; index < effects.count; index++)
+        {
+            for (NSXMLNode * comment in effects[index][@"before"])
+            {
+                [edited appendFormat:@"\n    %@", [self textOfNode:comment]];
+            }
+            [edited appendFormat:@"\n    %@", [self markupForEffectAtIndex:index]];
+        }
+        for (NSXMLNode * comment in filterLastComments)
+        {
+            [edited appendFormat:@"\n    %@", [self textOfNode:comment]];
+        }
+        [edited appendString:@"\n  </filter>"];
+        return edited;
+    }
+
     double margin = self.marginSlider.doubleValue;
     NSMutableString * markup = [NSMutableString string];
     [markup appendFormat:@"<filter id=\"%@\" x=\"-%@%%\" y=\"-%@%%\" width=\"%@%%\" height=\"%@%%\"",
@@ -1778,7 +2005,13 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     NSMutableString * art = [NSMutableString string];
     for (NSXMLElement * element in selected)
     {
-        [art appendString:element.XMLString];
+        // the preview puts its own filter on the artwork, in place of the one the element has now
+        NSXMLElement * copy = [element copy];
+        if (editingFilterID == nil || [[self filterIDUsedByElement:element] isEqualToString:editingFilterID])
+        {
+            [copy removeAttributeForName:@"filter"];
+        }
+        [art appendString:copy.XMLString];
     }
     // the drawing's own definitions and styles, so gradients and classes still work
     NSMutableString * defs = [NSMutableString string];
@@ -1831,6 +2064,21 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
             loopForever = forever;
         }
     }
+    for (NSXMLElement * animate in [self keptAnimations])
+    {
+        double duration = FilterSeconds([animate attributeForName:@"dur"].stringValue);
+        double delay = FilterSeconds([animate attributeForName:@"begin"].stringValue ?: @"0");
+        NSString * repeat = [animate attributeForName:@"repeatCount"].stringValue;
+        BOOL forever = [repeat isEqualToString:@"indefinite"];
+        double count = (!forever && repeat.doubleValue > 0) ? repeat.doubleValue : 1;
+        if (duration > 0 && delay >= 0 && (delay + duration * count > longest || (delay + duration * count == longest && forever)))
+        {
+            longest = delay + duration * count;
+            loopDelay = delay;
+            loopDuration = duration * count;
+            loopForever = forever;
+        }
+    }
     self.scrubSlider.enabled = (longest > 0);
     self.scrubSlider.maxValue = (longest > 0) ? longest : 1;
     if (longest == 0)
@@ -1868,13 +2116,14 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
 - (void)sendFilterToPreview
 {
     [self updateScrubRange];
+    [self updateUsingButtons];
     if (effects.count == 0)
     {
         [self runPreviewScript:@"clearFilter" payload:@{}];
     }
     else
     {
-        [self runPreviewScript:@"setFilter" payload:@{@"markup": [self filterMarkupWithID:PreviewFilterID], @"id": PreviewFilterID}];
+        [self runPreviewScript:@"setFilter" payload:@{@"markup": [self plainFilterMarkupWithID:PreviewFilterID], @"id": PreviewFilterID}];
     }
 }
 
@@ -1955,20 +2204,50 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
 
 - (void)refreshSelectionState
 {
-    NSUInteger count = [self selectedXMLElements].count;
-    self.applyButton.enabled = (count > 0);
-    self.applyButton.title = (count > 0) ?
-            [NSString stringWithFormat:@"Apply to Selection (%lu)", (unsigned long)count] : @"Apply to Selection";
+    [self followChangesInDrawing];
+    [self rebuildEditPopup];
+    [self updateUsingButtons];
     [self updatePreviewArtwork];
     [self updatePreview];
 }
 
+- (void)updateUsingButtons
+{
+    if (editingFilterID != nil)
+    {
+        self.applyButton.title = @"Update Filter";
+        self.applyButton.enabled = [self hasUnsavedChanges];
+        self.addButton.title = @"Save as New Filter";
+        return;
+    }
+    NSUInteger count = [self selectedXMLElements].count;
+    self.applyButton.enabled = (count > 0);
+    self.applyButton.title = (count > 0) ?
+            [NSString stringWithFormat:@"Apply to Selection (%lu)", (unsigned long)count] : @"Apply to Selection";
+    self.addButton.title = @"Add to Defs Only";
+}
+
 - (void)showFilterGenerator
 {
+    BOOL wasVisible = self.window.visible;
     [self showWindow:nil];
     [self.window makeKeyAndOrderFront:nil];
     [self refreshSelectionState];
-    self.filterIdField.stringValue = [self uniqueFilterIDFromName:self.filterIdField.stringValue];
+    // with a filter, or part of one, selected in the drawing, that is the one to edit
+    NSXMLNode * node = [self selectedXMLElements].firstObject;
+    while (node != nil && !(node.kind == NSXMLElementKind && [node.name isEqualToString:@"filter"]))
+    {
+        node = node.parent;
+    }
+    NSString * selectedID = [(NSXMLElement *)node attributeForName:@"id"].stringValue;
+    if (selectedID.length > 0 && ![selectedID isEqualToString:editingFilterID] && (!wasVisible || ![self hasUnsavedChanges]))
+    {
+        [self editFilterWithID:selectedID];
+    }
+    if (editingFilterID == nil)
+    {
+        self.filterIdField.stringValue = [self uniqueFilterIDFromName:self.filterIdField.stringValue];
+    }
 }
 
 - (NSString *)uniqueFilterIDFromName:(NSString *)name
@@ -2016,6 +2295,773 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     return clean;
 }
 
+#pragma mark - editing a filter that is in the drawing
+
+- (NSXMLElement *)filterElementWithID:(NSString *)filterID
+{
+    for (NSXMLElement * filter in [self filterElements])
+    {
+        if ([[filter attributeForName:@"id"].stringValue isEqualToString:filterID])
+        {
+            return filter;
+        }
+    }
+    return nil;
+}
+
+// every filter in the drawing that has an id to refer to it by
+- (NSArray<NSXMLElement *> *)filterElements
+{
+    NSMutableArray * filters = [NSMutableArray array];
+    NSXMLDocument * drawing = ((MacSVGDocument *)self.documentWindowController.document).svgXmlDocument;
+    for (NSXMLNode * node in [drawing nodesForXPath:@"//*[local-name()='filter']" error:NULL])
+    {
+        if ([node.name isEqualToString:@"filter"] && [(NSXMLElement *)node attributeForName:@"id"].stringValue.length > 0)
+        {
+            [filters addObject:node];
+        }
+    }
+    return filters;
+}
+
+- (NSString *)filterIDUsedByElement:(NSXMLElement *)element
+{
+    NSString * text = [NSString stringWithFormat:@"filter:%@;%@", [element attributeForName:@"filter"].stringValue ?: @"",
+            [element attributeForName:@"style"].stringValue ?: @""];
+    NSRegularExpression * expression = [NSRegularExpression regularExpressionWithPattern:
+            @"(?:^|;)\\s*filter\\s*:\\s*url\\(\\s*[\"']?#([^\"')\\s]+)" options:0 error:NULL];
+    NSString * used = nil;
+    // the last one counts: a style wins over the attribute
+    for (NSTextCheckingResult * match in [expression matchesInString:text options:0 range:NSMakeRange(0, text.length)])
+    {
+        used = [text substringWithRange:[match rangeAtIndex:1]];
+    }
+    return used;
+}
+
+- (void)rebuildEditPopup
+{
+    NSMutableSet * onSelection = [NSMutableSet set];
+    for (NSXMLElement * element in [self selectedXMLElements])
+    {
+        NSString * used = [self filterIDUsedByElement:element];
+        if (used != nil)
+        {
+            [onSelection addObject:used];
+        }
+    }
+    NSMenu * menu = self.editPopup.menu;
+    [menu removeAllItems];
+    [menu addItem:[[NSMenuItem alloc] initWithTitle:@"New filter" action:nil keyEquivalent:@""]];
+    NSArray * filters = [self filterElements];
+    if (filters.count > 0)
+    {
+        [menu addItem:[NSMenuItem separatorItem]];
+    }
+    NSMenuItem * current = menu.itemArray.firstObject;
+    for (NSXMLElement * filter in filters)
+    {
+        NSString * filterID = [filter attributeForName:@"id"].stringValue;
+        NSString * title = [onSelection containsObject:filterID] ? [filterID stringByAppendingString:@" (on the selection)"] : filterID;
+        NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
+        item.representedObject = filterID;
+        [menu addItem:item];
+        if ([filterID isEqualToString:editingFilterID])
+        {
+            current = item;
+        }
+    }
+    [self.editPopup selectItem:current];
+}
+
+- (BOOL)hasUnsavedChanges
+{
+    return editingFilterID != nil && ![[self filterMarkupWithID:editingFilterID] isEqualToString:loadedMarkup];
+}
+
+- (void)editPopupChosen:(NSPopUpButton *)sender
+{
+    NSString * filterID = sender.selectedItem.representedObject;
+    if (filterID == editingFilterID || [filterID isEqualToString:editingFilterID])
+    {
+        return;
+    }
+    if ([self hasUnsavedChanges])
+    {
+        NSAlert * alert = [[NSAlert alloc] init];
+        alert.messageText = [NSString stringWithFormat:@"Discard your changes to “%@”?", editingFilterID];
+        alert.informativeText = @"They have not been put into the drawing. To keep them, cancel and click Update Filter first.";
+        [alert addButtonWithTitle:@"Cancel"];
+        [alert addButtonWithTitle:@"Discard Changes"];
+        if ([alert runModal] != NSAlertSecondButtonReturn)
+        {
+            [self rebuildEditPopup];
+            return;
+        }
+    }
+    if (filterID != nil)
+    {
+        [self editFilterWithID:filterID];
+        return;
+    }
+    [self stopEditing];
+    [self loadPresetNamed:@"Drop Shadow"];
+    self.marginSlider.doubleValue = 20;
+    self.marginLabel.stringValue = @"20%";
+    self.srgbCheckbox.state = NSControlStateValueOn;
+    self.filterIdField.stringValue = [self uniqueFilterIDFromName:@"filter1"];
+    [self setStatus:@""];
+    [self refreshSelectionState];
+}
+
+// the effects stay in the window, as a new filter
+- (void)stopEditing
+{
+    editingFilterID = nil;
+    filterShell = nil;
+    filterKeptNodes = nil;
+    filterLastComments = nil;
+    loadedMarkup = nil;
+    loadedDocumentText = nil;
+    self.filterIdField.enabled = YES;
+}
+
+static NSString * TextWithoutMacsvgids(NSXMLElement * element)
+{
+    NSXMLElement * copy = [element copy];
+    FilterRemoveAttributeEverywhere(copy, @"macsvgid");
+    return copy.XMLString;
+}
+
+// Undo, the XML outline or an AI app may have changed the filter since it was read
+- (void)followChangesInDrawing
+{
+    if (editingFilterID == nil)
+    {
+        return;
+    }
+    NSXMLElement * filter = [self filterElementWithID:editingFilterID];
+    if (filter == nil)
+    {
+        [self setStatus:[NSString stringWithFormat:@"The filter “%@” is no longer in the drawing. Its effects are still here, as a new filter.", editingFilterID]];
+        [self stopEditing];
+        for (NSMutableDictionary * effect in effects)
+        {
+            [effect removeObjectForKey:@"before"];
+        }
+        [self updatePreview];
+        return;
+    }
+    if (![TextWithoutMacsvgids(filter) isEqualToString:loadedDocumentText] && ![self hasUnsavedChanges])
+    {
+        [self editFilterWithID:editingFilterID];
+        [self setStatus:@"The filter was changed in the drawing, so it has been read again."];
+    }
+}
+
+- (void)editFilterWithID:(NSString *)filterID
+{
+    NSXMLElement * filter = [self filterElementWithID:filterID];
+    if (filter == nil)
+    {
+        return;
+    }
+    NSInteger selectedRow = [filterID isEqualToString:editingFilterID] ? self.effectsTable.selectedRow : 0;
+
+    NSXMLElement * source = FilterNormalizedCopy(filter);
+    [effects removeAllObjects];
+    for (NSXMLElement * child in FilterChildElements(source))
+    {
+        // names for new results must not repeat the ones already there
+        NSString * name = [child attributeForName:@"result"].stringValue;
+        if ([name hasPrefix:@"fx"])
+        {
+            nextUid = MAX(nextUid, MIN([name substringFromIndex:2].integerValue, 1000000) + 1);
+        }
+    }
+
+    NSMutableDictionary * results = [NSMutableDictionary dictionary];
+    NSMutableArray * keptNodes = [NSMutableArray array];
+    NSMutableArray * comments = [NSMutableArray array];
+    for (NSXMLNode * child in source.children)
+    {
+        if (child.kind == NSXMLElementKind && [child.localName hasPrefix:@"fe"])
+        {
+            [self addEffectFromElement:(NSXMLElement *)child results:results];
+            effects.lastObject[@"before"] = [comments copy];
+            [comments removeAllObjects];
+        }
+        else if (child.kind == NSXMLElementKind)
+        {
+            [keptNodes addObject:[child copy]];
+        }
+        else if (child.kind == NSXMLCommentKind)
+        {
+            [comments addObject:[child copy]];
+        }
+    }
+    filterKeptNodes = keptNodes;
+    filterLastComments = comments;
+    filterShell = [source copy];
+    [filterShell setChildren:nil];
+
+    [self readRegionAndColorsOf:source];
+    editingFilterID = [filterID copy];
+    warnedAboutOutsideChange = NO;
+    loadedDocumentText = TextWithoutMacsvgids(filter);
+    loadedMarkup = [self filterMarkupWithID:filterID];
+    self.filterIdField.stringValue = filterID;
+    self.filterIdField.enabled = NO;
+    [self.presetPopup selectItemAtIndex:0];
+
+    [self.effectsTable reloadData];
+    if (effects.count > 0)
+    {
+        NSInteger row = MAX(0, MIN(selectedRow, (NSInteger)effects.count - 1));
+        [self.effectsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
+    }
+    [self effectSelectionChanged];
+    [self setStatus:[self summaryOfEditedFilter]];
+    [self rebuildEditPopup];
+    [self updateUsingButtons];
+    [self updatePreviewArtwork];
+}
+
+- (NSString *)summaryOfEditedFilter
+{
+    NSUInteger custom = 0;
+    for (NSDictionary * effect in effects)
+    {
+        custom += [effect[@"type"] isEqualToString:@"custom"] ? 1 : 0;
+    }
+    if (effects.count == 0)
+    {
+        return [NSString stringWithFormat:@"“%@” has no effects yet.", editingFilterID];
+    }
+    if (custom > 0)
+    {
+        return [NSString stringWithFormat:@"Editing “%@”. %lu of its effects ha%@ no controls here and will be kept as %@.", editingFilterID,
+                (unsigned long)custom, custom == 1 ? @"s" : @"ve", custom == 1 ? @"it is" : @"they are"];
+    }
+    return [NSString stringWithFormat:@"Editing “%@”. The drawing changes when you click Update Filter.", editingFilterID];
+}
+
+- (void)readRegionAndColorsOf:(NSXMLElement *)source
+{
+    double (^part)(NSString *, double) = ^double(NSString * name, double standard)
+    {
+        NSString * text = [source attributeForName:name].stringValue;
+        if (text == nil)
+        {
+            return standard;
+        }
+        return [text hasSuffix:@"%"] ? text.doubleValue : text.doubleValue * 100;
+    };
+    double x = part(@"x", -10), y = part(@"y", -10), width = part(@"width", 120), height = part(@"height", 120);
+    BOOL even = ![[source attributeForName:@"filterUnits"].stringValue isEqualToString:@"userSpaceOnUse"] && x <= 0 && x >= -100 &&
+            fabs(x - y) < 0.01 && fabs(width - height) < 0.01 && fabs(width - (100 - 2 * x)) < 0.01;
+    regionChanged = NO;
+    self.marginSlider.doubleValue = even ? -x : 20;
+    self.marginLabel.stringValue = even ? [NSString stringWithFormat:@"%.0f%%", -x] : @"own";
+    self.marginLabel.toolTip = even ? nil : @"This filter has a region of its own, which stays as it is unless you move the slider.";
+    loadedAsSRGB = [[source attributeForName:@"color-interpolation-filters"].stringValue isEqualToString:@"sRGB"];
+    self.srgbCheckbox.state = loadedAsSRGB ? NSControlStateValueOn : NSControlStateValueOff;
+}
+
+static void CollectAnimations(NSXMLElement * element, NSMutableArray * found)
+{
+    for (NSXMLElement * child in FilterChildElements(element))
+    {
+        if (FilterIsAnimationElement(child))
+        {
+            [found addObject:child];
+        }
+        else
+        {
+            CollectAnimations(child, found);
+        }
+    }
+}
+
+// the attributes of "generated", other than inputs and result, all say the same as those of "source"
+static BOOL SettingsMatch(NSXMLElement * generated, NSXMLElement * source)
+{
+    if (![generated.localName isEqualToString:source.localName])
+    {
+        return NO;
+    }
+    for (NSXMLNode * attribute in generated.attributes)
+    {
+        NSString * original = [source attributeForName:attribute.name].stringValue;
+        if (original != nil && ![@[@"in", @"in2", @"result"] containsObject:attribute.name] &&
+                ![attribute.name isEqualToString:@"flood-opacity"] && !FilterValuesMatch(attribute.stringValue, original))
+        {
+            return NO;
+        }
+    }
+    return YES;
+}
+
+static void RemoveReferences(NSXMLElement * element)
+{
+    for (NSString * name in @[@"in", @"in2", @"result"])
+    {
+        FilterRemoveAttributeEverywhere(element, name);
+    }
+}
+
+- (void)addEffectFromElement:(NSXMLElement *)element results:(NSMutableDictionary *)results
+{
+    NSXMLElement * source = [element copy];
+    NSDictionary * read = FilterReadEffect(FilterCopyWithoutAnimations(source));
+    NSMutableDictionary * effect = nil;
+    if (read != nil)
+    {
+        effect = [self newEffectOfType:read[@"type"]];
+        [effect[@"params"] addEntriesFromDictionary:read[@"params"]];
+        [effects addObject:effect];
+        // to be certain that nothing would be lost, write it again and compare
+        if (!SettingsMatch([self generatedElementForEffectAtIndex:effects.count - 1], source))
+        {
+            [effects removeLastObject];
+            effect = nil;
+        }
+    }
+    if (effect == nil)
+    {
+        effect = [@{@"uid": @(nextUid++), @"type": @"custom", @"params": [NSMutableDictionary dictionary],
+                @"title": [self titleForCustomElement:source]} mutableCopy];
+        effect[@"inputs"] = [self inputsOfCustomElement:source];
+        [effects addObject:effect];
+    }
+    effect[@"source"] = source;
+
+    // where the inputs come from
+    NSArray * nodes = [source elementsForName:@"feMergeNode"];
+    NSUInteger index = effects.count - 1;
+    for (NSDictionary * input in [self inputsOfEffect:effect])
+    {
+        NSInteger node = [input[@"node"] integerValue];
+        NSString * name = [(node < 0 ? source : nodes[node]) attributeForName:input[@"attribute"]].stringValue;
+        NSString * spec = @"prev";
+        if ([name isEqualToString:@"SourceGraphic"] || [name isEqualToString:@"SourceAlpha"] || IsOtherStandardInput(name))
+        {
+            spec = name;
+        }
+        else if (name != nil && results[name] != nil)
+        {
+            BOOL previous = (index > 0 && [effects[index - 1][@"uid"] isEqual:results[name]]);
+            // the chain of main inputs follows the order of the effects when the user changes it
+            spec = (previous && [input[@"key"] isEqualToString:@"in"] && node < 0) ? @"prev" : [NSString stringWithFormat:@"uid:%@", results[name]];
+        }
+        effect[input[@"key"]] = spec;
+    }
+    NSString * result = [source attributeForName:@"result"].stringValue;
+    if (result.length > 0)
+    {
+        if (results[result] == nil)
+        {
+            effect[@"result"] = result;
+        }
+        results[result] = effect[@"uid"];
+    }
+
+    if (![effect[@"type"] isEqualToString:@"custom"])
+    {
+        [self readAnimationsOfEffectAtIndex:index];
+        [self widenRangesOfEffect:effect];
+        NSXMLElement * loaded = [self generatedElementForEffectAtIndex:index];
+        RemoveReferences(loaded);
+        effect[@"loaded"] = loaded;
+    }
+}
+
+- (NSString *)titleForCustomElement:(NSXMLElement *)element
+{
+    NSString * name = element.localName;
+    if ([name isEqualToString:@"feMerge"])
+    {
+        return [NSString stringWithFormat:@"Merge Layers (%lu)", (unsigned long)[element elementsForName:@"feMergeNode"].count];
+    }
+    NSString * title = @{@"feImage": @"Image", @"feTile": @"Tile", @"feConvolveMatrix": @"Convolve", @"feBlend": @"Blend", @"feComposite": @"Composite",
+            @"feMorphology": @"Grow / Shrink", @"feFlood": @"Flood", @"feDropShadow": @"Drop Shadow", @"feGaussianBlur": @"Gaussian Blur",
+            @"feColorMatrix": @"Color Matrix", @"feComponentTransfer": @"Color Curves", @"feDiffuseLighting": @"Diffuse Lighting",
+            @"feSpecularLighting": @"Specular Lighting"}[name];
+    return [NSString stringWithFormat:@"%@ (kept as it is)", title ?: name];
+}
+
+- (NSArray *)inputsOfCustomElement:(NSXMLElement *)element
+{
+    NSString * name = element.localName;
+    NSMutableArray * inputs = [NSMutableArray array];
+    if ([name isEqualToString:@"feMerge"])
+    {
+        NSUInteger count = [element elementsForName:@"feMergeNode"].count;
+        for (NSUInteger i = 0; i < count; i++)
+        {
+            [inputs addObject:@{@"key": [NSString stringWithFormat:@"node%lu", (unsigned long)i], @"label": [NSString stringWithFormat:@"Layer %lu", (unsigned long)i + 1],
+                    @"attribute": @"in", @"node": @(i)}];
+        }
+        return inputs;
+    }
+    if ([@[@"feImage", @"feFlood", @"feTurbulence"] containsObject:name])
+    {
+        return inputs;
+    }
+    [inputs addObject:@{@"key": @"in", @"label": @"Input", @"attribute": @"in", @"node": @(-1)}];
+    if ([@[@"feBlend", @"feComposite", @"feDisplacementMap"] containsObject:name])
+    {
+        [inputs addObject:@{@"key": @"in2", @"label": @"Second input", @"attribute": @"in2", @"node": @(-1)}];
+    }
+    return inputs;
+}
+
+// The generator gives an effect one timing. The first animation that it could have made decides the timing, the others
+// with that timing join it, and whatever is left is marked to be kept as it is.
+- (void)readAnimationsOfEffectAtIndex:(NSUInteger)index
+{
+    NSMutableDictionary * effect = effects[index];
+    NSXMLElement * source = effect[@"source"];
+    NSMutableArray<NSXMLElement *> * all = [NSMutableArray array];
+    CollectAnimations(source, all);
+    if (all.count == 0)
+    {
+        return;
+    }
+    NSArray * timingKeys = @[@"dur", @"delay", @"forever", @"reverse", @"smooth"];
+    NSXMLElement * start = [source copy], * end = [source copy];
+    NSMutableArray<NSXMLElement *> * startAnimations = [NSMutableArray array], * endAnimations = [NSMutableArray array];
+    CollectAnimations(start, startAnimations);
+    CollectAnimations(end, endAnimations);
+
+    NSDictionary * timing = nil;
+    NSMutableDictionary * group = [NSMutableDictionary dictionary];
+    NSMutableSet * members = [NSMutableSet set];
+    for (NSUInteger i = 0; i < all.count; i++)
+    {
+        NSDictionary * animation = FilterReadAnimation(all[i], (NSXMLElement *)all[i].parent);
+        NSDictionary * itsTiming = [animation dictionaryWithValuesForKeys:timingKeys];
+        NSString * place = [NSString stringWithFormat:@"%@ %@", all[i].parent.localName, animation[@"attribute"]];
+        if (animation == nil || (timing != nil && ![timing isEqual:itsTiming]) || group[place] != nil)
+        {
+            continue;
+        }
+        timing = itsTiming;
+        group[place] = animation;
+        [members addObject:@(i)];
+        for (NSArray * side in @[@[startAnimations[i], animation[@"from"]], @[endAnimations[i], animation[@"to"]]])
+        {
+            NSXMLElement * parent = (NSXMLElement *)[side[0] parent];
+            [parent removeAttributeForName:animation[@"attribute"]];
+            [parent addAttribute:[NSXMLNode attributeWithName:animation[@"attribute"] stringValue:side[1]]];
+        }
+    }
+    if (timing != nil && ![self takeAnimations:group timing:timing from:start to:end index:index])
+    {
+        [members removeAllObjects];
+    }
+    for (NSUInteger i = 0; i < all.count; i++)
+    {
+        if (![members containsObject:@(i)])
+        {
+            [all[i] addAttribute:[NSXMLNode attributeWithName:kFilterKeptAnimationMark stringValue:@"1"]];
+        }
+    }
+}
+
+- (BOOL)takeAnimations:(NSDictionary *)group timing:(NSDictionary *)timing from:(NSXMLElement *)start to:(NSXMLElement *)end index:(NSUInteger)index
+{
+    NSMutableDictionary * effect = effects[index];
+    NSDictionary * from = FilterReadEffect(FilterCopyWithoutAnimations(start)), * to = FilterReadEffect(FilterCopyWithoutAnimations(end));
+    // brightness 1 and contrast 1 are the same matrix, so the other end of the animation decides which one is meant
+    from = [self readingOf:from asModeOf:to];
+    to = [self readingOf:to asModeOf:from];
+    if (from == nil || to == nil || ![from[@"type"] isEqual:effect[@"type"]] || ![to[@"type"] isEqual:effect[@"type"]])
+    {
+        return NO;
+    }
+    NSDictionary * oldParams = [effect[@"params"] copy];
+    [effect[@"params"] addEntriesFromDictionary:from[@"params"]];
+    NSMutableDictionary * toValues = [NSMutableDictionary dictionary];
+    BOOL possible = YES;
+    for (NSString * key in to[@"params"])
+    {
+        if (![to[@"params"][key] isEqual:effect[@"params"][key]])
+        {
+            possible = possible && ([self animatableDefinitionForEffect:effect key:key] != nil);
+            toValues[key] = to[@"params"][key];
+        }
+    }
+    NSMutableDictionary * animation = [timing mutableCopy];
+    animation[@"to"] = toValues;
+    effect[@"anim"] = animation;
+
+    // write the animations again, and compare
+    NSMutableArray<NSXMLElement *> * written = [NSMutableArray array];
+    NSXMLElement * again = [self generatedElementForEffectAtIndex:index];     // held here, since children do not hold their parent
+    CollectAnimations(again, written);
+    possible = possible && toValues.count > 0 && written.count == group.count;
+    for (NSXMLElement * animate in written)
+    {
+        NSDictionary * copy = FilterReadAnimation(animate, (NSXMLElement *)animate.parent);
+        NSDictionary * original = group[[NSString stringWithFormat:@"%@ %@", animate.parent.localName, copy[@"attribute"]]];
+        possible = possible && original != nil && FilterValuesMatch(copy[@"from"], original[@"from"]) && FilterValuesMatch(copy[@"to"], original[@"to"]);
+    }
+    again = nil;
+    if (!possible)
+    {
+        [effect removeObjectForKey:@"anim"];
+        [effect[@"params"] setDictionary:oldParams];
+    }
+    return possible;
+}
+
+- (NSDictionary *)readingOf:(NSDictionary *)reading asModeOf:(NSDictionary *)other
+{
+    NSDictionary * params = reading[@"params"];
+    if ([params[@"mode"] isEqual:@"brightness"] && fabs([params[@"brightness"] doubleValue] - 1) < 0.0001 && [other[@"params"][@"mode"] isEqual:@"contrast"])
+    {
+        return @{@"type": reading[@"type"], @"params": @{@"mode": @"contrast", @"contrast": @1}};
+    }
+    return reading;
+}
+
+- (void)widenRangesOfEffect:(NSMutableDictionary *)effect
+{
+    NSMutableDictionary * limits = [NSMutableDictionary dictionary];
+    for (NSDictionary * param in DefinitionForType(effect[@"type"])[@"params"])
+    {
+        if ([param[@"kind"] isEqualToString:@"slider"])
+        {
+            NSString * key = param[@"key"];
+            double value = [effect[@"params"][key] doubleValue];
+            double other = [effect[@"anim"][@"to"][key] ?: @(value) doubleValue];
+            double low = MIN(value, other), high = MAX(value, other);
+            if (low < [param[@"min"] doubleValue] || high > [param[@"max"] doubleValue])
+            {
+                // some room beyond the value itself
+                limits[key] = @[@(low < [param[@"min"] doubleValue] ? low * (low < 0 ? 1.5 : 1) : low), @(high > [param[@"max"] doubleValue] ? high * 1.5 : high)];
+            }
+        }
+    }
+    effect[@"limits"] = limits;
+}
+
+// whether the markup of a later effect names the result of this one
+- (BOOL)resultIsUsedOfEffectAtIndex:(NSUInteger)index
+{
+    for (NSUInteger later = index + 1; later < effects.count; later++)
+    {
+        for (NSDictionary * input in [self inputsOfEffect:effects[later]])
+        {
+            NSString * spec = effects[later][input[@"key"]];
+            BOOL named = [spec hasPrefix:@"uid:"] && [self indexOfEarlierEffectWithSpec:spec before:later] == (NSInteger)index;
+            BOOL previous = [spec isEqualToString:@"prev"] && later == index + 1 && ![self inputIsLeftOut:input ofEffect:effects[later]];
+            if (named || previous)
+            {
+                return YES;
+            }
+        }
+    }
+    return NO;
+}
+
+// an input that the drawing left out, meaning the previous effect, and that still means that
+- (BOOL)inputIsLeftOut:(NSDictionary *)input ofEffect:(NSDictionary *)effect
+{
+    NSXMLElement * source = effect[@"source"];
+    NSInteger node = [input[@"node"] integerValue];
+    NSXMLElement * holder = (node < 0) ? source : [source elementsForName:@"feMergeNode"][node];
+    return source != nil && [effect[input[@"key"]] isEqualToString:@"prev"] && [holder attributeForName:input[@"attribute"]] == nil;
+}
+
+- (NSString *)markupForLoadedEffectAtIndex:(NSUInteger)index
+{
+    NSMutableDictionary * effect = effects[index];
+    NSXMLElement * element = [effect[@"source"] copy];
+    if (![effect[@"type"] isEqualToString:@"custom"])
+    {
+        NSXMLElement * generated = [self generatedElementForEffectAtIndex:index];
+        RemoveReferences(generated);
+        element = FilterMergeEffect(generated, effect[@"loaded"], effect[@"source"]);
+    }
+    FilterRemoveAttributeEverywhere(element, kFilterKeptAnimationMark);
+
+    NSArray * nodes = [element elementsForName:@"feMergeNode"];
+    for (NSDictionary * input in [self inputsOfEffect:effect])
+    {
+        if (![self inputIsLeftOut:input ofEffect:effect])
+        {
+            NSInteger node = [input[@"node"] integerValue];
+            SetAttributeText(node < 0 ? element : nodes[node], input[@"attribute"], [self inputReference:effect[input[@"key"]] forEffectAtIndex:index]);
+        }
+    }
+    if (effect[@"result"] != nil || [self resultIsUsedOfEffectAtIndex:index])
+    {
+        SetAttributeText(element, @"result", ResultName(effect));
+    }
+    else
+    {
+        [element removeAttributeForName:@"result"];
+    }
+    return [self textOfNode:element];
+}
+
+// the animations in one effect that the generator has no controls for
+- (NSArray<NSXMLElement *> *)keptAnimationsOfEffect:(NSDictionary *)effect
+{
+    NSMutableArray * all = [NSMutableArray array];
+    if (effect[@"source"] != nil)
+    {
+        CollectAnimations(effect[@"source"], all);
+    }
+    if ([effect[@"type"] isEqualToString:@"custom"])
+    {
+        return all;
+    }
+    return [all filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSXMLElement * animate, NSDictionary * bindings) {
+        return [animate attributeForName:kFilterKeptAnimationMark] != nil;
+    }]];
+}
+
+- (NSArray<NSXMLElement *> *)keptAnimations
+{
+    NSMutableArray * all = [NSMutableArray array];
+    for (NSDictionary * effect in effects)
+    {
+        [all addObjectsFromArray:[self keptAnimationsOfEffect:effect]];
+    }
+    for (NSXMLNode * node in filterKeptNodes)
+    {
+        if (FilterIsAnimationElement(node))
+        {
+            [all addObject:node];
+        }
+    }
+    return all;
+}
+
+- (void)addKeptAnimationsToStack:(NSStackView *)stack effect:(NSDictionary *)effect
+{
+    NSArray<NSXMLElement *> * kept = [self keptAnimationsOfEffect:effect];
+    if (kept.count == 0)
+    {
+        return;
+    }
+    [stack addArrangedSubview:[self label:@"Other animations" bold:YES]];
+    [stack addArrangedSubview:[self note:@"These have steps or timing that the generator has no controls for. They stay as they are unless you remove them."]];
+    for (NSXMLElement * animate in kept)
+    {
+        NSString * values = [animate attributeForName:@"values"].stringValue;
+        if (values == nil)
+        {
+            values = [NSString stringWithFormat:@"%@ to %@", [animate attributeForName:@"from"].stringValue ?: @"…", [animate attributeForName:@"to"].stringValue ?: @"…"];
+        }
+        NSString * text = [NSString stringWithFormat:@"%@: %@, %@", [animate attributeForName:@"attributeName"].stringValue ?: animate.localName,
+                values, [animate attributeForName:@"dur"].stringValue ?: @"no duration"];
+        [stack addArrangedSubview:[self note:text]];
+    }
+    [stack addArrangedSubview:[self button:(kept.count == 1 ? @"Remove This Animation" : @"Remove These Animations") action:@selector(removeKeptAnimations:)]];
+}
+
+- (void)removeKeptAnimations:(id)sender
+{
+    for (NSXMLElement * animate in [self keptAnimationsOfEffect:[self selectedEffect]])
+    {
+        [animate detach];
+    }
+    [self rebuildSettings];
+    [self updatePreview];
+}
+
+- (void)updateFilterInDrawing
+{
+    MacSVGDocument * document = (MacSVGDocument *)self.documentWindowController.document;
+    if (document == nil)
+    {
+        [self setStatus:@"The document has been closed."];
+        return;
+    }
+    if (effects.count == 0)
+    {
+        [self setStatus:@"Add at least one effect first. A filter without any would hide the elements that use it."];
+        return;
+    }
+    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    if (busy != nil)
+    {
+        [self setStatus:busy];
+        return;
+    }
+    NSString * filterID = editingFilterID;
+    NSXMLElement * filter = [self filterElementWithID:filterID];
+    if (filter == nil)
+    {
+        [self refreshSelectionState];
+        return;
+    }
+    if (![TextWithoutMacsvgids(filter) isEqualToString:loadedDocumentText] && !warnedAboutOutsideChange)
+    {
+        warnedAboutOutsideChange = YES;
+        [self setStatus:@"The filter was also changed in the drawing meanwhile. Click Update Filter again to replace it with this one."];
+        return;
+    }
+
+    NSXMLElement * replacement = [self elementFromFilterMarkup:[self filterMarkupWithID:filterID]];
+    if (replacement == nil)
+    {
+        [self setStatus:@"The filter could not be written, so the drawing has not been changed."];
+        return;
+    }
+    [MCPDocumentEditor changeDocument:document actionName:@"Update Filter" block:^{
+        // the element itself stays, so that the outline and the selection still know it
+        for (NSXMLNode * attribute in [filter.attributes copy])
+        {
+            if (![attribute.name isEqualToString:@"macsvgid"])
+            {
+                [filter removeAttributeForName:attribute.name];
+            }
+        }
+        for (NSXMLNode * attribute in replacement.attributes)
+        {
+            [filter addAttribute:[attribute copy]];
+        }
+        NSArray * children = [replacement.children copy];
+        [replacement setChildren:nil];
+        [filter setChildren:children];
+        for (NSXMLElement * child in FilterChildElements(filter))
+        {
+            [document assignNewMacsvgidsForNode:child];
+        }
+    }];
+    [self editFilterWithID:filterID];
+    [self setStatus:[NSString stringWithFormat:@"Updated “%@” in the drawing. Undo brings the earlier one back.", filterID]];
+}
+
+- (NSXMLElement *)elementFromFilterMarkup:(NSString *)markup
+{
+    // the prefixes that the drawing declares, such as xlink and inkscape
+    NSMutableString * declarations = [NSMutableString string];
+    BOOL hasDefault = NO;
+    for (NSXMLNode * space in [self documentRoot].namespaces)
+    {
+        NSXMLElement * holder = [NSXMLElement elementWithName:@"a"];
+        [holder addNamespace:[space copy]];
+        NSString * text = [holder XMLStringWithOptions:NSXMLNodeCompactEmptyElement];     // <a xmlns:x="…"/>
+        [declarations appendString:[text substringWithRange:NSMakeRange(2, text.length - 4)]];
+        hasDefault = hasDefault || space.name.length == 0;
+    }
+    if (!hasDefault)
+    {
+        [declarations appendString:@" xmlns=\"http://www.w3.org/2000/svg\""];
+    }
+    NSXMLDocument * parsed = [[NSXMLDocument alloc] initWithXMLString:[NSString stringWithFormat:@"<svg%@>%@</svg>", declarations, markup]
+            options:NSXMLNodePreserveCDATA | NSXMLNodeLoadExternalEntitiesNever error:NULL];
+    NSXMLElement * element = [parsed.rootElement elementsForName:@"filter"].firstObject;
+    [element detach];
+    return element;
+}
+
 - (void)setStatus:(NSString *)text
 {
     self.statusLabel.stringValue = text ?: @"";
@@ -2048,7 +3094,7 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     }
 
     NSString * filterID = [self uniqueFilterIDFromName:self.filterIdField.stringValue];
-    NSString * markup = [self filterMarkupWithID:filterID];
+    NSString * markup = [self plainFilterMarkupWithID:filterID];
     __block NSString * problem = nil;
 
     [MCPDocumentEditor changeDocument:document actionName:(applyToSelection ? @"Apply Filter" : @"Add Filter") block:^{
@@ -2099,12 +3145,22 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     {
         [self setStatus:[NSString stringWithFormat:@"Added filter “%@” to the defs. Use filter=\"url(#%@)\" on an element to apply it.", filterID, filterID]];
     }
+    if (editingFilterID != nil)
+    {
+        [self editFilterWithID:filterID];
+        return;
+    }
     self.filterIdField.stringValue = [self uniqueFilterIDFromName:filterID];
     [self refreshSelectionState];
 }
 
 - (void)applyToSelection:(id)sender
 {
+    if (editingFilterID != nil)
+    {
+        [self updateFilterInDrawing];
+        return;
+    }
     [self addFilterApplyingToSelection:YES];
 }
 
@@ -2115,10 +3171,10 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
 
 - (void)copyFilterCode:(id)sender
 {
-    NSString * filterID = [self uniqueFilterIDFromName:self.filterIdField.stringValue];
+    NSString * filterID = editingFilterID ?: [self uniqueFilterIDFromName:self.filterIdField.stringValue];
     NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
     [pasteboard clearContents];
-    [pasteboard setString:[self filterMarkupWithID:filterID] forType:NSPasteboardTypeString];
+    [pasteboard setString:[self plainFilterMarkupWithID:filterID] forType:NSPasteboardTypeString];
     [self setStatus:@"Copied the <filter> element to the clipboard."];
 }
 
