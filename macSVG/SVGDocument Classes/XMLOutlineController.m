@@ -4429,7 +4429,15 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
     NSArray * scripts = [xmlDocument nodesForXPath:@"//*[local-name()='script']" error:NULL];
     for (NSXMLElement * script in scripts)
     {
-        [text appendFormat:@"\n%@", script.stringValue ?: @""];
+        NSString * code = script.stringValue ?: @"";
+        if ([code hasPrefix:@"/* macSVG embedded library: "])
+        {
+            // The code of one library can look like the use of another, so take only its address
+            NSArray * parts = [[code componentsSeparatedByString:@"\n"].firstObject componentsSeparatedByString:@" | "];
+            [text appendFormat:@"\nHREF:%@", (parts.count > 1) ? parts[1] : @""];
+            continue;
+        }
+        [text appendFormat:@"\n%@", code];
         NSString * href = [[script attributeForName:@"href"] stringValue] ?: [[script attributeForName:@"xlink:href"] stringValue];
         if (href.length > 0)
         {
@@ -4569,7 +4577,7 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
             title = [NSString stringWithFormat:@"Open %@ documentation page", name];
         }
 
-        BOOL inUse = [self text:scriptText matchesPattern:library[@"codePattern"]] ||
+        BOOL inUse = [self text:scriptText matchesPattern:[@"(?-i)" stringByAppendingString:library[@"codePattern"]]] ||
                 [self text:scriptText matchesPattern:[@"HREF:[^\\n]*(" stringByAppendingString:[library[@"hrefPattern"] stringByAppendingString:@")"]]];
         NSString * itemTitle = inUse ? [title stringByAppendingString:@"  (used here)"] : title;
         [(inUse ? inUseItems : otherItems) addObject:[self lookupItemWithTitle:itemTitle URL:urlString]];
@@ -4595,7 +4603,8 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
 
     MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
     NSDictionary * elementsDictionary = macSVGAppDelegate.svgDtdData.elementsDictionary;
-    if (elementsDictionary[word] != NULL)
+    NSSet * missingPages = [macSVGAppDelegate svgNamesWithoutMDNPage];
+    if (elementsDictionary[word] != NULL && ![missingPages containsObject:[@"Element/" stringByAppendingString:word]])
     {
         [submenu addItem:[self lookupItemWithTitle:[NSString stringWithFormat:@"SVG element <%@> (MDN)", word]
                 URL:[@"https://developer.mozilla.org/en-US/docs/Web/SVG/Element/" stringByAppendingString:encodedWord]]];
@@ -4610,7 +4619,7 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
             break;
         }
     }
-    if (isAttribute)
+    if (isAttribute && ![missingPages containsObject:[@"Attribute/" stringByAppendingString:word]])
     {
         [submenu addItem:[self lookupItemWithTitle:[NSString stringWithFormat:@"SVG attribute \u201c%@\u201d (MDN)", word]
                 URL:[@"https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/" stringByAppendingString:encodedWord]]];

@@ -97,6 +97,7 @@
 @property (weak) IBOutlet NSButton * cancelCreateNewDocumentButton;
 @property (weak) IBOutlet NSButton * createNewDocumentButton;
 
+- (NSSet *)svgNamesWithoutMDNPage;       // as "Element/name" and "Attribute/name"
 - (NSArray *)starterLibraries;   // name, url, fingerprint and starter code of the libraries offered for new documents
 
 - (void)enableHTTPServer;
