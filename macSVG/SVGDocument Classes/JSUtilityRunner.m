@@ -395,8 +395,19 @@ static NSString * attributeValueString(id value)
         }
     }
 
+    // deletions: [a macsvgid, ...], the elements go with everything inside them
+    NSMutableArray * deletions = [NSMutableArray array];
+    for (NSString * target in ([result[@"delete"] isKindOfClass:[NSArray class]] ? result[@"delete"] : @[]))
+    {
+        NSXMLElement * element = [target isKindOfClass:[NSString class]] ? [document xmlElementForMacsvgid:target] : nil;
+        if ((element != nil) && (element != root) && ([deletions containsObject:element] == NO))
+        {
+            [deletions addObject:element];
+        }
+    }
+
     __block NSString * additionProblem = nil;
-    if ((plan.count > 0) || (additions.count > 0) || (replacements.count > 0))
+    if ((plan.count > 0) || (additions.count > 0) || (replacements.count > 0) || (deletions.count > 0))
     {
         [MCPDocumentEditor changeDocument:document actionName:self.utility[@"name"] block:^{
             for (NSDictionary * step in plan)
@@ -439,8 +450,19 @@ static NSString * attributeValueString(id value)
                 }
             }
 
+            // before the additions, so that a new element can have the id of a deleted one
+            for (NSXMLElement * element in deletions)
+            {
+                [element detach];
+            }
+
             for (NSDictionary * add in additions)
             {
+                if ([add[@"parent"] rootDocument] == nil)
+                {
+                    additionProblem = additionProblem ?: @"Some new elements were left out, because the element they belong in was deleted.";
+                    continue;
+                }
                 NSString * problem = [MCPDocumentEditor insertSVG:add[@"svg"] intoParent:add[@"parent"] document:document];
                 if ((problem != nil) && (additionProblem == nil))
                 {
@@ -455,7 +477,7 @@ static NSString * attributeValueString(id value)
         message = [message stringByAppendingFormat:@"%@%@", (message.length > 0) ? @"\n" : @"", additionProblem];
     }
 
-    if ((message.length == 0) && (plan.count == 0) && (additions.count == 0) && (replacements.count == 0))
+    if ((message.length == 0) && (plan.count == 0) && (additions.count == 0) && (replacements.count == 0) && (deletions.count == 0))
     {
         message = @"The utility made no changes.";
     }

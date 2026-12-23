@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0E1D0C0129000001000D0002 /* spirograph.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000D0001 /* spirograph.macsvgutility.js */; };
 		0E1D0C0129000001000F0002 /* convert-shapes-to-paths.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000F0001 /* convert-shapes-to-paths.macsvgutility.js */; };
+		0E1D0C0129000001001A0002 /* merge-paths.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001001A0001 /* merge-paths.macsvgutility.js */; };
 		0E1D0C0129000001000E0008 /* duplicate-in-grid.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */; };
 		0E1D0C0129000001000E0006 /* randomize-colors.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0005 /* randomize-colors.macsvgutility.js */; };
 		0E1D0C0129000001000E0004 /* transform-around-center.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0003 /* transform-around-center.macsvgutility.js */; };
@@ -1775,6 +1776,7 @@
 /* Begin PBXFileReference section */
 		0E1D0C0129000001000D0001 /* spirograph.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "spirograph.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000F0001 /* convert-shapes-to-paths.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "convert-shapes-to-paths.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0129000001001A0001 /* merge-paths.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "merge-paths.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "duplicate-in-grid.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000E0005 /* randomize-colors.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "randomize-colors.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000E0003 /* transform-around-center.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "transform-around-center.macsvgutility.js"; sourceTree = "<group>"; };
@@ -3599,6 +3601,7 @@
 				0E1D0C0129000001000B000B /* round-numbers.macsvgutility.js */,
 				0E1D0C0129000001000D0001 /* spirograph.macsvgutility.js */,
 				0E1D0C0129000001000F0001 /* convert-shapes-to-paths.macsvgutility.js */,
+				0E1D0C0129000001001A0001 /* merge-paths.macsvgutility.js */,
 				0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */,
 				0E1D0C0129000001000E0005 /* randomize-colors.macsvgutility.js */,
 				0E1D0C0129000001000E0003 /* transform-around-center.macsvgutility.js */,
@@ -6526,6 +6529,7 @@
 				0E1D0C0129000001000B000C /* round-numbers.macsvgutility.js in Resources */,
 				0E1D0C0129000001000D0002 /* spirograph.macsvgutility.js in Resources */,
 				0E1D0C0129000001000F0002 /* convert-shapes-to-paths.macsvgutility.js in Resources */,
+				0E1D0C0129000001001A0002 /* merge-paths.macsvgutility.js in Resources */,
 				0E1D0C0129000001000E0008 /* duplicate-in-grid.macsvgutility.js in Resources */,
 				0E1D0C0129000001000E0006 /* randomize-colors.macsvgutility.js in Resources */,
 				0E1D0C0129000001000E0004 /* transform-around-center.macsvgutility.js in Resources */,
