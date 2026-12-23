@@ -340,6 +340,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     NSArray<NSXMLNode *> * filterLastComments;  // after the last effect
     NSString * loadedDocumentText;          // the filter in the drawing when it was read
     NSString * loadedMarkup;                // what the generator wrote before any change
+    NSString * finishedMarkup;              // for a new filter: what is not worth keeping, as it is unchanged or already added
     BOOL regionChanged;                     // the margin has been moved, so the original region no longer counts
     BOOL loadedAsSRGB;
     BOOL warnedAboutOutsideChange;
@@ -394,6 +395,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
         animControls = [NSMutableDictionary dictionary];
         [self buildInterface];
         [self loadPresetNamed:@"Drop Shadow"];
+        finishedMarkup = [self filterMarkupWithID:@"filter"];
         [window center];
 
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(windowBecameKey:)
@@ -2229,25 +2231,48 @@ static void SetAttributeText(NSXMLElement * element, NSString * name, NSString *
 
 - (void)showFilterGenerator
 {
-    BOOL wasVisible = self.window.visible;
     [self showWindow:nil];
     [self.window makeKeyAndOrderFront:nil];
     [self refreshSelectionState];
-    // with a filter, or part of one, selected in the drawing, that is the one to edit
-    NSXMLNode * node = [self selectedXMLElements].firstObject;
-    while (node != nil && !(node.kind == NSXMLElementKind && [node.name isEqualToString:@"filter"]))
+    NSString * selectedID = [self filterIDOfSelection];
+    if (selectedID != nil && ![selectedID isEqualToString:editingFilterID])
     {
-        node = node.parent;
-    }
-    NSString * selectedID = [(NSXMLElement *)node attributeForName:@"id"].stringValue;
-    if (selectedID.length > 0 && ![selectedID isEqualToString:editingFilterID] && (!wasVisible || ![self hasUnsavedChanges]))
-    {
-        [self editFilterWithID:selectedID];
+        if ([self hasUnsavedChanges] || [self hasUnfinishedNewFilter])
+        {
+            [self setStatus:[NSString stringWithFormat:@"Your unsaved filter is still here. To edit “%@” instead, choose it from the Edit menu.", selectedID]];
+        }
+        else
+        {
+            [self editFilterWithID:selectedID];
+        }
     }
     if (editingFilterID == nil)
     {
         self.filterIdField.stringValue = [self uniqueFilterIDFromName:self.filterIdField.stringValue];
     }
+}
+
+// the filter to edit: one that is selected, or has a selected part, or else the first one that a selected element uses
+- (NSString *)filterIDOfSelection
+{
+    NSArray * selected = [self selectedXMLElements];
+    for (NSXMLNode * node = selected.firstObject; node != nil; node = node.parent)
+    {
+        if (node.kind == NSXMLElementKind && [node.name isEqualToString:@"filter"])
+        {
+            NSString * filterID = [(NSXMLElement *)node attributeForName:@"id"].stringValue;
+            return (filterID.length > 0) ? filterID : nil;
+        }
+    }
+    for (NSXMLElement * element in selected)
+    {
+        NSString * filterID = [self filterIDUsedByElement:element];
+        if (filterID != nil && [self filterElementWithID:filterID] != nil)
+        {
+            return filterID;
+        }
+    }
+    return nil;
 }
 
 - (NSString *)uniqueFilterIDFromName:(NSString *)name
@@ -2379,6 +2404,11 @@ static void SetAttributeText(NSXMLElement * element, NSString * name, NSString *
     return editingFilterID != nil && ![[self filterMarkupWithID:editingFilterID] isEqualToString:loadedMarkup];
 }
 
+- (BOOL)hasUnfinishedNewFilter
+{
+    return editingFilterID == nil && effects.count > 0 && ![[self filterMarkupWithID:@"filter"] isEqualToString:finishedMarkup];
+}
+
 - (void)editPopupChosen:(NSPopUpButton *)sender
 {
     NSString * filterID = sender.selectedItem.representedObject;
@@ -2410,6 +2440,7 @@ static void SetAttributeText(NSXMLElement * element, NSString * name, NSString *
     self.marginLabel.stringValue = @"20%";
     self.srgbCheckbox.state = NSControlStateValueOn;
     self.filterIdField.stringValue = [self uniqueFilterIDFromName:@"filter1"];
+    finishedMarkup = [self filterMarkupWithID:@"filter"];
     [self setStatus:@""];
     [self refreshSelectionState];
 }
@@ -2418,6 +2449,7 @@ static void SetAttributeText(NSXMLElement * element, NSString * name, NSString *
 - (void)stopEditing
 {
     editingFilterID = nil;
+    finishedMarkup = nil;
     filterShell = nil;
     filterKeptNodes = nil;
     filterLastComments = nil;
@@ -2561,8 +2593,8 @@ static NSString * TextWithoutMacsvgids(NSXMLElement * element)
     BOOL even = ![[source attributeForName:@"filterUnits"].stringValue isEqualToString:@"userSpaceOnUse"] && x <= 0 && x >= -100 &&
             fabs(x - y) < 0.01 && fabs(width - height) < 0.01 && fabs(width - (100 - 2 * x)) < 0.01;
     regionChanged = NO;
-    self.marginSlider.doubleValue = even ? -x : 20;
-    self.marginLabel.stringValue = even ? [NSString stringWithFormat:@"%.0f%%", -x] : @"own";
+    self.marginSlider.doubleValue = even ? 0 - x : 20;
+    self.marginLabel.stringValue = even ? [NSString stringWithFormat:@"%.0f%%", 0 - x] : @"own";
     self.marginLabel.toolTip = even ? nil : @"This filter has a region of its own, which stays as it is unless you move the slider.";
     loadedAsSRGB = [[source attributeForName:@"color-interpolation-filters"].stringValue isEqualToString:@"sRGB"];
     self.srgbCheckbox.state = loadedAsSRGB ? NSControlStateValueOn : NSControlStateValueOff;
@@ -3150,6 +3182,7 @@ static void RemoveReferences(NSXMLElement * element)
         [self editFilterWithID:filterID];
         return;
     }
+    finishedMarkup = [self filterMarkupWithID:@"filter"];
     self.filterIdField.stringValue = [self uniqueFilterIDFromName:filterID];
     [self refreshSelectionState];
 }
