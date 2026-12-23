@@ -1976,6 +1976,20 @@ static void SetAttributeText(NSXMLElement * element, NSString * name, NSString *
     return elements;
 }
 
+- (BOOL)selectionIsDrawable
+{
+    NSSet * drawable = [NSSet setWithArray:@[@"rect", @"circle", @"ellipse", @"line", @"polyline", @"polygon", @"path", @"text",
+            @"image", @"use", @"g", @"a", @"svg", @"switch", @"foreignObject"]];
+    for (NSXMLElement * element in [self selectedXMLElements])
+    {
+        if ([drawable containsObject:element.localName ?: element.name])
+        {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 - (void)runPreviewScript:(NSString *)function payload:(NSDictionary *)payload
 {
     if (!previewLoaded)
@@ -2012,6 +2026,12 @@ static void SetAttributeText(NSXMLElement * element, NSString * name, NSString *
         if (editingFilterID == nil || [[self filterIDUsedByElement:element] isEqualToString:editingFilterID])
         {
             [copy removeAttributeForName:@"filter"];
+            NSXMLNode * style = [copy attributeForName:@"style"];
+            if (style != nil)
+            {
+                style.stringValue = [style.stringValue stringByReplacingOccurrencesOfString:@"(^|;)\\s*filter\\s*:[^;]*" withString:@"$1"
+                        options:NSRegularExpressionSearch range:NSMakeRange(0, style.stringValue.length)];
+            }
         }
         [art appendString:copy.XMLString];
     }
@@ -2231,6 +2251,11 @@ static void SetAttributeText(NSXMLElement * element, NSString * name, NSString *
 
 - (void)showFilterGenerator
 {
+    if (!self.window.visible)
+    {
+        // each time the window opens, the preview starts with what is selected, if that can be seen
+        [self.previewSourcePopup selectItemAtIndex:[self selectionIsDrawable] ? 1 : 0];
+    }
     [self showWindow:nil];
     [self.window makeKeyAndOrderFront:nil];
     [self refreshSelectionState];
