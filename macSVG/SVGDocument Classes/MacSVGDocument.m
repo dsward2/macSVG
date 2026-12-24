@@ -848,6 +848,17 @@ style=\"zoom: 1;\">";
 
 // ================================================================
 
+// The window cannot show a document without a root element, so such a file is not opened.
+- (NSError *)errorForUnreadableData:(NSData *)data
+{
+    NSString * reason = (data.length == 0) ? @"The file is empty." : @"The file is not a readable SVG drawing.";
+    
+    return [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError
+            userInfo:@{NSLocalizedDescriptionKey: reason, NSLocalizedFailureReasonErrorKey: reason}];
+}
+
+// ================================================================
+
 - (BOOL)readFromURL:(NSURL *)url ofType:(NSString *)typeName error:(NSError **)outError
 {
     // Insert code here to read your document from the given data of the specified type.  If the given outError != NULL, ensure that you set *outError when returning NO.
@@ -886,7 +897,22 @@ style=\"zoom: 1;\">";
         contentKind = NSXMLDocumentHTMLKind;
     }
     
-	NSXMLDocument * newSvgXmlDocument = [self createXMLDocumentFromURL:url contentKind:contentKind];
+    NSData * data = [NSData dataWithContentsOfURL:url options:0 error:outError];
+    if (data == nil)
+    {
+        return NO;
+    }
+
+	NSXMLDocument * newSvgXmlDocument = [self createXMLDocumentFromData:data contentKind:contentKind];
+    
+    if (newSvgXmlDocument.rootElement == nil)
+    {
+        if (outError != NULL)
+        {
+            *outError = [self errorForUnreadableData:data];
+        }
+        return NO;
+    }
     
     self.svgXmlDocument = newSvgXmlDocument;
     
@@ -945,6 +971,15 @@ style=\"zoom: 1;\">";
 
 	NSXMLDocument * newSvgXmlDocument = [self createXMLDocumentFromData:data contentKind:contentKind];
     
+    if (newSvgXmlDocument.rootElement == nil)
+    {
+        if (outError != NULL)
+        {
+            *outError = [self errorForUnreadableData:data];
+        }
+        return NO;
+    }
+    
     self.svgXmlDocument = newSvgXmlDocument;
     
 	//NSLog(@"characterEncoding = %@", [svgXmlDocument characterEncoding]);
@@ -962,23 +997,6 @@ style=\"zoom: 1;\">";
     self.storageKind = @"network";
     
     return YES;
-}
-
-// ================================================================
-
-- (NSXMLDocument *)createXMLDocumentFromURL:(NSURL *)url
-        contentKind:(NSXMLDocumentContentKind)contentKind
-{
-    NSError * err = NULL;
-    NSData * data = [NSData dataWithContentsOfURL:url options:0 error:&err];
-    
-    if (data == nil)
-    {
-        [self handleError:err];
-        return nil;
-    }
-    
-    return [self createXMLDocumentFromData:data contentKind:contentKind];
 }
 
 // ================================================================

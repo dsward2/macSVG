@@ -2654,6 +2654,17 @@
         NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
         nodeItem = [svgXmlDocument rootElement];
         
+        if (nodeItem == nil)
+        {
+            // the outline can still ask for its row after the root element has gone
+            static NSXMLElement * placeholderElement = nil;
+            if (placeholderElement == nil)
+            {
+                placeholderElement = [[NSXMLElement alloc] initWithName:@"svg"];
+            }
+            return placeholderElement;
+        }
+        
         children = @[nodeItem];
     }
     else
@@ -2699,7 +2710,8 @@
 
     if (item == NULL) 
     {
-        childCount = 1;
+        MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+        childCount = (macSVGDocument.svgXmlDocument.rootElement != nil) ? 1 : 0;
     }
     else
     {
