@@ -777,6 +777,18 @@
 		5D0C5B1D9E0000000001C004 /* libMacSVGDNSPrefetchBlocker.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */; };
 		5D0C5B1D9E0000000001C005 /* libMacSVGDNSPrefetchBlocker.dylib in Copy Frameworks */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		5D0C5B1D9E0000000002B002 /* HiddenPageClock.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000002A002 /* HiddenPageClock.m */; };
+		0E5C7A2E2F0A1B2C003D4E51 /* PathTestSupport.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A2A2F0A1B2C003D4E51 /* PathTestSupport.m */; };
+		0E5C7A2F2F0A1B2C003D4E51 /* PathTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A2B2F0A1B2C003D4E51 /* PathTests.m */; };
+		0E5C7A302F0A1B2C003D4E51 /* AnimationLoopTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A2C2F0A1B2C003D4E51 /* AnimationLoopTests.m */; };
+		0E5C7A312F0A1B2C003D4E51 /* EditorStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A2D2F0A1B2C003D4E51 /* EditorStateTests.swift */; };
+		0E5C7A322F0A1B2C003D4E51 /* PathFunctions.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E06F8881D59ADC700265FA2 /* PathFunctions.m */; };
+		0E5C7A332F0A1B2C003D4E51 /* PathSegment.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E08FD3424395248002360E0 /* PathSegment.m */; };
+		0E5C7A342F0A1B2C003D4E51 /* SVGPathEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EDC2EB81471D8C100747907 /* SVGPathEditor.m */; };
+		0E5C7A352F0A1B2C003D4E51 /* SVGPolylineEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E770CDB1D7FCE52000401C9 /* SVGPolylineEditor.m */; };
+		0E5C7A362F0A1B2C003D4E51 /* AnimationLoopEstimator.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C01270000010001A012 /* AnimationLoopEstimator.m */; };
+		0E5C7A372F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */; };
+		0E5C7A382F0A1B2C003D4E51 /* AnimationTimespan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E9B317E149EA4E6008E38C7 /* AnimationTimespan.swift */; };
+		0E5C7A392F0A1B2C003D4E51 /* AnimationTimelineElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E9B317A149E9DCE008E38C7 /* AnimationTimelineElement.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1157,6 +1169,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 5D0C5B1D9E0000000001C008;
 			remoteInfo = MacSVGDNSPrefetchBlocker;
+		};
+		0E5C7A3B2F0A1B2C003D4E51 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0EA59C5B1E442BF30031EE60 /* MacSVGPlugin.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 0E05D335178F35C4000B910E;
+			remoteInfo = MacSVGPlugin;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -3576,6 +3595,12 @@
 		5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; includeInIndex = 0; path = libMacSVGDNSPrefetchBlocker.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
 		5D0C5B1D9E0000000002A001 /* HiddenPageClock.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = HiddenPageClock.h; path = "SVG Functions/HiddenPageClock.h"; sourceTree = "<group>"; };
 		5D0C5B1D9E0000000002A002 /* HiddenPageClock.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = HiddenPageClock.m; path = "SVG Functions/HiddenPageClock.m"; sourceTree = "<group>"; };
+		0E5C7A292F0A1B2C003D4E51 /* PathTestSupport.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PathTestSupport.h; sourceTree = "<group>"; };
+		0E5C7A2A2F0A1B2C003D4E51 /* PathTestSupport.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PathTestSupport.m; sourceTree = "<group>"; };
+		0E5C7A2B2F0A1B2C003D4E51 /* PathTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PathTests.m; sourceTree = "<group>"; };
+		0E5C7A2C2F0A1B2C003D4E51 /* AnimationLoopTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AnimationLoopTests.m; sourceTree = "<group>"; };
+		0E5C7A2D2F0A1B2C003D4E51 /* EditorStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorStateTests.swift; sourceTree = "<group>"; };
+		0E5C7A222F0A1B2C003D4E51 /* macSVGTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = macSVGTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -3603,6 +3628,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5D0C5B1D9E0000000001C007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0E5C7A252F0A1B2C003D4E51 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -4820,6 +4852,7 @@
 				0ECCB0231DB51B57001A6085 /* README_images */,
 				0ECCB0211DB4B60A001A6085 /* LICENSE */,
 				0EB6638214286398003723F0 /* macSVG */,
+				0E5C7A232F0A1B2C003D4E51 /* macSVGTests */,
 				0EB6637B14286398003723F0 /* Frameworks */,
 				0EB6637914286398003723F0 /* Products */,
 				0EA59C711E442BF30031EE60 /* MacSVG Plugin Projects */,
@@ -4831,6 +4864,7 @@
 			children = (
 				0EB6637814286398003723F0 /* macSVG.app */,
 				5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */,
+				0E5C7A222F0A1B2C003D4E51 /* macSVGTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -6124,6 +6158,18 @@
 			path = "../DFSSHWrapper-master/libssh2_xcode/examples/libssh2-66cf923";
 			sourceTree = "<group>";
 		};
+		0E5C7A232F0A1B2C003D4E51 /* macSVGTests */ = {
+			isa = PBXGroup;
+			children = (
+				0E5C7A292F0A1B2C003D4E51 /* PathTestSupport.h */,
+				0E5C7A2A2F0A1B2C003D4E51 /* PathTestSupport.m */,
+				0E5C7A2B2F0A1B2C003D4E51 /* PathTests.m */,
+				0E5C7A2C2F0A1B2C003D4E51 /* AnimationLoopTests.m */,
+				0E5C7A2D2F0A1B2C003D4E51 /* EditorStateTests.swift */,
+			);
+			path = macSVGTests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -6191,6 +6237,23 @@
 			productName = MacSVGDNSPrefetchBlocker;
 			productReference = 5D0C5B1D9E0000000001C002 /* libMacSVGDNSPrefetchBlocker.dylib */;
 			productType = "com.apple.product-type.library.dynamic";
+		};
+		0E5C7A212F0A1B2C003D4E51 /* macSVGTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0E5C7A262F0A1B2C003D4E51 /* Build configuration list for PBXNativeTarget "macSVGTests" */;
+			buildPhases = (
+				0E5C7A242F0A1B2C003D4E51 /* Sources */,
+				0E5C7A252F0A1B2C003D4E51 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0E5C7A3A2F0A1B2C003D4E51 /* PBXTargetDependency */,
+			);
+			name = macSVGTests;
+			productName = macSVGTests;
+			productReference = 0E5C7A222F0A1B2C003D4E51 /* macSVGTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -6329,6 +6392,7 @@
 			targets = (
 				0EB6637714286398003723F0 /* macSVG */,
 				5D0C5B1D9E0000000001C008 /* MacSVGDNSPrefetchBlocker */,
+				0E5C7A212F0A1B2C003D4E51 /* macSVGTests */,
 			);
 		};
 /* End PBXProject section */
@@ -6766,6 +6830,25 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0E5C7A242F0A1B2C003D4E51 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0E5C7A2E2F0A1B2C003D4E51 /* PathTestSupport.m in Sources */,
+				0E5C7A2F2F0A1B2C003D4E51 /* PathTests.m in Sources */,
+				0E5C7A302F0A1B2C003D4E51 /* AnimationLoopTests.m in Sources */,
+				0E5C7A312F0A1B2C003D4E51 /* EditorStateTests.swift in Sources */,
+				0E5C7A322F0A1B2C003D4E51 /* PathFunctions.m in Sources */,
+				0E5C7A332F0A1B2C003D4E51 /* PathSegment.m in Sources */,
+				0E5C7A342F0A1B2C003D4E51 /* SVGPathEditor.m in Sources */,
+				0E5C7A352F0A1B2C003D4E51 /* SVGPolylineEditor.m in Sources */,
+				0E5C7A362F0A1B2C003D4E51 /* AnimationLoopEstimator.m in Sources */,
+				0E5C7A372F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */,
+				0E5C7A382F0A1B2C003D4E51 /* AnimationTimespan.swift in Sources */,
+				0E5C7A392F0A1B2C003D4E51 /* AnimationTimelineElement.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -6888,6 +6971,11 @@
 			isa = PBXTargetDependency;
 			target = 5D0C5B1D9E0000000001C008 /* MacSVGDNSPrefetchBlocker */;
 			targetProxy = 5D0C5B1D9E0000000001C00C /* PBXContainerItemProxy */;
+		};
+		0E5C7A3A2F0A1B2C003D4E51 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MacSVGPlugin;
+			targetProxy = 0E5C7A3B2F0A1B2C003D4E51 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -7259,6 +7347,68 @@
 			};
 			name = Release;
 		};
+		0E5C7A272F0A1B2C003D4E51 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GCC_PREFIX_HEADER = "macSVG/macSVG-Prefix.pch";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				OTHER_LDFLAGS = (
+					"-framework",
+					Cocoa,
+					"-framework",
+					WebKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.arkphone.macsvg.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = "macSVG/macSVG-Bridging-Header.h";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		0E5C7A282F0A1B2C003D4E51 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GCC_PREFIX_HEADER = "macSVG/macSVG-Prefix.pch";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				OTHER_LDFLAGS = (
+					"-framework",
+					Cocoa,
+					"-framework",
+					WebKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.arkphone.macsvg.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = "macSVG/macSVG-Bridging-Header.h";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -7285,6 +7435,15 @@
 			buildConfigurations = (
 				5D0C5B1D9E0000000001C00A /* Debug */,
 				5D0C5B1D9E0000000001C00B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0E5C7A262F0A1B2C003D4E51 /* Build configuration list for PBXNativeTarget "macSVGTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0E5C7A272F0A1B2C003D4E51 /* Debug */,
+				0E5C7A282F0A1B2C003D4E51 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
