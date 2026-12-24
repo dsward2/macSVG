@@ -93,7 +93,13 @@
 
 - (IBAction)pathFunctionPopUpButtonAction:(id)sender;
 
-- (void)updateWithPathSegmentsArray:(NSMutableArray *)aPathSegmentsArray updatePathLength:(BOOL)updatePathLength;
+// Gives the path these segments, in one Undo step. While the path is being drawn, that is part of drawing it.
+- (void)changePathSegments:(NSMutableArray *)newPathSegmentsArray actionName:(NSString *)actionName;
+
+// the path in the document; after Undo, it can be another object than before
+- (NSXMLElement *)pathElement;
+
+- (BOOL)isDrawingPath;
 
 @property (readonly, copy) NSMutableArray *pathSegmentsArray;
 

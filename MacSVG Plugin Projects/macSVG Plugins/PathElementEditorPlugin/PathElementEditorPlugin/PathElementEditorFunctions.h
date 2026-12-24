@@ -31,6 +31,7 @@
 
 - (void)setInputFieldsForFunction;
 - (void)performPathFunction;
+- (NSString *)transformChainForElement:(NSXMLElement *)element;
 
 - (void)beginEditingElement;
 - (void)endEditingElement;
