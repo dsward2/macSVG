@@ -2733,15 +2733,14 @@
         return;
     }
     
-    NSString * elementName = selectedElement.name;
-    
     if ([selectedElement attributeForName:@"transform"] == NULL)
     {
-        MacSVGDocument * macSVGDocument = self.document;
-        [macSVGDocument pushUndoRedoDocumentChanges];
-        
-        NSXMLNode * transformAttributeNode = [NSXMLNode attributeWithName:@"transform" stringValue:@""];
-        [selectedElement addAttribute:transformAttributeNode];
+        MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithElement:selectedElement attribute:@"transform" value:@""];
+        if ([self changeWithEditCommands:commands actionName:@"Add Attribute"] == NO)
+        {
+            NSBeep();
+            return;
+        }
     }
     
     // select the element again so the attributes table lists the new attribute. Don't reload the web view:

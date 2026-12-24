@@ -10,6 +10,7 @@
 #import "SVGXMLDOMSelectionManager.h"
 #import "SelectedElementsManager.h"
 #import "MCPDocumentEditor.h"
+#import "macSVG-Swift.h"
 #import "FilterMarkup.h"
 
 #pragma mark - small helpers
@@ -3089,27 +3090,20 @@ static void RemoveReferences(NSXMLElement * element)
         [self setStatus:@"The filter could not be written, so the drawing has not been changed."];
         return;
     }
-    [MCPDocumentEditor changeDocument:document actionName:@"Update Filter" block:^{
-        // the element itself stays, so that the outline and the selection still know it
-        for (NSXMLNode * attribute in [filter.attributes copy])
-        {
-            if (![attribute.name isEqualToString:@"macsvgid"])
-            {
-                [filter removeAttributeForName:attribute.name];
-            }
-        }
-        for (NSXMLNode * attribute in replacement.attributes)
-        {
-            [filter addAttribute:[attribute copy]];
-        }
-        NSArray * children = [replacement.children copy];
-        [replacement setChildren:nil];
-        [filter setChildren:children];
-        for (NSXMLElement * child in FilterChildElements(filter))
-        {
-            [document assignNewMacsvgidsForNode:child];
-        }
+    // the element itself stays, so that the outline and the selection still know it
+    for (NSXMLElement * child in FilterChildElements(replacement))
+    {
+        [document assignNewMacsvgidsForNode:child];
+    }
+    [replacement addAttribute:[[filter attributeForName:@"macsvgid"] copy]];
+    NSString * problem = [MCPDocumentEditor changeDocument:document actionName:@"Update Filter" commands:^(NSError ** error) {
+        return [[MacSVGEditCommandList alloc] initWithElement:filter shownAs:nil changedTo:replacement error:error];
     }];
+    if (problem != nil)
+    {
+        [self setStatus:problem];
+        return;
+    }
     [self editFilterWithID:filterID];
     [self setStatus:[NSString stringWithFormat:@"Updated “%@” in the drawing. Undo brings the earlier one back.", filterID]];
 }
@@ -3171,29 +3165,29 @@ static void RemoveReferences(NSXMLElement * element)
 
     NSString * filterID = [self uniqueFilterIDFromName:self.filterIdField.stringValue];
     NSString * markup = [self plainFilterMarkupWithID:filterID];
-    __block NSString * problem = nil;
 
-    [MCPDocumentEditor changeDocument:document actionName:(applyToSelection ? @"Apply Filter" : @"Add Filter") block:^{
-        NSXMLElement * root = document.svgXmlDocument.rootElement;
+    NSString * problem = [MCPDocumentEditor changeDocument:document
+            actionName:(applyToSelection ? @"Apply Filter" : @"Add Filter") inCopy:^NSString *(MacSVGDocument * copy) {
+        NSXMLElement * root = copy.svgXmlDocument.rootElement;
         NSXMLElement * defs = [root elementsForName:@"defs"].firstObject;
         if (defs == nil)
         {
-            problem = [MCPDocumentEditor insertSVG:@"<defs/>" intoParent:root document:document];
-            if (problem != nil)
+            NSString * defsProblem = [MCPDocumentEditor insertSVG:@"<defs/>" intoParent:root document:copy];
+            if (defsProblem != nil)
             {
-                return;
+                return defsProblem;
             }
             defs = [root elementsForName:@"defs"].lastObject;
             [defs detach];
             [root insertChild:defs atIndex:0];
         }
-        problem = [MCPDocumentEditor insertSVG:markup intoParent:defs document:document];
-        if (problem != nil)
+        NSString * filterProblem = [MCPDocumentEditor insertSVG:markup intoParent:defs document:copy];
+        if (filterProblem != nil)
         {
-            return;
+            return filterProblem;
         }
         NSString * reference = [NSString stringWithFormat:@"url(#%@)", filterID];
-        for (NSXMLElement * element in targets)
+        for (NSXMLElement * element in [copy xmlElementsWithSameMacsvgids:targets])
         {
             NSXMLNode * existing = [element attributeForName:@"filter"];
             if (existing != nil)
@@ -3205,6 +3199,7 @@ static void RemoveReferences(NSXMLElement * element)
                 [element addAttribute:[NSXMLNode attributeWithName:@"filter" stringValue:reference]];
             }
         }
+        return nil;
     }];
 
     if (problem != nil)

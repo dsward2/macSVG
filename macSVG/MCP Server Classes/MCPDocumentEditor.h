@@ -40,16 +40,13 @@
         commands:(MacSVGEditCommandList * (^)(NSError ** error))makeCommands;
 
 // The same, for changes that depend on each other: the block changes a copy, then edit commands make the document
-// the same as the copy. Find the elements in the copy by their macsvgid.
+// the same as the copy. Find elements in the copy with xmlElementsWithSameMacsvgids:. If the block returns why it
+// cannot make the change, the document stays as it is.
 + (NSString *)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName
-        inCopy:(void (^)(MacSVGDocument * copy))change;
+        inCopy:(NSString * (^)(MacSVGDocument * copy))change;
 
 // 0 removes the export length
 + (NSString *)setExportSeconds:(double)seconds document:(MacSVGDocument *)document;
-
-// Older way: runs a change as one Undo step that keeps a copy of the whole document, then refreshes the window
-// and keeps the selection
-+ (void)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName block:(void (^)(void))change;
 
 // Puts code that the user has approved into the script element, or into a new one at the end of the drawing
 // if script is nil. A library URL adds a link just before it. Call only with the user's approval.
