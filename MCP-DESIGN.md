@@ -650,6 +650,8 @@ Two options in a utility's definition, both optional; `run` stays the same. AI a
   the document window shows. Messages and errors of the utility appear below it.
 - A switch below it shows the whole drawing, or only the elements that the utility adds or changes, on light gray.
   The choice is kept in the settings (`JSUtilityPreviewChangesOnly`).
+- The preview uses one hidden page for all its runs, and undoes what a utility changed in it after each run. Run gets
+  a new page.
 - It follows a slider while it moves, with a pause of twice the time the last picture took (0.04 to 1 second).
 
 Limit: a utility runs in macSVG's process, so one that never ends freezes the app, in the preview as with Run.

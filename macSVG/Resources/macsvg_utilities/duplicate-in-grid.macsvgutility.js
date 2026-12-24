@@ -6,11 +6,14 @@ macsvgUtility({
         'copies, measured from the edges of the selection, so the copies do not overlap when the gap is zero ' +
         'or more. The original stays in the first cell. Select the elements first.',
     usesSelection: true,
+    preview: true,
     parameters: [
-        {name: 'columns', label: 'Columns', type: 'number', default: 3, min: 1, max: 50},
-        {name: 'rows', label: 'Rows', type: 'number', default: 3, min: 1, max: 50},
-        {name: 'gapX', label: 'Horizontal gap', type: 'number', default: 10},
-        {name: 'gapY', label: 'Vertical gap', type: 'number', default: 10}
+        {name: 'columns', label: 'Columns', type: 'number', default: 3, min: 1, max: 50,
+            slider: [1, 20, 1]},
+        {name: 'rows', label: 'Rows', type: 'number', default: 3, min: 1, max: 50,
+            slider: [1, 20, 1]},
+        {name: 'gapX', label: 'Horizontal gap', type: 'number', default: 10, slider: [0, 100, 1]},
+        {name: 'gapY', label: 'Vertical gap', type: 'number', default: 10, slider: [0, 100, 1]}
     ],
 
     run: function (context) {

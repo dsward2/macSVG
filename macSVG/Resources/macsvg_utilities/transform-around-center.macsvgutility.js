@@ -6,9 +6,10 @@ macsvgUtility({
         'bounds. With nothing selected it transforms the whole drawing. Each element gets a transform ' +
         'attribute, so the shapes themselves are not rewritten.',
     usesSelection: true,
+    preview: true,
     parameters: [
-        {name: 'scale', label: 'Scale (percent)', type: 'number', default: 100, min: 1},
-        {name: 'rotate', label: 'Rotate (degrees)', type: 'number', default: 0},
+        {name: 'scale', label: 'Scale (percent)', type: 'number', default: 100, min: 1, slider: [10, 300, 5]},
+        {name: 'rotate', label: 'Rotate (degrees)', type: 'number', default: 0, slider: [-180, 180, 1]},
         {name: 'flip', label: 'Flip', type: 'choice', default: 'none',
             options: ['none', 'left to right', 'top to bottom']}
     ],
