@@ -1,5 +1,34 @@
 # macSVG Release Notes
 
+## macSVG v1.9 - December 2026
+
+macSVG 1.9 has five new JavaScript utilities, live previews with sliders, and utilities that AI apps can run. It requires macOS 14.6 or later.
+
+### New
+
+* JavaScript utilities can show a live preview beside their settings, with sliders for numbers. Spirograph, Randomize Colors, Duplicate in Grid, Transform Around Center and the new utilities below, except Merge Paths, do. The preview follows a slider as you move it, and your drawing does not change until you click Run. "Whole Drawing" shows the result in place, and "Changes Only" shows just the new or changed elements on gray. A value beyond a slider's range can still be typed. Your own utilities can use both, with `preview: true` and `slider: [from, to, step]`.
+* Combine Shapes, a new utility, makes one path from the areas of the selected shapes: unite, subtract, intersect or exclude. Curves stay curves.
+* Duplicate Around Circle, a new utility, copies the selected elements around a circle or part of one.
+* Scale Document, a new utility, makes the whole drawing and its canvas larger or smaller, by percent or to a new width.
+* Clean Up Attributes, a new utility, deletes empty attributes and those that only repeat SVG's defaults, without changing how the drawing looks.
+* Merge Paths, a new utility, puts the selected paths into one path element. The lowest path keeps its place, id and look. An option cuts holes where the paths overlap.
+* AI apps can list and run the JavaScript utilities, the built-in ones and your own, if "Allow AI apps to change documents" is on. Each run is one Undo step. With these tools they cannot add or change the code of a utility.
+* Utilities can delete elements, by returning `delete` with a list of `macsvgid` values.
+
+### Changed
+
+* Spirograph draws smooth curves instead of short straight lines, and most patterns make smaller files.
+* The Filter Generator opens the filter that the selected element uses. If you have unsaved work in the window, it stays, and a message says so.
+* The Filter Generator preview zooms to the selected elements, and opens with them instead of the sample artwork. Elements that move are still shown in the whole drawing.
+* In the JavaScript Utilities window, hold the mouse over a name in the list to see all of it.
+* When JavaScript is off, the sheet for a script from an AI app says if other scripts in the drawing will also run.
+
+### Fixed
+
+* The outline no longer folds up after several edits in a row by a utility or an AI app.
+* Running a utility could turn JavaScript on in a document window where it was off, and reloading a drawing could turn it off for a utility that was running.
+* Filter Generator: the preview no longer applies a filter twice when it is set in the style of an element.
+
 ## macSVG v1.8 - December 2026
 
 macSVG 1.8 edits the SVG filters already in a drawing, and makes new documents with an animation library that works offline. It requires macOS 14.6 or later.
