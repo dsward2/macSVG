@@ -553,7 +553,7 @@ style=\"zoom: 1;\">";
     //NSUInteger xmlOptions = NSXMLNodeCompactEmptyElement;
     NSUInteger xmlOptions = NSXMLNodeExpandEmptyElement;
     
-    xmlDoc = [[NSXMLDocument alloc] initWithXMLString:xmlString
+    xmlDoc = [[MacSVGOutlineXMLDocument alloc] initWithXMLString:xmlString
             options:xmlOptions
             error:&err];
             
@@ -989,7 +989,7 @@ style=\"zoom: 1;\">";
     if (contentKind != NSXMLDocumentHTMLKind)
     {
         NSUInteger options = NSXMLNodePreserveCDATA | NSXMLNodeLoadExternalEntitiesNever;
-        NSXMLDocument * document = [[NSXMLDocument alloc] initWithData:data options:options error:NULL];
+        NSXMLDocument * document = [[MacSVGOutlineXMLDocument alloc] initWithData:data options:options error:NULL];
         
         if (document.rootElement != nil)
         {
@@ -998,7 +998,7 @@ style=\"zoom: 1;\">";
         }
     }
     
-    return [[NSXMLDocument alloc] initWithData:data options:NSXMLDocumentTidyXML error:error];
+    return [[MacSVGOutlineXMLDocument alloc] initWithData:data options:NSXMLDocumentTidyXML error:error];
 }
 
 // ================================================================
@@ -1015,7 +1015,7 @@ style=\"zoom: 1;\">";
         return;
     }
     
-    NSXMLDocument * preserved = [[NSXMLDocument alloc] initWithData:data
+    NSXMLDocument * preserved = [[MacSVGOutlineXMLDocument alloc] initWithData:data
             options:options | NSXMLNodePreserveWhitespace error:NULL];
     NSArray * sources = [preserved nodesForXPath:textElements error:NULL];
     if (sources.count != targets.count)

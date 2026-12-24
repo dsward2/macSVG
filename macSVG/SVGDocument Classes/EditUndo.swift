@@ -84,7 +84,7 @@ final class UndoSnapshot: NSObject {
         switch content {
         case let .text(text):
             // White space between <tspan> elements must survive
-            root = try XMLDocument(xmlString: text, options: [.nodePreserveCDATA, .nodePreserveWhitespace]).rootElement()
+            root = try OutlineXMLDocument(xmlString: text, options: [.nodePreserveCDATA, .nodePreserveWhitespace]).rootElement()
         case let .copy(element):
             root = element.copy() as? XMLElement
         case nil:
