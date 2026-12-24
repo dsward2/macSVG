@@ -52,7 +52,16 @@
     CGFloat thickness = MAX(32.0, digits * 8.0 + 18.0);
     if (thickness != self.ruleThickness)
     {
+        // the text area runs under the line numbers, so text at its left edge has to move with them
+        NSClipView * clipView = self.scrollView.contentView;
+        BOOL atLeftEdge = (clipView.bounds.origin.x <= 0.5 - self.ruleThickness);
         self.ruleThickness = thickness;
+        if (atLeftEdge)
+        {
+            [self.scrollView tile];
+            [clipView scrollToPoint:NSMakePoint(-thickness, clipView.bounds.origin.y)];
+            [self.scrollView reflectScrolledClipView:clipView];
+        }
     }
     [self setNeedsDisplay:YES];
 }
