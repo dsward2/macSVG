@@ -102,8 +102,12 @@ static NSString * nextUniqueID(NSString * base, NSMutableSet * used)
 // all elements of the document in document order
 - (NSArray *)allElements
 {
+    return [self allElementsOfDocument:self.windowController.document];
+}
+
+- (NSArray *)allElementsOfDocument:(MacSVGDocument *)document
+{
     NSMutableArray * all = [NSMutableArray array];
-    MacSVGDocument * document = self.windowController.document;
     NSXMLElement * root = document.svgXmlDocument.rootElement;
     if (root != nil)
     {
@@ -177,10 +181,28 @@ static NSString * nextUniqueID(NSString * base, NSMutableSet * used)
     return duplicates;
 }
 
-// Changes the id attributes of the elements in scope.  Returns how many were changed.
+// Changes the id attributes of the elements in scope, as one Undo step.  Returns how many were changed.
 - (NSUInteger)applyAction:(ElementIDAction)action toElements:(NSArray *)scoped prefix:(NSString *)prefix
+        actionName:(NSString *)actionName
 {
-    NSArray * all = [self allElements];
+    __block NSUInteger count = 0;
+    NSString * problem = [MCPDocumentEditor changeDocument:self.windowController.document actionName:actionName
+            inCopy:^NSString *(MacSVGDocument * copy) {
+        count = [self applyAction:action toElements:[copy xmlElementsWithSameMacsvgids:scoped] prefix:prefix document:copy];
+        return nil;
+    }];
+    if (problem != nil)
+    {
+        NSBeep();
+        return 0;
+    }
+    return count;
+}
+
+- (NSUInteger)applyAction:(ElementIDAction)action toElements:(NSArray *)scoped prefix:(NSString *)prefix
+        document:(MacSVGDocument *)document
+{
+    NSArray * all = [self allElementsOfDocument:document];
     NSHashTable * laterDuplicates = [self laterDuplicatesInAll:all];
 
     // ids that must not be reused: everything in the document, minus those about to be replaced
@@ -347,11 +369,7 @@ static NSString * nextUniqueID(NSString * base, NSMutableSet * used)
     ElementIDController * controller = [[ElementIDController alloc] init];
     controller.windowController = windowController;
 
-    __block NSUInteger count = 0;
-    [MCPDocumentEditor changeDocument:document actionName:@"Assign ID" block:^{
-        count = [controller applyAction:ElementIDActionAssignMissing toElements:elements prefix:@""];
-    }];
-    return count;
+    return [controller applyAction:ElementIDActionAssignMissing toElements:elements prefix:@"" actionName:@"Assign ID"];
 }
 
 #pragma mark - sheet
@@ -482,7 +500,6 @@ static NSString * nextUniqueID(NSString * base, NSMutableSet * used)
 
 - (void)applyButtonAction:(id)sender
 {
-    MacSVGDocument * document = self.windowController.document;
     NSArray * scoped = [self elementsInScope:[self currentScope]];
     ElementIDAction action = [self currentAction];
     NSString * prefix = [self.prefixField.stringValue stringByTrimmingCharactersInSet:
@@ -503,9 +520,7 @@ static NSString * nextUniqueID(NSString * base, NSMutableSet * used)
     NSString * actionName = @[@"Assign IDs", @"Rename Duplicate IDs", @"Replace IDs"][action];
     [self.windowController.window endSheet:self.sheetPanel returnCode:NSModalResponseOK];
 
-    [MCPDocumentEditor changeDocument:document actionName:actionName block:^{
-        [self applyAction:action toElements:scoped prefix:cleaned];
-    }];
+    [self applyAction:action toElements:scoped prefix:cleaned actionName:actionName];
 }
 
 + (void)showSheetForWindowController:(MacSVGDocumentWindowController *)windowController

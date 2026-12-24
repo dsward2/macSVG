@@ -880,8 +880,9 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     {
         NSString * problem = [MCPDocumentEditor changeDocument:document actionName:(self.completion != nil) ?
                 [@"AI " stringByAppendingString:self.utility[@"name"]] : self.utility[@"name"]
-                inCopy:^(MacSVGDocument * copy) {
+                inCopy:^NSString *(MacSVGDocument * copy) {
             additionProblem = performSteps(stepsFromResult(result, copy), copy);
+            return nil;     // the other changes are still useful
         }];
         if (problem != nil)
         {

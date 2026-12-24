@@ -2550,6 +2550,12 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
         [self setStatus:@"The working copy is empty. Select elements in the drawing and use Use Selection."];
         return;
     }
+    // Undo and Redo put new objects for the same elements into the drawing
+    NSArray<NSXMLElement *> * present = [document xmlElementsWithSameMacsvgids:originals];
+    if (present.count == originals.count)
+    {
+        originals = present;
+    }
     // with no originals the working copy is new, such as the example, and goes at the end of the drawing
     NSXMLElement * parent = (originals.count == 0) ? [self documentRoot] : (NSXMLElement *)originals.firstObject.parent;
     for (NSXMLElement * original in originals)
@@ -2576,22 +2582,36 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     {
         position = MIN(position, original.index);
     }
-    NSMutableArray<NSXMLElement *> * inserted = [NSMutableArray array];
-    [MCPDocumentEditor changeDocument:document actionName:@"Animate Elements" block:^{
-        for (NSXMLElement * original in self->originals)
+    NSMutableArray<NSXMLElement *> * copies = [NSMutableArray array];
+    NSArray<NSXMLElement *> * oldElements = originals;
+    NSString * problem = [MCPDocumentEditor changeDocument:document actionName:@"Animate Elements"
+            inCopy:^NSString *(MacSVGDocument * changedDocument) {
+        NSXMLElement * changedParent = [changedDocument xmlElementsWithSameMacsvgids:@[parent]].firstObject;
+        if (changedParent == nil)
+        {
+            return @"The elements cannot be put into the drawing.";
+        }
+        for (NSXMLElement * original in [changedDocument xmlElementsWithSameMacsvgids:oldElements])
         {
             [original detach];
         }
-        NSUInteger at = MIN(position, parent.childCount);
+        NSUInteger at = MIN(position, changedParent.childCount);
         for (NSXMLElement * element in top)
         {
             NSXMLElement * copy = [element copy];
             [self stripWorkingAttributesFrom:copy];
-            [parent insertChild:copy atIndex:at++];
+            [changedParent insertChild:copy atIndex:at++];
             [document assignNewMacsvgidsForNode:copy];
-            [inserted addObject:copy];
+            [copies addObject:copy];
         }
+        return nil;
     }];
+    if (problem != nil)
+    {
+        [self setStatus:problem];
+        return;
+    }
+    NSArray<NSXMLElement *> * inserted = [document xmlElementsWithSameMacsvgids:copies];
 
     [self.documentWindowController.svgXMLDOMSelectionManager selectXMLElement:inserted.firstObject];
     // the working copy already matches what went in, so it stays as it is and now stands for the new elements

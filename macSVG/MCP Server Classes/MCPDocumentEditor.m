@@ -10,10 +10,6 @@
 #import "MacSVGDocumentWindowController.h"
 #import "SVGWebKitController.h"
 #import "DOMMouseEventsController.h"
-#import "SVGXMLDOMSelectionManager.h"
-#import "SelectedElementsManager.h"
-#import "XMLOutlineController.h"
-#import "NSOutlineView_Extensions.h"
 #import "AnimationLoopEstimator.h"
 #import "macSVG-Swift.h"
 
@@ -47,26 +43,9 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
 
 #pragma mark - applying changes
 
-+ (NSArray *)macsvgidsOfElements:(NSArray *)nodes
-{
-    NSMutableArray * result = [NSMutableArray array];
-    for (NSXMLNode * node in nodes)
-    {
-        if (node.kind == NSXMLElementKind)
-        {
-            NSString * macsvgid = [(NSXMLElement *)node attributeForName:@"macsvgid"].stringValue;
-            if (macsvgid != nil)
-            {
-                [result addObject:macsvgid];
-            }
-        }
-    }
-    return result;
-}
-
 // Requests do not arrive as events, so the undo manager's per-event group would stay open
 // and one Undo would take back several calls. This gives each call a group of its own.
-+ (void)makeUndoGroupInDocument:(MacSVGDocument *)document block:(void (^)(void))block
++ (void)addUndoStepToDocument:(MacSVGDocument *)document inverse:(MacSVGEditCommandList *)inverse actionName:(NSString *)actionName
 {
     NSUndoManager * undoManager = document.macSVGDocumentWindowController.window.undoManager;
     BOOL groupsByEvent = undoManager.groupsByEvent;
@@ -76,7 +55,7 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     }
     undoManager.groupsByEvent = NO;
     [undoManager beginUndoGrouping];
-    block();
+    [document addUndoStepWithInverse:inverse actionName:actionName];
     [undoManager endUndoGrouping];
     undoManager.groupsByEvent = groupsByEvent;
 }
@@ -100,23 +79,27 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
         NSLog(@"%@ failed: %@", actionName, error);
         return @"The change is not possible in this document.";
     }
-    [self makeUndoGroupInDocument:document block:^{
-        [document addUndoStepWithInverse:inverse actionName:actionName];
-    }];
+    [self addUndoStepToDocument:document inverse:inverse actionName:actionName];
     return nil;
 }
 
 + (NSString *)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName
-        inCopy:(void (^)(MacSVGDocument * copy))change
+        inCopy:(NSString * (^)(MacSVGDocument * copy))change
 {
-    return [self changeDocument:document actionName:actionName commands:^(NSError ** error) {
+    __block NSString * refusal = nil;
+    NSString * problem = [self changeDocument:document actionName:actionName commands:^(NSError ** error) {
         MacSVGDocument * copy = [[MacSVGDocument alloc] init];
         copy.macSVGPluginCallbacks = nil;       // it keeps the document alive
         copy.svgXmlDocument = [document.svgXmlDocument copy];
-        change(copy);
+        refusal = change(copy);
+        if (refusal != nil)
+        {
+            return [[MacSVGEditCommandList alloc] initWithLists:@[]];
+        }
         return [[MacSVGEditCommandList alloc] initWithElement:document.svgXmlDocument.rootElement shownAs:nil
                 changedTo:copy.svgXmlDocument.rootElement error:error];
     }];
+    return refusal ?: problem;
 }
 
 // value is nil to remove the attribute
@@ -136,74 +119,6 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
         return [self commandsForElement:document.svgXmlDocument.rootElement attribute:kExportDurationAttribute
                 value:(seconds > 0) ? [AnimationLoopEstimator stringForSeconds:seconds] : nil];
     }];
-}
-
-// Runs a change that has already been checked, as one Undo step, and refreshes the window. For Undo, it keeps
-// a copy of the whole document: new code should use the methods above.
-+ (void)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName block:(void (^)(void))change
-{
-    MacSVGDocumentWindowController * windowController = document.macSVGDocumentWindowController;
-    SVGXMLDOMSelectionManager * selectionManager = windowController.svgXMLDOMSelectionManager;
-    XMLOutlineView * outlineView = windowController.xmlOutlineController.xmlOutlineView;
-    NSUndoManager * undoManager = windowController.window.undoManager;
-
-    // end any path or shape editing in progress, as Undo does
-    [windowController beginArrowToolMode];
-
-    NSMutableArray * selected = [NSMutableArray array];
-    SelectedElementsManager * selectedElements = selectionManager.selectedElementsManager;
-    for (NSUInteger i = 0; i < selectedElements.selectedElementsCount; i++)
-    {
-        NSXMLElement * element = [selectedElements xmlElementAtIndex:i];
-        if (element != nil)
-        {
-            [selected addObject:element];
-        }
-    }
-    NSArray * selectedIds = [self macsvgidsOfElements:selected];
-
-    NSMutableArray * expanded = [NSMutableArray array];
-    for (NSInteger row = 0; row < outlineView.numberOfRows; row++)
-    {
-        id item = [outlineView itemAtRow:row];
-        // After a change, isItemExpanded: can say NO for an element whose content changed even though its
-        // children are showing, so look at the rows too
-        BOOL showsChildren = (row + 1 < outlineView.numberOfRows) &&
-                ([outlineView levelForRow:row + 1] > [outlineView levelForRow:row]);
-        if (showsChildren || [outlineView isItemExpanded:item])
-        {
-            [expanded addObject:item];
-        }
-    }
-
-    [selectionManager setSelectedXMLElements:@[]];
-
-    [self makeUndoGroupInDocument:document block:^{
-        [document pushUndoRedoDocumentChanges];
-        [undoManager setActionName:actionName];
-    }];
-
-    change();
-
-    [windowController reloadAllViews];
-
-    for (id item in expanded)
-    {
-        [outlineView expandItem:item];
-    }
-
-    NSMutableArray * stillThere = [NSMutableArray array];
-    for (NSString * macsvgid in selectedIds)
-    {
-        NSXMLElement * element = [document xmlElementForMacsvgid:macsvgid];
-        if (element != nil)
-        {
-            [stillThere addObject:element];
-        }
-    }
-    [outlineView setSelectedItems:stillThere];
-    [selectionManager setSelectedXMLElements:stillThere];
-    [windowController updateSelections];
 }
 
 #pragma mark - checking and preparing new SVG
