@@ -461,9 +461,7 @@
             }
         }
         
-        [svgXMLDOMSelectionManager syncSelectedDOMElementsToXMLDocument];
-        
-        [macSVGDocumentWindowController reloadAttributesTableData];
+        [domMouseEventsController updateDocumentWhileDrawing];
 
         //[self makePolylineHandles];
         NSXMLElement * activeXMLElement = (NSXMLElement *)[svgXMLDOMSelectionManager activeXMLElement];
