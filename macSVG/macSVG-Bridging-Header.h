@@ -7,4 +7,5 @@
 //
 
 #import "AnimationTimelineMetrics.h"
+#import "MacSVGPanelProtocols.h"
 #import "MacSVGToolModes.h"

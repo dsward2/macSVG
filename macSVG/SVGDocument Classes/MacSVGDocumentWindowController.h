@@ -8,6 +8,7 @@
 
 #import <Cocoa/Cocoa.h>
 #import "MacSVGToolModes.h"
+#import "MacSVGPanelProtocols.h"
 
 @class FilterGeneratorWindowController;
 @class AnimationHelperWindowController;
@@ -35,7 +36,8 @@
 @property (copy) void (^commitTime)(double seconds);
 @end
 
-@interface MacSVGDocumentWindowController : NSWindowController <NSSplitViewDelegate, NSMenuDelegate, NSSharingServiceDelegate, NSSharingServicePickerDelegate, NSMenuItemValidation>
+@interface MacSVGDocumentWindowController : NSWindowController <NSSplitViewDelegate, NSMenuDelegate, NSSharingServiceDelegate, NSSharingServicePickerDelegate, NSMenuItemValidation,
+        MacSVGViewReloading, MacSVGAttributeEditing, MacSVGToolModeChoosing, MacSVGSelectionReading, MacSVGToolSettingsHosting>
 {
     IBOutlet NSView * infoView;
     IBOutlet NSTextField * selectedElementID;
@@ -273,10 +275,7 @@
 
 @property(strong) id svgLoadFinishedObserver;
 
-- (void) reloadAllViews;
-- (void) reloadWebView;
 - (void) reloadData;
-- (void) reloadAttributesTableData;
 - (void) setAttributesForXMLNode:(NSXMLNode *)newSelectedNode;
 - (void) expandElementInOutline:(NSXMLElement *)aElement;
 @property (readonly, copy) NSMutableArray *selectedElementsArray;
@@ -290,10 +289,8 @@
 
 //- (void) setAnimationCurrentTime:(NSString *)currentTime;
 
-- (void) userChangedElement:(NSXMLElement *)aElement attributes:(NSMutableArray *)xmlAttributesArray;
 - (void) addDOMElementForXMLElement:(NSXMLElement *)aElement;
 
-- (void)setToolMode:(NSUInteger)newToolMode;
 - (void)zoomByFactor:(CGFloat)scaleFactor aroundViewportPoint:(NSPoint)viewportPoint;
 - (void)setWebViewCursorNamed:(NSString *)cursorName;
 - (IBAction)transformToolButtonAction:(id)sender;
@@ -342,8 +339,6 @@
 
 - (void)beginPluginEditorToolMode;  // called from MacSVGDocument when a plugin needs mouse control
 //- (void) handlePluginEvent:(DOMEvent *)event;
-
-- (void)updateSelections;
 
 - (void)enableEditMenuItems;
 

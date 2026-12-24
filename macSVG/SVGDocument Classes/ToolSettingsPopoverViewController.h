@@ -7,7 +7,7 @@
 //
 
 #import <Cocoa/Cocoa.h>
-#import "MacSVGDocumentWindowController.h"
+#import "MacSVGPanelProtocols.h"
 
 @interface ToolSettingsPopoverViewController : NSViewController <NSTextFieldDelegate>
 {
@@ -39,7 +39,7 @@
     
     IBOutlet NSView * checkeredBackgroundView;
     
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    IBOutlet id<MacSVGToolSettingsHosting> macSVGDocumentWindowController;
 }
 
 - (IBAction)setDefaultsButtonAction:(id)sender;

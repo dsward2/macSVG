@@ -52,8 +52,7 @@
 {
     [self updateSettingsFromUserInterface];
 
-    [macSVGDocumentWindowController.toolSettingsPopover performClose:sender];
-    [macSVGDocumentWindowController reloadWebView];
+    [macSVGDocumentWindowController toolSettingsDidFinish:sender];
 }
 
 //==================================================================================

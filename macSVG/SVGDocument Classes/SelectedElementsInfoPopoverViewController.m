@@ -7,8 +7,6 @@
 //
 
 #import "SelectedElementsInfoPopoverViewController.h"
-#import "SVGXMLDOMSelectionManager.h"
-#import "SelectedElementsManager.h"
 #import "WebKitInterface.h"
 #import "MacSVGAppDelegate.h"
 
@@ -46,8 +44,7 @@
 
 - (void)showSelectedElementsInfo
 {
-    NSMutableArray * selectedElementsArray =
-            macSVGDocumentWindowController.svgXMLDOMSelectionManager.selectedElementsManager.selectedElementsArray;
+    NSMutableArray * selectedElementsArray = macSVGDocumentWindowController.selectedElementsArray;
     
     NSInteger selectedElementsArrayCount = selectedElementsArray.count;
 
