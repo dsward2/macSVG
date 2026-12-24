@@ -37,7 +37,8 @@
 @end
 
 @interface MacSVGDocumentWindowController : NSWindowController <NSSplitViewDelegate, NSMenuDelegate, NSSharingServiceDelegate, NSSharingServicePickerDelegate, NSMenuItemValidation,
-        MacSVGViewReloading, MacSVGAttributeEditing, MacSVGToolModeChoosing, MacSVGSelectionReading, MacSVGToolSettingsHosting>
+        MacSVGViewReloading, MacSVGAttributeEditing, MacSVGToolModeChoosing, MacSVGSelectionReading, MacSVGCanvasProviding,
+        MacSVGToolSettingsHosting>
 {
     IBOutlet NSView * infoView;
     IBOutlet NSTextField * selectedElementID;

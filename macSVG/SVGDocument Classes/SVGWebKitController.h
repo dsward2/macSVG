@@ -8,6 +8,7 @@
 
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
+#import "MacSVGCanvas.h"
 
 @class MacSVGDocumentWindowController;
 @class SVGWebView;
@@ -24,7 +25,7 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
-@interface SVGWebKitController : NSObject
+@interface SVGWebKitController : NSObject <MacSVGCanvas>
 {
 }
 
@@ -74,14 +75,7 @@
 - (void)reloadView;
 - (void)willCloseSVGWebView;
 
-- (IBAction)restartAnimationButtonClicked:(id)sender;
-- (IBAction)pausePlayAnimationButtonClicked:(id)sender;
 - (void)updateAnimationPausedState;    // call after pausing or resuming the animation in the web page
-
-// Pauses the animation, if it is playing, and moves it to the next or previous frame (frames = 1 or -1), or
-// to the start (frames = 0 with toStart YES). A frame is 1/framesPerSecond seconds, counted from time zero.
-- (void)stepAnimationByFrames:(NSInteger)frames framesPerSecond:(NSInteger)framesPerSecond toStart:(BOOL)toStart;
-- (void)seekAnimationToTime:(double)seconds;   // pauses, and shows the drawing at that time
 
 - (DOMElement *)domElementForMacsvgid:(NSString *)macsvgid;
 - (void) addDOMElementForXMLElement:(NSXMLElement *)aElement;

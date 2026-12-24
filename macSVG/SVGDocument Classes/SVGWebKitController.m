@@ -1940,6 +1940,25 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     [windowController.animationTimelineView setPlayHeadPosition:newTime];
 }
 
+- (void)showAnimationTime:(float)seconds
+{
+    DOMDocument * domDocument = (self.svgWebView).mainFrame.DOMDocument;
+    DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
+    if (svgElementsList.length == 0)
+    {
+        return;
+    }
+    DOMElement * svgElement = (DOMElement *)[svgElementsList item:0];
+
+    [svgElement callWebScriptMethod:@"setCurrentTime" withArguments:@[@(seconds)]];
+    [svgElement callWebScriptMethod:@"forceRedraw" withArguments:NULL];
+
+    MacSVGDocumentWindowController * windowController = self.macSVGDocumentWindowController;
+    (self.currentTimeTextField).stringValue = [windowController.animationTimelineView timeDisplayStringForSeconds:seconds];
+    windowController.currentTimeString = [NSString stringWithFormat:@"%.2f", seconds];
+    [windowController.animationTimelineView setPlayHeadPosition:seconds];
+}
+
 - (void)seekAnimationToTime:(double)seconds
 {
     MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
@@ -2159,6 +2178,23 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     }
 
     return scalePoint;
+}
+
+//==================================================================================
+//	boundsOfSelectedElements
+//==================================================================================
+
+- (CGRect)boundsOfSelectedElements
+{
+    MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+    CGRect bounds = CGRectNull;
+
+    for (NSDictionary * elementDictionary in self.svgXMLDOMSelectionManager.selectedElementsManager.selectedElementsArray)
+    {
+        bounds = CGRectUnion(bounds, [macSVGAppDelegate.webKitInterface bBoxForDOMElement:elementDictionary[@"domElement"]]);
+    }
+
+    return bounds;
 }
 
 //==================================================================================

@@ -1714,6 +1714,13 @@
 
 // ================================================================
 
+- (id<MacSVGCanvas>)canvas
+{
+    return self.svgWebKitController;
+}
+
+// ================================================================
+
 - (void)toolSettingsDidFinish:(id)sender
 {
     [self.toolSettingsPopover performClose:sender];

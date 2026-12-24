@@ -2524,6 +2524,7 @@
 		0E5C7A162F0A1B2C003D4E51 /* DOMElement+Measurements.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "DOMElement+Measurements.m"; sourceTree = "<group>"; };
 		0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSVGEditorState.swift; sourceTree = "<group>"; };
 		0E5C7A152F0A1B2C003D4E51 /* MacSVGToolModes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MacSVGToolModes.h; sourceTree = "<group>"; };
+		0E5C7A1A2F0A1B2C003D4E51 /* MacSVGCanvas.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MacSVGCanvas.h; sourceTree = "<group>"; };
 		0E5C7A192F0A1B2C003D4E51 /* MacSVGPanelProtocols.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MacSVGPanelProtocols.h; sourceTree = "<group>"; };
 		0E9C05F91449582B0011EE06 /* XMLAttributesTableView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XMLAttributesTableView.h; sourceTree = "<group>"; };
 		0E9C05FA1449582B0011EE06 /* XMLAttributesTableView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XMLAttributesTableView.m; sourceTree = "<group>"; };
@@ -4676,6 +4677,7 @@
 				0E5C7A162F0A1B2C003D4E51 /* DOMElement+Measurements.m */,
 				0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */,
 				0E5C7A152F0A1B2C003D4E51 /* MacSVGToolModes.h */,
+				0E5C7A1A2F0A1B2C003D4E51 /* MacSVGCanvas.h */,
 				0E5C7A192F0A1B2C003D4E51 /* MacSVGPanelProtocols.h */,
 				0EA9DF26149D6CFF001672D1 /* AnimationTimescaleView.h */,
 				0EA9DF27149D6CFF001672D1 /* AnimationTimescaleView.m */,
