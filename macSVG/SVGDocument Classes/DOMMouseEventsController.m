@@ -840,12 +840,14 @@
             
             if ([tagName isEqualToString:@"path"] == YES)
             {
-                NSInteger result = [self.svgPathEditor setActiveDOMHandle:handleDOMElement];
-                #pragma unused(result)
+                [self.svgPathEditor setActiveDOMHandle:handleDOMElement];
                 
                 [self.svgPathEditor updateActivePathInDOM:YES];
                 
                 [self.svgXMLDOMSelectionManager selectXMLElement:xmlPathElement];
+
+                // the Path Element Editor may have opened, and then the last segment is the current one
+                [self.svgPathEditor setActiveDOMHandle:handleDOMElement];
                 
                 [domSelectionControlsManager removeDOMSelectionRectsAndHandles];
             }
@@ -928,6 +930,9 @@
             [self.svgPathEditor updateActivePathInDOM:YES];
             
             [self.svgXMLDOMSelectionManager selectXMLElement:xmlPathElement];
+
+            // the Path Element Editor may have opened, and then the last segment is the current one
+            [self.svgPathEditor setActiveDOMHandle:handleDOMElement];
             
             [domSelectionControlsManager removeDOMSelectionRectsAndHandles];
         }
@@ -1704,8 +1709,8 @@
 //	drawsWithEditCommands
 //==================================================================================
 
-// Moving the points of a shape with the crosshair tool still uses pushUndoRedoDocumentChanges. The path tool
-// can be active without drawing: then the Path Element Editor only shows the path that is selected.
+// The path tool can be active without drawing. The functions of the Path Element Editor then use
+// pushUndoRedoDocumentChanges.
 - (BOOL)drawsWithEditCommands
 {
     switch (macSVGDocumentWindowController.currentToolMode)
@@ -1727,14 +1732,28 @@
 }
 
 //==================================================================================
+//	isMovingPoint
+//==================================================================================
+
+- (BOOL)isMovingPoint
+{
+    return (macSVGDocumentWindowController.currentToolMode == toolModeCrosshairCursor) &&
+            (self.mouseMode == MOUSE_DRAGGING) && (mouseMoveCount > 0);
+}
+
+//==================================================================================
 //	updateDocumentWhileDrawing
 //==================================================================================
 
 // Makes the changes to the shape on the canvas in the document too. With edit commands, they belong to the
-// Undo step that added the shape.
+// Undo step that added the shape, or to the one for moving a point.
 - (void)updateDocumentWhileDrawing
 {
-    if ([self drawsWithEditCommands])
+    if (self.isMovingPoint)
+    {
+        [self changeDocumentByDragWithActionName:@"Move Point" otherElement:nil];
+    }
+    else if ([self drawsWithEditCommands])
     {
         BOOL creatingNewElement = macSVGDocumentWindowController.creatingNewElement;
         macSVGDocumentWindowController.creatingNewElement = YES;
@@ -2755,13 +2774,6 @@
 -(void) handleMouseMoveEventForCrosshairCursor:(DOMEvent *)event
 {
     // handle drag events for crosshair cursor tool
-    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
-
-    if (mouseMoveCount == 1)
-    {
-        [macSVGDocument pushUndoRedoDocumentChanges];
-    }
-
     // find the selection rectangle
     DOMElement * selectedRectElement = NULL;
     
@@ -2807,10 +2819,6 @@
 
         [self.svgXMLDOMSelectionManager.selectedElementsManager
                 addElementDictionaryWithXMLElement:movingXMLElement domElement:movingDOMElement];
-        
-        [self syncSelectedElementsToXMLDocument];
-        
-        [macSVGDocumentWindowController reloadAttributesTableData];
     }
 }
       

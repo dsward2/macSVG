@@ -603,7 +603,7 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 
     [self.macSVGPluginCallbacks updatePathSegmentsAbsoluteValues:pathSegmentsArray];
     
-    [self updateWithPathSegmentsArray:pathSegmentsArray updatePathLength:YES];
+    (self.macSVGPluginCallbacks).pathSegmentsArray = pathSegmentsArray;     // showing a path does not write it again
     
     [self.pathTableView reloadData];
     

@@ -119,6 +119,7 @@ enum {
 - (void) endPathDrawing;
 - (void) endPolylineDrawing;
 - (void) updateDocumentWhileDrawing;
+@property (readonly) BOOL isMovingPoint;    // with the crosshair tool
 - (void) endLineDrawing;
 - (void) endTextEditing;
 

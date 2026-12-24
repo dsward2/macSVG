@@ -41,11 +41,8 @@
 - (void)editLine;
 
 - (void)updateActiveLineInDOM;
-- (void)updateSelectedLineInDOM;
 
 - (void) handleMouseHoverEventForLine:(DOMEvent *)event;
-
-- (void)updateLineInDOMForElement:(DOMElement *)lineDOMElement xmlElement:(NSXMLElement *)lineXMLElement;
 
 //- (void) makeLineHandles;
 - (void) makeLineHandlesForXMLElement:(NSXMLElement *)lineXMLElement;

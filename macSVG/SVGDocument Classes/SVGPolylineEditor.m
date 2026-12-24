@@ -449,19 +449,23 @@
 
     if ((currentToolMode == toolModePolyline) || (currentToolMode == toolModePolygon) || (currentToolMode == toolModeCrosshairCursor))
     {
-        DOMElement * activeDOMElement = [svgXMLDOMSelectionManager activeDOMElement];
-        if (activeDOMElement != NULL)
+        // selecting a shape with the crosshair tool only makes its handles
+        if ((currentToolMode != toolModeCrosshairCursor) || domMouseEventsController.isMovingPoint)
         {
-            NSString * activeDOMElementName = activeDOMElement.tagName;
-            if (([activeDOMElementName isEqualToString:@"polyline"] == YES) ||
-                    ([activeDOMElementName isEqualToString:@"polygon"] == YES))
+            DOMElement * activeDOMElement = [svgXMLDOMSelectionManager activeDOMElement];
+            if (activeDOMElement != NULL)
             {
-                [self updatePolylineInDOMForElement:activeDOMElement
-                        polylinePointsArray:self.polylinePointsArray];
+                NSString * activeDOMElementName = activeDOMElement.tagName;
+                if (([activeDOMElementName isEqualToString:@"polyline"] == YES) ||
+                        ([activeDOMElementName isEqualToString:@"polygon"] == YES))
+                {
+                    [self updatePolylineInDOMForElement:activeDOMElement
+                            polylinePointsArray:self.polylinePointsArray];
+                }
             }
-        }
         
-        [domMouseEventsController updateDocumentWhileDrawing];
+            [domMouseEventsController updateDocumentWhileDrawing];
+        }
 
         //[self makePolylineHandles];
         NSXMLElement * activeXMLElement = (NSXMLElement *)[svgXMLDOMSelectionManager activeXMLElement];
