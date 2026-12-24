@@ -87,7 +87,7 @@ final class EditUndoTests: XCTestCase {
         }
     }
 
-    // MARK: - snapshots
+    // MARK: - many steps
 
     /// The nodes, because the same text can have other nodes. Line breaks in attributes count as spaces, as in XML.
     private func nodes(_ document: XMLDocument) throws -> [EditNode] {
@@ -102,57 +102,17 @@ final class EditUndoTests: XCTestCase {
         return try (document.children ?? []).map { plain(try EditNode($0)) }
     }
 
-    func testSnapshotKeepsNodes() throws {
-        for (parent, content) in [("ts", EditNode(.text("next"))), ("g", EditNode(.text(" "))), ("g", EditNode(.text(""))),
-                                  ("s", EditNode(.cdata("a]]>b"))), ("s", EditNode(.cdata("a"))), ("g", EditNode(.cdata(""))), ("g", EditNode(.text("a\r\nb"))),
-                                  ("g", EditNode(.text("before the end"))), ("t", EditNode(.text("x"))), ("ts", EditNode(.comment("c"), spaceBefore: " "))] {
-            let document = try Commands.document()
-            _ = try EditCommand.insert(content, at: EditPlace(parent: parent, index: 1)).apply(to: document)
-            let before = try nodes(document)
-            let snapshot = UndoSnapshot(document: document)
-            _ = try EditCommand.remove(node: .element("g")).apply(to: document)
-            for _ in 1...2 {        // it can be used again
-                try snapshot.restore(document)
-                XCTAssertEqual(try nodes(document), before, "\(content)")
-                _ = try EditCommand.setAttribute(element: "root", name: "width", value: "9").apply(to: document)
-            }
-        }
-    }
-
-    func testSnapshotKeepsCommentsOutsideRoot() throws {
-        let document = try Commands.document(Commands.sample + "<!--after-->")
-        let before = Commands.text(document)
-        try UndoSnapshot(document: document).restore(document)
-        XCTAssertEqual(Commands.text(document), before)
-    }
-
-    func testSnapshotThatCannotBeRead() throws {
-        let document = try Commands.document()
-        document.rootElement()?.addAttribute(XMLNode.attribute(withName: "none:a", stringValue: "1") as! XMLNode)
-        let before = Commands.text(document)
-        XCTAssertThrowsError(try UndoSnapshot(document: document).restore(document))
-        XCTAssertEqual(Commands.text(document), before)
-    }
-
-    /// Edits with commands and edits with snapshots, undone and redone in any order.
-    func testBothKindsOfUndo() throws {
-        enum Undo { case step(EditUndoStep), snapshot(UndoSnapshot) }
+    /// Edits undone and redone in any order.
+    func testManySteps() throws {
         for seed in 1...80 {
             var random = Generator(state: UInt64(seed))
             let document = try Commands.document()
-            var undo: [Undo] = [], redo: [Undo] = []
+            var undo: [EditUndoStep] = [], redo: [EditUndoStep] = []
             var states = [try nodes(document)]      // after each edit that is not undone
             var undone: [[EditNode]] = []
 
-            func takeBack(_ item: Undo) throws -> Undo {
-                switch item {
-                case let .step(step):
-                    return .step(EditUndoStep(inverse: try step.inverse.apply(to: document)))
-                case let .snapshot(snapshot):
-                    let now = UndoSnapshot(document: document)
-                    try snapshot.restore(document)
-                    return .snapshot(now)
-                }
+            func takeBack(_ step: EditUndoStep) throws -> EditUndoStep {
+                EditUndoStep(inverse: try step.inverse.apply(to: document))
             }
             for number in 1...60 {
                 switch Int.random(in: 0..<5, using: &random) {
@@ -162,17 +122,16 @@ final class EditUndoTests: XCTestCase {
                 case 1 where !redo.isEmpty:
                     undo.append(try takeBack(redo.removeLast()))
                     states.append(undone.removeLast())
-                case 2:
-                    let snapshot = UndoSnapshot(document: document)
-                    let command = try Commands.randomCommand(in: document, step: number, random: &random)
-                    guard (try? command.apply(to: document)) != nil else { continue }
-                    undo.append(.snapshot(snapshot)); redo = []; undone = []
-                    states.append(try nodes(document))
                 default:
-                    let command = try Commands.randomCommand(in: document, step: number, random: &random)
-                    guard let inverse = try? EditCommandList([command]).apply(to: document) else { continue }
-                    undo.append(.step(EditUndoStep(inverse: inverse))); redo = []; undone = []
-                    states.append(try nodes(document))
+                    let commands = EditCommandList([try Commands.randomCommand(in: document, step: number, random: &random)])
+                    guard let inverse = try? commands.apply(to: document) else { continue }
+                    let now = try nodes(document)
+                    if commands.changeNothing(inverse: inverse) {
+                        XCTAssertEqual(now, states.last, "seed \(seed), change \(number) is not empty")
+                        continue
+                    }
+                    undo.append(EditUndoStep(inverse: inverse)); redo = []; undone = []
+                    states.append(now)
                 }
                 let now = "\(try nodes(document))", expected = "\(try XCTUnwrap(states.last))"
                 guard now == expected else {
@@ -181,5 +140,38 @@ final class EditUndoTests: XCTestCase {
                 }
             }
         }
+    }
+
+    // MARK: - changes that change nothing
+
+    func testChangeNothing() throws {
+        let document = try Commands.document()
+        let before = Commands.text(document)
+        func changesNothing(_ commands: [EditCommand], line: UInt = #line) throws -> Bool {
+            let list = EditCommandList(commands)
+            let inverse = try list.apply(to: document)
+            let result = list.changeNothing(inverse: inverse)
+            XCTAssertEqual(Commands.text(document) == before, result, line: line)
+            _ = try inverse.apply(to: document)
+            XCTAssertEqual(Commands.text(document), before, line: line)
+            return result
+        }
+        let r = try XCTUnwrap(document.elements(withIDs: ["r"])["r"])
+        let x = try XCTUnwrap(r.attribute(forName: "x")?.stringValue), y = try XCTUnwrap(r.attribute(forName: "y")?.stringValue)
+        let place = try r.place()
+        func set(_ name: String, _ value: String?) -> EditCommand { .setAttribute(element: "r", name: name, value: value) }
+
+        XCTAssertTrue(try changesNothing([set("x", x)]))
+        XCTAssertTrue(try changesNothing([set("none", nil)]))
+        XCTAssertTrue(try changesNothing([set("x", x), set("y", y), .setName(element: "r", name: "rect")]))
+        XCTAssertTrue(try changesNothing([.move(node: .element("r"), to: place)]))
+        XCTAssertTrue(try changesNothing([]))
+
+        XCTAssertFalse(try changesNothing([set("x", x + "1")]))
+        XCTAssertFalse(try changesNothing([set("x", nil)]))
+        XCTAssertFalse(try changesNothing([set("none", "")]))
+        XCTAssertFalse(try changesNothing([set("x", x), set("y", y + "1")]))
+        XCTAssertFalse(try changesNothing([.remove(node: .element("r"))]))
+        XCTAssertFalse(try changesNothing([.move(node: .element("r"), to: EditPlace(parent: "root", index: 0))]))
     }
 }

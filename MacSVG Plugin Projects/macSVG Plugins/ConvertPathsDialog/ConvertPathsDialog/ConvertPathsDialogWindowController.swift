@@ -49,13 +49,11 @@ class ConvertPathsDialogWindowController: NSWindowController {
         
         self.window?.close()
 
-        convertPathsDialog?.macSVGPluginCallbacks.pushUndoRedoDocumentChanges()
-
         let convertName = convertPopUpButton?.titleOfSelectedItem
         
-        if (convertName == "Convert to Absolute Coordinates")
+        if let convertName, convertName == "Convert to Absolute Coordinates"
         {
-            convertPathsDialog?.convertSelectedPathsToAbsoluteCoordinates()
+            convertPathsDialog?.convertSelectedPathsToAbsoluteCoordinates(actionName: convertName)
         }
     }
     

@@ -290,25 +290,6 @@
     return [macSVGDocumentWindowController newMacsvgid];
 }
 
-/*
-- (void)pushUndoRedoElementAttributes:(NSXMLElement *)aElement
-{
-    //[macSVGDocument pushUndoRedoElementAttributes:aElement];
-    [macSVGDocument pushUndoRedoDocumentChanges];
-}
-
-- (void)pushUndoRedoDeleteElement:(NSXMLElement *)aElement
-{
-    [macSVGDocument pushUndoRedoDeleteElement:aElement];
-}
-
-- (void)pushUndoRedoCreateElement:(NSXMLElement *)aElement
-{
-    [macSVGDocument pushUndoRedoCreateElement:aElement];
-}
-*/
-
-
 - (BOOL)setAttribute:(NSString *)attributeName value:(NSString *)value ofElement:(NSXMLElement *)element
         actionName:(NSString *)actionName gesture:(id)gesture
 {
@@ -382,11 +363,6 @@
         return NO;
     }
     return YES;
-}
-
-- (void)pushUndoRedoDocumentChanges
-{
-    [self.macSVGDocument pushUndoRedoDocumentChanges];
 }
 
 

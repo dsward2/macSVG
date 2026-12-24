@@ -56,42 +56,23 @@ class ConvertPathsDialog: MacSVGPlugin {
     }
 
 
-    func convertSelectedPathsToAbsoluteCoordinates() {
-        let holdSelectedPathElement: XMLElement? = macSVGPluginCallbacks.svgPathEditorSelectedPathElement() as? XMLElement
+    /// Changes all selected paths in one Undo step
+    func convertSelectedPathsToAbsoluteCoordinates(actionName: String) {
+        var changedPaths: [XMLElement] = []
 
-        let selectedElementsArray = macSVGPluginCallbacks.selectedElementsArray
-        
-        for aSelectedElement in selectedElementsArray!
+        for case let selectedElement as NSDictionary in macSVGPluginCallbacks.selectedElementsArray
         {
-            let dictionaryElement: NSDictionary = aSelectedElement as! NSDictionary
-        
-            let aSelectedXMLElement: XMLElement = dictionaryElement.object(forKey:"xmlElement") as! XMLElement
-            
-            let elementName = aSelectedXMLElement.name
-            
-            if elementName == "path"
-            {
-                convertToAbsoluteCoordinates(pathElement: aSelectedXMLElement)
-            }
+            guard let pathElement = selectedElement["xmlElement"] as? XMLElement,
+                    pathElement.name == "path",
+                    pathElement.attribute(forName: "d") != nil,
+                    let changedPath = pathElement.copy() as? XMLElement else { continue }
+
+            let segments = macSVGPluginCallbacks.convert(toAbsoluteCoordinates: pathElement)
+            changedPath.attribute(forName: "d")?.stringValue = macSVGPluginCallbacks.pathString(withPathSegmentsArray: segments as? [Any])
+            changedPaths.append(changedPath)
         }
 
-        if holdSelectedPathElement != nil
-        {
-            macSVGPluginCallbacks.svgPathEditorSetSelectedPathElement(holdSelectedPathElement)
-        }
-    }
-
-
-    func convertToAbsoluteCoordinates(pathElement: XMLElement)
-    {
-        let convertedSegmentsArray: NSMutableArray = macSVGPluginCallbacks.convert(toAbsoluteCoordinates: pathElement)
-
-        macSVGPluginCallbacks.svgPathEditorSetSelectedPathElement(pathElement)
-        
-        macSVGPluginCallbacks.pathSegmentsArray = convertedSegmentsArray
-
-        macSVGPluginCallbacks.updateSelectedPath(inDOM:
-        false);
+        macSVGPluginCallbacks.changeElements(toCopies: changedPaths, actionName: actionName)
     }
 
 }

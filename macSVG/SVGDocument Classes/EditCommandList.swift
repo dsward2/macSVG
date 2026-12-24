@@ -160,6 +160,13 @@ final class EditCommandList: NSObject {
         EditCommandList(try EditCommand.apply(commands, to: document))
     }
 
+    /// True if the document is the same as before. `inverse` is the result of applying these commands: a command
+    /// that sets what was there already is its own inverse.
+    @objc(changeNothingWithInverse:)
+    func changeNothing(inverse: EditCommandList) -> Bool {
+        commands == inverse.commands.reversed()
+    }
+
     /// If the commands only set or remove attributes: the names of the attributes, by the `macsvgid` of
     /// their element. Otherwise nil. Then nodes were added, removed or moved, or text has changed.
     @objc var changedAttributes: [String: Set<String>]? { EditCommand.attributesChanged(by: commands) }
