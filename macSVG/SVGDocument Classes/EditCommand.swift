@@ -10,12 +10,14 @@ import Foundation
 /// One change to an SVG document, as plain values: it can be stored for Undo, or sent as a message.
 ///
 /// A command names elements by `macsvgid` and never holds an XML object, because Undo and Redo replace
-/// those. `apply(to:)` changes the XML only. Nothing in the app uses commands yet: the canvas, the
-/// outline and Undo still have to be connected.
+/// those. `apply(to:)` changes the XML only.
 enum EditCommand: Codable, Hashable, Sendable {
     /// Sets an attribute, or removes it if `value` is nil. A name such as `xmlns:xlink` declares a namespace.
     /// `position` is the place for an attribute that the element does not have yet: nil adds it at the end.
     case setAttribute(element: String, name: String, value: String?, position: Int? = nil)
+
+    /// Changes the tag name of an element.
+    case setName(element: String, name: String)
 
     /// Changes the text of a text, CDATA, comment or processing instruction node.
     case setText(node: EditNodeReference, text: String)
@@ -100,19 +102,26 @@ enum EditCommandError: Error, Equatable {
 
 extension EditCommand {
     /// Changes the document, and returns the command that changes it back.
-    /// `elements` can hold elements by their `macsvgid`, so that a long list does not search for each one.
-    func apply(to document: XMLDocument, elements: [String: XMLElement] = [:]) throws -> EditCommand {
+    /// With an `index`, a long list does not search the document for each element.
+    func apply(to document: XMLDocument, index: ElementIndex? = nil) throws -> EditCommand {
         switch self {
         case let .setAttribute(id, name, value, position):
             guard name != EditNode.identifierName else { throw EditCommandError.identifierCannotChange }
             guard EditNode.isValidName(name) else { throw EditCommandError.invalidName(name) }
             guard EditNode.isValidText(value ?? "") else { throw EditCommandError.invalidText }
-            guard let element = elements[id] ?? document.element(withID: id) else { throw EditCommandError.noSuchNode }
+            guard let element = document.element(withID: id, index: index) else { throw EditCommandError.noSuchNode }
             let old = element.setAttribute(name, to: value, position: position)
             return .setAttribute(element: id, name: name, value: old?.value, position: value == nil ? old?.position : nil)
 
+        case let .setName(id, name):
+            guard EditNode.isValidName(name) else { throw EditCommandError.invalidName(name) }
+            guard let element = document.element(withID: id, index: index) else { throw EditCommandError.noSuchNode }
+            let old = element.name ?? ""
+            element.name = name
+            return .setName(element: id, name: old)
+
         case let .setText(reference, text):
-            let node = try document.node(for: reference)
+            let node = try document.node(for: reference, index: index)
             guard node.kind != .element else { throw EditCommandError.elementHasNoText }
             guard [.text, .comment, .processingInstruction].contains(node.kind) else { throw EditCommandError.unsupportedNode }
             guard EditNode.isValidText(text, in: node.kind) else { throw EditCommandError.invalidText }
@@ -121,25 +130,29 @@ extension EditCommand {
             return .setText(node: reference, text: old)
 
         case let .insert(content, place):
-            let parent = try document.parent(for: place)
+            let parent = try document.parent(for: place, index: index)
             guard (0...parent.childCount).contains(place.index) else { throw EditCommandError.noSuchPlace }
             if parent === document { try content.checkTopLevel() }
-            try content.check(usedIDs: document.identifiers)
-            parent.insert(try content.makeNode(), at: place.index)
+            let usedIDs = index?.identifiers ?? document.identifiers
+            try content.check { usedIDs.contains($0) }
+            let node = try content.makeNode()
+            parent.insert(node, at: place.index)
+            index?.add(node)
             return .remove(node: content.identifier.map(EditNodeReference.element) ?? .child(place))
 
         case let .remove(reference):
-            let node = try document.node(for: reference)
+            let node = try document.node(for: reference, index: index)
             guard node !== document.rootElement() else { throw EditCommandError.notAllowedAtTopLevel }
             let place = try node.place()
             let content = try EditNode(node)
-            try content.check(usedIDs: [])      // otherwise the inverse could not be applied
+            try content.check { _ in false }    // otherwise the inverse could not be applied
             node.detach()
+            index?.remove(node)
             return .insert(content, at: place)
 
         case let .move(reference, place):
-            let node = try document.node(for: reference)
-            let parent = try document.parent(for: place)
+            let node = try document.node(for: reference, index: index)
+            let parent = try document.parent(for: place, index: index)
             let oldPlace = try node.place()
             guard sequence(first: parent, next: \.parent).allSatisfy({ $0 !== node }) else { throw EditCommandError.cannotMoveIntoItself }
             if (parent === document) != (node.parent === document) {
@@ -159,11 +172,10 @@ extension EditCommand {
     /// If one of them cannot be used, the document stays as it was.
     static func apply(_ commands: [EditCommand], to document: XMLDocument) throws -> [EditCommand] {
         var inverses: [EditCommand] = []
-        // Only for commands that do not add or remove elements
-        let elements = attributesChanged(by: commands).map { document.elements(withIDs: Set($0.keys)) } ?? [:]
+        let index = commands.count > 1 ? ElementIndex(document, for: commands) : nil
         do {
             for command in commands {
-                inverses.append(try command.apply(to: document, elements: elements))
+                inverses.append(try command.apply(to: document, index: index))
             }
         } catch {
             for inverse in inverses.reversed() {
@@ -185,6 +197,49 @@ extension EditCommand {
             result[element, default: []].insert(name)
         }
         return result
+    }
+}
+
+/// The elements of a document by their `macsvgid`, while a list of commands is applied.
+final class ElementIndex {
+    private var elements: [String: XMLElement]
+    private let isComplete: Bool
+
+    /// Returns nil if two elements have the same `macsvgid`: then only a search finds the right one.
+    init?(_ document: XMLDocument, for commands: [EditCommand]) {
+        if let changes = EditCommand.attributesChanged(by: commands) {
+            elements = document.elements(withIDs: Set(changes.keys))
+            isComplete = false
+        } else {
+            elements = [:]
+            isComplete = true
+            guard let root = document.rootElement(), addAll(in: root) else { return nil }
+        }
+    }
+
+    subscript(id: String) -> XMLElement? { elements[id] }
+
+    /// Nil if this does not hold all elements.
+    var identifiers: Dictionary<String, XMLElement>.Keys? { isComplete ? elements.keys : nil }
+
+    fileprivate func add(_ node: XMLNode) {
+        if let element = node as? XMLElement { _ = addAll(in: element) }
+    }
+
+    fileprivate func remove(_ node: XMLNode) {
+        guard let element = node as? XMLElement else { return }
+        element.forEachElement { element in
+            if let id = element.identifier { elements[id] = nil }
+        }
+    }
+
+    private func addAll(in element: XMLElement) -> Bool {
+        var isUnique = true
+        element.forEachElement { element in
+            guard let id = element.identifier else { return }
+            if elements.updateValue(element, forKey: id) != nil { isUnique = false }
+        }
+        return isUnique
     }
 }
 
@@ -283,12 +338,12 @@ extension EditNode {
     }
 
     /// Checks that this can be written as XML, and that each element has its own identifier.
-    fileprivate func check(usedIDs: Set<String>) throws {
-        var used = usedIDs
-        try check(used: &used)
+    fileprivate func check(isUsed: (String) -> Bool) throws {
+        var newIDs: Set<String> = []
+        try check(newIDs: &newIDs, isUsed: isUsed)
     }
 
-    private func check(used: inout Set<String>) throws {
+    private func check(newIDs: inout Set<String>, isUsed: (String) -> Bool) throws {
         guard Self.isSpace(spaceBefore) else { throw EditCommandError.invalidText }
         switch content {
         case let .element(name, namespaces, attributes, children, spaceAtEnd):
@@ -302,9 +357,9 @@ extension EditNode {
                 throw EditCommandError.invalidText
             }
             guard let identifier, !identifier.isEmpty else { throw EditCommandError.missingIdentifier }
-            guard used.insert(identifier).inserted else { throw EditCommandError.identifierInUse(identifier) }
+            guard !isUsed(identifier), newIDs.insert(identifier).inserted else { throw EditCommandError.identifierInUse(identifier) }
             for child in children {
-                try child.check(used: &used)
+                try child.check(newIDs: &newIDs, isUsed: isUsed)
             }
         case let .processingInstruction(name, text):
             guard Self.isValidName(name) else { throw EditCommandError.invalidName(name) }
@@ -372,6 +427,7 @@ extension XMLElement {
 
 extension XMLDocument {
     /// Finds many elements in one pass.
+    @objc(elementsWithMacsvgids:)
     func elements(withIDs ids: Set<String>) -> [String: XMLElement] {
         var result: [String: XMLElement] = [:]
         guard !ids.isEmpty else { return result }
@@ -384,37 +440,44 @@ extension XMLDocument {
 }
 
 private extension XMLDocument {
-    func element(withID id: String) -> XMLElement? {
-        rootElement()?.first { $0.identifier == id }
+    func element(withID id: String, index: ElementIndex?) -> XMLElement? {
+        index?[id] ?? rootElement()?.first { $0.identifier == id }
     }
 
-    var identifiers: Set<String> {
-        var result: Set<String> = []
-        _ = rootElement()?.first { element in
-            if let id = element.identifier { result.insert(id) }
-            return false
+    var identifiers: Dictionary<String, XMLElement>.Keys {
+        var result: [String: XMLElement] = [:]
+        rootElement()?.forEachElement { element in
+            if let id = element.identifier { result[id] = element }
         }
-        return result
+        return result.keys
     }
 
-    func parent(for place: EditPlace) throws -> XMLNode {
+    func parent(for place: EditPlace, index: ElementIndex?) throws -> XMLNode {
         guard let id = place.parent else { return self }
-        guard let element = element(withID: id) else { throw EditCommandError.noSuchPlace }
+        guard let element = element(withID: id, index: index) else { throw EditCommandError.noSuchPlace }
         return element
     }
 
-    func node(for reference: EditNodeReference) throws -> XMLNode {
+    func node(for reference: EditNodeReference, index: ElementIndex?) throws -> XMLNode {
         switch reference {
         case let .element(id):
-            guard let element = element(withID: id) else { throw EditCommandError.noSuchNode }
+            guard let element = element(withID: id, index: index) else { throw EditCommandError.noSuchNode }
             return element
         case let .child(place):
-            let parent = try parent(for: place)
+            let parent = try parent(for: place, index: index)
             guard (0..<parent.childCount).contains(place.index), let node = parent.child(at: place.index) else {
                 throw EditCommandError.noSuchNode
             }
             return node
         }
+    }
+}
+
+extension XMLNode {
+    func place() throws -> EditPlace {
+        if parent is XMLDocument { return EditPlace(parent: nil, index: index) }
+        guard let id = (parent as? XMLElement)?.identifier else { throw EditCommandError.missingIdentifier }
+        return EditPlace(parent: id, index: index)
     }
 }
 
@@ -426,17 +489,22 @@ private extension XMLNode {
             document.insertChild(node, at: index)
         }
     }
+}
 
-    func place() throws -> EditPlace {
-        if parent is XMLDocument { return EditPlace(parent: nil, index: index) }
-        guard let id = (parent as? XMLElement)?.identifier else { throw EditCommandError.missingIdentifier }
-        return EditPlace(parent: id, index: index)
+extension XMLElement {
+    /// The `macsvgid`.
+    var identifier: String? {
+        attribute(forName: EditNode.identifierName)?.stringValue
     }
 }
 
 private extension XMLElement {
-    var identifier: String? {
-        attribute(forName: EditNode.identifierName)?.stringValue
+    /// This element and all elements in it, in document order.
+    func forEachElement(_ body: (XMLElement) -> Void) {
+        body(self)
+        for case let child as XMLElement in children ?? [] {
+            child.forEachElement(body)
+        }
     }
 
     /// The first element, in document order, that passes the test.

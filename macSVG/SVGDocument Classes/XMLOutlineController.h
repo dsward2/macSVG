@@ -83,6 +83,7 @@
 - (void)updateOutlineButtonsEnabled;
 - (IBAction)addElementAction:(id)sender;
 - (IBAction)deleteElementAction:(id)sender;
+- (void)deleteSelectedNodesWithActionName:(NSString *)actionName;
 - (IBAction)duplicateElementAction:(id)sender;
 - (IBAction)addGroupElementAction:(id)sender;
 - (IBAction)editXMLTextAction:(id)sender;

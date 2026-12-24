@@ -298,6 +298,165 @@ final class EditCommandTests: XCTestCase {
         XCTAssertThrowsError(try EditCommandList(newElement: XMLElement(name: "g"), parent: root, index: 0).apply(to: document))
     }
 
+    // MARK: - outline
+
+    /// Applies the commands to the document, and checks that Undo and Redo give exactly the same nodes.
+    private func apply(_ list: EditCommandList, to document: XMLDocument, line: UInt = #line) throws {
+        let before = try EditCommandTests.nodes(document)
+        let inverse = try EditCommandList(message: list.message()).apply(to: document)
+        let after = try EditCommandTests.nodes(document)
+        let again = try inverse.apply(to: document)
+        XCTAssertEqual(try EditCommandTests.nodes(document), before, "undo", line: line)
+        _ = try again.apply(to: document)
+        XCTAssertEqual(try EditCommandTests.nodes(document), after, "redo", line: line)
+    }
+
+    private static func nodes(_ document: XMLDocument) throws -> [EditNode] {
+        try (document.children ?? []).map { try EditNode($0) }
+    }
+
+    private static func element(_ id: String, in document: XMLDocument) throws -> XMLElement {
+        try XCTUnwrap(document.elements(withIDs: [id])[id])
+    }
+
+    private static func ids(_ element: XMLElement) -> [String] {
+        (element.children ?? []).map { ($0 as? XMLElement)?.identifier ?? "-" }
+    }
+
+    func testSetName() throws {
+        try check(.setName(element: "i", name: "use"), "<image macsvgid=\"i\" xlink:href=\"a.png\"></image>", "<use macsvgid=\"i\" xlink:href=\"a.png\"></use>")
+        try checkError(.setName(element: "i", name: "a b"), .invalidName("a b"))
+        try checkError(.setName(element: "none", name: "g"), .noSuchNode)
+    }
+
+    func testRemovedNodes() throws {
+        let document = try Self.document("""
+        <svg macsvgid="0">a<g macsvgid="1"><g macsvgid="2"/></g>b<!--c-->d<g macsvgid="3">e<g macsvgid="4"/><![CDATA[f]]><g macsvgid="5"/>g<g macsvgid="6"/>h</g>i</svg>
+        """)
+        let root = try XCTUnwrap(document.rootElement())
+        let elements = try ["4", "1", "2", "6", "5"].map { try Self.element($0, in: document) }
+        // 2 is in 1; "a" and "b" become one text, CDATA does not
+        try apply(EditCommandList(removedNodes: elements), to: document)
+        XCTAssertEqual(root.xmlString(options: .nodePreserveCDATA),
+            "<svg macsvgid=\"0\">ab<!--c-->d<g macsvgid=\"3\">e<![CDATA[f]]>gh</g>i</svg>")
+        XCTAssertEqual(root.childCount, 5)
+        XCTAssertEqual(root.child(at: 3)?.childCount, 3)
+
+        // Texts, together with what is between them
+        let nodes = [2, 3, 0].map { root.child(at: $0)! }
+        try apply(EditCommandList(removedNodes: nodes), to: document)
+        XCTAssertEqual(root.xmlString, "<svg macsvgid=\"0\"><!--c-->i</svg>")
+        XCTAssertEqual(root.childCount, 2)
+        XCTAssertThrowsError(try EditCommandList(removedNodes: [root]).apply(to: document))
+    }
+
+    func testMovedElements() throws {
+        // Compares with a simple model for all places
+        let ids = ["a", "b", "c", "d"]
+        for picked in [["b"], ["a", "b"], ["b", "d"], ["d", "a"], ["x"], ["x", "c"], ["c", "x", "y"], ids] {
+            for index in 0...4 {
+                let document = try Self.document("""
+                <svg macsvgid="0">\(ids.map { "<g macsvgid='\($0)'/>" }.joined())<g macsvgid="p"><g macsvgid="x"><g macsvgid="y"/></g></g></svg>
+                """)
+                let root = try XCTUnwrap(document.rootElement())
+                let list = EditCommandList(movedElements: try picked.map { try Self.element($0, in: document) }, to: root, index: index)
+                let old = Self.ids(root)
+                let moved = picked.filter { $0 != "y" }
+                var expected = old.filter { !moved.contains($0) }
+                let next = old[index...].first { !moved.contains($0) }
+                expected.insert(contentsOf: moved, at: next.flatMap(expected.firstIndex) ?? expected.count)
+                try apply(list, to: document)
+                XCTAssertEqual(Self.ids(root), expected, "\(picked) to \(index)")
+                XCTAssertEqual(list.isEmpty, old == expected, "\(picked) to \(index)")
+            }
+        }
+        let document = try Self.document()
+        let g = try Self.element("g", in: document)
+        XCTAssertThrowsError(try EditCommandList(movedElements: [g], to: Self.element("r", in: document), index: 0).apply(to: document))
+    }
+
+    func testNewElements() throws {
+        let document = try Self.document()
+        let root = try XCTUnwrap(document.rootElement())
+        let old = Self.ids(root)
+        let new = try ["n1", "n2"].map { try XMLElement(xmlString: "<g macsvgid='\($0)'/>") }
+        try apply(EditCommandList(newElements: new, parent: root, index: 2), to: document)
+        XCTAssertEqual(Self.ids(root), Array(old[..<2]) + ["n1", "n2"] + old[2...])
+
+        // Around elements that have different parents. "ts" is in "t".
+        let group = try XMLElement(xmlString: "<g macsvgid='n3'/>")
+        let elements = try ["r", "t", "ts"].map { try Self.element($0, in: document) }
+        try apply(EditCommandList(newElement: group, parent: root, index: 1, enclosing: elements), to: document)
+        XCTAssertEqual(Self.ids(try Self.element("n3", in: document)), ["r", "t"])
+        XCTAssertEqual(Self.ids(root), ["-", "n3", "g", "n1", "n2", "i", "s"])
+        XCTAssertTrue(try Self.element("ts", in: document).parent === elements[1])
+    }
+
+    func testChangedElement() throws {
+        func change(_ id: String, _ old: [String], _ new: [String], commands: Int? = nil, line: UInt = #line) throws {
+            let document = try Self.document()
+            let element = try Self.element(id, in: document)
+            var text = element.xmlString(options: .nodePreserveCDATA)
+            for (old, new) in zip(old, new) {
+                XCTAssertEqual(text.components(separatedBy: old).count, 2, old, line: line)
+                text = text.replacingOccurrences(of: old, with: new)
+            }
+            if id != "0", !text.contains("xmlns:xlink") { text = text.replacingOccurrences(of: "xlink:", with: "") }
+            // As in the sheet of the outline: without hidden white space
+            let parsed = try XCTUnwrap(try XMLDocument(xmlString: text, options: .nodePreserveCDATA).rootElement())
+            let list = try EditCommandList(element: element, shownAs: nil, changedTo: parsed)
+            if let commands { XCTAssertEqual(list.commands.count, commands, "\(list.commands)", line: line) }
+            try apply(list, to: document)
+            func plain(_ element: XMLElement) throws -> String {
+                try XCTUnwrap(XMLDocument(xmlString: element.xmlString(options: .nodePreserveCDATA), options: .nodePreserveCDATA).rootElement())
+                    .xmlString(options: .nodePreserveCDATA)
+            }
+            let changed = try Self.element(id, in: document)
+            XCTAssertTrue(changed === element, line: line)
+            XCTAssertEqual(try plain(changed), try plain(parsed), line: line)
+        }
+        try change("t", [], [], commands: 0)
+        try change("root", [], [], commands: 0)
+        try change("root", ["x=\"1\""], ["x=\"5\""], commands: 1)
+        try change("root", ["é"], ["è"], commands: 2)
+        try change("root", ["width=\"100\" ", "x=\"1\" y=\"2\""], ["class=\"c\" ", "y=\"2\" z=\"0\" x=\"1\""])
+        try change("root", ["width=\"100\" macsvgid=\"root\" height=\"80\""], ["height=\"80\" a=\"b\" macsvgid=\"root\" width=\"7\""])
+        try change("root", ["xmlns:xlink=\"http://www.w3.org/1999/xlink\""], ["xmlns:q=\"q\" xmlns:xlink=\"http://www.w3.org/1999/xlink\""])
+        try change("g", ["<g ", "</g>"], ["<a ", "</a>"], commands: 1)
+        try change("root", ["<!--note-->", "<![CDATA[ if (a < b && c) {} ]]>"], ["", "<!--x--><![CDATA[ 1 ]]> 2"])
+        // The rect goes into another element, and back to an earlier one
+        try change("root", ["<rect macsvgid=\"r\" x=\"1\" y=\"2\"></rect>", "</tspan></text>"], ["", "</tspan><rect macsvgid=\"r\"/></text>"])
+        try change("root", ["<tspan macsvgid=\"ts2\">é</tspan>", "<rect "], ["", "<tspan macsvgid=\"ts2\"/><rect "])
+
+        // The space between the <tspan> elements is hidden. It stays when something else in the text changes.
+        let document = try Self.document()
+        let element = try Self.element("t", in: document)
+        let parsed = try XMLElement(xmlString: element.xmlString.replacingOccurrences(of: "é", with: "e"))
+        try apply(EditCommandList(element: element, shownAs: nil, changedTo: parsed), to: document)
+        XCTAssertTrue(element.xmlString.contains("</tspan> <tspan macsvgid=\"ts2\">e</tspan>"))
+        XCTAssertThrowsError(try EditCommandList(element: element, shownAs: nil, changedTo: XMLElement(xmlString: "<text macsvgid='x'/>")))
+
+        // What the sheet shows has line breaks in the texts. Only the text that was edited changes.
+        let mixed = try Self.document("<svg macsvgid=\"0\"><text macsvgid=\"1\">a<tspan macsvgid=\"2\"/> <tspan macsvgid=\"3\"/> b<tspan macsvgid=\"4\"/>c</text></svg>")
+        let root = try XCTUnwrap(mixed.rootElement())
+        let shown = root.xmlString(options: .nodePrettyPrint)
+        XCTAssertNotEqual(try XMLElement(xmlString: shown).xmlString, root.xmlString)
+        XCTAssertTrue(try EditCommandList(element: root, shownAs: XMLElement(xmlString: shown), changedTo: XMLElement(xmlString: shown)).isEmpty)
+        let edited = try XMLElement(xmlString: shown.replacingOccurrences(of: ">a<", with: ">A<"))
+        try apply(EditCommandList(element: root, shownAs: XMLElement(xmlString: shown), changedTo: edited), to: mixed)
+        XCTAssertEqual(root.xmlString, "<svg macsvgid=\"0\"><text macsvgid=\"1\">A<tspan macsvgid=\"2\"></tspan> <tspan macsvgid=\"3\"></tspan> b<tspan macsvgid=\"4\"></tspan>c</text></svg>")
+    }
+
+    func testLongList() throws {
+        let document = try Self.document("<svg macsvgid=\"0\">\((1...4000).map { "<g macsvgid='\($0)'><rect macsvgid='r\($0)'/></g>" }.joined())</svg>")
+        let root = try XCTUnwrap(document.rootElement())
+        let start = Date()
+        try apply(EditCommandList(removedNodes: Array((root.children ?? []).dropFirst())), to: document)
+        XCTAssertEqual(root.childCount, 1)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 20)
+        print("4000 elements removed, back and again: \(Date().timeIntervalSince(start)) s")
+    }
+
     // MARK: - messages
 
     /// Other copies of macSVG must be able to read these, so their form must not change by accident.
@@ -313,6 +472,7 @@ final class EditCommandTests: XCTestCase {
             #"{"setText":{"node":{"child":{"_0":{"index":0,"parent":"t"}}},"text":"a"}}"#)
         XCTAssertEqual(try message(.insert(Self.rect("n"), at: EditPlace(parent: "g", index: 1))),
             #"{"insert":{"_0":{"content":{"element":{"attributes":[{"name":"macsvgid","value":"n"}],"children":[],"name":"rect","namespaces":[]}}},"at":{"index":1,"parent":"g"}}}"#)
+        XCTAssertEqual(try message(.setName(element: "r", name: "g")), #"{"setName":{"element":"r","name":"g"}}"#)
         XCTAssertEqual(try message(.move(node: .element("r"), to: EditPlace(parent: nil, index: 1))),
             #"{"move":{"node":{"element":{"_0":"r"}},"to":{"index":1}}}"#)
     }

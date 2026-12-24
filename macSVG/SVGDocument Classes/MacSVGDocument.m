@@ -342,35 +342,6 @@
 }
 
 //==================================================================================
-//	deleteElementForMacsvgid:
-//==================================================================================
-
-- (void)deleteElementForMacsvgid:(NSString *)aMacsvgid
-{
-    NSXMLElement * elementForDeletion = [self xmlElementForMacsvgid:aMacsvgid];
-    
-    if (elementForDeletion != NULL)
-    {
-        NSXMLNode * parentNode = elementForDeletion.parent;
-        
-        NSXMLElement * parentElement = (NSXMLElement *)parentNode;
-        
-        NSUInteger childCount = parentNode.childCount;
-        
-        for (NSUInteger i = 0; i < childCount; i++)
-        {
-            NSXMLNode * aNode = [parentNode childAtIndex:i];
-            
-            if (aNode == elementForDeletion)
-            {
-                [parentElement removeChildAtIndex:i];
-                break;
-            }
-        }        
-    }        
-}
-
-//==================================================================================
 //	uniqueIDForElementTagName:pendingIDs:
 //==================================================================================
 
@@ -2770,88 +2741,50 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     
     NSXMLElement * targetElement = (NSXMLElement *)targetNode;
     
-    NSInteger targetChildCount = targetElement.childCount;
+    BOOL isMove = (draggingSource == xmlOutlineView) && (availableType != NULL);
     
-    NSXMLNode * destinationNode = NULL;
-
-    // insert before the first node at or after childIndex which is not being moved
-    for (NSInteger i = childIndex; i < targetChildCount; i++)
+    NSMutableArray<NSXMLElement *> * sourceElements = [NSMutableArray array];
+    for (NSXMLNode * aNode in sourceNodes)
     {
-        NSXMLNode * childNode = [targetElement childAtIndex:i];
-        
-        if ([sourceNodes indexOfObjectIdenticalTo:childNode] == NSNotFound)
+        if (aNode.kind == NSXMLElementKind)
         {
-            destinationNode = childNode;
-            break;
+            [sourceElements addObject:(NSXMLElement *)aNode];
         }
     }
-
-    // remove nodes from DOM, unless it is a child of another moved node
-    for (NSXMLNode * aNode in sourceNodes) 
+    if (sourceElements.count == 0)
     {
-        NSXMLNodeKind nodeKind = aNode.kind;
-
-        if (nodeKind == NSXMLElementKind)
-        {
-            NSXMLNode * parentNode = aNode.parent;
-            
-            NSUInteger parentIndexInSourceNodes = [sourceNodes indexOfObject:parentNode];
-            if (parentIndexInSourceNodes == NSNotFound)
-            {
-                // Remove the node from its old location
-                [aNode detach];
-            }
-        }
-    }
-
-    // insert paste nodes to new destination
-
-    NSInteger destinationIndex = targetChildCount - 1;
-    
-    if (destinationIndex < 0)
-    {
-        destinationIndex = 0;
+        return NO;
     }
     
-    if (destinationNode != NULL)
+    NSError * error = nil;
+    MacSVGEditCommandList * commands = nil;
+    if (isMove == YES)
     {
-        destinationIndex = destinationNode.index;
+        commands = [[MacSVGEditCommandList alloc] initWithMovedElements:sourceElements toParent:targetElement index:childIndex];
     }
     else
     {
-        if (childIndex == targetChildCount)
-        {
-            destinationIndex = targetChildCount;    // TEST 20160730
-        }
+        commands = [[MacSVGEditCommandList alloc] initWithNewElements:sourceElements parent:targetElement
+                index:MIN(childIndex, targetElement.childCount) error:&error];
     }
     
-    self.insertedXMLNodes = [NSMutableArray array];
-    
-    for (NSXMLNode * aNode in sourceNodes) 
-    {
-        NSXMLNodeKind nodeKind = aNode.kind;
-
-        if (nodeKind == NSXMLElementKind)
-        {
-            [aNode detach];
-            
-            NSInteger targetChildCount2 = targetElement.childCount;
-            if (destinationIndex > targetChildCount2)
-            {
-                destinationIndex = targetChildCount2;
-            }
-        
-            [targetElement insertChild:aNode atIndex:destinationIndex];
-            
-            [self.insertedXMLNodes addObject:aNode];
-            
-            destinationIndex++;
-        }
-    }
-
+    self.insertedXMLNodes = nil;
     [xmlOutlineView deselectAll:self];
     
-    [self.macSVGDocumentWindowController reloadAllViews];
+    if (commands == nil || (commands.isEmpty == NO &&
+            [self changeWithEditCommands:commands actionName:(isMove ? @"Move" : @"Add Element") gesture:nil error:&error] == NO))
+    {
+        NSLog(@"dropElementsToXmlDocument failed: %@", error);
+        return NO;
+    }
+    
+    if (isMove == NO)
+    {
+        // The document has copies of the new elements
+        sourceElements = [self xmlElementsWithSameMacsvgids:sourceElements];
+    }
+    sourceNodes = sourceElements;
+    self.insertedXMLNodes = [sourceElements mutableCopy];
     
     NSXMLElement * parentElement = targetElement;
     NSMutableArray * parentElementsArray = [NSMutableArray array];
@@ -2939,7 +2872,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 // ================================================================
 
 - (BOOL)insertElementToXmlDocument:(NSString *)xmlElementString 
-        item:(id)item childIndex:(NSInteger)childIndex 
+        item:(id)item childIndex:(NSInteger)childIndex actionName:(NSString *)actionName
 {
     NSString * xmlString = xmlElementString;
         
@@ -2999,6 +2932,12 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     
     // retrieve the dragged nodes
     NSXMLElement * newNode = (id)[tempRootElement childAtIndex:0];
+    if (newNode.kind != NSXMLElementKind)
+    {
+        NSLog(@"insertElementToXmlDocument failed: %@", docError);
+        NSBeep();
+        return NO;
+    }
 
     [newNode detach];
     
@@ -3014,10 +2953,16 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
         NSNumber * insertIndexNumber = parentDictionary[@"insertIndex"];
         NSUInteger insertIndex = insertIndexNumber.unsignedIntValue;
 
-        [parentElement insertChild:newNode atIndex:insertIndex];
+        NSError * error = nil;
+        MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithNewElement:newNode
+                parent:parentElement index:insertIndex error:&error];
+        if (commands == nil || [self changeWithEditCommands:commands actionName:actionName gesture:nil error:&error] == NO)
+        {
+            NSLog(@"insertElementToXmlDocument failed: %@", error);
+            NSBeep();
+            return NO;
+        }
     }
-
-    [self.macSVGDocumentWindowController reloadAllViews];
     
     // Make sure the target is expanded
     [xmlOutlineView expandItem:targetNode expandChildren:YES];
@@ -3031,6 +2976,8 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
 // ================================================================
 
+// The copy is not in the document yet, so collect its ids in pendingIDsArray. Use the same array for all copies
+// that are added together.
 - (void)deepCopyElement:(NSXMLElement *)sourceElement 
         destinationElement:(NSXMLElement *)destinationElement
         pendingIDsArray:(NSMutableArray *)pendingIDsArray
@@ -3070,6 +3017,11 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
                 }
             }
 
+            if ([pendingIDsArray containsObject:elementIdString] == YES)
+            {
+                idConflictFound = YES;
+            }
+
             if (idConflictFound == YES)
             {
                 copyAttribute = NO;
@@ -3100,8 +3052,9 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     
     if (keepExistingID == NO)
     {
-        uniqueID = [self uniqueIDForElementTagName:tagName pendingIDs:NULL];
+        uniqueID = [self uniqueIDForElementTagName:tagName pendingIDs:pendingIDsArray];
     }
+    [pendingIDsArray addObject:uniqueID];
     
     NSXMLNode * idAttributeNode = [destinationElement attributeForName:@"id"];
     if (idAttributeNode == NULL)
@@ -3118,8 +3071,6 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     
     NSArray * children = sourceElement.children;
     
-    NSMutableArray * pendingIDs = [NSMutableArray array];
-    
     for (NSXMLNode * childNode in children)
     {
         NSXMLNodeKind childKind = childNode.kind;
@@ -3135,25 +3086,9 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             NSString * childTagName = [childElement.name copy];
             NSXMLElement * newElement = [[NSXMLElement alloc] initWithName:childTagName];
             
-            NSString * childUniqueID = [self uniqueIDForElementTagName:childTagName pendingIDs:pendingIDsArray];
-            [pendingIDsArray addObject:childUniqueID];
-                
-            NSXMLNode * childIdAttributeNode = [destinationElement attributeForName:@"id"];
-            if (childIdAttributeNode == NULL)
-            {
-                NSXMLNode * childIdAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                childIdAttributeNode.name = @"id";
-                childIdAttributeNode.stringValue = uniqueID;
-                [destinationElement addAttribute:childIdAttributeNode];
-            }
-            else
-            {
-                childIdAttributeNode.stringValue = uniqueID;
-            }
-
             [destinationElement addChild:newElement];
             
-            [self deepCopyElement:childElement destinationElement:newElement pendingIDsArray:pendingIDs];  // recursive copy
+            [self deepCopyElement:childElement destinationElement:newElement pendingIDsArray:pendingIDsArray];  // recursive copy
         }
         else if (childKind == NSXMLTextKind)
         {
@@ -3182,6 +3117,30 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
 // ================================================================
 
+// Edit commands add copies of new elements. This finds the copies in the document.
+- (NSMutableArray<NSXMLElement *> *)xmlElementsWithSameMacsvgids:(NSArray<NSXMLElement *> *)elements
+{
+    NSMutableArray<NSString *> * macsvgids = [NSMutableArray array];
+    for (NSXMLElement * element in elements)
+    {
+        [macsvgids addObject:[element attributeForName:@"macsvgid"].stringValue ?: @""];
+    }
+    
+    NSDictionary<NSString *, NSXMLElement *> * found = [self.svgXmlDocument elementsWithMacsvgids:[NSSet setWithArray:macsvgids]];
+    
+    NSMutableArray<NSXMLElement *> * result = [NSMutableArray array];
+    for (NSString * macsvgid in macsvgids)
+    {
+        if (found[macsvgid] != nil)
+        {
+            [result addObject:found[macsvgid]];
+        }
+    }
+    return result;
+}
+
+// ================================================================
+
 - (BOOL)duplicateElement:(NSXMLElement *)sourceXMLElement 
 {
     BOOL result = NO;
@@ -3202,35 +3161,37 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             targetNode = rootElement;
         }
 
-        NSUInteger indexOfSourceElement = [targetNode.children indexOfObject:sourceXMLElement];
-
-        if (indexOfSourceElement == NSNotFound) 
-        {
-            childIndex = targetNode.children.count;
-        }
-        else
-        {
-            childIndex = indexOfSourceElement + 1;
-        }
+        childIndex = sourceXMLElement.index + 1;
         
         NSString * tagName = [sourceXMLElement.name copy];
         
-        NSXMLElement * newNode = [[NSXMLElement alloc] initWithName:tagName];
+        NSXMLElement * copiedElement = [[NSXMLElement alloc] initWithName:tagName];
         
         NSMutableArray * pendingIDs = [NSMutableArray array];
-        [self deepCopyElement:sourceXMLElement destinationElement:newNode pendingIDsArray:pendingIDs];
+        [self deepCopyElement:sourceXMLElement destinationElement:copiedElement pendingIDsArray:pendingIDs];
 
-        NSXMLElement * parentElement = (NSXMLElement *)sourceXMLElement.parent;
-        NSInteger sourceIndex = sourceXMLElement.index;
-        [parentElement insertChild:newNode atIndex:(sourceIndex + 1)];
+        NSError * error = nil;
+        MacSVGEditCommandList * commands = nil;
+        if (targetNode.kind == NSXMLElementKind)    // not for the root element
+        {
+            commands = [[MacSVGEditCommandList alloc] initWithNewElement:copiedElement
+                    parent:targetNode index:childIndex error:&error];
+        }
+        if (commands == nil || [self changeWithEditCommands:commands actionName:@"Duplicate" gesture:nil error:&error] == NO)
+        {
+            NSLog(@"duplicateElement failed: %@", error);
+            NSBeep();
+            return NO;
+        }
+        
+        // The document has a copy of the new element
+        NSXMLElement * newNode = [self xmlElementForMacsvgid:[copiedElement attributeForName:@"macsvgid"].stringValue];
 
         // Return YES to indicate we were successful with the insertion.
         result = YES;
 
         NSNotificationCenter * notificationCenter = [NSNotificationCenter defaultCenter];
         NSOperationQueue *mainQueue = [NSOperationQueue mainQueue];
-
-        [self.macSVGDocumentWindowController reloadAllViews];
 
         self.svgLoadFinishedObserver = [notificationCenter addObserverForName:@"SVGWebViewMainFrameDidFinishLoad" object:nil
                 queue:mainQueue usingBlock:^(NSNotification *note)
