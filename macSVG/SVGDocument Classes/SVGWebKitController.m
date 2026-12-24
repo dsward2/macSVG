@@ -24,6 +24,7 @@
 #import "HorizontalRulerView.h"
 #import "VerticalRulerView.h"
 #import "objc/message.h"
+#import "DOMElement+Measurements.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -2101,34 +2102,21 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 {
     // decompose the CTM to extract scale values
     CGPoint scalePoint = CGPointMake(1, 1);
+    CGAffineTransform ctm;
 
-    if (domElement != NULL)
+    if ([domElement getMacSVGCTM:&ctm] == YES)
     {
-        id ctmMatrix = [domElement callWebScriptMethod:@"getCTM" withArguments:NULL];  // call JavaScript function
+        CGFloat scaleX = hypot(ctm.a, ctm.b);
+        CGFloat scaleY = hypot(ctm.c, ctm.d);
         
-        if (ctmMatrix != NULL)
+        // an element that is scaled to nothing has no handle size that would look right
+        if (scaleX > 1e-9)
         {
-            NSString * ctmMatrixAString = [ctmMatrix valueForKey:@"a"];
-            NSString * ctmMatrixBString = [ctmMatrix valueForKey:@"b"];
-            NSString * ctmMatrixCString = [ctmMatrix valueForKey:@"c"];
-            NSString * ctmMatrixDString = [ctmMatrix valueForKey:@"d"];
-            //NSString * ctmMatrixEString = [ctmMatrix valueForKey:@"e"];
-            //NSString * ctmMatrixFString = [ctmMatrix valueForKey:@"f"];
-            
-            float ctmMatrixA = ctmMatrixAString.floatValue;
-            float ctmMatrixB = ctmMatrixBString.floatValue;
-            float ctmMatrixC = ctmMatrixCString.floatValue;
-            float ctmMatrixD = ctmMatrixDString.floatValue;
-            //float ctmMatrixE = ctmMatrixEString.floatValue;
-            //float ctmMatrixF = ctmMatrixFString.floatValue;
-            
-            scalePoint.x = sqrtf((ctmMatrixA * ctmMatrixA) + (ctmMatrixB * ctmMatrixB));
-            scalePoint.y = sqrtf((ctmMatrixC * ctmMatrixC) + (ctmMatrixD * ctmMatrixD));
-            
-            //NSLog(@"scalePoint %f, %f", scalePoint.x, scalePoint.y);
-            
-            scalePoint.x = 1.0f / scalePoint.x;
-            scalePoint.y = 1.0f / scalePoint.y;
+            scalePoint.x = 1.0f / scaleX;
+        }
+        if (scaleY > 1e-9)
+        {
+            scalePoint.y = 1.0f / scaleY;
         }
     }
 
@@ -2165,26 +2153,12 @@ function deltaTransformPoint(matrix, x, y) {
 //	deltaTransformPointWithMatrix:x:y:
 //==================================================================================
 
-- (NSPoint)deltaTransformPointWithMatrix:(id)ctmMatrix x:(float)x y:(float)y
+- (NSPoint)deltaTransformPointWithMatrix:(CGAffineTransform)ctm x:(float)x y:(float)y
 {
     NSPoint resultPoint = NSZeroPoint;
-    
-    NSString * ctmMatrixAString = [ctmMatrix valueForKey:@"a"];
-    NSString * ctmMatrixBString = [ctmMatrix valueForKey:@"b"];
-    NSString * ctmMatrixCString = [ctmMatrix valueForKey:@"c"];
-    NSString * ctmMatrixDString = [ctmMatrix valueForKey:@"d"];
-    //NSString * ctmMatrixEString = [ctmMatrix valueForKey:@"e"];
-    //NSString * ctmMatrixFString = [ctmMatrix valueForKey:@"f"];
-    
-    float ctmMatrixA = ctmMatrixAString.floatValue;
-    float ctmMatrixB = ctmMatrixBString.floatValue;
-    float ctmMatrixC = ctmMatrixCString.floatValue;
-    float ctmMatrixD = ctmMatrixDString.floatValue;
-    //float ctmMatrixE = ctmMatrixEString.floatValue;
-    //float ctmMatrixF = ctmMatrixFString.floatValue;
 
-    resultPoint.x = (x * ctmMatrixA) + (y * ctmMatrixC);
-    resultPoint.y = (x * ctmMatrixB) + (y * ctmMatrixD);
+    resultPoint.x = (x * ctm.a) + (y * ctm.c);
+    resultPoint.y = (x * ctm.b) + (y * ctm.d);
     
     return resultPoint;
 }
@@ -2196,19 +2170,15 @@ function deltaTransformPoint(matrix, x, y) {
 - (NSPoint) skewForDOMElement:(DOMElement *)domElement
 {
     NSPoint skewPoint = NSZeroPoint;
+    CGAffineTransform ctm;
 
-    if (domElement != NULL)
+    if ([domElement getMacSVGCTM:&ctm] == YES)
     {
-        id ctmMatrix = [domElement callWebScriptMethod:@"getCTM" withArguments:NULL];  // call JavaScript function
+        CGPoint px = [self deltaTransformPointWithMatrix:ctm x:0 y:1];
+        CGPoint py = [self deltaTransformPointWithMatrix:ctm x:1 y:0];
         
-        if (ctmMatrix != NULL)
-        {
-            CGPoint px = [self deltaTransformPointWithMatrix:ctmMatrix x:0 y:1];
-            CGPoint py = [self deltaTransformPointWithMatrix:ctmMatrix x:1 y:0];
-            
-            skewPoint.x = 180.0f / M_PI * atan2(px.y, px.x) - 90;
-            skewPoint.y = 180.0f / M_PI * atan2(py.y, py.x);
-        }
+        skewPoint.x = 180.0f / M_PI * atan2(px.y, px.x) - 90;
+        skewPoint.y = 180.0f / M_PI * atan2(py.y, py.x);
     }
 
     return skewPoint;

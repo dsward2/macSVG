@@ -27,6 +27,7 @@
 #import <MacSVGPlugin/MacSVGPlugin.h>
 
 #import "DOMSelectionCacheRecord.h"
+#import "DOMElement+Measurements.h"
 
 
 #pragma clang diagnostic push
@@ -2292,17 +2293,17 @@
 // are affected by its transforms and those of its parent groups.
 - (NSPoint)localDeltaForPageDelta:(NSPoint)pageDelta domElement:(DOMElement *)domElement
 {
-    id ctm = [domElement callWebScriptMethod:@"getCTM" withArguments:NULL];  // call JavaScript function
+    CGAffineTransform ctm;
     
-    if ([ctm isKindOfClass:[WebScriptObject class]] == NO)
+    if ([domElement getMacSVGCTM:&ctm] == NO)
     {
         return pageDelta;
     }
     
-    double a = [[ctm valueForKey:@"a"] doubleValue];
-    double b = [[ctm valueForKey:@"b"] doubleValue];
-    double c = [[ctm valueForKey:@"c"] doubleValue];
-    double d = [[ctm valueForKey:@"d"] doubleValue];
+    double a = ctm.a;
+    double b = ctm.b;
+    double c = ctm.c;
+    double d = ctm.d;
     double determinant = (a * d) - (b * c);
     
     if (fabs(determinant) < 1e-9)

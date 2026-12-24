@@ -17,6 +17,7 @@
 #import "WebKit/WebKit.h"
 #import "JavaScriptCore/JavaScriptCore.h"
 #import "PathSegment.h"
+#import "DOMElement+Measurements.h"
 
 @implementation SVGtoCoreGraphicsConverter
 
@@ -248,27 +249,13 @@
             DOMElement * domElement = [self.macSVGDocumentWindowController.svgWebKitController domElementForMacsvgid:macsvgid];
             if (domElement != NULL)
             {
-                id ctmMatrix = [domElement callWebScriptMethod:@"getCTM" withArguments:NULL];  // call JavaScript function
+                CGAffineTransform ctm;
                 
-                if (ctmMatrix != NULL)
+                if ([domElement getMacSVGCTM:&ctm] == YES)
                 {
-                    NSString * ctmMatrixAString = [ctmMatrix valueForKey:@"a"];
-                    NSString * ctmMatrixBString = [ctmMatrix valueForKey:@"b"];
-                    NSString * ctmMatrixCString = [ctmMatrix valueForKey:@"c"];
-                    NSString * ctmMatrixDString = [ctmMatrix valueForKey:@"d"];
-                    NSString * ctmMatrixEString = [ctmMatrix valueForKey:@"e"];
-                    NSString * ctmMatrixFString = [ctmMatrix valueForKey:@"f"];
-                    
-                    CGFloat ctmMatrixA = ctmMatrixAString.floatValue;
-                    CGFloat ctmMatrixB = ctmMatrixBString.floatValue;
-                    CGFloat ctmMatrixC = ctmMatrixCString.floatValue;
-                    CGFloat ctmMatrixD = ctmMatrixDString.floatValue;
-                    CGFloat ctmMatrixE = ctmMatrixEString.floatValue;
-                    CGFloat ctmMatrixF = ctmMatrixFString.floatValue;
-
                     ctmMatrixVar = [self indexVarName:@"ctmMatrix"];
                     [resultString appendFormat:@"\tCGAffineTransform %@ = CGAffineTransformMake(%f, %f, %f, %f, %f, %f);\n",
-                            ctmMatrixVar, ctmMatrixA, ctmMatrixB, ctmMatrixC, ctmMatrixD, ctmMatrixE, ctmMatrixF];
+                            ctmMatrixVar, ctm.a, ctm.b, ctm.c, ctm.d, ctm.tx, ctm.ty];
                     
                     [resultString appendFormat:@"\t%@ = CGAffineTransformConcat(%@, %@);\n", currenTransformVar, currenTransformVar, ctmMatrixVar];
                 }
