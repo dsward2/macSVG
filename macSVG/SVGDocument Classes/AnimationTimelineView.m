@@ -7,9 +7,8 @@
 //
 
 #import "AnimationTimelineView.h"
-#import "AnimationTimelineElement.h"
+#import "AnimationTimelineMetrics.h"
 #import "AnimationTimescaleView.h"
-#import "AnimationTimespan.h"
 #import "MacSVGDocumentWindowController.h"
 #import "MacSVGDocument.h"
 #import "SynchroScrollView.h"
@@ -20,6 +19,7 @@
 #import "MCPDocumentEditor.h"
 #import "XMLOutlineController.h"
 #import "NSOutlineView_Extensions.h"
+#import "macSVG-Swift.h"
 
 //#import "SMILTime.h"
 //#import "SMILTimeContainer.h"
