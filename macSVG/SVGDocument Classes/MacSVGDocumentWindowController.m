@@ -624,9 +624,6 @@
         return;
     }
 
-    MacSVGDocument * macSVGDocument = self.document;
-    [macSVGDocument pushUndoRedoDocumentChanges];
-
     BOOL isKeyWindow = (self.window).keyWindow;
     if (isKeyWindow == YES)
     {
@@ -638,7 +635,7 @@
         
             [self copyXMLElements:sender];
             
-            [self.xmlOutlineController deleteElementAction:self];
+            [self.xmlOutlineController deleteSelectedNodesWithActionName:@"Cut"];
         }
         else
         {
@@ -853,8 +850,6 @@
     NSXMLElement * rootElement = [macSVGDocument.svgXmlDocument rootElement];
     NSNotificationCenter * notificationCenter = [NSNotificationCenter defaultCenter];
     NSOperationQueue * mainQueue = [NSOperationQueue mainQueue];
-    
-    [macSVGDocument pushUndoRedoDocumentChanges];
 
     NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
     NSArray * classes = @[[NSString class]];
@@ -974,17 +969,34 @@
                     [xmlOutlineView expandItem:rootElement expandChildren:NO];
                 }
                 
-                NSMutableArray * newNodesArray = [NSMutableArray array];
+                if (xmlElementsArray.count == 0)
+                {
+                    NSBeep();       // no elements on the pasteboard
+                    return;
+                }
+                
+                NSMutableArray<NSXMLElement *> * copiedElements = [NSMutableArray array];
+                NSMutableArray * pendingIDs = [NSMutableArray array];
                 
                 for (NSXMLElement * sourceXMLElement in xmlElementsArray)
                 {
-                    NSString * tagName = sourceXMLElement.name;
-                    NSXMLElement * newNode = [[NSXMLElement alloc] initWithName:tagName];
-                    NSMutableArray * pendingIDs = [NSMutableArray array];
-                    [macSVGDocument deepCopyElement:sourceXMLElement destinationElement:newNode pendingIDsArray:pendingIDs];
-                    [pasteDestinationElement insertChild:newNode atIndex:pasteDestinationChildIndex++];
-                    [newNodesArray addObject:newNode];
+                    NSXMLElement * copiedElement = [[NSXMLElement alloc] initWithName:sourceXMLElement.name];
+                    [macSVGDocument deepCopyElement:sourceXMLElement destinationElement:copiedElement pendingIDsArray:pendingIDs];
+                    [copiedElements addObject:copiedElement];
                 }
+
+                NSError * error = nil;
+                MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithNewElements:copiedElements
+                        parent:pasteDestinationElement index:pasteDestinationChildIndex error:&error];
+                if (commands == nil || [self changeWithEditCommands:commands actionName:@"Paste"] == NO)
+                {
+                    NSLog(@"paste failed: %@", error);
+                    NSBeep();
+                    return;
+                }
+                
+                // The document has copies of the new elements
+                NSArray * newNodesArray = [macSVGDocument xmlElementsWithSameMacsvgids:copiedElements];
 
                 self.svgLoadFinishedObserver = [notificationCenter addObserverForName:@"SVGWebViewMainFrameDidFinishLoad"
                         object:nil queue:mainQueue usingBlock:^(NSNotification *note)
@@ -1002,8 +1014,6 @@
                     
                     [self updateXMLOutlineViewSelections];
                 }];
-
-                [self reloadAllViews];
             }
             else
             {
@@ -1749,7 +1759,9 @@
     NSMutableIndexSet * changedRows = [NSMutableIndexSet indexSet];
     for (NSInteger row = 0; row < outlineView.numberOfRows; row++)
     {
-        if ([changedElements containsObject:[outlineView itemAtRow:row]])
+        // The visibility checkbox of a text or comment shows the attribute of its parent
+        NSXMLNode * node = [outlineView itemAtRow:row];
+        if ([changedElements containsObject:(NSXMLElement *)((node.kind == NSXMLElementKind) ? node : node.parent)])
         {
             [changedRows addIndex:row];
         }
@@ -1786,6 +1798,45 @@
 
 // Shows a document in which nodes were added, removed or moved. What was selected and expanded in the outline
 // stays so, except nodes that are gone.
+// Leaves out the nodes that are not in the document anymore. If there is another element with the same macsvgid,
+// such as after Undo and Redo, uses that one.
+- (void)keepNodes:(NSMutableArray *)nodes1 andNodes:(NSMutableArray *)nodes2 inXMLDocument:(NSXMLDocument *)xmlDocument
+{
+    NSMutableSet<NSString *> * missing = [NSMutableSet set];
+    for (NSXMLNode * node in [nodes1 arrayByAddingObjectsFromArray:nodes2])
+    {
+        NSString * macsvgid = (node.kind == NSXMLElementKind && node.rootDocument != xmlDocument) ?
+                [(NSXMLElement *)node attributeForName:@"macsvgid"].stringValue : nil;
+        if (macsvgid != nil)
+        {
+            [missing addObject:macsvgid];
+        }
+    }
+    NSDictionary<NSString *, NSXMLElement *> * replacements = [xmlDocument elementsWithMacsvgids:missing];
+    
+    for (NSMutableArray * nodes in @[nodes1, nodes2])
+    {
+        for (NSInteger i = nodes.count - 1; i >= 0; i--)
+        {
+            NSXMLNode * node = nodes[i];
+            if (node.rootDocument == xmlDocument)
+            {
+                continue;
+            }
+            NSString * macsvgid = (node.kind == NSXMLElementKind) ? [(NSXMLElement *)node attributeForName:@"macsvgid"].stringValue : nil;
+            NSXMLElement * replacement = (macsvgid != nil) ? replacements[macsvgid] : nil;
+            if (replacement != nil)
+            {
+                nodes[i] = replacement;
+            }
+            else
+            {
+                [nodes removeObjectAtIndex:i];
+            }
+        }
+    }
+}
+
 - (void)showStructureChanges
 {
     XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
@@ -1796,10 +1847,6 @@
     for (NSInteger row = 0; row < outlineView.numberOfRows; row++)
     {
         NSXMLNode * node = [outlineView itemAtRow:row];
-        if (node.rootDocument != xmlDocument)
-        {
-            continue;
-        }
         if ([outlineView isRowSelected:row])
         {
             [selectedNodes addObject:node];
@@ -1813,6 +1860,8 @@
             [expandedNodes addObject:node];
         }
     }
+    
+    [self keepNodes:selectedNodes andNodes:expandedNodes inXMLDocument:xmlDocument];
     
     [self.svgXMLDOMSelectionManager setSelectedXMLElements:@[]];
     [self reloadAllViews];
@@ -2221,7 +2270,7 @@
 {
     [self prepareOutlineForCanvasMenuCommand];
     [self copyXMLElements:sender];
-    [self.xmlOutlineController deleteElementAction:sender];     // saves the undo state
+    [self.xmlOutlineController deleteSelectedNodesWithActionName:@"Cut"];
 }
 
 - (IBAction)copyFromCanvasMenu:(id)sender

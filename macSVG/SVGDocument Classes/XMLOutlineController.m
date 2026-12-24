@@ -36,6 +36,7 @@
 #import "PathSegment.h"
 
 #import "NSOutlineView_Extensions.h"
+#import "macSVG-Swift.h"
 
 #define COLUMNID_IS_VISIBLE          @"IsVisibleColumn"
 #define COLUMNID_IS_LOCKED           @"IsLockedColumn"
@@ -452,7 +453,7 @@
                         forParentElement:item];
                 
                 BOOL result = [macSVGDocument insertElementToXmlDocument:xmlElementString
-                        item:item childIndex:selectedRow];
+                        item:item childIndex:selectedRow actionName:@"Add Element"];
                 #pragma unused(result)
             }
         }
@@ -1297,102 +1298,44 @@
 
 - (IBAction)deleteElementAction:(id)sender
 {
+    [self deleteSelectedNodesWithActionName:@"Delete"];
+}
+
+- (void)deleteSelectedNodesWithActionName:(NSString *)actionName
+{
     MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
     
-    NSMutableArray * deletedNodesArray = [NSMutableArray array];
-    NSMutableArray * parentNodesArray = [NSMutableArray array];
-
-    NSIndexSet * selectedIndexSet = (self.xmlOutlineView).selectedRowIndexes;
-
-    // Save Undo/Redo information
-    NSMutableArray * deletedElementsArray = [NSMutableArray array];
-    [selectedIndexSet enumerateIndexesUsingBlock:^(NSUInteger indexRow, BOOL *stop)
+    NSMutableArray<NSXMLNode *> * nodes = [NSMutableArray array];
+    [(self.xmlOutlineView).selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger indexRow, BOOL *stop)
     {
-        // only nodes with an unselected parent need to be kept
-        NSXMLNode * aXMLNode = [self.xmlOutlineView itemAtRow:indexRow];
-        NSXMLNode * parentNode = aXMLNode.parent;
-        NSInteger parentRow = [self.xmlOutlineView rowForItem:parentNode];
-        if ([selectedIndexSet containsIndex:parentRow] == NO)
+        NSXMLNode * node = [self.xmlOutlineView itemAtRow:indexRow];
+        if (node.kind == NSXMLElementKind || node.kind == NSXMLTextKind)
         {
-            [deletedElementsArray addObject:aXMLNode];
+            [nodes addObject:node];
         }
     }];
     
-    //[macSVGDocument pushUndoRedoDeleteElements:deletedElementsArray];
-    [macSVGDocument pushUndoRedoDocumentChanges];
-    
-    // delete text nodes first
-    [selectedIndexSet enumerateIndexesUsingBlock:^(NSUInteger indexRow, BOOL *stop)
+    if (nodes.count == 0 || [nodes indexOfObjectIdenticalTo:macSVGDocument.svgXmlDocument.rootElement] != NSNotFound)
     {
-        NSXMLNode * aXMLNode = [self.xmlOutlineView itemAtRow:indexRow];
-        NSXMLNode * parentNode = aXMLNode.parent;
-        
-        [deletedNodesArray addObject:aXMLNode];
-        [parentNodesArray addObject:parentNode];
- 
-        if (aXMLNode.kind ==  NSXMLTextKind) 
-        {
-            NSXMLElement * parentElement = (NSXMLElement *)parentNode;
-            
-            NSUInteger childCount = parentNode.childCount;
-            
-            for (NSUInteger i = 0; i < childCount; i++)
-            {
-                NSXMLNode * aNode = [parentNode childAtIndex:i];
-                
-                if (aNode == aXMLNode)
-                {
-                    [parentElement removeChildAtIndex:i];
-                    break;
-                }
-            }        
-        }
-    }];
-
-    // delete elements
-    NSArray * selectedElementIDs = [self selectedElementIDs];
-    
-    for (NSString * macsvgid in selectedElementIDs)
-    {
-        [macSVGDocument deleteElementForMacsvgid:macsvgid];
+        NSBeep();       // a document cannot be without its root element
+        return;
     }
     
     [domSelectionControlsManager removeDOMSelectionRectsAndHandles];
-    
-    //[macSVGDocumentWindowController reloadAllViews];
-    
-    NSMutableArray * reloadedNodesArray = [NSMutableArray array];
-    for (NSXMLNode * aParentNode in parentNodesArray)
-    {
-        if ([deletedNodesArray containsObject:aParentNode] == NO)
-        {
-            if ([reloadedNodesArray containsObject:aParentNode] == NO)
-            {
-                if (aParentNode.kind == NSXMLElementKind)
-                {
-                    NSXMLElement * aParentElement = (NSXMLElement *)aParentNode;
-                    [aParentElement normalizeAdjacentTextNodesPreservingCDATA:YES];
-                    [self.xmlOutlineView expandItem:aParentNode];
-                }
-                
-                [self.xmlOutlineView reloadItem:aParentNode reloadChildren:YES];
-
-                //[self.xmlOutlineView reloadData];
-
-                if (aParentNode.kind == NSXMLElementKind)
-                {
-                    // fix the expand/collapse action for the parent of the deleted element by toggling next parent
-                    NSXMLElement * nextParentElement = (NSXMLElement *)aParentNode.parent;
-                    [self.xmlOutlineView collapseItem:nextParentElement];
-                    [self.xmlOutlineView expandItem:nextParentElement];
-                }
-            }
-        }
-    }
-    
     [self.xmlOutlineView deselectAll:self];
-        
-    [self.macSVGDocumentWindowController reloadWebView];    // reload everything except outlineView
+    
+    NSError * error = nil;
+    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithRemovedNodes:nodes error:&error];
+    if (commands == nil)
+    {
+        NSLog(@"%@ is not possible: %@", actionName, error);
+        NSBeep();
+        return;
+    }
+    if ([self.macSVGDocumentWindowController changeWithEditCommands:commands actionName:actionName] == NO)
+    {
+        NSBeep();
+    }
 }
 
 //==================================================================================
@@ -1407,8 +1350,6 @@
     
     if (selectedElementIDs.count > 0) 
     {
-        [macSVGDocument pushUndoRedoDocumentChanges];
-
         //SVGElementsTableController * svgElementsTableController =
         //        macSVGDocumentWindowController.svgElementsTableController;
 
@@ -1523,6 +1464,10 @@
 
                     [self.xmlOutlineView selectRowIndexes:proposedSelectionIndexes byExtendingSelection:NO];
                 }
+                else
+                {
+                    NSBeep();       // such as for the root element
+                }
             }
         }
     }
@@ -1542,7 +1487,7 @@
         NSString * xmlElementString = [NSMutableString stringWithFormat:@"<%@ />", prototypeElement];
         
         BOOL result = [macSVGDocument insertElementToXmlDocument:xmlElementString
-                item:rootElement childIndex:childCount];
+                item:rootElement childIndex:childCount actionName:@"Group"];
         #pragma unused(result)
         
         NSXMLElement * groupElement = [self.xmlOutlineView child:childCount ofItem:rootElement];
@@ -1556,62 +1501,15 @@
 //==================================================================================
 
 - (NSXMLElement *)insertGroupElementToXmlDocument:(NSString *)xmlElementString
-        item:(id)item childIndex:(NSInteger)childIndex selectedElementIDsArray:(NSArray *)selectedElementIDsArray
+        item:(NSXMLElement *)parentElement childIndex:(NSInteger)childIndex selectedElementIDsArray:(NSArray *)selectedElementIDsArray
 {
-    CGEventRef event = CGEventCreate(NULL);
-    CGEventFlags modifiers = CGEventGetFlags(event);
-    CFRelease(event);
-    //CGEventFlags flags = (kCGEventFlagMaskShift | kCGEventFlagMaskCommand);
-    CGEventFlags flags = (kCGEventFlagMaskAlternate);   // check for option key
-
-    if ((modifiers & flags) == 0)
+    if (parentElement.kind != NSXMLElementKind)
     {
-        // option key not pressed
+        return NULL;
     }
 
-    NSString * xmlString = xmlElementString;
-        
     MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-    NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
 
-    //NSArray * oldSelectedNodes = [self selectedNodes];
- 
-    NSXMLElement * rootElement = [svgXmlDocument rootElement];
-
-    NSXMLNode * targetNode = item;
-    
-    // A target of "nil" means we are on the main root tree
-    if (targetNode == nil) 
-	{
-        targetNode = rootElement;
-    }
-    
-    // Determine the parent to insert into and the child index to insert at.
-    if (targetNode.kind != NSXMLElementKind)
-   {
-        // If our target is a leaf, and we are dropping on it
-        if (childIndex == NSOutlineViewDropOnItemIndex) 
-        {
-            // If we are dropping on a leaf, we will have to turn it into a container node
-            childIndex = 0;
-        } 
-        else 
-        {
-            // We will be dropping on the item's parent at the target index of this child, plus one
-            NSXMLNode * oldTargetNode = targetNode;
-            targetNode = targetNode.parent;
-            childIndex = [targetNode.children indexOfObject:oldTargetNode] + 1;
-        }
-    } 
-    else 
-    {            
-        if (childIndex == NSOutlineViewDropOnItemIndex) 
-        {
-            // Insert it at the start, if we were dropping on it
-            childIndex = 0;
-        }
-    }
-    
     // Create a temporary XML document with the dragged object and namespace declarations
     NSError * docError = NULL;
 
@@ -1619,7 +1517,7 @@
 
     NSString * footerString = @"</svg>";
     
-    NSString * xmlDocString = [[NSString alloc] initWithFormat:@"%@%@%@", headerString, xmlString, footerString];
+    NSString * xmlDocString = [[NSString alloc] initWithFormat:@"%@%@%@", headerString, xmlElementString, footerString];
     
     NSXMLDocument * tempDocument = [[NSXMLDocument alloc] initWithXMLString:xmlDocString options:0 error:&docError];
     
@@ -1634,98 +1532,38 @@
     
     [macSVGDocument assignElementIDIfUnassigned:newGroupElement];
 
-    //[item insertChild:newGroupElement atIndex:childIndex];
+    // Elements inside another selected element stay there
+    NSMutableArray * selectedElements = [NSMutableArray array];
+    for (NSString * macsvgid in selectedElementIDsArray)
+    {
+        [selectedElements addObject:[macSVGDocument xmlElementForMacsvgid:macsvgid]];
+    }
     
-    [self moveSelectedElementIDs:selectedElementIDsArray toGroupElement:newGroupElement];
-
-    [item insertChild:newGroupElement atIndex:childIndex];
-
-    [self.macSVGDocumentWindowController reloadAllViews];
+    NSError * error = nil;
+    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithNewElement:newGroupElement
+            parent:parentElement index:childIndex enclosing:selectedElements error:&error];
+    if (commands == nil || [self.macSVGDocumentWindowController changeWithEditCommands:commands actionName:@"Group"] == NO)
+    {
+        NSLog(@"insertGroupElementToXmlDocument failed: %@", error);
+        return NULL;
+    }
     
-    // Make sure the target is expanded
-    //[self.xmlOutlineView expandItem:targetNode expandChildren:YES];
-    [self.xmlOutlineView expandItem:newGroupElement expandChildren:YES];
+    // The document has a copy of the new element
+    NSXMLElement * groupElement = [macSVGDocument xmlElementForMacsvgid:[newGroupElement attributeForName:@"macsvgid"].stringValue];
     
-    // Select new Group.
-    NSArray * newSelectionArray = @[newGroupElement];
-    [self.xmlOutlineView setSelectedItems:newSelectionArray];
+    [self.xmlOutlineView expandItem:groupElement expandChildren:YES];
+    [self.xmlOutlineView setSelectedItems:@[groupElement]];
     
-    return newGroupElement;
+    return groupElement;
 }
 
 //==================================================================================
-//	moveSelectedElementIDs:toGroupElement:
+//	xmlStringForEditing:
 //==================================================================================
 
-- (void) moveSelectedElementIDs:(NSArray *)selectedElementIDsArray toGroupElement:groupElement
+- (NSString *)xmlStringForEditing:(NSXMLElement *)aElement
 {
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-
-    //NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-
-    NSMutableDictionary * selectedElementsDictionary = [NSMutableDictionary dictionary];
-    
-    for (NSString * macsvgid in selectedElementIDsArray)
-    {
-        NSXMLElement * aSelectedElement = [macSVGDocument xmlElementForMacsvgid:macsvgid];
-        
-        selectedElementsDictionary[macsvgid] = aSelectedElement;
-    }
-    
-    NSMutableArray * groupedElementsArray = [NSMutableArray array];
-
-    for (NSString * macsvgid in selectedElementIDsArray)
-    {
-        NSXMLElement * aXMLElement = selectedElementsDictionary[macsvgid];
-        
-        NSXMLNode * parentXMLNode = aXMLElement.parent;
-        
-        if (parentXMLNode.kind == NSXMLElementKind)
-        {
-            NSXMLElement * parentXMLElement = (NSXMLElement *)parentXMLNode;
-        
-            NSXMLNode * parentMacsvgidAttribute = [parentXMLElement attributeForName:@"macsvgid"];
-            
-            NSString * parentMacsvgid = parentMacsvgidAttribute.stringValue;
-                
-            NSXMLElement * existingParentElement = selectedElementsDictionary[parentMacsvgid];
-            
-            if (existingParentElement == NULL)
-            {
-                [groupedElementsArray addObject:aXMLElement];
-            }
-        }
-    }
-
-    //[macSVGDocument pushUndoRedoGroupedElements:groupedElementsArray newGroupElement:groupElement];
-
-    [macSVGDocument pushUndoRedoDocumentChanges];
-
-    
-    for (NSXMLElement * aXMLElement in groupedElementsArray)
-    {
-        NSXMLNode * parentXMLNode = aXMLElement.parent;
-        
-        if (parentXMLNode.kind == NSXMLElementKind)
-        {
-            NSXMLElement * parentXMLElement = (NSXMLElement *)parentXMLNode;
-        
-            NSXMLNode * parentMacsvgidAttribute = [parentXMLElement attributeForName:@"macsvgid"];
-            
-            NSString * parentMacsvgid = parentMacsvgidAttribute.stringValue;
-                
-            NSXMLElement * existingParentElement = selectedElementsDictionary[parentMacsvgid];
-            
-            if (existingParentElement == NULL)
-            {
-                // move the top level elements to new group element container
-                
-                [aXMLElement detach];
-                
-                [groupElement addChild:aXMLElement];
-            }
-        }
-    }
+    return [aElement XMLStringWithOptions:(NSXMLNodePrettyPrint | NSXMLNodePreserveCDATA)];
 }
 
 //==================================================================================
@@ -1811,11 +1649,7 @@
             MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
             self.editElement = [macSVGDocument xmlElementForMacsvgid:macsvgid];
             
-            NSUInteger xmlStringOptions = NSXMLNodePrettyPrint | NSXMLNodePreserveCDATA;
-            
-            NSString * xmlString = [self.editElement XMLStringWithOptions:xmlStringOptions];
-            
-            (self.xmlTextEditView).string = xmlString;
+            (self.xmlTextEditView).string = [self xmlStringForEditing:self.editElement];
             
             [hostWindow beginSheet:self.xmlTextEditSheet  completionHandler:^(NSModalResponse returnCode)
             {
@@ -1985,31 +1819,42 @@
     else
     {
         MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-        NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-            
-        [macSVGDocument pushUndoRedoDocumentChanges];
+        NSString * macsvgid = [self.editElement attributeForName:@"macsvgid"].stringValue;
+
+        // The element stays the same one, whatever the text says
+        NSXMLNode * macsvgidNode = [xmlElement attributeForName:@"macsvgid"];
+        if (macsvgidNode != nil)
+        {
+            macsvgidNode.stringValue = macsvgid;
+        }
+        else
+        {
+            [xmlElement addAttribute:[NSXMLNode attributeWithName:@"macsvgid" stringValue:macsvgid]];
+        }
 
         NSMutableSet * availableMacsvgids = [NSMutableSet set];
         [self collectMacsvgidsForElement:self.editElement intoSet:availableMacsvgids];
         [self keepMacsvgidsForEditedElement:xmlElement availableMacsvgids:availableMacsvgids];
         [macSVGDocument assignMacsvgidsForNode:xmlElement];
 
-        // The selection holds the old element.  With the same macsvgid it would still find the
-        // new element on the canvas, and changes made there would go to the old one and be lost.
-        [self.xmlOutlineView deselectAll:self];
-        [self.macSVGDocumentWindowController.svgXMLDOMSelectionManager setSelectedXMLElements:@[]];
-
-        NSXMLElement * parentElement = (NSXMLElement *)(self.editElement).parent;
-        
-        if (parentElement != NULL)
+        NSError * commandError = nil;
+        // What the sheet showed at first: its line breaks can be in the text of the element too
+        NSXMLElement * shownElement = [self elementFromEditedXMLString:[self xmlStringForEditing:self.editElement] error:&commandError];
+        MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithElement:self.editElement
+                shownAs:shownElement changedTo:xmlElement error:&commandError];
+        if (commands != nil && commands.isEmpty == NO)
         {
-            NSInteger childIndex = (self.editElement).index;
-            
-            [parentElement replaceChildAtIndex:childIndex withNode:xmlElement];
+            if ([macSVGDocument changeWithEditCommands:commands actionName:@"Edit XML" gesture:nil error:&commandError] == NO)
+            {
+                commands = nil;
+            }
         }
-        else
+        if (commands == nil)
         {
-            [svgXmlDocument setRootElement:xmlElement];
+            NSLog(@"applyEditXMLText: %@", commandError);
+            (self.editErrorTextField).stringValue = @"Error: This change is not possible.";
+            NSBeep();
+            return;
         }
     
         NSWindow * hostWindow = (self.macSVGDocumentWindowController).window;
@@ -2019,10 +1864,9 @@
         
         self.editElement = NULL;
         
-        [self.macSVGDocumentWindowController reloadAllViews];
-
-        [self.xmlOutlineView expandItem:xmlElement expandChildren:YES];
-        [self.xmlOutlineView setSelectedItems:@[xmlElement]];
+        NSXMLElement * changedElement = [macSVGDocument xmlElementForMacsvgid:macsvgid];
+        [self.xmlOutlineView expandItem:changedElement expandChildren:YES];
+        [self.xmlOutlineView setSelectedItems:@[changedElement]];
     }
 }
 
@@ -2102,28 +1946,15 @@
                     NSString * visibility = @"hidden";
 
                     NSXMLElement * rowElement = (id)nodeData;
-                    NSXMLNode * visibilityAttributeNode = [rowElement attributeForName:@"visibility"];
-                    NSString * visibilityAttributeString = visibilityAttributeNode.stringValue;
-                    if (visibilityAttributeString != NULL)
+                    if ([[rowElement attributeForName:@"visibility"].stringValue isEqualToString:@"hidden"])
                     {
-                        if ([visibilityAttributeString isEqualToString:@"hidden"])
-                        {
-                            visibility = @"visible";
-                        }
-                        visibilityAttributeNode.stringValue = visibility;
-                    }
-                    else
-                    {
-                        visibilityAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                        visibilityAttributeNode.name = @"visibility";
-                        visibilityAttributeNode.stringValue = visibility;
-                        [rowElement addAttribute:visibilityAttributeNode];
+                        visibility = @"visible";
                     }
                     
-                    NSXMLNode * MacsvgidNode = [rowElement attributeForName:@"macsvgid"];
-                    NSString * macsvgid = MacsvgidNode.stringValue;
-                    
-                    [self.macSVGDocumentWindowController setDOMVisibility:visibility forMacsvgid:macsvgid];
+                    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithElement:rowElement
+                            attribute:@"visibility" value:visibility];
+                    [self.macSVGDocumentWindowController changeWithEditCommands:commands
+                            actionName:[visibility isEqualToString:@"hidden"] ? @"Hide" : @"Show"];
                     
                     if ([visibility isEqualToString:@"hidden"] == YES)
                     {
@@ -2866,31 +2697,6 @@
                 if ([visibilityAttributeString isEqualToString:@"hidden"])
                 {
                     visibility = NO;
-                }
-            }
-            
-            if (draggingOutlineItems == NO)
-            {
-                if (self.draggingActive == NO)
-                {
-                    // Update the visibility checkboxes in child NSXMLNodes to match parent
-                    // don't perform this part if dragging is active
-                    // due to reloadItem: call will cancel dragging
-                    NSArray * childNodes = rowElement.children;
-                    for (NSXMLNode * aChildNode in childNodes)
-                    {
-                        NSXMLNodeKind childNodeKind = aChildNode.kind;
-                        
-                        if (childNodeKind != NSXMLElementKind)
-                        {
-                            NSInteger childRow = [self.xmlOutlineView rowForItem:aChildNode];
-                            
-                            if (childRow > -1)
-                            {
-                                [self.xmlOutlineView reloadItem:aChildNode];
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -3864,8 +3670,6 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
     
     MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
     
-    [macSVGDocument pushUndoRedoDocumentChanges];
-
     id draggingSource = [info draggingSource];
     NSPasteboard * draggingPasteboard = [info draggingPasteboard];
     //NSArray * pasteboardItems = [draggingPasteboard pasteboardItems];
@@ -4325,7 +4129,8 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
         result = [outlineView isItemExpanded:item];
     }
     
-    if (acceptingDrop == YES)
+    // insertedXMLNodes is only set while the drop expands the rows around the new nodes
+    if (acceptingDrop == YES && ((MacSVGDocument *)(self.macSVGDocumentWindowController).document).insertedXMLNodes != nil)
     {
         //result = [outlineView isItemExpanded:item];
         

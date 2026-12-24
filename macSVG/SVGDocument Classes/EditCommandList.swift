@@ -25,7 +25,7 @@ final class EditCommandList: NSObject {
     /// Sets an attribute of an element, or removes it if `value` is nil.
     @objc(initWithElement:attribute:value:)
     convenience init(element: XMLElement, attribute name: String, value: String?) {
-        self.init([.setAttribute(element: element.identifier, name: name, value: value)])
+        self.init([.setAttribute(element: element.commandID, name: name, value: value)])
     }
 
     /// Gives an attribute another name. It keeps its value and its place.
@@ -33,8 +33,8 @@ final class EditCommandList: NSObject {
     convenience init(element: XMLElement, renameAttribute oldName: String, to newName: String) {
         let position = element.attributes?.firstIndex { $0.name == oldName }
         self.init([
-            .setAttribute(element: element.identifier, name: oldName, value: nil),
-            .setAttribute(element: element.identifier, name: newName,
+            .setAttribute(element: element.commandID, name: oldName, value: nil),
+            .setAttribute(element: element.commandID, name: newName,
                           value: element.attribute(forName: oldName)?.stringValue ?? "", position: position)
         ])
     }
@@ -42,7 +42,96 @@ final class EditCommandList: NSObject {
     /// Adds a copy of an element, with everything in it, to another element.
     @objc(initWithNewElement:parent:index:error:)
     convenience init(newElement: XMLElement, parent: XMLElement, index: Int) throws {
-        self.init([.insert(try EditNode(newElement), at: EditPlace(parent: parent.identifier, index: index))])
+        self.init([.insert(try EditNode(newElement), at: EditPlace(parent: parent.commandID, index: index))])
+    }
+
+    /// Adds copies of elements, with everything in them, side by side.
+    @objc(initWithNewElements:parent:index:error:)
+    convenience init(newElements: [XMLElement], parent: XMLElement, index: Int) throws {
+        self.init(try newElements.enumerated().map { offset, element in
+            .insert(try EditNode(element), at: EditPlace(parent: parent.commandID, index: index + offset))
+        })
+    }
+
+    /// Adds a copy of an element, and moves other elements into it, behind what is in it already.
+    /// An element that is inside another one of them stays there.
+    @objc(initWithNewElement:parent:index:enclosing:error:)
+    convenience init(newElement: XMLElement, parent: XMLElement, index: Int, enclosing elements: [XMLElement]) throws {
+        self.init([.insert(try EditNode(newElement), at: EditPlace(parent: parent.commandID, index: index))]
+            + elements.outermost.enumerated().map { offset, element in
+                .move(node: .element(element.commandID),
+                      to: EditPlace(parent: newElement.commandID, index: newElement.childCount + offset))
+            })
+    }
+
+    /// Moves elements side by side, in this order, before the first other child at or after `index`.
+    /// `index` counts the present children. An element that is inside another one of them stays there.
+    /// There are no commands if all elements are in their places already.
+    @objc(initWithMovedElements:toParent:index:)
+    convenience init(movedElements: [XMLElement], to parent: XMLElement, index: Int) {
+        let moved = movedElements.outermost
+        let next = (parent.children ?? []).dropFirst(index).first { child in !moved.contains { $0 === child } }
+        var children = parent.children ?? []
+        var commands: [EditCommand] = []
+        // The last one first: then those that are side by side in the right order already do not move
+        var following = next
+        for element in moved.reversed() {
+            let oldIndex = children.firstIndex { $0 === element }
+            if let oldIndex { children.remove(at: oldIndex) }
+            let newIndex = children.firstIndex { $0 === following } ?? children.count
+            children.insert(element, at: newIndex)
+            if newIndex != oldIndex {
+                commands.append(.move(node: .element(element.commandID), to: EditPlace(parent: parent.commandID, index: newIndex)))
+            }
+            following = element
+        }
+        self.init(commands)
+    }
+
+    /// Removes nodes with everything in them. Texts that are side by side then become one, as they will
+    /// when the file is read again.
+    @objc(initWithRemovedNodes:error:)
+    convenience init(removedNodes: [XMLNode]) throws {
+        // From the end of the document, so that the places of the others stay right
+        let removed = removedNodes.outermost.map { (node: $0, path: $0.path) }
+            .sorted { $1.path.lexicographicallyPrecedes($0.path) }.map(\.node)
+        var commands: [EditCommand] = try removed.map { node in
+            if let element = node as? XMLElement { return .remove(node: .element(element.commandID)) }
+            return .remove(node: .child(try node.place()))
+        }
+
+        let removedIDs = Set(removed.map(ObjectIdentifier.init))
+        var parents: Set<ObjectIdentifier> = []
+        for case let parent as XMLElement in removed.map(\.parent) where parents.insert(ObjectIdentifier(parent)).inserted {
+            let texts = (parent.children ?? []).filter { !removedIDs.contains(ObjectIdentifier($0)) }.map(\.plainText)
+            var end = texts.count
+            while end > 0 {
+                let start = texts[..<end].lastIndex(of: nil).map { $0 + 1 } ?? 0
+                if end - start > 1 {
+                    for index in (start + 1 ..< end).reversed() {
+                        commands.append(.remove(node: .child(EditPlace(parent: parent.commandID, index: index))))
+                    }
+                    commands.append(.setText(node: .child(EditPlace(parent: parent.commandID, index: start)),
+                                             text: texts[start..<end].compactMap { $0 }.joined()))
+                }
+                end = start - 1
+            }
+        }
+        self.init(commands)
+    }
+
+    /// Makes an element the same as `newElement`, which has the same `macsvgid`. Only what is different changes.
+    /// Hidden white space, see `EditNode`, stays: parsed text does not have it.
+    ///
+    /// `shownElement` is what someone saw and then changed to `newElement`: the same as `element`, but its texts can
+    /// have other white space. Texts that are the same in both do not change.
+    @objc(initWithElement:shownAs:changedTo:error:)
+    convenience init(element: XMLElement, shownAs shownElement: XMLElement?, changedTo newElement: XMLElement) throws {
+        guard let id = element.identifier else { throw EditCommandError.missingIdentifier }
+        guard id == newElement.identifier else { throw EditCommandError.identifierCannotChange }
+        let old = try EditNode(element)
+        let shown = try shownElement.map(EditNode.init)
+        self.init(EditCommand.changes(from: shown.flatMap { $0.hasSameNodes(as: old) ? $0 : nil } ?? old, to: try EditNode(newElement)))
     }
 
     /// All commands of the lists, in order.
@@ -50,6 +139,8 @@ final class EditCommandList: NSObject {
     convenience init(lists: [EditCommandList]) {
         self.init(lists.flatMap(\.commands))
     }
+
+    @objc var isEmpty: Bool { commands.isEmpty }
 
     @objc func message() throws -> Data {
         try JSONEncoder().encode(commands)
@@ -84,5 +175,119 @@ final class EditCommandList: NSObject {
 
 private extension XMLElement {
     /// Commands for an element without a `macsvgid` fail with `noSuchNode`.
-    var identifier: String { attribute(forName: EditNode.identifierName)?.stringValue ?? "" }
+    var commandID: String { identifier ?? "" }
+}
+
+private extension XMLNode {
+    /// The place in the document: the index of each ancestor, and of this node.
+    var path: [Int] { sequence(first: self, next: \.parent).map(\.index).reversed() }
+
+    /// Nil for CDATA and for all other nodes.
+    var plainText: String? {
+        kind == .text && !xmlString(options: .nodePreserveCDATA).hasPrefix("<") ? stringValue ?? "" : nil
+    }
+}
+
+private extension Array where Element: XMLNode {
+    /// Without the nodes that are inside another node of the array, and without repeats.
+    var outermost: [Element] {
+        let all = Set(map(ObjectIdentifier.init))
+        var used: Set<ObjectIdentifier> = []
+        return filter { node in
+            !sequence(first: node as XMLNode, next: \.parent).dropFirst().contains { all.contains(ObjectIdentifier($0)) }
+                && used.insert(ObjectIdentifier(node)).inserted
+        }
+    }
+}
+
+// MARK: - Differences
+
+private extension EditCommand {
+    /// The commands that make an element the same as another one with the same `macsvgid`.
+    static func changes(from old: EditNode, to new: EditNode) -> [EditCommand] {
+        var removals: [EditCommand] = []
+        var others: [EditCommand] = []
+        addChanges(from: old, to: new, removals: &removals, others: &others)
+        // An element can have moved to another parent, so remove all old ones first
+        return removals + others
+    }
+
+    static func addChanges(from old: EditNode, to new: EditNode, removals: inout [EditCommand], others: inout [EditCommand]) {
+        guard let id = old.identifier,
+              case let .element(oldName, oldNamespaces, oldAttributes, oldChildren, _) = old.content,
+              case let .element(newName, newNamespaces, newAttributes, newChildren, _) = new.content else { return }
+
+        if oldName != newName { others.append(.setName(element: id, name: newName)) }
+        others += attributeChanges(of: id, from: oldAttributes, to: newAttributes)
+        func declarations(_ namespaces: [EditAttribute]) -> [EditAttribute] {
+            namespaces.map { EditAttribute(name: $0.name.isEmpty ? "xmlns" : "xmlns:" + $0.name, value: $0.value) }
+        }
+        others += attributeChanges(of: id, from: declarations(oldNamespaces), to: declarations(newNamespaces))
+
+        // Leave out the children that stay the same at the start and at the end
+        let shorter = min(oldChildren.count, newChildren.count)
+        let start = zip(oldChildren, newChildren).prefix { $0.isSame(as: $1) }.count
+        let end = min(shorter - start, zip(oldChildren.reversed(), newChildren.reversed()).prefix { $0.isSame(as: $1) }.count)
+        let oldPart = oldChildren[start ..< oldChildren.count - end]
+        let newPart = newChildren[start ..< newChildren.count - end]
+
+        let pairs = zip(oldPart, newPart)
+        if oldPart.count == newPart.count, pairs.allSatisfy({ $0.isSame(as: $1) || ($0.identifier != nil && $0.identifier == $1.identifier) }) {
+            for (oldChild, newChild) in pairs where !oldChild.isSame(as: newChild) {
+                addChanges(from: oldChild, to: newChild, removals: &removals, others: &others)
+            }
+            return
+        }
+        for (index, child) in zip(oldPart.indices, oldPart).reversed() {
+            removals.append(.remove(node: child.identifier.map(EditNodeReference.element) ?? .child(EditPlace(parent: id, index: index))))
+        }
+        for (index, child) in zip(newPart.indices, newPart) {
+            others.append(.insert(child, at: EditPlace(parent: id, index: index)))
+        }
+    }
+
+    static func attributeChanges(of id: String, from old: [EditAttribute], to new: [EditAttribute]) -> [EditCommand] {
+        guard old != new else { return [] }
+        let newNames = new.map(\.name)
+        let kept = old.filter { newNames.contains($0.name) }
+        let isSameOrder = kept.map(\.name) == newNames.filter { name in old.contains { $0.name == name } }
+        // The macsvgid cannot be removed, so the others are placed around it
+        let staying = isSameOrder ? kept : old.filter { $0.name == EditNode.identifierName }
+
+        var commands: [EditCommand] = old.filter { attribute in !staying.contains { $0.name == attribute.name } }
+            .map { .setAttribute(element: id, name: $0.name, value: nil) }
+        for (position, attribute) in new.enumerated() {
+            guard let present = staying.first(where: { $0.name == attribute.name }) else {
+                commands.append(.setAttribute(element: id, name: attribute.name, value: attribute.value, position: position))
+                continue
+            }
+            if present.value != attribute.value {
+                commands.append(.setAttribute(element: id, name: attribute.name, value: attribute.value))
+            }
+        }
+        return commands
+    }
+}
+
+private extension EditNode {
+    /// True if the places and the `macsvgid` of all nodes are the same, so that commands for one can be used on the other.
+    func hasSameNodes(as other: EditNode) -> Bool {
+        switch (content, other.content) {
+        case let (.element(_, _, _, children, _), .element(_, _, _, otherChildren, _)):
+            return identifier == other.identifier && children.count == otherChildren.count
+                && zip(children, otherChildren).allSatisfy { $0.hasSameNodes(as: $1) }
+        case (.text, .text), (.cdata, .cdata), (.comment, .comment), (.processingInstruction, .processingInstruction): return true
+        default: return false
+        }
+    }
+
+    /// Compares without the hidden white space.
+    func isSame(as other: EditNode) -> Bool {
+        guard case let .element(name, namespaces, attributes, children, _) = content,
+              case let .element(otherName, otherNamespaces, otherAttributes, otherChildren, _) = other.content else {
+            return content == other.content
+        }
+        return name == otherName && namespaces == otherNamespaces && attributes == otherAttributes
+            && children.count == otherChildren.count && zip(children, otherChildren).allSatisfy { $0.isSame(as: $1) }
+    }
 }

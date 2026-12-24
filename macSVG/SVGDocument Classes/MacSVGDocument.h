@@ -34,7 +34,6 @@
 - (NSXMLElement *)xmlElementForMacsvgid:(NSString *)macsvgid;
 
 - (void) addElement:(NSXMLElement *)aElement insertAtMacsvgid:(NSString *)macsvgid;
-- (void) deleteElementForMacsvgid:(NSString *)aMacsvgid;
 
 - (void) setAttributesForXMLElement:(NSMutableDictionary *)attributesDictionary;
 - (void) setAttributes:(NSMutableDictionary *)newAttributesDictionary forElement:(NSXMLElement *)aElement;
@@ -75,8 +74,10 @@
 - (NSMutableDictionary *) elementsWithAttribute:(NSString *)attributeName;
 
 - (BOOL) insertElementToXmlDocument:(NSString *)xmlElementString 
-        item:(id)item childIndex:(NSInteger)childIndex;
+        item:(id)item childIndex:(NSInteger)childIndex actionName:(NSString *)actionName;
         
+- (NSMutableArray<NSXMLElement *> *)xmlElementsWithSameMacsvgids:(NSArray<NSXMLElement *> *)elements;
+
 - (BOOL) duplicateElement:(NSXMLElement *)sourceXMLElement;
 
 @property (readonly, copy) NSString *svgHeaderString;
