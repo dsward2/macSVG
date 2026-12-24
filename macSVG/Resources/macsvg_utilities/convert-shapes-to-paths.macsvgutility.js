@@ -27,56 +27,6 @@ macsvgUtility({
         var GEOMETRY = ['x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'x1', 'y1', 'x2', 'y2', 'points'];
         var SHAPES = {rect: 1, circle: 1, ellipse: 1, line: 1, polyline: 1, polygon: 1};
 
-        function pathData(element) {
-            var name = element.localName;
-            if (name === 'rect') {
-                var x = element.x.baseVal.value, y = element.y.baseVal.value;
-                var w = element.width.baseVal.value, h = element.height.baseVal.value;
-                if (!(w > 0) || !(h > 0)) {
-                    return null;
-                }
-                var hasRx = element.hasAttribute('rx') && element.rx.baseVal.value >= 0;
-                var hasRy = element.hasAttribute('ry') && element.ry.baseVal.value >= 0;
-                var rx = hasRx ? element.rx.baseVal.value : (hasRy ? element.ry.baseVal.value : 0);
-                var ry = hasRy ? element.ry.baseVal.value : rx;
-                rx = Math.min(rx, w / 2);
-                ry = Math.min(ry, h / 2);
-                if (rx === 0 || ry === 0) {
-                    return 'M' + n(x) + ' ' + n(y) + 'H' + n(x + w) + 'V' + n(y + h) + 'H' + n(x) + 'Z';
-                }
-                return 'M' + n(x + rx) + ' ' + n(y) + 'H' + n(x + w - rx) +
-                    'A' + n(rx) + ' ' + n(ry) + ' 0 0 1 ' + n(x + w) + ' ' + n(y + ry) + 'V' + n(y + h - ry) +
-                    'A' + n(rx) + ' ' + n(ry) + ' 0 0 1 ' + n(x + w - rx) + ' ' + n(y + h) + 'H' + n(x + rx) +
-                    'A' + n(rx) + ' ' + n(ry) + ' 0 0 1 ' + n(x) + ' ' + n(y + h - ry) + 'V' + n(y + ry) +
-                    'A' + n(rx) + ' ' + n(ry) + ' 0 0 1 ' + n(x + rx) + ' ' + n(y) + 'Z';
-            }
-            if (name === 'circle' || name === 'ellipse') {
-                var cx = element.cx.baseVal.value, cy = element.cy.baseVal.value;
-                var radiusX = (name === 'circle') ? element.r.baseVal.value : element.rx.baseVal.value;
-                var radiusY = (name === 'circle') ? radiusX : element.ry.baseVal.value;
-                if (!(radiusX > 0) || !(radiusY > 0)) {
-                    return null;
-                }
-                return 'M' + n(cx - radiusX) + ' ' + n(cy) +
-                    'A' + n(radiusX) + ' ' + n(radiusY) + ' 0 1 0 ' + n(cx + radiusX) + ' ' + n(cy) +
-                    'A' + n(radiusX) + ' ' + n(radiusY) + ' 0 1 0 ' + n(cx - radiusX) + ' ' + n(cy) + 'Z';
-            }
-            if (name === 'line') {
-                return 'M' + n(element.x1.baseVal.value) + ' ' + n(element.y1.baseVal.value) +
-                    'L' + n(element.x2.baseVal.value) + ' ' + n(element.y2.baseVal.value);
-            }
-            var points = element.points;
-            if (!points || points.numberOfItems < 2) {
-                return null;
-            }
-            var d = '';
-            for (var i = 0; i < points.numberOfItems; i++) {
-                var p = points.getItem(i);
-                d += ((i === 0) ? 'M' : 'L') + n(p.x) + ' ' + n(p.y);
-            }
-            return (name === 'polygon') ? d + 'Z' : d;
-        }
-
         function animatesGeometry(element) {
             for (var child = element.firstElementChild; child; child = child.nextElementSibling) {
                 var attributeName = child.getAttribute('attributeName');
@@ -97,7 +47,7 @@ macsvgUtility({
             }
             var d = null;
             try {
-                d = pathData(element);
+                d = macsvg.shapePathData(element, n);
             } catch (error) {
                 d = null;
             }

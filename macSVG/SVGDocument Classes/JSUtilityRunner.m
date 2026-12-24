@@ -4,6 +4,7 @@
 //
 
 #import "JSUtilityRunner.h"
+#import <JavaScriptCore/JavaScriptCore.h>
 #import <WebKit/WebKit.h>
 #import "JSUtilityLibrary.h"
 #import "MacSVGDocument.h"
@@ -441,6 +442,116 @@ static NSString * jsonString(id object)
     [self applyResult:result];
 }
 
+// The shape as a path, enlarged by scale: segments like ["C", x1, y1, x2, y2, x, y], with M, L, Q, C and Z only.
+// NULL if there is something else in it.
+static CGPathRef createPathFromSegments(NSArray * segments, CGFloat scale)
+{
+    static NSDictionary<NSString *, NSNumber *> * counts;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        counts = @{@"M": @2, @"L": @2, @"Q": @4, @"C": @6, @"Z": @0};
+    });
+    if ([segments isKindOfClass:[NSArray class]] == NO)
+    {
+        return NULL;
+    }
+    CGMutablePathRef path = CGPathCreateMutable();
+    for (NSArray * segment in segments)
+    {
+        NSString * command = ([segment isKindOfClass:[NSArray class]] && segment.count > 0) ? segment[0] : nil;
+        NSNumber * count = [command isKindOfClass:[NSString class]] ? counts[command] : nil;
+        BOOL valid = (count != nil) && (segment.count == count.unsignedIntegerValue + 1) &&
+                (CGPathIsEmpty(path) == NO || [command isEqualToString:@"M"]);
+        CGFloat v[6] = {0};
+        for (NSUInteger i = 1; valid && i < segment.count; i++)
+        {
+            valid = [segment[i] isKindOfClass:[NSNumber class]] && isfinite([segment[i] doubleValue] * scale);
+            v[i - 1] = valid ? [segment[i] doubleValue] * scale : 0;
+        }
+        if (valid == NO)
+        {
+            CGPathRelease(path);
+            return NULL;
+        }
+        switch ([command characterAtIndex:0])
+        {
+            case 'M': CGPathMoveToPoint(path, NULL, v[0], v[1]); break;
+            case 'L': CGPathAddLineToPoint(path, NULL, v[0], v[1]); break;
+            case 'Q': CGPathAddQuadCurveToPoint(path, NULL, v[0], v[1], v[2], v[3]); break;
+            case 'C': CGPathAddCurveToPoint(path, NULL, v[0], v[1], v[2], v[3], v[4], v[5]); break;
+            default: CGPathCloseSubpath(path); break;
+        }
+    }
+    return path;
+}
+
+// macsvg.combinePaths, which describes the arguments; nil if the shapes could not be combined
+static NSArray * combinePaths(NSString * operation, NSArray<NSDictionary *> * shapes)
+{
+    CGPathRef (*combine)(CGPathRef, CGPathRef, bool) =
+            [operation isEqual:@"unite"] ? CGPathCreateCopyByUnioningPath :
+            [operation isEqual:@"subtract"] ? CGPathCreateCopyBySubtractingPath :
+            [operation isEqual:@"intersect"] ? CGPathCreateCopyByIntersectingPath :
+            [operation isEqual:@"exclude"] ? CGPathCreateCopyBySymmetricDifferenceOfPath : NULL;
+    if (combine == NULL || [shapes isKindOfClass:[NSArray class]] == NO)
+    {
+        return nil;
+    }
+
+    // Core Graphics is less exact with small numbers, so all shapes are enlarged to the same large size
+    CGFloat largest = 0;
+    for (NSDictionary * shape in shapes)
+    {
+        CGPathRef path = [shape isKindOfClass:[NSDictionary class]] ? createPathFromSegments(shape[@"segments"], 1) : NULL;
+        if (path == NULL)
+        {
+            return nil;
+        }
+        CGRect box = CGPathGetPathBoundingBox(path);
+        if (CGRectIsNull(box) == NO)
+        {
+            largest = MAX(largest, MAX(MAX(fabs(CGRectGetMinX(box)), fabs(CGRectGetMaxX(box))),
+                    MAX(fabs(CGRectGetMinY(box)), fabs(CGRectGetMaxY(box)))));
+        }
+        CGPathRelease(path);
+    }
+    CGFloat scale = (largest > 0) ? 100000.0 / largest : 1;
+
+    CGPathRef result = NULL;
+    for (NSDictionary * shape in shapes)
+    {
+        CGPathRef path = createPathFromSegments(shape[@"segments"], scale);
+        CGPathRef area = (path != NULL) ? CGPathCreateCopyByNormalizing(path, [shape[@"evenOdd"] boolValue]) : NULL;
+        CGPathRef next = (area == NULL) ? NULL : (result == NULL) ? CGPathRetain(area) : combine(result, area, false);
+        CGPathRelease(path);
+        CGPathRelease(area);
+        CGPathRelease(result);
+        result = next;
+        if (result == NULL)
+        {
+            return nil;
+        }
+    }
+
+    NSMutableArray * segments = [NSMutableArray array];
+    if (result != NULL)
+    {
+        CGPathApplyWithBlock(result, ^(const CGPathElement * element) {
+            static const char * const commands[] = {"M", "L", "Q", "C", "Z"};
+            static const int points[] = {1, 1, 2, 3, 0};
+            NSMutableArray * segment = [NSMutableArray arrayWithObject:@(commands[element->type])];
+            for (int i = 0; i < points[element->type]; i++)
+            {
+                [segment addObject:@(element->points[i].x / scale)];
+                [segment addObject:@(element->points[i].y / scale)];
+            }
+            [segments addObject:segment];
+        });
+        CGPathRelease(result);
+    }
+    return segments;
+}
+
 // runs the utility in the hidden web view, with parameterValues and selectedIds; nil if there was a problem
 - (NSDictionary *)evaluateUtility:(NSString **)problem
 {
@@ -497,6 +608,9 @@ static NSString * jsonString(id object)
         jsonString(self.parameterValues),
         self.hasScripts ? @"true" : @"false"];
 
+    self.hiddenWebView.mainFrame.javaScriptContext[@"__macsvgCombinePaths"] = ^NSArray *(NSString * operation, NSArray * shapes) {
+        return combinePaths(operation, shapes);
+    };
     NSString * resultString = [self.hiddenWebView stringByEvaluatingJavaScriptFromString:script];
     if (resultString.length == 0)
     {

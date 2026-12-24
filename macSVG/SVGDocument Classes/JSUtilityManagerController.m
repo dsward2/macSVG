@@ -317,6 +317,7 @@
     if ([column.identifier isEqualToString:@"name"])
     {
         field.stringValue = utility[@"name"];
+        field.toolTip = utility[@"name"];     // the whole name, when the column is too narrow for it
         field.textColor = broken ? [NSColor systemRedColor] : [NSColor labelColor];
     }
     else
