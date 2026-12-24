@@ -1714,6 +1714,14 @@
 
 // ================================================================
 
+- (void)toolSettingsDidFinish:(id)sender
+{
+    [self.toolSettingsPopover performClose:sender];
+    [self reloadWebView];
+}
+
+// ================================================================
+
 - (void)updateSelections
 {
     [self reloadAttributesTableData];

@@ -9,7 +9,6 @@
 #import "SVGLineEditor.h"
 #import "SVGWebKitController.h"
 #import "SVGWebView.h"
-#import "MacSVGDocumentWindowController.h"
 #import "DOMMouseEventsController.h"
 #import "SVGXMLDOMSelectionManager.h"
 #import "SelectedElementsManager.h"

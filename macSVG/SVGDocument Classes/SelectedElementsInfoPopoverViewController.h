@@ -7,11 +7,11 @@
 //
 
 #import <Cocoa/Cocoa.h>
-#import "MacSVGDocumentWindowController.h"
+#import "MacSVGPanelProtocols.h"
 
 @interface SelectedElementsInfoPopoverViewController : NSViewController
 {
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    IBOutlet id<MacSVGSelectionReading> macSVGDocumentWindowController;
     
     IBOutlet NSTextField * selectedElementsCountTextField;
     IBOutlet NSTextField * topTextField;

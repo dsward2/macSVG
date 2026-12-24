@@ -8,12 +8,12 @@
 
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
+#import "MacSVGPanelProtocols.h"
 
 #define kLineEditingModeNotActive 0
 #define kLineEditingModeActive 1
 
 @class SVGWebKitController;
-@class MacSVGDocumentWindowController;
 @class DOMMouseEventsController;
 @class SVGXMLDOMSelectionManager;
 @class ToolSettingsPopoverViewController;
@@ -27,7 +27,7 @@
     int editingMode;
     
     IBOutlet SVGWebKitController * svgWebKitController;
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;  
+    IBOutlet id<MacSVGToolModeChoosing, MacSVGAttributeEditing> macSVGDocumentWindowController;
     IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
     IBOutlet DOMMouseEventsController * domMouseEventsController;
     IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;

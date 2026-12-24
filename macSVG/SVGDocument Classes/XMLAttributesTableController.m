@@ -26,6 +26,12 @@
 
 @implementation XMLAttributesTableController
 
+// all that changing an attribute needs from the window
+- (id<MacSVGAttributeEditing, MacSVGViewReloading>)attributeEditing
+{
+    return macSVGDocumentWindowController;
+}
+
 
 //==================================================================================
 //	dealloc
@@ -506,7 +512,7 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 
     (self.xmlAttributesArray)[rowIndex] = newAttributeRecordDictionary;
 
-    [macSVGDocumentWindowController userChangedElement:self.currentXmlElementForAttributesTable attributes:self.xmlAttributesArray];
+    [self.attributeEditing userChangedElement:self.currentXmlElementForAttributesTable attributes:self.xmlAttributesArray];
 }
 */
 
@@ -551,11 +557,11 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 
         (self.xmlAttributesArray)[rowIndex] = newAttributeRecordDictionary;
 
-        [macSVGDocumentWindowController userChangedElement:self.currentXmlElementForAttributesTable attributes:self.xmlAttributesArray];
+        [self.attributeEditing userChangedElement:self.currentXmlElementForAttributesTable attributes:self.xmlAttributesArray];
 
-        [macSVGDocumentWindowController updateSelections];
+        [self.attributeEditing updateSelections];
 
-        [macSVGDocumentWindowController reloadAllViews];
+        [self.attributeEditing reloadAllViews];
 
         NSIndexSet * rowIndexSet = [NSIndexSet indexSetWithIndex:rowIndex];
         [self.xmlAttributesTableView selectRowIndexes:rowIndexSet byExtendingSelection:NO];
@@ -757,7 +763,7 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
             
     [self.xmlAttributesArray addObject:newAttributeRecordDictionary];
         
-    [macSVGDocumentWindowController userChangedElement:self.currentXmlElementForAttributesTable attributes:self.xmlAttributesArray];
+    [self.attributeEditing userChangedElement:self.currentXmlElementForAttributesTable attributes:self.xmlAttributesArray];
     
     [self.xmlAttributesTableView reloadData];
 
@@ -823,12 +829,12 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
         }
     }
     
-    [macSVGDocumentWindowController userChangedElement:self.currentXmlElementForAttributesTable
+    [self.attributeEditing userChangedElement:self.currentXmlElementForAttributesTable
             attributes:self.xmlAttributesArray];
 
-    [macSVGDocumentWindowController updateSelections];
+    [self.attributeEditing updateSelections];
 
-    [macSVGDocumentWindowController reloadAllViews];
+    [self.attributeEditing reloadAllViews];
 }
 
 //==================================================================================
