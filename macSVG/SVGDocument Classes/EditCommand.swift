@@ -1,0 +1,440 @@
+//
+//  EditCommand.swift
+//  macSVG
+//
+//  Copyright © 2026 ArkPhone LLC. All rights reserved.
+//
+
+import Foundation
+
+/// One change to an SVG document, as plain values: it can be stored for Undo, or sent as a message.
+///
+/// A command names elements by `macsvgid` and never holds an XML object, because Undo and Redo replace
+/// those. `apply(to:)` changes the XML only. Nothing in the app uses commands yet: the canvas, the
+/// outline and Undo still have to be connected.
+enum EditCommand: Codable, Hashable, Sendable {
+    /// Sets an attribute, or removes it if `value` is nil. A name such as `xmlns:xlink` declares a namespace.
+    /// `position` is the place for an attribute that the element does not have yet: nil adds it at the end.
+    case setAttribute(element: String, name: String, value: String?, position: Int? = nil)
+
+    /// Changes the text of a text, CDATA, comment or processing instruction node.
+    case setText(node: EditNodeReference, text: String)
+
+    /// Adds a node with everything in it. Each element in it needs a `macsvgid` that is not in the document.
+    case insert(EditNode, at: EditPlace)
+
+    case remove(node: EditNodeReference)
+
+    /// Moves a node with everything in it. `to` is its place after the move, so count without the node itself.
+    case move(node: EditNodeReference, to: EditPlace)
+}
+
+/// A place among the child nodes of an element. Text and comments count too, but not white space
+/// that `XMLNode` hides, see `EditNode`.
+struct EditPlace: Codable, Hashable, Sendable {
+    /// The `macsvgid` of the element, or nil for the top level of the document, outside the root element.
+    var parent: String?
+    var index: Int
+}
+
+/// Names a node. Only elements have a `macsvgid`, so other nodes are named by their place.
+enum EditNodeReference: Codable, Hashable, Sendable {
+    case element(String)
+    case child(EditPlace)
+}
+
+/// A node with everything in it, but without its place.
+///
+/// This is not XML text, because parsing joins text nodes that are side by side. Then the places
+/// in other commands would name the wrong nodes.
+struct EditNode: Codable, Hashable, Sendable {
+    indirect enum Content: Codable, Hashable, Sendable {
+        case element(name: String, namespaces: [EditAttribute], attributes: [EditAttribute], children: [EditNode], spaceAtEnd: String? = nil)
+        case text(String)
+        case cdata(String)
+        case comment(String)
+        case processingInstruction(name: String, text: String)
+    }
+
+    var content: Content
+
+    /// White space that a parsed document has between nodes, such as line breaks, or a space between
+    /// two `<tspan>` elements. `XMLNode` does not make text nodes of it: it hides it in the element, comment
+    /// or processing instruction that follows, or in the parent (`spaceAtEnd`), and only writes it out.
+    var spaceBefore: String?
+
+    init(_ content: Content, spaceBefore: String? = nil) {
+        self.content = content
+        self.spaceBefore = spaceBefore
+    }
+}
+
+struct EditAttribute: Codable, Hashable, Sendable {
+    /// With its prefix, such as `xlink:href`. For a namespace, only the prefix, or "" for the default one.
+    var name: String
+    var value: String
+}
+
+/// Why a command cannot be used on a document. The document has not been changed.
+enum EditCommandError: Error, Equatable {
+    case noSuchNode
+    case noSuchPlace
+    /// The new name is not a valid XML name.
+    case invalidName(String)
+    /// The text cannot be written as XML, such as "--" in a comment, or a control character.
+    case invalidText
+    /// `macsvgid` names the element in other commands, so it must stay the same.
+    case identifierCannotChange
+    case missingIdentifier
+    case identifierInUse(String)
+    /// An element has no text of its own. Change the text nodes in it.
+    case elementHasNoText
+    /// The document needs exactly one root element, and only comments and processing instructions beside it.
+    case notAllowedAtTopLevel
+    case cannotMoveIntoItself
+    /// The node is of a kind that a command cannot hold, such as a document type declaration.
+    case unsupportedNode
+}
+
+// MARK: - Applying
+
+extension EditCommand {
+    /// Changes the document, and returns the command that changes it back.
+    func apply(to document: XMLDocument) throws -> EditCommand {
+        switch self {
+        case let .setAttribute(id, name, value, position):
+            guard name != EditNode.identifierName else { throw EditCommandError.identifierCannotChange }
+            guard EditNode.isValidName(name) else { throw EditCommandError.invalidName(name) }
+            guard EditNode.isValidText(value ?? "") else { throw EditCommandError.invalidText }
+            guard let element = document.element(withID: id) else { throw EditCommandError.noSuchNode }
+            let old = element.setAttribute(name, to: value, position: position)
+            return .setAttribute(element: id, name: name, value: old?.value, position: value == nil ? old?.position : nil)
+
+        case let .setText(reference, text):
+            let node = try document.node(for: reference)
+            guard node.kind != .element else { throw EditCommandError.elementHasNoText }
+            guard [.text, .comment, .processingInstruction].contains(node.kind) else { throw EditCommandError.unsupportedNode }
+            guard EditNode.isValidText(text, in: node.kind) else { throw EditCommandError.invalidText }
+            let old = node.stringValue ?? ""
+            node.stringValue = text
+            return .setText(node: reference, text: old)
+
+        case let .insert(content, place):
+            let parent = try document.parent(for: place)
+            guard (0...parent.childCount).contains(place.index) else { throw EditCommandError.noSuchPlace }
+            if parent === document { try content.checkTopLevel() }
+            try content.check(usedIDs: document.identifiers)
+            parent.insert(try content.makeNode(), at: place.index)
+            return .remove(node: content.identifier.map(EditNodeReference.element) ?? .child(place))
+
+        case let .remove(reference):
+            let node = try document.node(for: reference)
+            guard node !== document.rootElement() else { throw EditCommandError.notAllowedAtTopLevel }
+            let place = try node.place()
+            let content = try EditNode(node)
+            try content.check(usedIDs: [])      // otherwise the inverse could not be applied
+            node.detach()
+            return .insert(content, at: place)
+
+        case let .move(reference, place):
+            let node = try document.node(for: reference)
+            let parent = try document.parent(for: place)
+            let oldPlace = try node.place()
+            guard sequence(first: parent, next: \.parent).allSatisfy({ $0 !== node }) else { throw EditCommandError.cannotMoveIntoItself }
+            if (parent === document) != (node.parent === document) {
+                guard node !== document.rootElement() else { throw EditCommandError.notAllowedAtTopLevel }
+                if parent === document { try EditNode(node).checkTopLevel() }
+            }
+            let count = parent.childCount - (node.parent === parent ? 1 : 0)
+            guard (0...count).contains(place.index) else { throw EditCommandError.noSuchPlace }
+            node.detach()
+            parent.insert(node, at: place.index)
+            if case .element = reference { return .move(node: reference, to: oldPlace) }
+            return .move(node: .child(place), to: oldPlace)
+        }
+    }
+
+    /// Applies the commands in order, and returns the commands that change the document back, also in order.
+    /// If one of them cannot be used, the document stays as it was.
+    static func apply(_ commands: [EditCommand], to document: XMLDocument) throws -> [EditCommand] {
+        var inverses: [EditCommand] = []
+        do {
+            for command in commands {
+                inverses.append(try command.apply(to: document))
+            }
+        } catch {
+            for inverse in inverses.reversed() {
+                _ = try inverse.apply(to: document)
+            }
+            throw error
+        }
+        return inverses.reversed()
+    }
+}
+
+// MARK: - Content of nodes
+
+extension EditNode {
+    static let identifierName = "macsvgid"
+
+    init(_ node: XMLNode) throws {
+        switch node.kind {
+        case .element:
+            guard let element = node as? XMLElement else { throw EditCommandError.unsupportedNode }
+            let space = element.hiddenSpace
+            self.init(.element(
+                name: element.name ?? "",
+                namespaces: (element.namespaces ?? []).map(EditAttribute.init),
+                attributes: (element.attributes ?? []).map(EditAttribute.init),
+                children: try (element.children ?? []).map { try EditNode($0) },
+                spaceAtEnd: space.atEnd), spaceBefore: space.before)
+        case .text:
+            // XMLNode does not tell in any other way. In plain text, "<" is escaped.
+            let isCDATA = node.xmlString(options: .nodePreserveCDATA).hasPrefix("<![CDATA[")
+            self.init(isCDATA ? .cdata(node.stringValue ?? "") : .text(node.stringValue ?? ""))
+        case .comment:
+            self.init(.comment(node.stringValue ?? ""), spaceBefore: node.hiddenSpaceBefore)
+        case .processingInstruction:
+            self.init(.processingInstruction(name: node.name ?? "", text: node.stringValue ?? ""), spaceBefore: node.hiddenSpaceBefore)
+        default:
+            throw EditCommandError.unsupportedNode
+        }
+    }
+
+    /// The `macsvgid`, if this is an element that has one.
+    var identifier: String? {
+        guard case let .element(_, _, attributes, _, _) = content else { return nil }
+        return attributes.first { $0.name == Self.identifierName }?.value
+    }
+
+    fileprivate func makeNode() throws -> XMLNode {
+        switch content {
+        case let .element(name, namespaces, attributes, children, spaceAtEnd):
+            let element: XMLElement
+            if spaceBefore != nil || spaceAtEnd != nil {
+                element = try Self.parsedNode("<e>\(Self.markup(spaceAtEnd))</e>", spaceBefore: spaceBefore) as! XMLElement
+                element.name = name
+            } else {
+                element = XMLElement(name: name)
+            }
+            for namespace in namespaces {
+                element.addNamespace(XMLNode.namespace(withName: namespace.name, stringValue: namespace.value) as! XMLNode)
+            }
+            for attribute in attributes {
+                element.addAttribute(XMLNode.attribute(withName: attribute.name, stringValue: attribute.value) as! XMLNode)
+            }
+            for child in children {
+                element.addChild(try child.makeNode())
+            }
+            return element
+        case let .text(text):
+            return XMLNode.text(withStringValue: text) as! XMLNode
+        case let .cdata(text):
+            let node = XMLNode(kind: .text, options: .nodeIsCDATA)
+            node.stringValue = text
+            return node
+        case let .comment(text):
+            guard spaceBefore != nil else { return XMLNode.comment(withStringValue: text) as! XMLNode }
+            let node = try Self.parsedNode("<!--c-->", spaceBefore: spaceBefore)
+            node.stringValue = text
+            return node
+        case let .processingInstruction(name, text):
+            guard spaceBefore != nil else { return XMLNode.processingInstruction(withName: name, stringValue: text) as! XMLNode }
+            let node = try Self.parsedNode("<?p t?>", spaceBefore: spaceBefore)
+            node.name = name
+            node.stringValue = text
+            return node
+        }
+    }
+
+    /// Only parsing makes nodes with hidden white space.
+    private static func parsedNode(_ xml: String, spaceBefore: String?) throws -> XMLNode {
+        let document = try XMLDocument(xmlString: "<w>\(markup(spaceBefore))\(xml)</w>", options: .nodePreserveWhitespace)
+        guard let node = document.rootElement()?.child(at: 0) else { throw EditCommandError.invalidText }
+        node.detach()
+        return node
+    }
+
+    private static func markup(_ space: String?) -> String {
+        (space ?? "").unicodeScalars.map { "&#\($0.value);" }.joined()
+    }
+
+    fileprivate func checkTopLevel() throws {
+        switch content {
+        case .comment, .processingInstruction: return
+        case .element, .text, .cdata: throw EditCommandError.notAllowedAtTopLevel
+        }
+    }
+
+    /// Checks that this can be written as XML, and that each element has its own identifier.
+    fileprivate func check(usedIDs: Set<String>) throws {
+        var used = usedIDs
+        try check(used: &used)
+    }
+
+    private func check(used: inout Set<String>) throws {
+        guard Self.isSpace(spaceBefore) else { throw EditCommandError.invalidText }
+        switch content {
+        case let .element(name, namespaces, attributes, children, spaceAtEnd):
+            for name in [name] + attributes.map(\.name) where !Self.isValidName(name) {
+                throw EditCommandError.invalidName(name)
+            }
+            for prefix in namespaces.map(\.name) where !prefix.isEmpty && (prefix.contains(":") || !Self.isValidName(prefix)) {
+                throw EditCommandError.invalidName(prefix)
+            }
+            guard Self.isSpace(spaceAtEnd), (namespaces + attributes).allSatisfy({ Self.isValidText($0.value) }) else {
+                throw EditCommandError.invalidText
+            }
+            guard let identifier, !identifier.isEmpty else { throw EditCommandError.missingIdentifier }
+            guard used.insert(identifier).inserted else { throw EditCommandError.identifierInUse(identifier) }
+            for child in children {
+                try child.check(used: &used)
+            }
+        case let .processingInstruction(name, text):
+            guard Self.isValidName(name) else { throw EditCommandError.invalidName(name) }
+            guard Self.isValidText(text, in: .processingInstruction) else { throw EditCommandError.invalidText }
+        case let .text(text), let .cdata(text):
+            guard spaceBefore == nil, Self.isValidText(text) else { throw EditCommandError.invalidText }
+        case let .comment(text):
+            guard Self.isValidText(text, in: .comment) else { throw EditCommandError.invalidText }
+        }
+    }
+
+    private static func isSpace(_ text: String?) -> Bool {
+        (text ?? "").unicodeScalars.allSatisfy { " \t\n\r".unicodeScalars.contains($0) }
+    }
+
+    fileprivate static func isValidText(_ text: String, in kind: XMLNode.Kind = .text) -> Bool {
+        let isAllowed = text.unicodeScalars.allSatisfy { scalar in
+            scalar.value >= 0x20 ? scalar.value != 0xFFFE && scalar.value != 0xFFFF : "\t\n\r".unicodeScalars.contains(scalar)
+        }
+        switch kind {
+        case .comment: return isAllowed && !text.contains("--") && !text.hasSuffix("-")
+        case .processingInstruction: return isAllowed && !text.contains("?>")
+        default: return isAllowed
+        }
+    }
+
+    fileprivate static func isValidName(_ name: String) -> Bool {
+        name.wholeMatch(of: /[\p{L}_][\p{L}\p{M}\p{N}_.\-·]*(:[\p{L}_][\p{L}\p{M}\p{N}_.\-·]*)?/) != nil
+    }
+}
+
+private extension EditAttribute {
+    init(_ node: XMLNode) {
+        self.init(name: node.name ?? "", value: node.stringValue ?? "")
+    }
+}
+
+// MARK: - Finding and changing XML nodes
+
+private extension XMLDocument {
+    func element(withID id: String) -> XMLElement? {
+        rootElement()?.first { $0.identifier == id }
+    }
+
+    var identifiers: Set<String> {
+        var result: Set<String> = []
+        _ = rootElement()?.first { element in
+            if let id = element.identifier { result.insert(id) }
+            return false
+        }
+        return result
+    }
+
+    func parent(for place: EditPlace) throws -> XMLNode {
+        guard let id = place.parent else { return self }
+        guard let element = element(withID: id) else { throw EditCommandError.noSuchPlace }
+        return element
+    }
+
+    func node(for reference: EditNodeReference) throws -> XMLNode {
+        switch reference {
+        case let .element(id):
+            guard let element = element(withID: id) else { throw EditCommandError.noSuchNode }
+            return element
+        case let .child(place):
+            let parent = try parent(for: place)
+            guard (0..<parent.childCount).contains(place.index), let node = parent.child(at: place.index) else {
+                throw EditCommandError.noSuchNode
+            }
+            return node
+        }
+    }
+}
+
+private extension XMLNode {
+    /// For an element, comment or processing instruction, see `EditNode.spaceBefore`.
+    var hiddenSpaceBefore: String? {
+        let space = xmlString.prefix { $0 != "<" }
+        return space.isEmpty ? nil : String(space)
+    }
+
+    func insert(_ node: XMLNode, at index: Int) {
+        if let element = self as? XMLElement {
+            element.insertChild(node, at: index)
+        } else if let document = self as? XMLDocument {
+            document.insertChild(node, at: index)
+        }
+    }
+
+    func place() throws -> EditPlace {
+        if parent is XMLDocument { return EditPlace(parent: nil, index: index) }
+        guard let id = (parent as? XMLElement)?.identifier else { throw EditCommandError.missingIdentifier }
+        return EditPlace(parent: id, index: index)
+    }
+}
+
+private extension XMLElement {
+    var identifier: String? {
+        attribute(forName: EditNode.identifierName)?.stringValue
+    }
+
+    /// See `EditNode.spaceBefore`.
+    var hiddenSpace: (before: String?, atEnd: String?) {
+        // Without its content, the element is written as space, start tag, space, end tag
+        guard let shell = copy() as? XMLElement else { return (nil, nil) }
+        shell.setChildren(nil)
+        shell.attributes = nil
+        shell.namespaces = nil
+        let atEnd = shell.xmlString.drop { $0 != ">" }.dropFirst().prefix { $0 != "<" }
+        return (shell.hiddenSpaceBefore, atEnd.isEmpty ? nil : String(atEnd))
+    }
+
+    /// The first element, in document order, that passes the test.
+    func first(where test: (XMLElement) -> Bool) -> XMLElement? {
+        if test(self) { return self }
+        for case let child as XMLElement in children ?? [] {
+            if let found = child.first(where: test) { return found }
+        }
+        return nil
+    }
+
+    /// Returns the old value and position, or nil if there was no such attribute.
+    func setAttribute(_ name: String, to value: String?, position: Int?) -> (value: String, position: Int)? {
+        let isNamespace = (name == "xmlns" || name.hasPrefix("xmlns:")) && attribute(forName: name) == nil
+        let nodeName = isNamespace ? String(name.dropFirst("xmlns:".count)) : name
+        let nodes = (isNamespace ? namespaces : attributes) ?? []
+        let oldPosition = nodes.firstIndex { ($0.name ?? "") == nodeName }
+        let old = oldPosition.map { (value: nodes[$0].stringValue ?? "", position: $0) }
+
+        func remove(_ node: XMLNode) {
+            if isNamespace { removeNamespace(forPrefix: node.name ?? "") } else { node.detach() }
+        }
+        func add(_ node: XMLNode) {
+            if isNamespace { addNamespace(node) } else { addAttribute(node) }
+        }
+
+        if let oldPosition {
+            if let value { nodes[oldPosition].stringValue = value } else { remove(nodes[oldPosition]) }
+        } else if let value {
+            // XMLElement can only add at the end, so the ones that follow are added again
+            let following = nodes.dropFirst(max(0, position ?? nodes.count))
+            following.forEach(remove)
+            add((isNamespace ? XMLNode.namespace(withName: nodeName, stringValue: value)
+                : XMLNode.attribute(withName: nodeName, stringValue: value)) as! XMLNode)
+            following.forEach(add)
+        }
+        return old
+    }
+}
