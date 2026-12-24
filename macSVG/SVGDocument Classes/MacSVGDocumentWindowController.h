@@ -38,7 +38,7 @@
 @end
 
 @interface MacSVGDocumentWindowController : NSWindowController <NSSplitViewDelegate, NSMenuDelegate, NSSharingServiceDelegate, NSSharingServicePickerDelegate, NSMenuItemValidation,
-        MacSVGViewReloading, MacSVGAttributeEditing, MacSVGToolModeChoosing, MacSVGSelectionReading, MacSVGCanvasProviding,
+        MacSVGViewReloading, MacSVGAttributeEditing, MacSVGDocumentChanging, MacSVGToolModeChoosing, MacSVGSelectionReading, MacSVGCanvasProviding,
         MacSVGToolSettingsHosting>
 {
     IBOutlet NSView * infoView;

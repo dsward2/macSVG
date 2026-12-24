@@ -19,6 +19,7 @@
 #import "ValidAttributesController.h"
 #import "XMLAttributesTableView.h"
 #import "XMLAttributesTableRowView.h"
+#import "macSVG-Swift.h"
 
 @interface XMLAttributesTableController()
 @property (strong) NSXMLElement * currentXmlElementForAttributesTable;
@@ -27,7 +28,7 @@
 @implementation XMLAttributesTableController
 
 // all that changing an attribute needs from the window
-- (id<MacSVGAttributeEditing, MacSVGViewReloading>)attributeEditing
+- (id<MacSVGDocumentChanging>)documentChanging
 {
     return macSVGDocumentWindowController;
 }
@@ -485,36 +486,41 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 }
 
 //==================================================================================
-//	setObjectValue:forTableColumn:row
+//    changing the document
 //==================================================================================
 
-/*
-- (void)tableView:(NSTableView *)aTableView setObjectValue:(id)anObject forTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex
+// Another default namespace would make other elements of the drawing, and a document with a prefix that is not
+// declared cannot be read or shown
+- (BOOL)canUseAttributeName:(NSString *)name
 {
-    NSDictionary * oldAttributeRecordDictionary = (self.xmlAttributesArray)[rowIndex];
-    
-    NSString * newName = oldAttributeRecordDictionary[@"name"];
-    NSString * newValue = oldAttributeRecordDictionary[@"value"];
-
-    if ([aTableColumn.identifier isEqualToString:@"AttributeColumn"] == YES)
-    {
-        newName = anObject;
-    } 
-    else if ([aTableColumn.identifier isEqualToString:@"ValueColumn"] == YES)
-    {
-        newValue = anObject;
-    } 
-    
-    NSMutableDictionary * newAttributeRecordDictionary = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-            newName, @"name",
-            newValue, @"value",
-            nil];
-
-    (self.xmlAttributesArray)[rowIndex] = newAttributeRecordDictionary;
-
-    [self.attributeEditing userChangedElement:self.currentXmlElementForAttributesTable attributes:self.xmlAttributesArray];
+    NSXMLElement * element = self.currentXmlElementForAttributesTable;
+    NSString * prefix = [NSXMLNode prefixForName:name];
+    return element != nil && [name isEqualToString:@"xmlns"] == NO &&
+            (prefix.length == 0 || [prefix isEqualToString:@"xml"] || [prefix isEqualToString:@"xmlns"] ||
+            [element resolveNamespaceForName:name] != nil);
 }
-*/
+
+- (BOOL)setAttribute:(NSString *)name value:(NSString *)value actionName:(NSString *)actionName
+{
+    NSXMLElement * element = self.currentXmlElementForAttributesTable;
+    if (value != nil && [self canUseAttributeName:name] == NO)
+    {
+        return NO;
+    }
+    return [self.documentChanging changeWithEditCommands:
+            [[MacSVGEditCommandList alloc] initWithElement:element attribute:name value:value] actionName:actionName];
+}
+
+- (BOOL)renameAttribute:(NSString *)name to:(NSString *)newName
+{
+    NSXMLElement * element = self.currentXmlElementForAttributesTable;
+    if ([self canUseAttributeName:newName] == NO || [element attributeForName:newName] != nil)
+    {
+        return NO;      // do not overwrite the other attribute
+    }
+    return [self.documentChanging changeWithEditCommands:
+            [[MacSVGEditCommandList alloc] initWithElement:element renameAttribute:name to:newName] actionName:@"Rename Attribute"];
+}
 
 //==================================================================================
 //    tableCellChanged:
@@ -526,45 +532,38 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 
     NSTextField * cellTextField = sender;
 
-    NSInteger rowIndex = [self.xmlAttributesTableView selectedRow];
+    NSInteger rowIndex = [self.xmlAttributesTableView rowForView:cellTextField];
 
-    if (rowIndex >= 0)
+    if (rowIndex >= 0 && rowIndex < self.xmlAttributesArray.count)
     {
-        NSArray * tableColumns = [self.xmlAttributesTableView tableColumns];
-        NSInteger tableColumnIndex = cellTextField.tag;
-        NSTableColumn * aTableColumn = [tableColumns objectAtIndex:tableColumnIndex];
+        NSString * attributeName = self.xmlAttributesArray[rowIndex][@"name"];
+        NSString * attributeValue = self.xmlAttributesArray[rowIndex][@"value"];
+        NSString * newText = cellTextField.stringValue;
+        BOOL nameWasEdited = (cellTextField.tag == 0);
         
-        NSString * columnIdentifier = aTableColumn.identifier;
-
-        NSDictionary * oldAttributeRecordDictionary = (self.xmlAttributesArray)[rowIndex];
-        
-        NSString * newName = oldAttributeRecordDictionary[@"name"];
-        NSString * newValue = oldAttributeRecordDictionary[@"value"];
-
-        if ([columnIdentifier isEqualToString:@"AttributeColumn"] == YES)
+        if ([newText isEqualToString:(nameWasEdited ? attributeName : attributeValue)] == NO)
         {
-            newName = cellTextField.stringValue;
+            BOOL changed = nameWasEdited ? [self renameAttribute:attributeName to:newText] :
+                    [self setAttribute:attributeName value:newText actionName:@"Change Attribute"];
+            if (changed == NO)
+            {
+                NSBeep();
+                self.textMovement = 0;
+                [self reloadView];      // shows the old text again
+            }
+            else if (nameWasEdited)
+            {
+                attributeName = newText;
+            }
         }
-        else if ([columnIdentifier isEqualToString:@"ValueColumn"] == YES)
+
+        // The table is sorted by name, so another name can have another row
+        [self selectAttributeWithName:attributeName];
+        rowIndex = self.xmlAttributesTableView.selectedRow;
+        if ([[self selectedAttributeName] isEqualToString:attributeName] == NO)
         {
-            newValue = cellTextField.stringValue;
+            return;     // the table does not list namespaces
         }
-        
-        NSMutableDictionary * newAttributeRecordDictionary = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-                newName, @"name",
-                newValue, @"value",
-                nil];
-
-        (self.xmlAttributesArray)[rowIndex] = newAttributeRecordDictionary;
-
-        [self.attributeEditing userChangedElement:self.currentXmlElementForAttributesTable attributes:self.xmlAttributesArray];
-
-        [self.attributeEditing updateSelections];
-
-        [self.attributeEditing reloadAllViews];
-
-        NSIndexSet * rowIndexSet = [NSIndexSet indexSetWithIndex:rowIndex];
-        [self.xmlAttributesTableView selectRowIndexes:rowIndexSet byExtendingSelection:NO];
 
         if ((self.textMovement == NSTabTextMovement) || (self.textMovement == NSBacktabTextMovement))
         {
@@ -756,36 +755,14 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
         }
     }
 
-    NSMutableDictionary * newAttributeRecordDictionary = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-            newAttributeName, @"name",
-            defaultValue, @"value",
-            nil];
-            
-    [self.xmlAttributesArray addObject:newAttributeRecordDictionary];
-        
-    [self.attributeEditing userChangedElement:self.currentXmlElementForAttributesTable attributes:self.xmlAttributesArray];
-    
-    [self.xmlAttributesTableView reloadData];
-
-    NSArray * sortedArray = [self.xmlAttributesArray sortedArrayUsingFunction:nameSort context:NULL];
-
-    [self.xmlAttributesArray setArray:sortedArray];
-    
-    NSUInteger newRowIndex = (self.xmlAttributesArray).count - 1;
-    
-    NSUInteger attributesArrayCount = (self.xmlAttributesArray).count;
-    for (int i = 0; i < attributesArrayCount; i++)
+    // If the element already has the attribute, only select it: it keeps its value
+    if ([self.currentXmlElementForAttributesTable attributeForName:newAttributeName] == nil &&
+            [self setAttribute:newAttributeName value:defaultValue actionName:@"Add Attribute"] == NO)
     {
-        NSMutableDictionary * attributeDictionary = (self.xmlAttributesArray)[i];
-        NSString * aAttributeName = attributeDictionary[@"name"];
-        if ([aAttributeName isEqualToString:newAttributeName] == YES)
-        {
-            newRowIndex = i;
-        }
+        NSBeep();
+        return;
     }
-    
-    NSIndexSet * rowIndex = [NSIndexSet indexSetWithIndex:newRowIndex];
-    [self.xmlAttributesTableView selectRowIndexes:rowIndex byExtendingSelection:NO];
+    [self selectAttributeWithName:newAttributeName];
 }
 
 //==================================================================================
@@ -796,45 +773,17 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 {
     [self abortEditing];
     
-    NSMutableArray * deletedAttributes = [[NSMutableArray alloc] init];
-    
-    NSIndexSet * selectedRows = (self.xmlAttributesTableView).selectedRowIndexes;
-    //NSUInteger indexCount = [selectedRows count];
-
-    NSIndexSet * emptyIndexSet = [NSIndexSet indexSet];
-    [self.xmlAttributesTableView selectRowIndexes:emptyIndexSet byExtendingSelection:NO];
-
-    if (selectedRows != nil) 
+    NSString * attributeName = [self selectedAttributeName];    // the table allows only one selected row
+    if (attributeName == nil)
     {
-        for (NSInteger row = selectedRows.firstIndex; row != NSNotFound; row = [selectedRows indexGreaterThanIndex:row]) 
-        {
-            NSDictionary * attributeRecordDictionary = (self.xmlAttributesArray)[row];
-            NSString * attributeName = attributeRecordDictionary[@"name"];
-            [deletedAttributes addObject:attributeName];
-        }
+        return;
     }
     
-    for (NSString * deletedAttributeName in deletedAttributes)
+    [self.xmlAttributesTableView selectRowIndexes:[NSIndexSet indexSet] byExtendingSelection:NO];
+    if ([self setAttribute:attributeName value:nil actionName:@"Delete Attribute"] == NO)
     {
-        NSUInteger attributesCount = (self.xmlAttributesArray).count;
-         
-        for (int i = (int)attributesCount - 1; i >= 0; i--)
-        {
-            NSDictionary * aAttributeRecordDictionary = (self.xmlAttributesArray)[i];
-            NSString * aAttributeName = aAttributeRecordDictionary[@"name"];
-            if ([deletedAttributeName isEqualToString:aAttributeName] == YES)
-            {
-                [self.xmlAttributesArray removeObjectAtIndex:i];
-            }
-        }
+        NSBeep();
     }
-    
-    [self.attributeEditing userChangedElement:self.currentXmlElementForAttributesTable
-            attributes:self.xmlAttributesArray];
-
-    [self.attributeEditing updateSelections];
-
-    [self.attributeEditing reloadAllViews];
 }
 
 //==================================================================================
