@@ -21,6 +21,7 @@
 #import "NetworkConnectionManager.h"
 #import "SVGWebView.h"
 #import "DOMMouseEventsController.h"
+#import "XMLAttributesTableController.h"
 #import "macSVG-Swift.h"
 
 @interface MacSVGDocument ()
@@ -1759,6 +1760,21 @@ style=\"zoom: 1;\">";
     
     [[(self.macSVGDocumentWindowController).window.undoManager prepareWithInvocationTarget:self]
             undoRedoDocumentChanges:existingSnapshot];
+
+    // The attributes table still has the element from before. Changes made to that one would be lost.
+    XMLAttributesTableController * attributesTableController = self.macSVGDocumentWindowController.xmlAttributesTableController;
+    NSString * attributeName = [attributesTableController selectedAttributeName];
+    NSString * macsvgidInTable = [attributesTableController.xmlElementForAttributesTable attributeForName:@"macsvgid"].stringValue;
+    NSXMLElement * elementForTable = (macsvgidInTable != nil) ? [self xmlElementForMacsvgid:macsvgidInTable] : nil;
+    if (elementForTable != nil)
+    {
+        [attributesTableController setXmlElementForAttributesTable:elementForTable];
+        [attributesTableController selectAttributeWithName:attributeName];
+    }
+    else
+    {
+        [attributesTableController unsetXmlElementForAttributesTable];
+    }
 
     [self.macSVGDocumentWindowController reloadAllViews];
     

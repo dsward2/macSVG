@@ -14,6 +14,8 @@
 #import "SelectedElementsManager.h"
 #import "SVGWebView.h"
 #import "SVGPathEditor.h"
+#import "SVGPolylineEditor.h"
+#import "SVGLineEditor.h"
 #import "XMLOutlineController.h"
 #import "AnimationTimelineView.h"
 #import "DOMMouseEventsController.h"
@@ -2270,126 +2272,6 @@ function deltaTransformPoint(matrix, x, y) {
     return svgElement;
 }
 
-//==================================================================================
-//	updateElementAttributes:
-//==================================================================================
-
--(void) updateElementAttributes:(NSXMLElement *)aElement
-{
-    // set new attribute values in rendered DOM
-    
-    NSXMLNode * MacsvgidNode = [aElement attributeForName:@"macsvgid"];
-    NSString * macsvgid = MacsvgidNode.stringValue;
-
-    DOMElement * domElement = [self domElementForMacsvgid:macsvgid];
-    
-    NSArray * xmlAttributes = aElement.attributes;
-    
-    for (NSXMLNode * xmlNode in xmlAttributes)
-    {
-        NSString * attributeName = xmlNode.localName;
-        NSString * attributeValue = xmlNode.stringValue;
-        NSString * attributeURI = xmlNode.URI;
-        
-        if (attributeName.length == 0)
-        {
-            NSLog(@"SVGWebKitController updateElementAttributes empty attributeName found, set to xlmns - but that is probably wrong thing to do");
-            attributeName = @"xmlns";
-        }
-
-        if (attributeURI != NULL)
-        {
-            [domElement setAttributeNS:attributeURI qualifiedName:attributeName value:attributeValue];
-        }
-        else
-        {
-            [domElement setAttribute:attributeName value:attributeValue];
-        }
-    }
-
-    // removed deleted attributes from rendered DOM
-    NSMutableArray * deletedAttributes = [[NSMutableArray alloc] init];
-    
-    DOMNamedNodeMap * domAttributes = domElement.attributes;
-    int domAttributeCount = domAttributes.length;
-    for (int i = 0; i < domAttributeCount; i++)
-    {
-        DOMNode * aAttributeNode = [domAttributes item:i];
-        
-        NSString * domAttributeName = aAttributeNode.localName;
-        NSString * namespaceURI = aAttributeNode.namespaceURI;
-        NSString * prefix = aAttributeNode.prefix;
-        
-        BOOL matchFound = NO;
-        
-        for (NSXMLNode * xmlNode in xmlAttributes)
-        {
-            NSString * attributeName = xmlNode.localName;
-            if ([attributeName isEqualToString:domAttributeName] == YES)
-            {
-                NSString * attributeURI = xmlNode.URI;
-                
-                if (namespaceURI.length == 0)
-                {
-                    namespaceURI = NULL;
-                }
-                
-                if (attributeURI == NULL)
-                {
-                    if (namespaceURI == NULL)
-                    {
-                        matchFound = YES;
-                        break;
-                    }
-                }
-                
-                if ([attributeURI isEqualToString:namespaceURI] == YES)
-                {
-                    matchFound =  YES;
-                    break;
-                }
-            }
-        }
-        
-        if (matchFound == NO)
-        {
-            NSMutableDictionary * deletedAttributeDictionary = [NSMutableDictionary dictionary];
-            
-            [deletedAttributeDictionary setObject:domAttributeName forKey:@"attributeName"];
-            
-            if (namespaceURI != NULL)
-            {
-                [deletedAttributeDictionary setObject:namespaceURI forKey:@"namespaceURI"];
-            }
-            
-            if (prefix != NULL)
-            {
-                [deletedAttributeDictionary setObject:prefix forKey:@"prefix"];
-            }
-            
-            [deletedAttributes addObject:deletedAttributeDictionary];
-        }
-    }
-
-    for (NSDictionary * deletedAttributeDictionary in deletedAttributes)
-    {
-        NSString * deletedAttributeName = [deletedAttributeDictionary objectForKey:@"attributeName"];
-        //NSString * deletedAttributeNamespaceURI =  [deletedAttributeDictionary objectForKey:@"attributeName"]; // can be NULL
-        NSString * deletedAttributePrefix =  [deletedAttributeDictionary objectForKey:@"prefix"]; // can be NULL
-        
-        if (deletedAttributePrefix != NULL)
-        {
-            //[domElement removeAttributeNS:deletedAttributeNamespaceURI localName:deletedAttributeName];
-            NSString * prefixedAttributeName = [NSString stringWithFormat:@"%@:%@", deletedAttributePrefix, deletedAttributeName];
-            [domElement removeAttribute:prefixedAttributeName];
-        }
-        else
-        {
-            [domElement removeAttributeNS:NULL localName:deletedAttributeName];
-        }
-    }
-}
-
 // ================================================================
 
 - (BOOL)showAttribute:(NSString *)attributeName ofXMLElement:(NSXMLElement *)element
@@ -2449,6 +2331,37 @@ function deltaTransformPoint(matrix, x, y) {
     if (currentToolMode != toolModeCrosshairCursor)
     {
         [self.domSelectionControlsManager updateDOMSelectionRectsAndHandles];
+    }
+}
+
+// ================================================================
+
+- (void)updatePointHandlesOfXMLElement:(NSXMLElement *)element
+{
+    if (self.macSVGDocumentWindowController.currentToolMode != toolModeCrosshairCursor)
+    {
+        return;
+    }
+    
+    SVGPathEditor * pathEditor = self.domMouseEventsController.svgPathEditor;
+    SVGPolylineEditor * polylineEditor = self.domMouseEventsController.svgPolylineEditor;
+    SVGLineEditor * lineEditor = self.domMouseEventsController.svgLineEditor;
+    
+    if (element == pathEditor.selectedPathElement)
+    {
+        [pathEditor buildPathSegmentsArray:element];
+        [pathEditor makePathHandlesForXMLElement:element];
+    }
+    else if (element == polylineEditor.selectedPolylineElement)
+    {
+        [polylineEditor buildPolylinePointsArray:element];
+        [polylineEditor makePolylineHandlesForXMLElement:element];
+    }
+    else if (element == lineEditor.selectedLineElement)
+    {
+        [lineEditor resetLinePoints];
+        lineEditor.selectedLineElement = element;
+        [lineEditor makeLineHandlesForXMLElement:element];
     }
 }
 

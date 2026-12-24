@@ -229,6 +229,33 @@ final class EditCommandTests: XCTestCase {
         XCTAssertThrowsError(try EditCommandList(message: Data("[{}]".utf8)))
     }
 
+    func testCommandsForOneAttribute() throws {
+        let document = try Self.document()
+        let before = Self.text(document)
+        let element = try XCTUnwrap(try document.nodes(forXPath: "//*[@macsvgid='r']").first as? XMLElement)
+        let names = (element.attributes ?? []).map { $0.name ?? "" }
+
+        let change = EditCommandList(element: element, attribute: "x", value: "7")
+        XCTAssertEqual(change.commands, [.setAttribute(element: "r", name: "x", value: "7")])
+        XCTAssertEqual(EditCommandList(element: element, attribute: "x", value: nil).commands, [.setAttribute(element: "r", name: "x", value: nil)])
+
+        // The new name takes the place and the value of the old one
+        let value = element.attribute(forName: "x")?.stringValue
+        let inverse = try EditCommandList(element: element, renameAttribute: "x", to: "cx").apply(to: document)
+        XCTAssertEqual((element.attributes ?? []).map { $0.name ?? "" }, names.map { $0 == "x" ? "cx" : $0 })
+        XCTAssertEqual(element.attribute(forName: "cx")?.stringValue, value)
+        _ = try inverse.apply(to: document)
+        XCTAssertEqual(Self.text(document), before)
+
+        // A name that is not possible changes nothing
+        for name in ["", "a b", "1x", "macsvgid"] {
+            XCTAssertThrowsError(try EditCommandList(element: element, renameAttribute: "x", to: name).apply(to: document))
+            XCTAssertEqual(Self.text(document), before)
+        }
+        element.removeAttribute(forName: "macsvgid")
+        XCTAssertThrowsError(try change.apply(to: document))
+    }
+
     // MARK: - messages
 
     /// Other copies of macSVG must be able to read these, so their form must not change by accident.

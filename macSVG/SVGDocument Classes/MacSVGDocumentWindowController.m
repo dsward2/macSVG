@@ -1763,6 +1763,10 @@
     if (canvasIsCurrent)
     {
         [self.svgWebKitController updateSelections];
+        for (NSXMLElement * element in changedElements)
+        {
+            [self.svgWebKitController updatePointHandlesOfXMLElement:element];
+        }
     }
     else
     {
@@ -2269,90 +2273,15 @@
 
 // ================================================================
 
-- (void) userChangedElement:(NSXMLElement *)aElement attributes:(NSMutableArray *)xmlAttributesArray
+- (BOOL)changeWithEditCommands:(MacSVGEditCommandList *)commands actionName:(NSString *)actionName
 {
-    // pause animations temporarily to apply change
-    
-    //id parentElement = [aElement parent];
-    
-    MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
-    WebKitInterface * webKitInterface = [macSVGAppDelegate webKitInterface];
-    
-    BOOL animationsPaused = YES;
-
-    DOMDocument * domDocument = (self.svgWebKitController.svgWebView).mainFrame.DOMDocument;
-    
-    DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
-    
-    DOMElement * svgElement = NULL;
-    
-    if (svgElementsList.length > 0)
+    NSError * error = nil;
+    BOOL changed = [self.document changeWithEditCommands:commands actionName:actionName gesture:nil error:&error];
+    if (changed == NO)
     {
-        DOMNode * svgElementNode = [svgElementsList item:0];
-        
-        svgElement = (DOMElement *)svgElementNode;
-
-        animationsPaused = [webKitInterface animationsPausedForSvgElement:svgElement];
-
-        if (animationsPaused == NO)
-        {
-            [webKitInterface pauseAnimationsForSvgElement:svgElement];
-        }
+        NSLog(@"%@ is not possible: %@", actionName, error);
     }
-    
-
-    NSMutableDictionary * newAttributesDictionary = [NSMutableDictionary dictionary];
-    
-    for (NSDictionary * attributeDictionary in xmlAttributesArray)
-    {
-        NSString * name = attributeDictionary[@"name"];
-        NSString * value = attributeDictionary[@"value"];
-
-        newAttributesDictionary[name] = value;
-    }
-    
-    MacSVGDocument * macSVGDocument = self.document;
-    [macSVGDocument setAttributes:newAttributesDictionary forElement:aElement];
-    
-    [self.svgWebKitController updateElementAttributes:aElement];
-    
-    NSString * elementName = aElement.name;
-    
-    BOOL animationElementChanged = NO;
-    
-    if ([elementName isEqualToString:@"set"] == YES)
-    {
-        animationElementChanged = YES;
-    }
-    else if ([elementName isEqualToString:@"animate"] == YES)
-    {
-        animationElementChanged = YES;
-    }
-    else if ([elementName isEqualToString:@"animateMotion"] == YES)
-    {
-        animationElementChanged = YES;
-    }
-    else if ([elementName isEqualToString:@"animateColor"] == YES)
-    {
-        animationElementChanged = YES;
-    }
-    else if ([elementName isEqualToString:@"animateTransform"] == YES)
-    {
-        animationElementChanged = YES;
-    }
-    
-    if (animationElementChanged == YES)
-    {
-        [self.animationTimelineView reloadData];
-    }
-
-    if (animationsPaused == NO)
-    {
-        [webKitInterface unpauseAnimationsForSvgElement:svgElement];
-    }
-    
-    //[[self document] updateChangeCount:(NSChangeDone | NSChangeDiscardable)];       // 20160810
-    [self.document updateChangeCount:NSChangeDone];       // 20160919
+    return changed;
 }
 
 // ================================================================

@@ -15,6 +15,8 @@
 #import "MacSVGCanvas.h"
 #import "MacSVGToolModes.h"
 
+@class MacSVGEditCommandList;
+
 NS_ASSUME_NONNULL_BEGIN
 
 NS_SWIFT_UI_ACTOR
@@ -28,12 +30,17 @@ NS_SWIFT_UI_ACTOR
 NS_SWIFT_UI_ACTOR
 @protocol MacSVGAttributeEditing <NSObject>
 
-// Stores the attributes in the element and updates the canvas. Each attribute is a dictionary
-// with a name and a value. The caller saves the Undo step.
-- (void)userChangedElement:(NSXMLElement *)aElement attributes:(NSMutableArray *)xmlAttributesArray;
-
 - (void)reloadAttributesTableData;
 - (void)updateSelections;   // the attributes table, and the selection drawn on the canvas
+
+@end
+
+NS_SWIFT_UI_ACTOR
+@protocol MacSVGDocumentChanging <NSObject>
+
+// Changes the document as an edit that the user can undo, and shows the change in the window.
+// Returns NO, with the document as it was, if that is not possible.
+- (BOOL)changeWithEditCommands:(MacSVGEditCommandList *)commands actionName:(NSString *)actionName;
 
 @end
 
