@@ -270,6 +270,16 @@
 #pragma clang diagnostic pop
 
 //==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// The attributes of the element in the table changed, but not which element and attribute are selected
+- (void)attributesDidChange
+{
+    [self.currentPlugin attributesDidChange];
+}
+
+//==================================================================================
 //	contextMenuItemsForPlugin
 //==================================================================================
 

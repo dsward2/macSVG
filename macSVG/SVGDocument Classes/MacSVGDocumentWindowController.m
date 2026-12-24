@@ -1774,6 +1774,7 @@
     if (elementInTable != nil && [changedElements containsObject:elementInTable])
     {
         [self.xmlAttributesTableController reloadView];
+        [self.editorUIFrameController.attributeEditorPlugInController attributesDidChange];
     }
     [self.animationTimelineView reloadData];
     
