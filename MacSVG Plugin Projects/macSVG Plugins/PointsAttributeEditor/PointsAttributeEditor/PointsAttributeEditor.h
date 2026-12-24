@@ -19,6 +19,8 @@
     IBOutlet NSColorWell * highlightColorWell;
     IBOutlet NSButton * highlightUseCustomStrokeWidthCheckbox;
     IBOutlet NSTextField * highlightStrokeWidthTextField;
+
+    NSString * loadedPointsString;     // the attribute that the rows were made from
 }
 @property (strong) NSMutableArray * pointsArray;
 

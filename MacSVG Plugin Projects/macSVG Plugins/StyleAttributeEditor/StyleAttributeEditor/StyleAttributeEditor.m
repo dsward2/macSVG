@@ -174,6 +174,7 @@
 - (void)loadStylePropertiesData
 {
     NSXMLNode * styleAttributeNode = [self.pluginTargetXMLElement attributeForName:@"style"];
+    loadedStyleString = [styleAttributeNode.stringValue copy];
     if (styleAttributeNode != NULL)
     {
         //NSString * valuesAttributeValue = [valuesAttributeNode stringValue];
@@ -184,7 +185,11 @@
     else
     {
         [self.stylePropertiesArray removeAllObjects];
+        [stylePropertiesTableView reloadData];
     }
+
+    // Apply Changes copies the name and value fields to the selected row, so they must not show old values
+    [self refreshSelectedRow];
 }
 
 //==================================================================================
@@ -224,27 +229,23 @@
 
                 if ([aPropertyString length] > 0)
                 {
-                    NSArray * aPropertyArray = [aPropertyString componentsSeparatedByString:@":"];
+                    NSString * propertyNameString = aPropertyString;
+                    NSString * propertyValueString = @"";
                     
-                    NSInteger aPropertyArrayCount = [aPropertyArray count];
-                    
-                    if (aPropertyArrayCount > 0)
+                    // only the first colon, because a value can have more, such as url(https://...)
+                    NSRange colonRange = [aPropertyString rangeOfString:@":"];
+                    if (colonRange.location != NSNotFound)
                     {
-                        NSString * propertyNameString = [aPropertyArray objectAtIndex:0];
-                        NSString * propertyValueString = @"";
-                        
-                        if (aPropertyArrayCount == 2)
-                        {
-                            propertyValueString = [aPropertyArray objectAtIndex:1];
-                        }
-                        
-                        NSMutableDictionary * propertyDictionary = [NSMutableDictionary dictionaryWithObjectsAndKeys:
-                                propertyNameString, @"property",
-                                propertyValueString, @"value",
-                                NULL];
-
-                        [self.stylePropertiesArray addObject:propertyDictionary];
+                        propertyNameString = [aPropertyString substringToIndex:colonRange.location];
+                        propertyValueString = [aPropertyString substringFromIndex:NSMaxRange(colonRange)];
                     }
+
+                    NSMutableDictionary * propertyDictionary = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+                            propertyNameString, @"property",
+                            propertyValueString, @"value",
+                            NULL];
+
+                    [self.stylePropertiesArray addObject:propertyDictionary];
                 }
             }
         }
@@ -717,7 +718,7 @@
 
 - (IBAction)cancelButtonAction:(id)sender
 {
-    [self configureStylePropertiesTableView];
+    [self loadStylePropertiesData];
 }
 
 //==================================================================================
@@ -726,7 +727,7 @@
 
 - (IBAction)applyChangesButtonAction:(id)sender
 {
-    [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
+    [self endEditingInTable:stylePropertiesTableView];
     
     NSInteger selectedRow = stylePropertiesTableView.selectedRow;
     NSIndexSet * selectedRowIndexSet = stylePropertiesTableView.selectedRowIndexes;
@@ -767,39 +768,58 @@
         indexOfObject++;
     }
 
-    [self setAttributeName:@"style" value:styleString element:self.pluginTargetXMLElement];
+    loadedStyleString = (styleString.length > 0) ? [styleString copy] : NULL;
+    [self.macSVGPluginCallbacks setAttribute:@"style" value:loadedStyleString
+            ofElement:[self targetElement] actionName:@"Edit Style" gesture:NULL];
     
     [stylePropertiesTableView reloadData];
     
     [stylePropertiesTableView selectRowIndexes:selectedRowIndexSet byExtendingSelection:NO];
-    
-    [self updateDocumentViews];
 }
 
 //==================================================================================
-//	setAttributeName:value:element:
+//	endEditingInTable:
 //==================================================================================
 
-- (void)setAttributeName:(NSString *)attributeName value:(NSString *)attributeValue element:(NSXMLElement *)aElement
+// Take over a value that is still being typed
+- (void)endEditingInTable:(NSTableView *)tableView
 {
-    NSXMLNode * attributeNode = [aElement attributeForName:attributeName];
-    if (attributeValue.length == 0)
+    NSResponder * firstResponder = tableView.window.firstResponder;
+    if ([firstResponder isKindOfClass:[NSTextView class]] == YES)
     {
-        if (attributeNode != NULL)
+        id textDelegate = ((NSTextView *)firstResponder).delegate;
+        if (([textDelegate isKindOfClass:[NSView class]] == YES) && ([textDelegate isDescendantOf:tableView] == YES))
         {
-            [aElement removeAttributeForName:attributeName];
+            [tableView.window makeFirstResponder:tableView];
         }
     }
-    else
+}
+
+//==================================================================================
+//	targetElement
+//==================================================================================
+
+// Undo can put a copy of the element into the document, so look it up each time
+- (NSXMLElement *)targetElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    return [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// Undo, the attributes table or a drag in the drawing may have changed the style. If not, keep the rows,
+// because they can have changes that are not applied yet.
+- (void)attributesDidChange
+{
+    NSXMLElement * targetElement = [self targetElement];
+    NSString * styleString = [targetElement attributeForName:@"style"].stringValue;
+    if ((targetElement != NULL) && (styleString != loadedStyleString) && ([styleString isEqualToString:loadedStyleString] == NO))
     {
-        if (attributeNode == NULL)
-        {
-            attributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            attributeNode.name = attributeName;
-            attributeNode.stringValue = @"";
-            [aElement addAttribute:attributeNode];
-        }
-        attributeNode.stringValue = attributeValue;
+        self.pluginTargetXMLElement = targetElement;
+        [self loadStylePropertiesData];
     }
 }
 
