@@ -656,3 +656,15 @@ Two options in a utility's definition, both optional; `run` stays the same. AI a
 
 Limit: a utility runs in macSVG's process, so one that never ends freezes the app, in the preview as with Run.
 Therefore the preview is an option and not shown for every utility.
+
+## Combine Shapes and the shared path helpers (2026-12-23)
+
+- `macsvg.combinePaths(operation, shapes)` unites, subtracts, intersects or excludes filled areas. The work is done by
+  Core Graphics (`CGPathCreateCopyByUnioningPath` and the like, macOS 13), which keeps curves. `JSUtilityRunner` puts one
+  function for it, `__macsvgCombinePaths`, into the hidden page. It takes and returns numbers only.
+- Core Graphics is less exact with small coordinates (about 0.04 percent of the area), so the shapes are enlarged to
+  100,000 units first. Each shape is normalized with its own fill rule before it is combined.
+- Tried with 48,000 operations on random shapes at three sizes, compared point by point: none was wrong.
+- `parsePath`, `transformPath`, `shapePathData` and `referencedIds` moved from Merge Paths and Convert Shapes to Paths
+  into the helpers. Both give the same result as before.
+- A `transform` on a nested `svg` element has no effect in the web view, so Scale Document changes its position and size.
