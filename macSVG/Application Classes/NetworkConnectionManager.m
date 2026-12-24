@@ -1186,6 +1186,29 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
 }
 
 //==================================================================================
+//	showOpenError:forFilePath:
+//==================================================================================
+
+- (void)showOpenError:(NSError *)error forFilePath:(NSString *)filePath
+{
+    NSString * reason = @"Check your network settings and try again.";
+    
+    if (error != NULL)
+    {
+        // the SFTP and SCP classes put their message in the error domain
+        BOOL messageIsInDomain = (error.userInfo.count == 0) && ([error.domain containsString:@" "] == YES);
+        reason = (messageIsInDomain == YES) ? error.domain : error.localizedDescription;
+    }
+
+    NSAlert * errorAlert = [[NSAlert alloc] init];
+    errorAlert.messageText = [NSString stringWithFormat:@"macSVG could not open \u201c%@\u201d.", filePath.lastPathComponent];
+    [errorAlert addButtonWithTitle:@"OK"];
+    errorAlert.informativeText = reason;
+    
+    [errorAlert runModal];
+}
+
+//==================================================================================
 //	openMacSVGDocumentWithScpConnection:
 //==================================================================================
 
@@ -1205,7 +1228,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSData * fileData = [scpDownload execSCPDownloadHostaddr:hostAddrString user:userNameString
             password:passwordString scppath:urlFilePath sshError:&sshError];
     
-    if (fileData != NULL)
+    // a failed download can also return empty data
+    if ((fileData == NULL) || (sshError != NULL))
+    {
+        [self showOpenError:sshError forFilePath:urlFilePath];
+    }
+    else
     {
         NSString * pathExtension = urlFilePath.pathExtension;
         
@@ -1241,6 +1269,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         else
         {
             [macSVGDocument close];
+            [self showOpenError:docError forFilePath:urlFilePath];
         }
     }
 }
@@ -1267,7 +1296,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSData * fileData = [sftpDownload execSFTPDownloadHostaddr:hostAddrString user:userNameString
             password:passwordString sftppath:urlFilePath sftpError:&sftpError];
 
-    if (fileData != NULL)
+    // a failed download can also return empty data
+    if ((fileData == NULL) || (sftpError != NULL))
+    {
+        [self showOpenError:sftpError forFilePath:urlFilePath];
+    }
+    else
     {
         //NSString * fileString = [[NSString alloc] initWithData:fileData encoding:NSUTF8StringEncoding];
         //NSLog(@"fileData = %@", fileString);
@@ -1293,6 +1327,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         else
         {
             [macSVGDocument close];
+            [self showOpenError:docError forFilePath:urlFilePath];
         }
     }
 }
@@ -1311,12 +1346,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     //NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
     NSString * svgString = NULL;
+    NSError * svgError = NULL;
 
     NSURL * svgURL = [NSURL URLWithString:urlFilePath];
     
     if (svgURL != NULL)
     {
-        NSError * svgError = NULL;
         svgString = [[NSString alloc] initWithContentsOfURL:svgURL encoding:NSUTF8StringEncoding error:&svgError];
         
         if (svgString != NULL)
@@ -1335,7 +1370,11 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     
     NSData * fileData = [svgString dataUsingEncoding:NSUTF8StringEncoding];
 
-    if (fileData != NULL)
+    if (fileData == NULL)
+    {
+        [self showOpenError:svgError forFilePath:urlFilePath];
+    }
+    else
     {
         //NSString * fileString = [[NSString alloc] initWithData:fileData encoding:NSUTF8StringEncoding];
         //NSLog(@"fileData = %@", fileString);
@@ -1361,6 +1400,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         else
         {
             [macSVGDocument close];
+            [self showOpenError:docError forFilePath:urlFilePath];
         }
     }
 }
