@@ -21,6 +21,7 @@
 #import "NetworkConnectionManager.h"
 #import "SVGWebView.h"
 #import "DOMMouseEventsController.h"
+#import "macSVG-Swift.h"
 
 
 @implementation MacSVGDocument
@@ -1779,6 +1780,20 @@ style=\"zoom: 1;\">";
     {
         NSBeep();
     }
+}
+
+//==================================================================================
+//	applyEditCommands:error:
+//==================================================================================
+
+- (MacSVGEditCommandList *)applyEditCommands:(MacSVGEditCommandList *)commands error:(NSError **)error
+{
+    MacSVGEditCommandList * inverse = [commands applyToXMLDocument:self.svgXmlDocument error:error];
+    if (inverse != nil)
+    {
+        [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+    }
+    return inverse;
 }
 
 //==================================================================================

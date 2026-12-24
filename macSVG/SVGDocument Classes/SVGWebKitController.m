@@ -2392,6 +2392,56 @@ function deltaTransformPoint(matrix, x, y) {
 
 // ================================================================
 
+- (BOOL)showAttribute:(NSString *)attributeName ofXMLElement:(NSXMLElement *)element
+{
+    // The page gets its zoom from the root element. Scripts, animations and their timing start with the page.
+    static NSSet * reloadedElements = nil;
+    if (reloadedElements == nil)
+    {
+        reloadedElements = [NSSet setWithObjects:@"script", @"style", @"animate", @"animateColor",
+                @"animateMotion", @"animateTransform", @"set", @"mpath", nil];
+    }
+    if ([reloadedElements containsObject:element.localName] || element == element.rootDocument.rootElement
+            || [attributeName isEqualToString:@"xmlns"] || [attributeName hasPrefix:@"xmlns:"])
+    {
+        return NO;
+    }
+    
+    // A load that has just begun has the document as it was before
+    if (self.svgWebView.mainFrame.provisionalDataSource != nil)
+    {
+        return NO;
+    }
+    DOMElement * domElement = [self domElementForMacsvgid:[element attributeForName:@"macsvgid"].stringValue];
+    if (domElement == nil)
+    {
+        return NO;
+    }
+    
+    NSString * value = [element attributeForName:attributeName].stringValue;
+    if (value == nil)
+    {
+        [domElement removeAttribute:attributeName];
+        return YES;
+    }
+    
+    NSString * namespaceURI = nil;
+    NSString * prefix = [NSXMLNode prefixForName:attributeName];
+    if (prefix.length > 0)
+    {
+        namespaceURI = [prefix isEqualToString:@"xml"] ? @"http://www.w3.org/XML/1998/namespace" :
+                [element resolveNamespaceForName:attributeName].stringValue;
+        if (namespaceURI == nil)
+        {
+            return NO;
+        }
+    }
+    [domElement setAttributeNS:namespaceURI qualifiedName:attributeName value:value];
+    return YES;
+}
+
+// ================================================================
+
 - (void)updateSelections
 {
     // TEST 20130709

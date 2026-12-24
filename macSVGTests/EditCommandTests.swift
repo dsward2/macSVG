@@ -210,6 +210,25 @@ final class EditCommandTests: XCTestCase {
         XCTAssertEqual(Self.text(document), before, "all or nothing")
     }
 
+    func testCommandListForObjectiveC() throws {
+        let list = EditCommandList([
+            .setAttribute(element: "r", name: "x", value: "5"), .setAttribute(element: "g", name: "fill", value: nil),
+            .setAttribute(element: "r", name: "y", value: "6"),
+        ])
+        let received = try EditCommandList(message: list.message())
+        XCTAssertEqual(received.commands, list.commands)
+        XCTAssertEqual(received.changedAttributes, ["r": ["x", "y"], "g": ["fill"]])
+        XCTAssertNil(EditCommandList(list.commands + [.remove(node: .element("r"))]).changedAttributes)
+
+        let document = try Self.document()
+        let before = Self.text(document)
+        let inverse = try received.apply(to: document)
+        XCTAssertNotEqual(Self.text(document), before)
+        _ = try inverse.apply(to: document)
+        XCTAssertEqual(Self.text(document), before)
+        XCTAssertThrowsError(try EditCommandList(message: Data("[{}]".utf8)))
+    }
+
     // MARK: - messages
 
     /// Other copies of macSVG must be able to read these, so their form must not change by accident.
