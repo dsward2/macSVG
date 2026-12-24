@@ -2387,6 +2387,10 @@ function deltaTransformPoint(matrix, x, y) {
     {
         return;
     }
+    if (self.domMouseEventsController.isMovingPoint)
+    {
+        return;     // the editor of the point makes them, and it still needs its list of points
+    }
     
     SVGPathEditor * pathEditor = self.domMouseEventsController.svgPathEditor;
     SVGPolylineEditor * polylineEditor = self.domMouseEventsController.svgPolylineEditor;

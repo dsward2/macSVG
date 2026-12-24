@@ -2809,18 +2809,22 @@
 
     if ((currentToolMode == toolModePath) || (currentToolMode == toolModeCrosshairCursor))
     {
-        DOMElement * activeDOMElement = [svgXMLDOMSelectionManager activeDOMElement];
-        if (activeDOMElement != NULL)
+        // selecting a shape with the crosshair tool only makes its handles
+        if ((currentToolMode != toolModeCrosshairCursor) || domMouseEventsController.isMovingPoint)
         {
-            NSString * activeDOMElementName = activeDOMElement.tagName;
-            if ([activeDOMElementName isEqualToString:@"path"] == YES)
+            DOMElement * activeDOMElement = [svgXMLDOMSelectionManager activeDOMElement];
+            if (activeDOMElement != NULL)
             {
-                [self updatePathInDOMForElement:activeDOMElement
-                        pathSegmentsArray:self.pathSegmentsArray updatePathLength:updatePathLength];
+                NSString * activeDOMElementName = activeDOMElement.tagName;
+                if ([activeDOMElementName isEqualToString:@"path"] == YES)
+                {
+                    [self updatePathInDOMForElement:activeDOMElement
+                            pathSegmentsArray:self.pathSegmentsArray updatePathLength:updatePathLength];
+                }
             }
-        }
         
-        [domMouseEventsController updateDocumentWhileDrawing];
+            [domMouseEventsController updateDocumentWhileDrawing];
+        }
         
         NSXMLElement * activeXMLElement = [svgXMLDOMSelectionManager activeXMLElement];
         if (activeXMLElement != NULL)
@@ -3259,6 +3263,7 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
     //NSLog(@"modifyPath");       // mousedown move event, i.e., dragging
     
     NSString * selectedPathMode = macSVGDocumentWindowController.selectedPathMode;
+    NSString * oldPathString = [self buildPathStringWithPathSegmentsArray:self.pathSegmentsArray];
 
     if (self.pathSegmentIndex < 0)
     {
@@ -3575,7 +3580,11 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
 
     [self updatePathSegmentsAbsoluteValues:self.pathSegmentsArray];
 
-    [self updateActivePathInDOM:YES];
+    // a click on a path with the path tool must not write the path again, or without the segments that are not read yet
+    if ([[self buildPathStringWithPathSegmentsArray:self.pathSegmentsArray] isEqualToString:oldPathString] == NO)
+    {
+        [self updateActivePathInDOM:YES];
+    }
 }
 
 

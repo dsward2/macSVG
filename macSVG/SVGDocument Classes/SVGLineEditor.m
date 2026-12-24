@@ -313,40 +313,6 @@
 }
 
 //==================================================================================
-//	updateLineInDOMForElement:xmlElement:
-//==================================================================================
-
-- (void)updateLineInDOMForElement:(DOMElement *)lineDOMElement xmlElement:(NSXMLElement *)lineXMLElement
-{
-    if (lineXMLElement != NULL)
-    {
-        if (lineDOMElement != NULL)
-        {
-            NSString * linePointIndexString = [self.activeHandleDOMElement getAttribute:@"_macsvg_line_point_index"];
-            NSInteger linePointIndex = linePointIndexString.integerValue;
-
-            NSString * xAttributeName = @"x1";
-            NSString * yAttributeName = @"y1";
-            
-            if (linePointIndex > 0)
-            {
-                xAttributeName = @"x2";
-                yAttributeName = @"y2";
-            }
-
-            NSXMLNode * xAttributeNode = [lineXMLElement attributeForName:xAttributeName];
-            NSXMLNode * yAttributeNode = [lineXMLElement attributeForName:yAttributeName];
-            
-            NSString * xString = xAttributeNode.stringValue;
-            NSString * yString = yAttributeNode.stringValue;
-            
-            [lineDOMElement setAttribute:xAttributeName value:xString];
-            [lineDOMElement setAttribute:yAttributeName value:yString];
-        }
-    }
-}
-
-//==================================================================================
 //	updateActiveLineInDOM
 //==================================================================================
 
@@ -356,16 +322,11 @@
 
     if ((currentToolMode == toolModeLine) || (currentToolMode == toolModeCrosshairCursor))
     {
-        DOMElement * activeDOMElement = [svgXMLDOMSelectionManager activeDOMElement];
-        if (activeDOMElement != NULL)
+        // selecting a line with the crosshair tool only makes its handles
+        if ((currentToolMode != toolModeCrosshairCursor) || domMouseEventsController.isMovingPoint)
         {
-            //[self updateLineInDOMForElement:selectedDOMLineElement];
-            [self updateLineInDOMForElement:activeDOMElement xmlElement:svgXMLDOMSelectionManager.activeXMLElement];
+            [domMouseEventsController updateDocumentWhileDrawing];
         }
-        
-        [svgXMLDOMSelectionManager syncSelectedDOMElementsToXMLDocument];
-        
-        [macSVGDocumentWindowController reloadAttributesTableData];
         
         //[self makeLineHandles];
         NSXMLElement * activeXMLElement = (NSXMLElement *)[svgXMLDOMSelectionManager activeXMLElement];
@@ -378,27 +339,6 @@
             }
         }
     }
-}
-
-//==================================================================================
-//	updateSelectedLineInDOM
-//==================================================================================
-
-- (void)updateSelectedLineInDOM
-{
-    if (self.selectedLineElement != NULL)
-    {
-        NSXMLNode * MacsvgidNode = [self.selectedLineElement attributeForName:@"macsvgid"];
-        NSString * macsvgid = MacsvgidNode.stringValue;
-        
-        DOMElement * selectedDOMLineElement = [svgWebKitController domElementForMacsvgid:macsvgid];
-    
-        [self updateLineInDOMForElement:selectedDOMLineElement xmlElement:svgXMLDOMSelectionManager.activeXMLElement];
-    }
-    
-    [svgXMLDOMSelectionManager syncSelectedDOMElementsToXMLDocument];
-    
-    [macSVGDocumentWindowController reloadAttributesTableData];
 }
 
 //==================================================================================
@@ -518,29 +458,18 @@
     NSString * xString = [self allocPxString:domMouseEventsController.transformedCurrentMousePagePoint.x];
     NSString * yString = [self allocPxString:domMouseEventsController.transformedCurrentMousePagePoint.y];
     
+    NSString * macsvgid = [self.selectedLineElement attributeForName:@"macsvgid"].stringValue;
+    DOMElement * lineElement = [svgWebKitController domElementForMacsvgid:macsvgid];
+    
     if (self.linePointIndex == 0)
     {
-        NSXMLNode * x1AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        x1AttributeNode.name = @"x1";
-        x1AttributeNode.stringValue = xString;
-        [self.selectedLineElement addAttribute:x1AttributeNode];
-
-        NSXMLNode * y1AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        y1AttributeNode.name = @"y1";
-        y1AttributeNode.stringValue = yString;
-        [self.selectedLineElement addAttribute:y1AttributeNode];
+        [lineElement setAttribute:@"x1" value:xString];
+        [lineElement setAttribute:@"y1" value:yString];
     }
     else
     {
-        NSXMLNode * x2AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        x2AttributeNode.name = @"x2";
-        x2AttributeNode.stringValue = xString;
-        [self.selectedLineElement addAttribute:x2AttributeNode];
-
-        NSXMLNode * y2AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        y2AttributeNode.name = @"y2";
-        y2AttributeNode.stringValue = yString;
-        [self.selectedLineElement addAttribute:y2AttributeNode];
+        [lineElement setAttribute:@"x2" value:xString];
+        [lineElement setAttribute:@"y2" value:yString];
     }
 }
 
