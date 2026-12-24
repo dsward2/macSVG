@@ -2274,8 +2274,65 @@ function deltaTransformPoint(matrix, x, y) {
 
 // ================================================================
 
-- (BOOL)showAttribute:(NSString *)attributeName ofXMLElement:(NSXMLElement *)element
+- (BOOL)showAttributes:(NSDictionary<NSString *, NSSet<NSString *> *> *)attributeNames
+        ofXMLElements:(NSDictionary<NSString *, NSXMLElement *> *)elements
 {
+    // A load that has just begun has the document as it was before
+    if (self.svgWebView.mainFrame.provisionalDataSource != nil)
+    {
+        return NO;
+    }
+    
+    // Finding elements one by one takes long if there are many
+    NSMutableDictionary<NSString *, DOMElement *> * domElements = [NSMutableDictionary dictionary];
+    if (elements.count > 4)
+    {
+        DOMNodeList * nodeList = [self.svgWebView.mainFrame.DOMDocument querySelectorAll:@"[macsvgid]"];
+        for (unsigned index = 0; index < nodeList.length; index++)
+        {
+            DOMElement * domElement = (DOMElement *)[nodeList item:index];
+            NSString * macsvgid = [domElement getAttribute:@"macsvgid"];
+            if (elements[macsvgid] != nil && domElements[macsvgid] == nil)
+            {
+                domElements[macsvgid] = domElement;
+            }
+        }
+    }
+    else
+    {
+        for (NSString * macsvgid in elements)
+        {
+            domElements[macsvgid] = [self domElementForMacsvgid:macsvgid];
+        }
+    }
+    
+    for (NSString * macsvgid in elements)
+    {
+        for (NSString * attributeName in attributeNames[macsvgid])
+        {
+            if ([self showAttribute:attributeName ofXMLElement:elements[macsvgid] domElement:domElements[macsvgid]] == NO)
+            {
+                return NO;
+            }
+        }
+    }
+    return YES;
+}
+
+- (BOOL)showAttribute:(NSString *)attributeName ofXMLElement:(NSXMLElement *)element domElement:(DOMElement *)domElement
+{
+    if (domElement == nil)
+    {
+        return NO;
+    }
+    
+    // A drag changes the canvas first
+    NSString * value = [element attributeForName:attributeName].stringValue;
+    if (value != nil && [domElement hasAttribute:attributeName] && [[domElement getAttribute:attributeName] isEqualToString:value])
+    {
+        return YES;
+    }
+    
     // The page gets its zoom from the root element. Scripts, animations and their timing start with the page.
     static NSSet * reloadedElements = nil;
     if (reloadedElements == nil)
@@ -2289,18 +2346,6 @@ function deltaTransformPoint(matrix, x, y) {
         return NO;
     }
     
-    // A load that has just begun has the document as it was before
-    if (self.svgWebView.mainFrame.provisionalDataSource != nil)
-    {
-        return NO;
-    }
-    DOMElement * domElement = [self domElementForMacsvgid:[element attributeForName:@"macsvgid"].stringValue];
-    if (domElement == nil)
-    {
-        return NO;
-    }
-    
-    NSString * value = [element attributeForName:attributeName].stringValue;
     if (value == nil)
     {
         [domElement removeAttribute:attributeName];

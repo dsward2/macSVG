@@ -83,9 +83,11 @@
 - (void)stopPeriodicTimer;
 
 
-// Gives an attribute in the page the value it has in the XML, or removes it if it is not there.
+// Gives attributes in the page the values they have in the XML, or removes them if they are not there.
+// Both dictionaries have the macsvgid of the elements as keys.
 // Returns NO if that is not enough to show the change. Then the page has to be reloaded.
-- (BOOL)showAttribute:(NSString *)attributeName ofXMLElement:(NSXMLElement *)element;
+- (BOOL)showAttributes:(NSDictionary<NSString *, NSSet<NSString *> *> *)attributeNames
+        ofXMLElements:(NSDictionary<NSString *, NSXMLElement *> *)elements;
 
 // If the crosshair tool edits the points of this element: reads them again from the XML and moves the handles.
 // Otherwise dragging a handle would bring back the old points.

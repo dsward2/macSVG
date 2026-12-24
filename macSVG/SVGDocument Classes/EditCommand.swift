@@ -100,13 +100,14 @@ enum EditCommandError: Error, Equatable {
 
 extension EditCommand {
     /// Changes the document, and returns the command that changes it back.
-    func apply(to document: XMLDocument) throws -> EditCommand {
+    /// `elements` can hold elements by their `macsvgid`, so that a long list does not search for each one.
+    func apply(to document: XMLDocument, elements: [String: XMLElement] = [:]) throws -> EditCommand {
         switch self {
         case let .setAttribute(id, name, value, position):
             guard name != EditNode.identifierName else { throw EditCommandError.identifierCannotChange }
             guard EditNode.isValidName(name) else { throw EditCommandError.invalidName(name) }
             guard EditNode.isValidText(value ?? "") else { throw EditCommandError.invalidText }
-            guard let element = document.element(withID: id) else { throw EditCommandError.noSuchNode }
+            guard let element = elements[id] ?? document.element(withID: id) else { throw EditCommandError.noSuchNode }
             let old = element.setAttribute(name, to: value, position: position)
             return .setAttribute(element: id, name: name, value: old?.value, position: value == nil ? old?.position : nil)
 
@@ -158,9 +159,11 @@ extension EditCommand {
     /// If one of them cannot be used, the document stays as it was.
     static func apply(_ commands: [EditCommand], to document: XMLDocument) throws -> [EditCommand] {
         var inverses: [EditCommand] = []
+        // Only for commands that do not add or remove elements
+        let elements = attributesChanged(by: commands).map { document.elements(withIDs: Set($0.keys)) } ?? [:]
         do {
             for command in commands {
-                inverses.append(try command.apply(to: document))
+                inverses.append(try command.apply(to: document, elements: elements))
             }
         } catch {
             for inverse in inverses.reversed() {
@@ -169,6 +172,19 @@ extension EditCommand {
             throw error
         }
         return inverses.reversed()
+    }
+}
+
+extension EditCommand {
+    /// If the commands only set or remove attributes: the names of the attributes, by the `macsvgid` of
+    /// their element. Otherwise nil.
+    static func attributesChanged(by commands: [EditCommand]) -> [String: Set<String>]? {
+        var result: [String: Set<String>] = [:]
+        for command in commands {
+            guard case let .setAttribute(element, name, _, _) = command else { return nil }
+            result[element, default: []].insert(name)
+        }
+        return result
     }
 }
 
@@ -315,8 +331,11 @@ extension EditNode {
         }
     }
 
+    // Kept, because making it for each command would slow down a drag of many elements
+    private static let namePattern = /[\p{L}_][\p{L}\p{M}\p{N}_.\-·]*(:[\p{L}_][\p{L}\p{M}\p{N}_.\-·]*)?/
+
     fileprivate static func isValidName(_ name: String) -> Bool {
-        name.wholeMatch(of: /[\p{L}_][\p{L}\p{M}\p{N}_.\-·]*(:[\p{L}_][\p{L}\p{M}\p{N}_.\-·]*)?/) != nil
+        name.wholeMatch(of: namePattern) != nil
     }
 }
 
@@ -350,6 +369,19 @@ extension XMLElement {
 }
 
 // MARK: - Finding and changing XML nodes
+
+extension XMLDocument {
+    /// Finds many elements in one pass.
+    func elements(withIDs ids: Set<String>) -> [String: XMLElement] {
+        var result: [String: XMLElement] = [:]
+        guard !ids.isEmpty else { return result }
+        _ = rootElement()?.first { element in
+            if let id = element.identifier, ids.contains(id), result[id] == nil { result[id] = element }
+            return result.count == ids.count
+        }
+        return result
+    }
+}
 
 private extension XMLDocument {
     func element(withID id: String) -> XMLElement? {

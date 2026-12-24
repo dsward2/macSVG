@@ -1723,28 +1723,21 @@
         return;
     }
     
-    BOOL canvasIsCurrent = YES;
-    NSMutableArray<NSXMLElement *> * changedElements = [NSMutableArray array];
-    for (NSString * macsvgid in changedAttributes)
-    {
-        NSXMLElement * element = [self.document xmlElementForMacsvgid:macsvgid];
-        if (element == nil)
-        {
-            continue;
-        }
-        [changedElements addObject:element];
-        for (NSString * attributeName in changedAttributes[macsvgid])
-        {
-            canvasIsCurrent = canvasIsCurrent && [self.svgWebKitController showAttribute:attributeName ofXMLElement:element];
-        }
-    }
+    NSDictionary<NSString *, NSXMLElement *> * elementsByID = [commands changedElementsInXMLDocument:[self.document svgXmlDocument]];
+    BOOL canvasIsCurrent = [self.svgWebKitController showAttributes:changedAttributes ofXMLElements:elementsByID];
     
     // Look for the same objects: isEqual: compares the content of elements
+    NSHashTable<NSXMLElement *> * changedElements = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+    for (NSXMLElement * element in elementsByID.allValues)
+    {
+        [changedElements addObject:element];
+    }
+    
     XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
     NSMutableIndexSet * changedRows = [NSMutableIndexSet indexSet];
     for (NSInteger row = 0; row < outlineView.numberOfRows; row++)
     {
-        if ([changedElements indexOfObjectIdenticalTo:[outlineView itemAtRow:row]] != NSNotFound)
+        if ([changedElements containsObject:[outlineView itemAtRow:row]])
         {
             [changedRows addIndex:row];
         }
@@ -1754,7 +1747,7 @@
     
     // Leave the table alone if it shows another element, because someone may be typing there
     NSXMLElement * elementInTable = self.xmlAttributesTableController.xmlElementForAttributesTable;
-    if (elementInTable != nil && [changedElements indexOfObjectIdenticalTo:elementInTable] != NSNotFound)
+    if (elementInTable != nil && [changedElements containsObject:elementInTable])
     {
         [self.xmlAttributesTableController reloadView];
     }
