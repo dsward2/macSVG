@@ -1775,6 +1775,7 @@
     {
         [self.xmlAttributesTableController reloadView];
         [self.editorUIFrameController.attributeEditorPlugInController attributesDidChange];
+        [self.editorUIFrameController.elementEditorPlugInController attributesDidChange];
     }
     [self.animationTimelineView reloadData];
     

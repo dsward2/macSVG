@@ -16,6 +16,8 @@
     IBOutlet NSButton * applyChangesButton;
     IBOutlet NSComboBox * propertyNameComboBox;
     IBOutlet NSComboBox * propertyValueComboBox;
+
+    NSString * loadedStyleString;      // the attribute that the rows were made from
 }
 @property (strong) NSMutableArray * stylePropertiesArray;
 @property (strong) NSDictionary * cssPropertiesDictionary;

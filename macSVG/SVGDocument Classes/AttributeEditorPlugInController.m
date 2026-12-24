@@ -186,6 +186,11 @@
             {
                 loadNewPlugin = NO;
 
+                // An editor of attributes and elements has only one view, which the other panel may have taken
+                if ([self.currentPlugin pluginView] != self.pluginHostScrollView.documentView)
+                {
+                    [self.currentPlugin loadPluginViewInScrollView:self.pluginHostScrollView];
+                }
 
                 XMLAttributesTableController * xmlAttributesTableController =
                         macSVGDocumentWindowController.xmlAttributesTableController;

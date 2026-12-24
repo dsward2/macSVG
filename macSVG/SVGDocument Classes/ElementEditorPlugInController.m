@@ -159,6 +159,12 @@
         if ([selectedElementEditorPlugIn isEqualToString:currentPluginName] == YES)
         {
             loadNewPlugin = NO;
+
+            // An editor of attributes and elements has only one view, which the other panel may have taken
+            if ([self.currentPlugin pluginView] != self.pluginHostScrollView.documentView)
+            {
+                [self.currentPlugin loadPluginViewInScrollView:self.pluginHostScrollView];
+            }
         }
     }
     
@@ -214,6 +220,16 @@
 }
 
 #pragma clang diagnostic pop
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// The attributes of the element in the table changed. Some attribute editors are also element editors.
+- (void)attributesDidChange
+{
+    [self.currentPlugin attributesDidChange];
+}
 
 //==================================================================================
 //	contextMenuItemsForPlugin

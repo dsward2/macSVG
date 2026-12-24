@@ -169,6 +169,7 @@
 - (void)loadPointsData
 {
     NSXMLNode * pointsAttributeNode = [self.pluginTargetXMLElement attributeForName:@"points"];
+    loadedPointsString = [pointsAttributeNode.stringValue copy];
     if (pointsAttributeNode != NULL)
     {
         //NSString * valuesAttributeValue = [valuesAttributeNode stringValue];
@@ -235,20 +236,14 @@
         
         if (pointsAttributeString.length > 0)
         {
-            NSCharacterSet * whitespaceCharacterSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-            pointsAttributeString = [pointsAttributeString stringByTrimmingCharactersInSet:whitespaceCharacterSet];
-
-            while ([pointsAttributeString rangeOfString:@"  "].location != NSNotFound)
-            {
-                pointsAttributeString = [pointsAttributeString stringByReplacingOccurrencesOfString:@"  " withString:@" "];
-            }
-            
-            NSCharacterSet * pointsDelimitersCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@", ;\n\r"];
-            NSArray * pointsValuesArray = [pointsAttributeString componentsSeparatedByCharactersInSet:pointsDelimitersCharacterSet];
+            NSCharacterSet * pointsDelimitersCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@", ;\t\n\r"];
+            NSMutableArray * pointsValuesArray = [[pointsAttributeString
+                    componentsSeparatedByCharactersInSet:pointsDelimitersCharacterSet] mutableCopy];
+            [pointsValuesArray removeObject:@""];   // for example between the comma and the space in "10, 20"
 
             NSInteger pointsValuesArrayCount = pointsValuesArray.count;
             
-            for (NSInteger i = 0; i < pointsValuesArrayCount; i+=2)
+            for (NSInteger i = 0; i + 1 < pointsValuesArrayCount; i+=2)
             {
                 NSString * xString = pointsValuesArray[i];
                 NSString * yString = pointsValuesArray[i + 1];
@@ -290,7 +285,7 @@
     
     stringValue = [stringValue copy];
     
-    if (rowIndex <= ((self.pointsArray).count - 1))
+    if ((rowIndex >= 0) && (rowIndex < (NSInteger)(self.pointsArray).count))
     {
         NSMutableDictionary * pointDictionary = (self.pointsArray)[rowIndex];
         
@@ -565,13 +560,6 @@
 
 - (void)updateEditForXMLElement:(NSXMLElement *)xmlElement domElement:(DOMElement *)domElement info:(id)infoData updatePathLength:(BOOL)updatePathLength
 {
-    // subclasses can override as needed
-    
-    //NSArray * aPointsArray = infoData;
-    //#pragma unused(aPointsArray)
-    
-    self.pointsArray = infoData;
-    
     [self loadPointsData];
     
     [pointsTableView reloadData];
@@ -628,7 +616,7 @@
 
 - (IBAction)applyChangesButtonAction:(id)sender
 {
-    [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
+    [self endEditingInTable:pointsTableView];
 
     NSMutableString * pointsString = [NSMutableString string];
     NSInteger indexOfObject = 0;
@@ -649,35 +637,55 @@
         indexOfObject++;
     }
 
-    [self setAttributeName:@"points" value:pointsString element:self.pluginTargetXMLElement];
-    
-    [self updateDocumentViews];
+    loadedPointsString = (pointsString.length > 0) ? [pointsString copy] : NULL;
+    [self.macSVGPluginCallbacks setAttribute:@"points" value:loadedPointsString
+            ofElement:[self targetElement] actionName:@"Edit Points" gesture:NULL];
 }
 
 //==================================================================================
-//	setAttributeName:value:element:
+//	endEditingInTable:
 //==================================================================================
 
-- (void)setAttributeName:(NSString *)attributeName value:(NSString *)attributeValue element:(NSXMLElement *)aElement
+// Take over a value that is still being typed
+- (void)endEditingInTable:(NSTableView *)tableView
 {
-    NSXMLNode * attributeNode = [aElement attributeForName:attributeName];
-    if (attributeValue.length == 0)
+    NSResponder * firstResponder = tableView.window.firstResponder;
+    if ([firstResponder isKindOfClass:[NSTextView class]] == YES)
     {
-        if (attributeNode != NULL)
+        id textDelegate = ((NSTextView *)firstResponder).delegate;
+        if (([textDelegate isKindOfClass:[NSView class]] == YES) && ([textDelegate isDescendantOf:tableView] == YES))
         {
-            [aElement removeAttributeForName:attributeName];
+            [tableView.window makeFirstResponder:tableView];
         }
     }
-    else
+}
+
+//==================================================================================
+//	targetElement
+//==================================================================================
+
+// Undo can put a copy of the element into the document, so look it up each time
+- (NSXMLElement *)targetElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    return [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// Undo, the attributes table or a drag in the drawing may have changed the points. If not, keep the rows,
+// because they can have changes that are not applied yet.
+- (void)attributesDidChange
+{
+    NSXMLElement * targetElement = [self targetElement];
+    NSString * pointsString = [targetElement attributeForName:@"points"].stringValue;
+    if ((targetElement != NULL) && (pointsString != loadedPointsString) && ([pointsString isEqualToString:loadedPointsString] == NO))
     {
-        if (attributeNode == NULL)
-        {
-            attributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            attributeNode.name = attributeName;
-            attributeNode.stringValue = @"";
-            [aElement addAttribute:attributeNode];
-        }
-        attributeNode.stringValue = attributeValue;
+        self.pluginTargetXMLElement = targetElement;
+        [self loadPointsData];
+        [pointsTableView reloadData];
     }
 }
 
@@ -693,7 +701,7 @@
     
     if (selectedRow >= 0)
     {
-        newPointDictionary = (self.pointsArray)[selectedRow];
+        newPointDictionary = [(self.pointsArray)[selectedRow] mutableCopy];
     }
     else
     {
