@@ -1441,13 +1441,8 @@ style=\"zoom: 1;\">";
 }
 
 //==================================================================================
-//	createElement:atPoint:
+//	createElement:atPoint:gesture:
 //==================================================================================
-
-- (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint
-{
-    return [self createElement:tagName atPoint:aPoint gesture:nil];
-}
 
 - (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint gesture:(id)gesture
 {
