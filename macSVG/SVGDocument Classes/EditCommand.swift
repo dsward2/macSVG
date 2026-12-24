@@ -286,7 +286,7 @@ extension EditNode {
                 element = try Self.parsedNode("<e>\(Self.markup(spaceAtEnd))</e>", spaceBefore: spaceBefore) as! XMLElement
                 element.name = name
             } else {
-                element = XMLElement(name: name)
+                element = OutlineXMLElement(name: name)
             }
             for namespace in namespaces {
                 element.addNamespace(XMLNode.namespace(withName: namespace.name, stringValue: namespace.value) as! XMLNode)
@@ -320,7 +320,7 @@ extension EditNode {
 
     /// Only parsing makes nodes with hidden white space.
     private static func parsedNode(_ xml: String, spaceBefore: String?) throws -> XMLNode {
-        let document = try XMLDocument(xmlString: "<w>\(markup(spaceBefore))\(xml)</w>", options: .nodePreserveWhitespace)
+        let document = try OutlineXMLDocument(xmlString: "<w>\(markup(spaceBefore))\(xml)</w>", options: .nodePreserveWhitespace)
         guard let node = document.rootElement()?.child(at: 0) else { throw EditCommandError.invalidText }
         node.detach()
         return node

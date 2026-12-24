@@ -14,7 +14,7 @@ final class EditCommandTests: XCTestCase {
     """
 
     static func document(_ text: String = sample) throws -> XMLDocument {
-        try XMLDocument(xmlString: text, options: [.nodePreserveCDATA, .nodePreserveWhitespace])
+        try OutlineXMLDocument(xmlString: text, options: [.nodePreserveCDATA, .nodePreserveWhitespace])
     }
 
     static func text(_ document: XMLDocument) -> String {
@@ -50,6 +50,24 @@ final class EditCommandTests: XCTestCase {
             XCTAssertEqual(error as? EditCommandError, expected, line: line)
         }
         XCTAssertEqual(Self.text(document), before, "an error must not change the document", line: line)
+    }
+
+    /// The outline finds its rows by hash and equality, which must not depend on the contents
+    func testElementsAreEqualOnlyToThemselves() throws {
+        let document = try OutlineXMLDocument(xmlString: "<svg macsvgid=\"a\"><g/><g/></svg>", options: .nodePreserveCDATA)
+        _ = try EditCommand.insert(Self.group("b", [Self.rect("c"), Self.rect("d")]), at: EditPlace(parent: "a", index: 0)).apply(to: document)
+        let copy = try XCTUnwrap(document.copy() as? XMLDocument)
+        XCTAssertEqual(Self.text(copy), Self.text(document))
+        for root in [document.rootElement(), copy.rootElement()] {
+            let elements = try XCTUnwrap(root?.nodes(forXPath: "descendant-or-self::*"))
+            XCTAssertEqual(elements.count, 6)
+            XCTAssertEqual(Set(elements).count, 6)
+            XCTAssertTrue(elements.allSatisfy { $0 is OutlineXMLElement })
+        }
+        let element = try XCTUnwrap(document.rootElement())
+        let hash = element.hash
+        element.addAttribute(XMLNode.attribute(withName: "x", stringValue: "1") as! XMLNode)
+        XCTAssertEqual(element.hash, hash)
     }
 
     static func rect(_ id: String?) -> EditNode {
