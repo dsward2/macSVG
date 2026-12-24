@@ -21,7 +21,7 @@
     IBOutlet SVGWebKitController * svgWebKitController;
 }
 
-@property (assign) float zoomFactor;
+@property (nonatomic, assign) float zoomFactor;   // kept in the window controller's editorState
 
 - (void)setSVGZoomStyleWithFloat:(float)zoomFactor;
 

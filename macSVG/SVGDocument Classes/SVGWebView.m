@@ -17,6 +17,7 @@
 #import "ToolSettingsPopoverViewController.h"
 #import "HorizontalRulerView.h"
 #import "VerticalRulerView.h"
+#import "macSVG-Swift.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -68,8 +69,6 @@
 - (void) awakeFromNib
 {
     [super awakeFromNib];
-
-    self.zoomFactor = 1.0f;
 
     self.drawsBackground = NO;
     
@@ -235,6 +234,20 @@
     }
 
     [super keyDown:event];
+}
+
+//==================================================================================
+//	zoomFactor
+//==================================================================================
+
+- (float)zoomFactor
+{
+    return macSVGDocumentWindowController.editorState.zoomFactor;
+}
+
+- (void)setZoomFactor:(float)zoomFactor
+{
+    macSVGDocumentWindowController.editorState.zoomFactor = zoomFactor;
 }
 
 //==================================================================================
