@@ -25,6 +25,7 @@
 #import "VerticalRulerView.h"
 #import "objc/message.h"
 #import "DOMElement+Measurements.h"
+#import "macSVG-Swift.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -135,12 +136,42 @@
 }
 
 //==================================================================================
+//	updateAnimationPausedState
+//==================================================================================
+
+- (void)updateAnimationPausedState
+{
+    DOMDocument * domDocument = (self.svgWebView).mainFrame.DOMDocument;
+
+    // the timer calls this often, and asking the list for its length would walk the whole drawing
+    DOMElement * svgElement = (DOMElement *)[[domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"] item:0];
+
+    if (svgElement != NULL)
+    {
+        MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
+
+        [self storeAnimationPaused:[[macSVGAppDelegate webKitInterface] animationsPausedForSvgElement:svgElement]];
+    }
+}
+
+- (void)storeAnimationPaused:(BOOL)paused
+{
+    MacSVGEditorState * editorState = self.macSVGDocumentWindowController.editorState;
+
+    // the timer calls this 40 times a second, so tell SwiftUI only about changes
+    if (editorState.animationPaused != paused)
+    {
+        editorState.animationPaused = paused;
+    }
+}
+
+//==================================================================================
 //	updateTimerInfo:
 //==================================================================================
 
 - (void)updateTimerInfo:(NSTimer *)theTimer 
 {
-    NSInteger animationEnabled = self.macSVGDocumentWindowController.enableAnimationCheckbox.state;
+    BOOL animationEnabled = self.macSVGDocumentWindowController.animationEnabled;
 
     if (animationEnabled != 0)
     {
@@ -161,7 +192,10 @@
             MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
             WebKitInterface * webKitInterface = [macSVGAppDelegate webKitInterface];
 
-            if ([webKitInterface animationsPausedForSvgElement:svgElement] == NO)
+            BOOL animationPaused = [webKitInterface animationsPausedForSvgElement:svgElement];
+            [self storeAnimationPaused:animationPaused];    // a script in the drawing can also pause it
+
+            if (animationPaused == NO)
             {
                 float currentTime = [webKitInterface getCurrentTimeForSvgElement:svgElement];
 
@@ -194,6 +228,8 @@
     }
     else
     {
+        [self updateAnimationPausedState];
+        
         (self.currentTimeTextField).stringValue =
                 [self.macSVGDocumentWindowController.animationTimelineView timeDisplayStringForSeconds:0.0f];
     }
@@ -684,7 +720,7 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     NSXMLElement * macSVGTopGroupElement = [self copyDOMElementsToXML:@"_macsvg_top_group"];  // temporary copy of selection rects to XML
     [xmlSvgElement addChild:macSVGTopGroupElement];
     
-    NSInteger animationEnabled = self.macSVGDocumentWindowController.enableAnimationCheckbox.state;
+    BOOL animationEnabled = self.macSVGDocumentWindowController.animationEnabled;
 
     if (animationEnabled != 0)
     {
@@ -1945,9 +1981,9 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 
 - (IBAction)pausePlayAnimationButtonClicked:(id)sender
 {
-    NSInteger originalEnableAnimationCheckboxState = self.macSVGDocumentWindowController.enableAnimationCheckbox.state;
+    BOOL animationWasEnabled = self.macSVGDocumentWindowController.animationEnabled;
     
-    self.macSVGDocumentWindowController.enableAnimationCheckbox.state = 1;
+    self.macSVGDocumentWindowController.animationEnabled = YES;
 
     DOMDocument * domDocument = (self.svgWebView).mainFrame.DOMDocument;
 	DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
@@ -1965,6 +2001,7 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
             // play animations
             [webKitInterface unpauseAnimationsForSvgElement:svgElement];
             [self controlPageClock:@"resume" milliseconds:0 svgElement:svgElement];
+            [self updateAnimationPausedState];
             
             NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:YES];
             (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = buttonImage;
@@ -1974,11 +2011,12 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
             // pause animations
             [webKitInterface pauseAnimationsForSvgElement:svgElement];
             [self controlPageClock:@"pause" milliseconds:0 svgElement:svgElement];
+            [self updateAnimationPausedState];
             
             NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:NO];
             (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = buttonImage;
             
-            if (originalEnableAnimationCheckboxState == 0)
+            if (animationWasEnabled == NO)
             {
                 [self.macSVGDocumentWindowController reloadAllViews];
             }

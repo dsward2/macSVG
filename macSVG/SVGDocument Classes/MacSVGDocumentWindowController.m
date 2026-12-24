@@ -217,6 +217,17 @@
     self.editorState.pathMode = newPathMode;
 }
 
+- (BOOL)animationEnabled
+{
+    return self.editorState.animationEnabled;
+}
+
+- (void)setAnimationEnabled:(BOOL)enabled
+{
+    self.editorState.animationEnabled = enabled;
+    self.enableAnimationCheckbox.state = enabled ? NSControlStateValueOn : NSControlStateValueOff;
+}
+
 //==================================================================================
 //	loadPlugins
 //==================================================================================
@@ -3453,12 +3464,14 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)enableAnimationCheckboxAction:(id)sender;
 {
+    self.animationEnabled = (self.enableAnimationCheckbox.state == NSControlStateValueOn);
+
     NSIndexSet * xmlOutlineSelectedRowIndexes = self.xmlOutlineController.xmlOutlineView.selectedRowIndexes;
     NSIndexSet * xmlAttributesSelectedRowIndexes =  self.xmlAttributesTableController.xmlAttributesTableView.selectedRowIndexes;
 
     [self reloadAllViews];
     
-    if (self.enableAnimationCheckbox.state == YES)
+    if (self.animationEnabled == YES)
     {
         NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:YES];
         (self.pausePlayAnimationButton).image = buttonImage;

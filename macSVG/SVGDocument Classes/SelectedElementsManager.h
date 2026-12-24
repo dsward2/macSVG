@@ -11,6 +11,7 @@
 @class NSXMLElement;
 @class DOMElement;
 @class DOMSVGSVGElement;
+@class MacSVGEditorState;
 @class MacSVGDocumentWindowController;
 
 #pragma clang diagnostic push
@@ -25,6 +26,7 @@
 @property (readonly) NSUInteger selectedElementsCount;
 @property (readonly) NSInteger drawableSelectedElementsCount;
 @property (strong) MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property (nonatomic, strong) MacSVGEditorState * editorState;     // its selectedElementIDs follow this selection
 
 - (NSDictionary *)elementDictionaryAtIndex:(NSUInteger)elementIndex;
 - (NSXMLElement *)xmlElementAtIndex:(NSUInteger)elementIndex;
