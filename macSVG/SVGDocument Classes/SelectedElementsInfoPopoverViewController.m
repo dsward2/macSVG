@@ -7,8 +7,6 @@
 //
 
 #import "SelectedElementsInfoPopoverViewController.h"
-#import "WebKitInterface.h"
-#import "MacSVGAppDelegate.h"
 
 @interface SelectedElementsInfoPopoverViewController ()
 
@@ -44,35 +42,11 @@
 
 - (void)showSelectedElementsInfo
 {
-    NSMutableArray * selectedElementsArray = macSVGDocumentWindowController.selectedElementsArray;
-    
-    NSInteger selectedElementsArrayCount = selectedElementsArray.count;
+    NSInteger selectedElementsArrayCount = macSVGDocumentWindowController.selectedElementsArray.count;
 
     if (selectedElementsArrayCount > 0)
     {
-        MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
-        
-        CGRect unionRect = CGRectNull;
-        
-        for (NSMutableDictionary * elementDictionary in selectedElementsArray)
-        {
-            DOMElement * aDOMElement = elementDictionary[@"domElement"];
-        
-            CGRect boundingBox = [macSVGAppDelegate.webKitInterface bBoxForDOMElement:aDOMElement];
-            
-            /*
-            if (CGRectIsNull(unionRect) == YES)
-            {
-                unionRect = boundingBox;
-            }
-            else
-            {
-                unionRect = CGRectUnion(unionRect, boundingBox);
-            }
-            */
-
-            unionRect = CGRectUnion(unionRect, boundingBox);
-        }
+        CGRect unionRect = [macSVGDocumentWindowController.canvas boundsOfSelectedElements];
         
         NSString * selectedElementsCountString = [NSString stringWithFormat:@"%ld", selectedElementsArrayCount];
         NSString * topString = [NSString stringWithFormat:@"%f", unionRect.origin.y];

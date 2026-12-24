@@ -12,6 +12,7 @@
 //
 
 #import <Cocoa/Cocoa.h>
+#import "MacSVGCanvas.h"
 #import "MacSVGToolModes.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -51,6 +52,13 @@ NS_SWIFT_UI_ACTOR
 
 // a dictionary with an xmlElement and a domElement for each selected element
 @property(readonly, copy) NSMutableArray * selectedElementsArray;
+
+@end
+
+NS_SWIFT_UI_ACTOR
+@protocol MacSVGCanvasProviding <NSObject>
+
+@property(nonatomic, readonly) id<MacSVGCanvas> canvas;
 
 @end
 

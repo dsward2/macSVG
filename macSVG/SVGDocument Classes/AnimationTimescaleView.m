@@ -9,8 +9,6 @@
 #import "AnimationTimescaleView.h"
 #import "AnimationTimelineView.h"
 #import "MacSVGDocumentWindowController.h"
-#import "SVGWebKitController.h"
-#import "SVGWebView.h"
 #import "AnimationTimelineView.h"
 
 @implementation AnimationTimescaleView
@@ -230,8 +228,6 @@
     [self drawTimelineScale:dirtyRect];
 }
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 //==================================================================================
 //	menuForEvent:
@@ -271,48 +267,12 @@
     {
         // shift key or command key are not pressed
     
-        SVGWebView * svgWebView = macSVGDocumentWindowController.svgWebKitController.svgWebView;
-        DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;
-        DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
-        if (svgElementsList.length > 0)
-        {
-            NSPoint globalLocation = theEvent.locationInWindow;
-            NSPoint localLocation = [self convertPoint:globalLocation fromView:nil];
-            
-            float newTimeValue = localLocation.x / animationTimelineView.pixelsPerSecond;
-            
-            if (newTimeValue < 0.0f)
-            {
-                newTimeValue = 0.0f;
-            }
-            
-            //animationTimelineView.timeValue = newTimeValue;
-            
-            [macSVGDocumentWindowController.animationTimelineView setPlayHeadPosition:newTimeValue];
-            
-            NSNumber * newTimeValueNumber = [NSNumber numberWithFloat:newTimeValue];
-            DOMNode * svgElementNode = [svgElementsList item:0];
-            DOMElement * svgElement = (DOMElement *)svgElementNode;
-            
-            NSArray * setCurrentTimeArgumentsArray = @[newTimeValueNumber];
-            [svgElement callWebScriptMethod:@"setCurrentTime" withArguments:setCurrentTimeArgumentsArray];  // call JavaScript function
-
-            [svgElement callWebScriptMethod:@"forceRedraw" withArguments:NULL];  // call JavaScript function
-            
-            NSString * currentTimeString = [[NSString alloc] initWithFormat:@"%.2f", newTimeValue];
-            
-            (macSVGDocumentWindowController.svgWebKitController.currentTimeTextField).stringValue =
-                    [macSVGDocumentWindowController.animationTimelineView timeDisplayStringForSeconds:newTimeValue];
-            
-            macSVGDocumentWindowController.currentTimeString = currentTimeString;
-            
-            [macSVGDocumentWindowController.animationTimelineView setPlayHeadPosition:newTimeValue];
-        }
+        NSPoint localLocation = [self convertPoint:theEvent.locationInWindow fromView:nil];
+        float newTimeValue = localLocation.x / animationTimelineView.pixelsPerSecond;
+        
+        [macSVGDocumentWindowController.canvas showAnimationTime:MAX(0.0f, newTimeValue)];
     }
 }
-
-#pragma clang diagnostic pop
-
 
 //==================================================================================
 //	mouseDragged:

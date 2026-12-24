@@ -11,7 +11,7 @@
 
 @interface SelectedElementsInfoPopoverViewController : NSViewController
 {
-    IBOutlet id<MacSVGSelectionReading> macSVGDocumentWindowController;
+    IBOutlet id<MacSVGSelectionReading, MacSVGCanvasProviding> macSVGDocumentWindowController;
     
     IBOutlet NSTextField * selectedElementsCountTextField;
     IBOutlet NSTextField * topTextField;
