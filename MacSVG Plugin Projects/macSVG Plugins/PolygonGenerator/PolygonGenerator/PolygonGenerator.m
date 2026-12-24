@@ -391,7 +391,7 @@
     // Append to a selected <g> or <svg>; otherwise insert after the selected element,
     // within its nearest <g> or <svg> ancestor.
     NSXMLElement * parentElement = self.svgXmlDocument.rootElement;
-    NSInteger childIndex = -1;
+    NSInteger childIndex = parentElement.childCount;
 
     NSInteger selectedRow = self.svgXmlOutlineView.selectedRow;
     if (selectedRow != -1)
@@ -404,10 +404,7 @@
                     ([node.name isEqualToString:@"g"] || [node.name isEqualToString:@"svg"]))
             {
                 parentElement = (NSXMLElement *)node;
-                if (childNode != NULL)
-                {
-                    childIndex = childNode.index + 1;
-                }
+                childIndex = (childNode != NULL) ? childNode.index + 1 : parentElement.childCount;
                 break;
             }
             childNode = node;
@@ -415,18 +412,7 @@
         }
     }
 
-    [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-
-    if (childIndex != -1 && childIndex < parentElement.childCount)
-    {
-        [parentElement insertChild:element atIndex:childIndex];
-    }
-    else
-    {
-        [parentElement addChild:element];
-    }
-
-    [self updateDocumentViews];
+    [self.macSVGPluginCallbacks addElement:element parent:parentElement index:childIndex actionName:@"Generate Shape"];
 }
 
 - (void)createPolygonWithPoints:(NSString *)pointsString fill:(NSString *)fill
