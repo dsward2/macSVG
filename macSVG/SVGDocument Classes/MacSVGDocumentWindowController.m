@@ -1876,6 +1876,10 @@
     [outlineView setSelectedItems:selectedNodes];
     [self.svgXMLDOMSelectionManager setSelectedXMLElements:selectedNodes];
     [self updateSelections];
+
+    // The table keeps its selection if it shows the same element, so the editors would not notice
+    [self.editorUIFrameController.attributeEditorPlugInController attributesDidChange];
+    [self.editorUIFrameController.elementEditorPlugInController attributesDidChange];
 }
 
 // ================================================================

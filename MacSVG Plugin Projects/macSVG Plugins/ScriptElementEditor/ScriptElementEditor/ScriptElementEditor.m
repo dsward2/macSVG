@@ -733,6 +733,27 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 }
 
 //==================================================================================
+//	targetElement
+//==================================================================================
+
+// Undo can put a copy of the element into the document, so look it up each time
+- (NSXMLElement *)targetElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    return (macsvgid != NULL) ? [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid] : NULL;
+}
+
+//==================================================================================
+//	stateOfScriptElement:
+//==================================================================================
+
+- (NSArray *)stateOfScriptElement:(NSXMLElement *)scriptElement
+{
+    return @[[self hrefAttributeNodeForElement:scriptElement].stringValue ?: [NSNull null],
+            [self scriptCodeForElement:scriptElement]];
+}
+
+//==================================================================================
 //	isLibraryMode
 //==================================================================================
 
@@ -938,21 +959,36 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
 - (void)loadCodeFromTargetElement
 {
-    NSXMLElement * scriptElement = self.pluginTargetXMLElement;
+    NSXMLElement * scriptElement = [self targetElement];
 
     if (scriptElement == NULL)
     {
         return;
     }
 
-    // a document reload (Apply, Run Again) selects the same element again;
-    // keep the user's unapplied edits in that case
-    if ((scriptElement == self.loadedElement) && (self.codeIsEdited == YES))
+    self.pluginTargetXMLElement = scriptElement;
+
+    // Every change of the document (Apply, Run Again, Undo) selects the same element again.
+    // Keep the user's unapplied edits then, and the place of the insertion point.
+    NSString * macsvgid = [scriptElement attributeForName:@"macsvgid"].stringValue;
+    NSArray * state = [self stateOfScriptElement:scriptElement];
+    if ([macsvgid isEqualToString:self.loadedMacsvgid])
     {
-        return;
+        if ([state isEqualToArray:self.loadedState])
+        {
+            [self updateEditorWindowTitle];
+            return;
+        }
+        if (self.codeIsEdited == YES)
+        {
+            self.loadedState = state;
+            self.statusTextField.stringValue = @"The script in the document changed. Apply replaces it with your edits, Revert shows it.";
+            return;
+        }
     }
 
-    self.loadedElement = scriptElement;
+    self.loadedMacsvgid = macsvgid;
+    self.loadedState = state;
 
     self.loadingCode = YES;
 
@@ -965,6 +1001,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
     // an embedded library is tens of kilobytes of minified code: keep it out of the code view
     self.codeTextView.string = (embeddedName != NULL) ? @"" : scriptCode;
+    [self.codeUndoManager removeAllActions];     // they are for the old text
     if (embeddedName != NULL)
     {
         [self.editorWindow close];
@@ -1406,7 +1443,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
         return;
     }
 
-    NSString * identifier = [self.loadedElement attributeForName:@"id"].stringValue;
+    NSString * identifier = [[self targetElement] attributeForName:@"id"].stringValue;
     NSString * name = identifier.length > 0 ? [NSString stringWithFormat:@"script id=\"%@\"", identifier] : @"script";
     NSString * documentName = self.svgWebView.window.title;
 
@@ -2265,6 +2302,21 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 }
 
 //==================================================================================
+//	undoManagerForTextView:
+//==================================================================================
+
+// Typing is not in the Undo list of the document, because the document can replace the code. The panel and the
+// window show the same text, so they share the list.
+- (NSUndoManager *)undoManagerForTextView:(NSTextView *)view
+{
+    if (self.codeUndoManager == NULL)
+    {
+        self.codeUndoManager = [[NSUndoManager alloc] init];
+    }
+    return self.codeUndoManager;
+}
+
+//==================================================================================
 //	textDidChange:
 //==================================================================================
 
@@ -2378,6 +2430,15 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 }
 
 //==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+- (void)attributesDidChange
+{
+    [self loadCodeFromTargetElement];
+}
+
+//==================================================================================
 //	removeAllChildrenOfElement:
 //==================================================================================
 
@@ -2416,23 +2477,46 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 }
 
 //==================================================================================
+//	changeScriptElement:toCopy:
+//==================================================================================
+
+// Changes the document in one Undo step and runs the scripts again
+- (BOOL)changeScriptElement:(NSXMLElement *)scriptElement toCopy:(NSXMLElement *)changedCopy
+{
+    NSArray * oldState = self.loadedState;
+    BOOL isChanged = ([[self stateOfScriptElement:changedCopy] isEqualToArray:[self stateOfScriptElement:scriptElement]] == NO);
+
+    // The document tells this panel about the change, so it has to know the new state before
+    self.loadedState = [self stateOfScriptElement:changedCopy];
+    [self setCodeIsEdited:NO];
+
+    if ([self.macSVGPluginCallbacks changeElementsToCopies:@[changedCopy] actionName:@"Edit Script"] == NO)
+    {
+        self.loadedState = oldState;
+        [self setCodeIsEdited:YES];
+        self.statusTextField.stringValue = @"The script in the document could not be changed.";
+        return NO;
+    }
+
+    if (isChanged == NO)
+    {
+        [self updateDocumentViews];
+    }
+    [self scheduleRuntimeCheck];
+    return YES;
+}
+
+//==================================================================================
 //	applyAction:
 //==================================================================================
 
 - (IBAction)applyAction:(id)sender
 {
-    NSXMLElement * scriptElement = self.pluginTargetXMLElement;
+    NSXMLElement * scriptElement = [self targetElement];
 
     if (scriptElement == NULL)
     {
-        return;
-    }
-
-    // Undo and Redo replace the document's XML, which leaves this panel holding an
-    // element that is no longer in the document.  Do not write into it.
-    if (scriptElement.rootDocument != [self.macSVGDocument svgXmlDocument])
-    {
-        self.statusTextField.stringValue = @"The document changed. Select the script element again.";
+        self.statusTextField.stringValue = @"The script is not in the document any more.";
         return;
     }
 
@@ -2447,7 +2531,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
         return;
     }
 
-    [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
+    NSXMLElement * changedCopy = [scriptElement copy];
 
     if ([self isLibraryMode] == YES)
     {
@@ -2455,25 +2539,35 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
                 [NSCharacterSet whitespaceAndNewlineCharacterSet]];
 
         // a script with a link should not also hold code
-        [self removeAllChildrenOfElement:scriptElement];
+        [self removeAllChildrenOfElement:changedCopy];
 
-        NSString * attributeName = [self hrefAttributeNameForElement:scriptElement];
-        [scriptElement removeAttributeForName:@"xlink:href"];
-        [scriptElement removeAttributeForName:@"href"];
-        [scriptElement addAttribute:[NSXMLNode attributeWithName:attributeName stringValue:url]];
+        NSXMLNode * hrefAttributeNode = [self hrefAttributeNodeForElement:changedCopy];
+        if (hrefAttributeNode != NULL)
+        {
+            hrefAttributeNode.stringValue = url;
+        }
+        else
+        {
+            [changedCopy addAttribute:[NSXMLNode attributeWithName:[self hrefAttributeNameForElement:scriptElement] stringValue:url]];
+        }
     }
     else
     {
-        NSString * newCode = self.codeTextView.string;
-
         // switching from a link to inline code removes the link
-        [scriptElement removeAttributeForName:@"xlink:href"];
-        [scriptElement removeAttributeForName:@"href"];
+        [changedCopy removeAttributeForName:@"xlink:href"];
+        [changedCopy removeAttributeForName:@"href"];
 
-        // replace all children of the script element with one text node
-        [self removeAllChildrenOfElement:scriptElement];
+        NSString * newCode = self.codeTextView.string;
+        if ([newCode isEqualToString:[self scriptCodeForElement:changedCopy]] == NO)
+        {
+            [self removeAllChildrenOfElement:changedCopy];
+            [self addCode:newCode toScriptElement:changedCopy];
+        }
+    }
 
-        [self addCode:newCode toScriptElement:scriptElement];
+    if ([self changeScriptElement:scriptElement toCopy:changedCopy] == NO)
+    {
+        return;
     }
 
     // a link or inline code replaces any embedded copy
@@ -2481,11 +2575,6 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     self.embeddedLibraryVersion = NULL;
     [self.modeControl setEnabled:YES forSegment:0];
     [self showModeLibrary:[self isLibraryMode]];
-
-    [self setCodeIsEdited:NO];
-
-    [self updateDocumentViews];
-    [self scheduleRuntimeCheck];
 
     self.statusTextField.stringValue = @"Applied.";
 
@@ -2502,6 +2591,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 - (IBAction)revertAction:(id)sender
 {
     self.codeIsEdited = NO;
+    self.loadedState = NULL;
     [self loadCodeFromTargetElement];
 }
 
@@ -3117,7 +3207,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
 - (void)embedSelectedLibrary
 {
-    NSXMLElement * scriptElement = self.pluginTargetXMLElement;
+    NSXMLElement * scriptElement = [self targetElement];
     NSDictionary * library = [self libraryNamed:self.libraryPopUp.titleOfSelectedItem];
     NSString * version = self.versionPopUp.titleOfSelectedItem;
 
@@ -3155,6 +3245,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     }
 
     self.downloadInProgress = YES;
+    self.stateBeforeDownload = [self stateOfScriptElement:scriptElement];
     self.applyButton.enabled = NO;
     self.statusTextField.stringValue = @"Downloading…";
 
@@ -3197,7 +3288,7 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 
 - (void)finishDownloadedData:(NSData *)data response:(NSURLResponse *)response error:(NSError *)error
         library:(NSDictionary *)library version:(NSString *)version urlString:(NSString *)urlString
-        expectedHash:(NSString *)expectedHash forElement:(NSXMLElement *)scriptElement
+        expectedHash:(NSString *)expectedHash forElement:(NSXMLElement *)oldScriptElement
 {
     self.downloadInProgress = NO;
     self.applyButton.enabled = self.codeIsEdited;
@@ -3228,21 +3319,28 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     }
 
     // the user may have selected another element, or used Undo, while the download ran
-    if ((scriptElement != self.pluginTargetXMLElement) || (scriptElement.rootDocument != [self.macSVGDocument svgXmlDocument]))
+    NSXMLElement * scriptElement = [self targetElement];
+    if ((scriptElement == NULL) || ([[scriptElement attributeForName:@"macsvgid"].stringValue isEqualToString:
+            [oldScriptElement attributeForName:@"macsvgid"].stringValue] == NO) ||
+            ([[self stateOfScriptElement:scriptElement] isEqualToArray:self.stateBeforeDownload] == NO))
     {
         self.statusTextField.stringValue = @"The selection or document changed during the download. Nothing was embedded.";
         return;
     }
 
-    [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-
-    [self removeAllChildrenOfElement:scriptElement];
-    [scriptElement removeAttributeForName:@"xlink:href"];
-    [scriptElement removeAttributeForName:@"href"];
+    NSXMLElement * changedCopy = [scriptElement copy];
+    [self removeAllChildrenOfElement:changedCopy];
+    [changedCopy removeAttributeForName:@"xlink:href"];
+    [changedCopy removeAttributeForName:@"href"];
 
     NSString * marker = [NSString stringWithFormat:@"%@%@ %@ | %@ | sha256 %@ */\n",
             kEmbedMarkerPrefix, library[@"name"], version, urlString, actualHash];
-    [self addCode:[marker stringByAppendingString:source] toScriptElement:scriptElement];
+    [self addCode:[marker stringByAppendingString:source] toScriptElement:changedCopy];
+
+    if ([self changeScriptElement:scriptElement toCopy:changedCopy] == NO)
+    {
+        return;
+    }
 
     // the document reload may not reload this panel, so record the new state here
     self.embeddedLibraryName = library[@"name"];
@@ -3251,11 +3349,6 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     self.infoTextField.stringValue = [NSString stringWithFormat:
             @"This script holds an embedded copy of %@ %@. Uncheck Embed and Apply to use a link instead.",
             library[@"name"], version];
-
-    [self setCodeIsEdited:NO];
-
-    [self updateDocumentViews];
-    [self scheduleRuntimeCheck];
 
     self.statusTextField.stringValue = [NSString stringWithFormat:@"Embedded %@ %@ (%.0f KB).",
             library[@"name"], version, data.length / 1000.0];
