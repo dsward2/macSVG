@@ -7022,7 +7022,7 @@
 				HEADER_SEARCH_PATHS = "";
 				INFOPLIST_PREPROCESS = NO;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = (
 					"-lssh2",
@@ -7077,7 +7077,7 @@
 				HEADER_SEARCH_PATHS = "";
 				INFOPLIST_PREPROCESS = NO;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
 				OTHER_LDFLAGS = (
 					"-lssh2",
 					"-framework",
@@ -7268,8 +7268,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/DimaRU/Libssh2Prebuild";
 			requirement = {
-				branch = master;
-				kind = branch;
+				kind = revision;
+				revision = 56e4285f64a34f543cba5d40805537ac927f9723;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

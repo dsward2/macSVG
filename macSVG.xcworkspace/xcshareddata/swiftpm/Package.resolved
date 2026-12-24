@@ -6,7 +6,6 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/DimaRU/Libssh2Prebuild",
       "state" : {
-        "branch" : "master",
         "revision" : "56e4285f64a34f543cba5d40805537ac927f9723"
       }
     }
