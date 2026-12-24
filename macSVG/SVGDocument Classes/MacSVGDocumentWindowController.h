@@ -10,6 +10,7 @@
 #import "MacSVGToolModes.h"
 #import "MacSVGPanelProtocols.h"
 
+@class MacSVGEditCommandList;
 @class FilterGeneratorWindowController;
 @class AnimationHelperWindowController;
 @class SVGXMLDOMSelectionManager;
@@ -388,5 +389,7 @@
 + (double)secondsFromTimeString:(NSString *)string;   // -1 when it does not start with a time
 // a small icon button in the style of the timeline's transport controls, for the helper windows
 + (NSButton *)transportButtonWithSymbol:(NSString *)symbol toolTip:(NSString *)toolTip target:(id)target action:(SEL)action;
+
+- (void)showChangesByEditCommands:(MacSVGEditCommandList *)commands;    // after they have changed the XML
 
 @end

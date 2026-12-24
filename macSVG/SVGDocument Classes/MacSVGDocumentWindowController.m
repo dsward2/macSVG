@@ -1714,6 +1714,108 @@
 
 // ================================================================
 
+- (void)showChangesByEditCommands:(MacSVGEditCommandList *)commands
+{
+    NSDictionary<NSString *, NSSet<NSString *> *> * changedAttributes = commands.changedAttributes;
+    if (changedAttributes == nil)
+    {
+        [self showStructureChanges];
+        return;
+    }
+    
+    BOOL canvasIsCurrent = YES;
+    NSMutableArray<NSXMLElement *> * changedElements = [NSMutableArray array];
+    for (NSString * macsvgid in changedAttributes)
+    {
+        NSXMLElement * element = [self.document xmlElementForMacsvgid:macsvgid];
+        if (element == nil)
+        {
+            continue;
+        }
+        [changedElements addObject:element];
+        for (NSString * attributeName in changedAttributes[macsvgid])
+        {
+            canvasIsCurrent = canvasIsCurrent && [self.svgWebKitController showAttribute:attributeName ofXMLElement:element];
+        }
+    }
+    
+    // Look for the same objects: isEqual: compares the content of elements
+    XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
+    NSMutableIndexSet * changedRows = [NSMutableIndexSet indexSet];
+    for (NSInteger row = 0; row < outlineView.numberOfRows; row++)
+    {
+        if ([changedElements indexOfObjectIdenticalTo:[outlineView itemAtRow:row]] != NSNotFound)
+        {
+            [changedRows addIndex:row];
+        }
+    }
+    [outlineView reloadDataForRowIndexes:changedRows
+            columnIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, outlineView.numberOfColumns)]];
+    
+    // Leave the table alone if it shows another element, because someone may be typing there
+    NSXMLElement * elementInTable = self.xmlAttributesTableController.xmlElementForAttributesTable;
+    if (elementInTable != nil && [changedElements indexOfObjectIdenticalTo:elementInTable] != NSNotFound)
+    {
+        [self.xmlAttributesTableController reloadView];
+    }
+    [self.animationTimelineView reloadData];
+    
+    if (canvasIsCurrent)
+    {
+        [self.svgWebKitController updateSelections];
+    }
+    else
+    {
+        [self.svgWebKitController reloadView];
+    }
+}
+
+// ================================================================
+
+// Shows a document in which nodes were added, removed or moved. What was selected and expanded in the outline
+// stays so, except nodes that are gone.
+- (void)showStructureChanges
+{
+    XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
+    NSXMLDocument * xmlDocument = [self.document svgXmlDocument];
+    
+    NSMutableArray * selectedNodes = [NSMutableArray array];
+    NSMutableArray * expandedNodes = [NSMutableArray array];
+    for (NSInteger row = 0; row < outlineView.numberOfRows; row++)
+    {
+        NSXMLNode * node = [outlineView itemAtRow:row];
+        if (node.rootDocument != xmlDocument)
+        {
+            continue;
+        }
+        if ([outlineView isRowSelected:row])
+        {
+            [selectedNodes addObject:node];
+        }
+        // After a change, isItemExpanded: can say NO for an element whose content changed even though its
+        // children are showing, so look at the rows too
+        BOOL showsChildren = (row + 1 < outlineView.numberOfRows) &&
+                ([outlineView levelForRow:row + 1] > [outlineView levelForRow:row]);
+        if (showsChildren || [outlineView isItemExpanded:node])
+        {
+            [expandedNodes addObject:node];
+        }
+    }
+    
+    [self.svgXMLDOMSelectionManager setSelectedXMLElements:@[]];
+    [self reloadAllViews];
+    
+    for (NSXMLNode * node in expandedNodes)
+    {
+        [outlineView expandItem:node];
+    }
+    [outlineView setSelectedItems:selectedNodes];
+    [self.svgXMLDOMSelectionManager setSelectedXMLElements:selectedNodes];
+    [self updateSelections];
+}
+
+// ================================================================
+
 - (id<MacSVGCanvas>)canvas
 {
     return self.svgWebKitController;

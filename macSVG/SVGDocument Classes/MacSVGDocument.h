@@ -11,6 +11,7 @@
 @class SimpleTreeNode;
 @class MacSVGDocumentWindowController;
 @class MacSVGPluginCallbacks;
+@class MacSVGEditCommandList;
 
 @interface MacSVGDocument : NSDocument
 {
@@ -49,6 +50,11 @@
 - (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint;
 
 - (void) pushUndoRedoDocumentChanges;
+
+// Applies the commands completely or not at all, and updates the canvas, the outline and the other parts of
+// the window. Returns the commands that change the document back, or nil and the reason.
+// It does not register Undo, mark the document as edited, or end the use of a drawing tool: the caller does.
+- (MacSVGEditCommandList *)applyEditCommands:(MacSVGEditCommandList *)commands error:(NSError **)error;
 
 - (NSString *) downloadSVGFromURL:(NSString *)svgURLString;
 
