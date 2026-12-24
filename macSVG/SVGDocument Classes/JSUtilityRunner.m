@@ -112,7 +112,11 @@ static NSMutableSet * activeRunners = nil;
 static const CGFloat kPreviewX = 400;
 static const CGFloat kPreviewWidth = 360;
 static const CGFloat kPreviewHeight = 270;
+static const CGFloat kPreviewSwitchHeight = 32;
 static const CGFloat kPreviewLabelHeight = 34;
+
+// the user's choice of what the preview shows is kept for the next time
+static NSString * const kPreviewChangesOnlyKey = @"JSUtilityPreviewChangesOnly";
 
 // slider: [from, to] or [from, to, step] of a number parameter, as from, to and step; nil if it is not usable
 static NSArray<NSNumber *> * sliderRange(id slider)
@@ -168,7 +172,7 @@ static NSArray<NSNumber *> * sliderRange(id slider)
     CGFloat height = MAX(1, rowCount) * rowHeight;
     if (showsPreview)
     {
-        height = MAX(height, kPreviewHeight + kPreviewLabelHeight);
+        height = MAX(height, kPreviewHeight + kPreviewSwitchHeight + kPreviewLabelHeight);
     }
     NSView * accessory = [[NSView alloc] initWithFrame:NSMakeRect(0, 0,
             showsPreview ? kPreviewX + kPreviewWidth : 380, height)];
@@ -829,12 +833,23 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     [self.previewView.mainFrame loadData:[@"<svg xmlns=\"http://www.w3.org/2000/svg\"/>" dataUsingEncoding:NSUTF8StringEncoding]
             MIMEType:@"image/svg+xml" textEncodingName:@"UTF-8" baseURL:nil];
 
+    NSSegmentedControl * viewSwitch = [NSSegmentedControl segmentedControlWithLabels:@[@"Whole Drawing", @"Changes Only"]
+            trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(previewSwitchChanged:)];
+    viewSwitch.selectedSegment = [[NSUserDefaults standardUserDefaults] boolForKey:kPreviewChangesOnlyKey] ? 1 : 0;
+    viewSwitch.accessibilityLabel = @"Preview shows";
+    [viewSwitch setToolTip:@"The drawing with the changes" forSegment:0];
+    [viewSwitch setToolTip:@"Only the elements that the utility adds or changes, on gray" forSegment:1];
+    [viewSwitch sizeToFit];
+    [viewSwitch setFrameOrigin:NSMakePoint(NSMidX(frame) - NSWidth(viewSwitch.frame) / 2.0,
+            NSMinY(frame) - 4 - NSHeight(viewSwitch.frame))];
+    [accessory addSubview:viewSwitch];
+
     self.previewLabel = [NSTextField wrappingLabelWithString:@"Preparing the preview…"];
     self.previewLabel.selectable = NO;
     self.previewLabel.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
     self.previewLabel.textColor = [NSColor secondaryLabelColor];
     self.previewLabel.maximumNumberOfLines = 2;
-    self.previewLabel.frame = NSMakeRect(kPreviewX, top - kPreviewHeight - kPreviewLabelHeight, kPreviewWidth,
+    self.previewLabel.frame = NSMakeRect(kPreviewX, top - kPreviewHeight - kPreviewSwitchHeight - kPreviewLabelHeight, kPreviewWidth,
             kPreviewLabelHeight - 4);
     [accessory addSubview:self.previewLabel];
 
@@ -847,6 +862,12 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
 {
     self.previewIsReady = YES;
     [self updatePreview];
+}
+
+- (void)previewSwitchChanged:(NSSegmentedControl *)sender
+{
+    [[NSUserDefaults standardUserDefaults] setBool:(sender.selectedSegment == 1) forKey:kPreviewChangesOnlyKey];
+    [self schedulePreview];
 }
 
 - (void)controlChanged:(id)sender
@@ -907,10 +928,25 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     NSString * problem = nil;
     NSDictionary * result = [self evaluateUtility:&problem];
     NSString * message = problem;
+    NSMutableSet * changedIds = [NSMutableSet set];
     if (result != nil)
     {
         NSDictionary * steps = stepsFromResult(result, self.previewDocument);
+        for (NSDictionary * step in steps[@"plan"])
+        {
+            [changedIds addObject:idOfElement(step[@"element"])];
+        }
         problem = performSteps(steps, self.previewDocument);
+
+        // the new elements are those that the copy did not have
+        NSSet * oldIds = [NSSet setWithArray:[self.previewSource objectsForXQuery:@"//@macsvgid/string()" error:NULL] ?: @[]];
+        for (NSXMLElement * element in elementsWithIds(self.previewDocument))
+        {
+            if ([oldIds containsObject:idOfElement(element)] == NO)
+            {
+                [changedIds addObject:idOfElement(element)];
+            }
+        }
         message = messageOfResult(result);
         if (problem != nil)
         {
@@ -923,18 +959,20 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     }
     self.previewLabel.stringValue = message ?: @"";
     self.previewLabel.toolTip = message;
-    [self showPreview];
+    [self showPreviewOfElements:changedIds];
     self.previewDuration = -start.timeIntervalSinceNow;
 }
 
-// puts the changed copy into the preview, scaled to fit
-- (void)showPreview
+// Puts the changed copy into the preview, scaled to fit. With Changes Only the elements that are not in the set are
+// hidden, except what is never drawn itself, such as gradients and clip paths, which the others may need.
+- (void)showPreviewOfElements:(NSSet<NSString *> *)changedIds
 {
+    BOOL changesOnly = [[NSUserDefaults standardUserDefaults] boolForKey:kPreviewChangesOnlyKey];
     NSXMLDocument * copy = self.previewDocument.svgXmlDocument;
     removeScripts(copy);        // a utility may have added some
 
     NSString * script = [NSString stringWithFormat:
-        @"(function(text, time) {\n"
+        @"(function(text, time, onlyIds) {\n"
         @"  var parsed = new DOMParser().parseFromString(text, 'image/svg+xml');\n"
         @"  var svg = document.importNode(parsed.documentElement, true);\n"
         @"  var width = parseFloat(svg.getAttribute('width')), height = parseFloat(svg.getAttribute('height'));\n"
@@ -944,10 +982,29 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
         @"  svg.setAttribute('width', '100%%');\n"
         @"  svg.setAttribute('height', '100%%');\n"
         @"  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');\n"
+        @"  if (onlyIds) {\n"
+        @"    var kept = {}, notDrawn = /^(defs|clipPath|mask|pattern|marker|symbol|linearGradient|radialGradient|filter|style)$/;\n"
+        @"    onlyIds.forEach(function(id) { kept[id] = true; });\n"
+        @"    var hide = function(element) {\n"
+        @"      if (kept[element.getAttribute('macsvgid')]) { return true; }\n"
+        @"      if (notDrawn.test(element.localName)) { return false; }\n"
+        @"      var holdsKept = false;\n"
+        @"      Array.prototype.slice.call(element.childNodes).forEach(function(child) {\n"
+        @"        if (child.nodeType === 1 && hide(child)) { holdsKept = true; }\n"
+        @"      });\n"
+        @"      if (!holdsKept && element !== svg && element.style) {\n"
+        @"        element.style.setProperty('visibility', 'hidden', 'important');\n"
+        @"      }\n"
+        @"      return holdsKept;\n"
+        @"    };\n"
+        @"    hide(svg);\n"
+        @"    svg.style.background = '#dcdcdc';\n"
+        @"  }\n"
         @"  document.replaceChild(svg, document.documentElement);\n"
         @"  svg.style.zoom = '1';\n"
         @"  if (svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(time); }\n"
-        @"})(%@[0], %f)", jsonString(@[copy.XMLString ?: @""]), self.animationTime];
+        @"})(%@[0], %f, %@)", jsonString(@[copy.XMLString ?: @""]), self.animationTime,
+        changesOnly ? jsonString(changedIds.allObjects) : @"null"];
     [self.previewView stringByEvaluatingJavaScriptFromString:script];
 }
 
