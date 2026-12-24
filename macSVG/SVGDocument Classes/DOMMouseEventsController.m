@@ -660,9 +660,7 @@
 
             [polylineElement setAttribute:@"points" value:newPointsString];
             
-            [self syncSelectedElementsToXMLDocument];
-            
-            [macSVGDocumentWindowController reloadAttributesTableData];
+            [self updateDocumentWhileDrawing];
 
             [self.svgXMLDOMSelectionManager selectXMLElement:self.svgXMLDOMSelectionManager.activeXMLElement];
             
@@ -1137,6 +1135,7 @@
     if (mouseEvent.button == 0) // left button mouse click
     {
         // for selecting elements or to initiate dragging for element creation
+        BOOL continuesDrawing = (self.mouseMode == MOUSE_HOVERING);     // the next point of a polyline or polygon
         self.mouseMode = MOUSE_DRAGGING;
 
         MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
@@ -1368,7 +1367,10 @@
         }
         
         mouseMoveCount = 0;
-        self.dragGesture = [[NSObject alloc] init];
+        if (continuesDrawing == NO)
+        {
+            self.dragGesture = [[NSObject alloc] init];
+        }
 
         if ((currentToolMode != toolModeCrosshairCursor) && (currentToolMode != toolModePath) && (currentToolMode != toolModePolyline)  && (currentToolMode != toolModePolygon)&& (currentToolMode != toolModeLine))
         {
@@ -1377,6 +1379,15 @@
             [self.svgLineEditor resetLinePoints];
             
             [macSVGDocumentWindowController.xmlAttributesTableController unsetXmlElementForAttributesTable];
+        }
+
+        // A click on a polyline or polygon that is not selected begins a new one. Its points are not known here,
+        // so extending it would remove them.
+        NSXMLElement * clickedXMLElement = self.svgXMLDOMSelectionManager.activeXMLElement;
+        BOOL activeElementIsSelected = NO;
+        for (NSDictionary * elementDictionary in self.svgXMLDOMSelectionManager.selectedElementsManager.selectedElementsArray)
+        {
+            activeElementIsSelected = activeElementIsSelected || (elementDictionary[@"xmlElement"] == clickedXMLElement);
         }
 
         switch (currentToolMode)
@@ -1514,7 +1525,7 @@
                 if (activeDOMElement != NULL)
                 {
                     NSString * tagName = activeDOMElement.tagName;
-                    if ([tagName isEqualToString:@"polyline"] == YES)
+                    if (([tagName isEqualToString:@"polyline"] == YES) && (continuesDrawing || activeElementIsSelected))
                     {
                         extendExistingPolyline = YES;
                     }
@@ -1539,7 +1550,7 @@
                 if (activeDOMElement != NULL)
                 {
                     NSString * tagName = activeDOMElement.tagName;
-                    if ([tagName isEqualToString:@"polygon"] == YES)
+                    if (([tagName isEqualToString:@"polygon"] == YES) && (continuesDrawing || activeElementIsSelected))
                     {
                         extendExistingPolyline = YES;
                     }
@@ -1619,6 +1630,7 @@
 
             [domSelectionControlsManager removeDOMSelectionRectsAndHandles];
 
+            self.dragGesture = [[NSObject alloc] init];
             id gesture = [self drawsWithEditCommands] ? self.dragGesture : nil;
             if (gesture == nil)
             {
@@ -1676,7 +1688,7 @@
 //	drawsWithEditCommands
 //==================================================================================
 
-// Polylines, polygons and paths still use pushUndoRedoDocumentChanges
+// Paths still use pushUndoRedoDocumentChanges
 - (BOOL)drawsWithEditCommands
 {
     switch (macSVGDocumentWindowController.currentToolMode)
@@ -1687,9 +1699,34 @@
         case toolModeText:
         case toolModeImage:
         case toolModeLine:
+        case toolModePolyline:
+        case toolModePolygon:
             return YES;
         default:
             return NO;
+    }
+}
+
+//==================================================================================
+//	updateDocumentWhileDrawing
+//==================================================================================
+
+// Makes the changes to the shape on the canvas in the document too. With edit commands, they belong to the
+// Undo step that added the shape.
+- (void)updateDocumentWhileDrawing
+{
+    if ([self drawsWithEditCommands])
+    {
+        BOOL creatingNewElement = macSVGDocumentWindowController.creatingNewElement;
+        macSVGDocumentWindowController.creatingNewElement = YES;
+        [self changeDocumentByDragWithActionName:@"Draw" otherElement:nil];
+        macSVGDocumentWindowController.creatingNewElement = creatingNewElement;
+    }
+    else
+    {
+        [self syncSelectedElementsToXMLDocument];
+        
+        [macSVGDocumentWindowController reloadAttributesTableData];
     }
 }
 
@@ -2687,18 +2724,7 @@
             [webKitInterface setRect:selectionRect forElement:selectedRectElement];
         }
         
-        if ([self drawsWithEditCommands])
-        {
-            macSVGDocumentWindowController.creatingNewElement = YES;
-            [self changeDocumentByDragWithActionName:@"Draw" otherElement:nil];
-            macSVGDocumentWindowController.creatingNewElement = NO;
-        }
-        else
-        {
-            [self syncSelectedElementsToXMLDocument];
-            
-            [macSVGDocumentWindowController reloadAttributesTableData];
-        }
+        [self updateDocumentWhileDrawing];
     }
 
 }

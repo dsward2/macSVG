@@ -118,6 +118,7 @@ enum {
 
 - (void) endPathDrawing;
 - (void) endPolylineDrawing;
+- (void) updateDocumentWhileDrawing;
 - (void) endLineDrawing;
 - (void) endTextEditing;
 
