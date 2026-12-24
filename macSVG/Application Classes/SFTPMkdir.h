@@ -20,7 +20,7 @@
 @interface SFTPMkdir : NSObject
 
 - (NSError *)execSFTPMkdir:(NSString *)directoryName
-        hostaddr:(NSString *)hostaddrString
+        hostaddr:(NSString *)hostaddrString port:(NSString *)portString
         user:(NSString *)usernameString password:(NSString *)passwordString
         sftppath:(NSString *)sftppathString;
 

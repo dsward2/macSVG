@@ -436,8 +436,8 @@
     {
         openNetworkHostNameLabel.hidden = NO;
         openNetworkHostNameTextField.hidden = NO;
-        openNetworkPortNumberLabel.hidden = YES;
-        openNetworkPortNumberTextField.hidden = YES;
+        openNetworkPortNumberLabel.hidden = NO;
+        openNetworkPortNumberTextField.hidden = NO;
         openNetworkUserNameLabel.hidden = NO;
         openNetworkUserNameTextField.hidden = NO;
         openNetworkPasswordLabel.hidden = NO;
@@ -449,7 +449,6 @@
         openNetworkHostNameTextField.hidden = NO;
         openNetworkPortNumberLabel.hidden = NO;
         openNetworkPortNumberTextField.hidden = NO;
-        openNetworkPortNumberTextField.stringValue = @"22";
         openNetworkUserNameLabel.hidden = NO;
         openNetworkUserNameTextField.hidden = NO;
         openNetworkPasswordLabel.hidden = NO;
@@ -470,7 +469,7 @@
     NSString * userNameString = (self.workingConnectionDictionary)[@"userName"];
     NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     NSInteger selectedIndex = networkFileBrowserDirectoryPopUpButton.indexOfSelectedItem;
     
@@ -522,7 +521,7 @@
     NSString * userNameString = openNetworkUserNameTextField.stringValue;
     NSString * passwordString = openNetworkPasswordTextField.stringValue;
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     NSDictionary * connectionDictionary = @{@"connectionType": connectionTypeString,
             @"urlFilePath": urlFilePathString,
@@ -562,7 +561,7 @@
     NSString * userNameString = openNetworkUserNameTextField.stringValue;
     NSString * passwordString = openNetworkPasswordTextField.stringValue;
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     NSDictionary * connectionDictionary = @{@"connectionType": connectionTypeString,
             @"urlFilePath": urlFilePathString,
@@ -643,7 +642,7 @@
     NSString * userNameString = connectionDictionary[@"userName"];
     NSString * passwordString = connectionDictionary[@"password"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
@@ -848,6 +847,7 @@
     else
     {
         [connection closeSSH:server];
+        [self showConnectionError:server.connectionError forHost:hostNameString];
     }
 
     networkFileBrowserTableView.target = self;
@@ -864,11 +864,11 @@
     //NSString * connectionTypeString = [connectionDictionary objectForKey:@"connectionType"];
     NSString * urlFilePathString = connectionDictionary[@"urlFilePath"];
     NSString * hostNameString = connectionDictionary[@"hostName"];
-    //NSString * portNumberString = [connectionDictionary objectForKey:@"portNumber"];
+    NSString * portNumberString = connectionDictionary[@"portNumber"];
     NSString * userNameString = connectionDictionary[@"userName"];
     NSString * passwordString = connectionDictionary[@"password"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
@@ -942,8 +942,13 @@
     
     NSError * sftpError = NULL;
     
-    NSString * lsDirectoryResult = [sftpReadDir execSFTPReadDir:hostAddrString user:userNameString
+    NSString * lsDirectoryResult = [sftpReadDir execSFTPReadDir:hostAddrString port:portNumberString user:userNameString
             password:passwordString sftppath:urlFilePathString sftpError:&sftpError];
+    
+    if (sftpError != NULL)
+    {
+        [self showConnectionError:sftpError forHost:hostNameString];
+    }
     
     NSArray * directoryListingArray = [lsDirectoryResult componentsSeparatedByString:@"\n"];
     //NSInteger directoryListingArrayCount = [directoryListingArray count];
@@ -1136,7 +1141,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         NSString * userNameString = (self.workingConnectionDictionary)[@"userName"];
         NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-        NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+        NSString * hostAddrString = hostNameString;
 
         networkDirectoryPath = [networkDirectoryPath stringByAppendingPathComponent:nameString];
         
@@ -1191,17 +1196,37 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
 
 - (void)showOpenError:(NSError *)error forFilePath:(NSString *)filePath
 {
-    NSString * reason = @"Check your network settings and try again.";
+    [self showNetworkError:error message:[NSString stringWithFormat:
+            @"macSVG could not open \u201c%@\u201d.", filePath.lastPathComponent]];
+}
+
+//==================================================================================
+//	showConnectionError:forHost:
+//==================================================================================
+
+- (void)showConnectionError:(NSError *)error forHost:(NSString *)hostName
+{
+    [self showNetworkError:error message:[NSString stringWithFormat:
+            @"macSVG could not connect to \u201c%@\u201d.", hostName]];
+}
+
+//==================================================================================
+//	showNetworkError:message:
+//==================================================================================
+
+- (void)showNetworkError:(NSError *)error message:(NSString *)message
+{
+    NSString * reason = @"Check your user name, password and network settings, and try again.";
     
     if (error != NULL)
     {
-        // the SFTP and SCP classes put their message in the error domain
+        // the SFTP and SCP classes put some messages in the error domain
         BOOL messageIsInDomain = (error.userInfo.count == 0) && ([error.domain containsString:@" "] == YES);
         reason = (messageIsInDomain == YES) ? error.domain : error.localizedDescription;
     }
 
     NSAlert * errorAlert = [[NSAlert alloc] init];
-    errorAlert.messageText = [NSString stringWithFormat:@"macSVG could not open \u201c%@\u201d.", filePath.lastPathComponent];
+    errorAlert.messageText = message;
     [errorAlert addButtonWithTitle:@"OK"];
     errorAlert.informativeText = reason;
     
@@ -1217,15 +1242,15 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     //NSString * networkAccessMethod = [self.workingConnectionDictionary objectForKey:@"connectionType"];
     NSString * urlFilePath = (self.workingConnectionDictionary)[@"urlFilePath"];
     NSString * hostNameString = (self.workingConnectionDictionary)[@"hostName"];
-    //NSString * portNumberString = [self.workingConnectionDictionary objectForKey:@"portNumber"];
+    NSString * portNumberString = (self.workingConnectionDictionary)[@"portNumber"];
     NSString * userNameString = (self.workingConnectionDictionary)[@"userName"];
     NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     SCPDownload * scpDownload = [[SCPDownload alloc] init];
     NSError * sshError = NULL;
-    NSData * fileData = [scpDownload execSCPDownloadHostaddr:hostAddrString user:userNameString
+    NSData * fileData = [scpDownload execSCPDownloadHostaddr:hostAddrString port:portNumberString user:userNameString
             password:passwordString scppath:urlFilePath sshError:&sshError];
     
     // a failed download can also return empty data
@@ -1283,17 +1308,17 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     //NSString * networkAccessMethod = [self.workingConnectionDictionary objectForKey:@"connectionType"];
     NSString * urlFilePath = (self.workingConnectionDictionary)[@"urlFilePath"];
     NSString * hostNameString = (self.workingConnectionDictionary)[@"hostName"];
-    //NSString * portNumberString = [self.workingConnectionDictionary objectForKey:@"portNumber"];
+    NSString * portNumberString = (self.workingConnectionDictionary)[@"portNumber"];
     NSString * userNameString = (self.workingConnectionDictionary)[@"userName"];
     NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     SFTPDownload * sftpDownload = [[SFTPDownload alloc] init];
     
     NSError * sftpError = NULL;
     
-    NSData * fileData = [sftpDownload execSFTPDownloadHostaddr:hostAddrString user:userNameString
+    NSData * fileData = [sftpDownload execSFTPDownloadHostaddr:hostAddrString port:portNumberString user:userNameString
             password:passwordString sftppath:urlFilePath sftpError:&sftpError];
 
     // a failed download can also return empty data
@@ -1418,7 +1443,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * passwordString = networkConnectionDictionary[@"password"];
     NSString * urlFilePath = networkConnectionDictionary[@"urlFilePath"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
     
     NSString * fileName = urlFilePath.lastPathComponent;
 
@@ -1463,14 +1488,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     }
     else
     {
-        //NSAlert * errorAlert = [NSAlert alertWithMessageText:@"The file failed to save to the SSH network connection." defaultButton:@"OK" alternateButton:NULL otherButton:NULL informativeTextWithFormat:@"Check your network settings and try again."];
-
-        NSAlert * errorAlert = [[NSAlert alloc] init];
-        errorAlert.messageText = @"The file failed to save to the SSH network connection.";
-        [errorAlert addButtonWithTitle:@"OK"];
-        errorAlert.informativeText = @"Check your network settings and try again.";
-        
-        [errorAlert runModal];
+        [self showNetworkError:server.connectionError message:@"The file failed to save to the SSH network connection."];
     }
     
     return result;
@@ -1491,7 +1509,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * passwordString = networkConnectionDictionary[@"password"];
     //NSString * urlFilePath = [networkConnectionDictionary objectForKey:@"urlFilePath"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
     
     int portNumber = portNumberString.intValue;
 
@@ -1517,6 +1535,10 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         [connection closeSSH:server];
 
         result = YES;
+    }
+    else
+    {
+        [self showConnectionError:server.connectionError forHost:hostNameString];
     }
 
     return result;
@@ -1566,12 +1588,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     SFTPUpload * sftpUpload = [[SFTPUpload alloc] init];
     
     NSString * hostNameString = networkConnectionDictionary[@"hostName"];
-    //NSString * portNumberString = [networkConnectionDictionary objectForKey:@"portNumber"];
+    NSString * portNumberString = networkConnectionDictionary[@"portNumber"];
     NSString * userNameString = networkConnectionDictionary[@"userName"];
     NSString * passwordString = networkConnectionDictionary[@"password"];
     NSString * urlFilePath = networkConnectionDictionary[@"urlFilePath"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
     
     NSString * fileName = urlFilePath.lastPathComponent;
     NSString * fileExtension = fileName.pathExtension;
@@ -1616,13 +1638,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         if (tempFilePath != NULL)
         {
             // upload file with temporary name
-            NSError * uploadError = [sftpUpload execSFTPUploadData:data hostaddr:hostAddrString
+            NSError * uploadError = [sftpUpload execSFTPUploadData:data hostaddr:hostAddrString port:portNumberString
                     user:userNameString password:passwordString sftppath:tempFilePath];
             
             if (uploadError != NULL)
             {
-                NSAlert * errorAlert = [NSAlert alertWithError:uploadError];
-                [errorAlert runModal];
+                [self showNetworkError:uploadError message:@"macSVG could not save to the network connection."];
                 result = NO;
             }
             else
@@ -1658,12 +1679,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     //NSData * data = [macSVGDocument dataOfType:@"MacSVGDocument" error:&networkError];
     
     NSString * hostNameString = networkConnectionDictionary[@"hostName"];
-    //NSString * portNumberString = [networkConnectionDictionary objectForKey:@"portNumber"];
+    NSString * portNumberString = networkConnectionDictionary[@"portNumber"];
     NSString * userNameString = networkConnectionDictionary[@"userName"];
     NSString * passwordString = networkConnectionDictionary[@"password"];
     NSString * urlFilePath = networkConnectionDictionary[@"urlFilePath"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
     
     NSString * fileName = urlFilePath.lastPathComponent;
     NSString * fileExtension = fileName.pathExtension;
@@ -1700,13 +1721,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         if (tempFilePath != NULL)
         {
             // upload file with temporary name
-            NSError * uploadError = [scpUpload execSCPUploadData:data hostaddr:hostAddrString user:userNameString
+            NSError * uploadError = [scpUpload execSCPUploadData:data hostaddr:hostAddrString port:portNumberString user:userNameString
                     password:passwordString scppath:tempFilePath];
             
             if (uploadError != NULL)
             {
-                NSAlert * errorAlert = [NSAlert alertWithError:uploadError];
-                [errorAlert runModal];
+                [self showNetworkError:uploadError message:@"macSVG could not save to the network connection."];
                 result = NO;
             }
             else
@@ -1764,7 +1784,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * userNameString = saveAsNetworkUserNameTextField.stringValue;
     NSString * passwordString = saveAsNetworkPasswordTextField.stringValue;
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
     
     NSString * lastPathComponent = urlFilePathString.lastPathComponent;
     NSString * pathExtension = lastPathComponent.pathExtension;
@@ -1964,7 +1984,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * passwordString = saveAsNetworkPasswordTextField.stringValue;
     NSInteger compressFileOptionState = saveAsNetworkCompressedCheckboxButton.state;
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
     
     NSString * compressFileOption = @"NO";
     if (compressFileOptionState != 0)
@@ -2062,7 +2082,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * passwordString = connectionDictionary[@"password"];
     //NSString * compressFileOption = [connectionDictionary objectForKey:@"compressFileOption"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
@@ -2297,6 +2317,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     else
     {
         [connection closeSSH:server];
+        [self showConnectionError:server.connectionError forHost:hostNameString];
     }
 
     saveNetworkDirectoryBrowserTableView.target = self;
@@ -2318,7 +2339,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * passwordString = connectionDictionary[@"password"];
     //NSString * compressFileOption = [connectionDictionary objectForKey:@"compressFileOption"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
@@ -2553,6 +2574,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     else
     {
         [connection closeSSH:server];
+        [self showConnectionError:server.connectionError forHost:hostNameString];
     }
 
     saveNetworkDirectoryBrowserTableView.target = self;
@@ -2586,7 +2608,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         NSString * userNameString = (self.workingConnectionDictionary)[@"userName"];
         NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-        NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+        NSString * hostAddrString = hostNameString;
         
         NSString * lastPathComponent = networkDirectoryPath.lastPathComponent;
         NSString * pathExtension = lastPathComponent.pathExtension;
@@ -2718,7 +2740,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * userNameString = (self.workingConnectionDictionary)[@"userName"];
     NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     NSInteger selectedIndex = saveNetworkDirectoryBrowserDirectoryPopUpButton.indexOfSelectedItem;
     
@@ -2775,7 +2797,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * userNameString = [self.workingConnectionDictionary objectForKey:@"userName"];
     NSString * passwordString = [self.workingConnectionDictionary objectForKey:@"password"];
 
-    NSString * hostAddrString = [[NSHost hostWithName:hostNameString] address];
+    NSString * hostAddrString = hostNameString;
 
     NSInteger selectedIndex = [saveNetworkDirectoryBrowserDirectoryPopUpButton indexOfSelectedItem];
     
@@ -2842,7 +2864,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * userNameString = (self.workingConnectionDictionary)[@"userName"];
     NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     NSArray * pathItemsArray = saveNetworkDirectoryBrowserDirectoryPopUpButton.itemArray;
     
@@ -3203,7 +3225,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
             NSString * userNameString = (self.workingConnectionDictionary)[@"userName"];
             NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-            NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+            NSString * hostAddrString = hostNameString;
             
             NSString * pathString = createNewFolderPathTextField.stringValue;
             
@@ -3288,7 +3310,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * usernameString = (self.workingConnectionDictionary)[@"userName"];
     NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     int portNumber = portNumberString.intValue;
 
@@ -3314,8 +3336,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     }
     else
     {
-        NSString * errorString = [NSString stringWithFormat:@"SSH connection failed to initialize."];
-        directoryError = [NSError errorWithDomain:errorString code:7 userInfo:NULL];
+        directoryError = server.connectionError;
+        if (directoryError == NULL)
+        {
+            NSString * errorString = [NSString stringWithFormat:@"SSH connection failed to initialize."];
+            directoryError = [NSError errorWithDomain:errorString code:7 userInfo:NULL];
+        }
     }
     
     return directoryError;
@@ -3331,16 +3357,16 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     //NSString * networkAccessMethod = [self.workingConnectionDictionary objectForKey:@"connectionType"];
     //NSString * oldNetworkDirectoryPath = [self.workingConnectionDictionary objectForKey:@"urlFilePath"];
     NSString * hostNameString = (self.workingConnectionDictionary)[@"hostName"];
-    //NSString * portNumberString = [self.workingConnectionDictionary objectForKey:@"portNumber"];
+    NSString * portNumberString = (self.workingConnectionDictionary)[@"portNumber"];
     NSString * usernameString = (self.workingConnectionDictionary)[@"userName"];
     NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-    NSString * hostAddrString = [NSHost hostWithName:hostNameString].address;
+    NSString * hostAddrString = hostNameString;
 
     SFTPMkdir * sftpMkdir = [[SFTPMkdir alloc] init];
     
     NSError * directoryError = [sftpMkdir execSFTPMkdir:directoryName
-            hostaddr:hostAddrString
+            hostaddr:hostAddrString port:portNumberString
             user:usernameString password:passwordString
             sftppath:pathString];
 

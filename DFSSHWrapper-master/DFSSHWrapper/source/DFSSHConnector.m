@@ -6,6 +6,7 @@
 //
 
 #import "DFSSHConnector.h"
+#import "NetworkSocket.h"
 #include "libssh2_config.h"
 #include "libssh2.h"
 
@@ -36,9 +37,6 @@
 #include <stdio.h>
 #include <ctype.h>
 
-unsigned int hostaddr;
-
-struct sockaddr_in soin;
 const char *fingerprint;
 
 unsigned long rc;
@@ -155,23 +153,14 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session) {
 
 -(int) connectInit:(DFSSHServer*)server {
 
-   //     hostaddr = inet_addr([[server hostname]UTF8String]);
-        NSLog(@"%@",[[NSHost hostWithName:[server hostname]] address]);
-    
-    NSString* resolvedHost = [[NSHost hostWithName:[server hostname]] address];
-    if (!resolvedHost) {
-        return -1;
-    }
-    hostaddr = inet_addr([resolvedHost UTF8String]);
-        [server setSock:socket(AF_INET, SOCK_STREAM, 0)];
+        server.connectionError = nil;
+        NSError * connectionError = nil;
+        [server setSock:MacSVGConnectToHost([server hostname], [NSString stringWithFormat:@"%d", [server port]], &connectionError)];
         
-        soin.sin_family = AF_INET;
-        soin.sin_port = htons([server port]);
-        soin.sin_addr.s_addr = hostaddr;
-        
-        if (connect([server sock], (struct sockaddr*)(&soin), sizeof(struct sockaddr_in)) != 0) {
+        if ([server sock] < 0) {
+            server.connectionError = connectionError;
             return -1; /*exit if not connecting */
-        } 
+        }
         
         [server setSession:libssh2_session_init()]; /*Set session*/
         
@@ -184,11 +173,12 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session) {
          * and setup crypto, compression, and MAC layers
          */
     
-        while ((rc = libssh2_session_startup([server session], [server sock])) == LIBSSH2_ERROR_EAGAIN);
-        //while ((rc = libssh2_session_handshake([server session], [server sock])) == LIBSSH2_ERROR_EAGAIN);
+        rc = MacSVGStartSession([server session], [server sock], &connectionError);
         if (rc) {
-            NSLog(@"Failure establishing SSH session: %lu", rc);
+            server.connectionError = connectionError;
+            libssh2_session_free([server session]);
             server.session=nil;
+            close([server sock]);
             return -1;
         }
         

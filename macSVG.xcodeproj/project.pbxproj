@@ -753,6 +753,7 @@
 		0EE22BC017FB1FEE00B58D6D /* SFTPDownload.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EE22BBF17FB1FEE00B58D6D /* SFTPDownload.m */; };
 		0EE22BC317FB60BF00B58D6D /* SFTPUpload.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EE22BC217FB60BF00B58D6D /* SFTPUpload.m */; };
 		0EE22BC617FC3FE100B58D6D /* SFTPMkdir.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EE22BC517FC3FE100B58D6D /* SFTPMkdir.m */; };
+		0E5C7A032F0A1B2C003D4E51 /* NetworkSocket.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A022F0A1B2C003D4E51 /* NetworkSocket.m */; };
 		0EE3ABC2242BC62800D75F26 /* FolderIconView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EE3ABC1242BC62800D75F26 /* FolderIconView.m */; };
 		0EE3ABCD242BC68800D75F26 /* TextIconView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EE3ABCC242BC68800D75F26 /* TextIconView.m */; };
 		0EEC4F9415097C1C007D7F27 /* MacSVGPluginCallbacks.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EEC4F9315097C1C007D7F27 /* MacSVGPluginCallbacks.m */; };
@@ -3497,6 +3498,8 @@
 		0EE22BC217FB60BF00B58D6D /* SFTPUpload.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = SFTPUpload.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
 		0EE22BC417FC3FE100B58D6D /* SFTPMkdir.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = SFTPMkdir.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		0EE22BC517FC3FE100B58D6D /* SFTPMkdir.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = SFTPMkdir.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
+		0E5C7A012F0A1B2C003D4E51 /* NetworkSocket.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NetworkSocket.h; sourceTree = "<group>"; };
+		0E5C7A022F0A1B2C003D4E51 /* NetworkSocket.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NetworkSocket.m; sourceTree = "<group>"; };
 		0EE3ABC0242BC62800D75F26 /* FolderIconView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FolderIconView.h; sourceTree = "<group>"; };
 		0EE3ABC1242BC62800D75F26 /* FolderIconView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FolderIconView.m; sourceTree = "<group>"; };
 		0EE3ABCB242BC68800D75F26 /* TextIconView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextIconView.h; sourceTree = "<group>"; };
@@ -4907,6 +4910,8 @@
 				0E363BD5181328EE004715A7 /* SFTPUploadWithBlocking.m */,
 				0EE22BC417FC3FE100B58D6D /* SFTPMkdir.h */,
 				0EE22BC517FC3FE100B58D6D /* SFTPMkdir.m */,
+				0E5C7A012F0A1B2C003D4E51 /* NetworkSocket.h */,
+				0E5C7A022F0A1B2C003D4E51 /* NetworkSocket.m */,
 			);
 			path = "Application Classes";
 			sourceTree = "<group>";
@@ -6697,6 +6702,7 @@
 				0E1D0C0129000001000C0105 /* JSUtilityManagerController.m in Sources */,
 						0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */,
 				0EE22BC617FC3FE100B58D6D /* SFTPMkdir.m in Sources */,
+				0E5C7A032F0A1B2C003D4E51 /* NetworkSocket.m in Sources */,
 				0E4DAF2117DDEFAE00E5BAEB /* DOMSelectionControlsManager.m in Sources */,
 				0EC7C1A224299D8A00C16DFD /* GCDWebServer.m in Sources */,
 				0EDDC38B178DEE26003B014D /* SVGDTDData.m in Sources */,

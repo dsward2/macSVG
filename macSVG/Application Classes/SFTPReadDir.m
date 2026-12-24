@@ -16,6 +16,7 @@
 // and libssh2 - http://libssh2.org
 
 #import "SFTPReadDir.h"
+#import "NetworkSocket.h"
 
 @implementation SFTPReadDir
 
@@ -257,13 +258,11 @@
     [resultString appendString:outputString];
 }
 
-- (NSString *)execSFTPReadDir:(NSString *)hostaddrString user:(NSString *)usernameString
+- (NSString *)execSFTPReadDir:(NSString *)hostaddrString port:(NSString *)portString user:(NSString *)usernameString
         password:(NSString *)passwordString sftppath:(NSString *)sftppathString sftpError:(NSError **)sftpError
 {
-    unsigned long hostaddr;
     //int sock, i, auth_pw = 1;
     int sock, auth_pw = 1;
-    struct sockaddr_in sin;
     const char *fingerprint;
     LIBSSH2_SESSION *session;
     const char *username="username";
@@ -297,7 +296,6 @@
     }
 */
 
-    hostaddr = inet_addr([hostaddrString cStringUsingEncoding:NSASCIIStringEncoding]);
     username = [usernameString cStringUsingEncoding:NSASCIIStringEncoding];
     password = [passwordString cStringUsingEncoding:NSASCIIStringEncoding];
     sftppath = [sftppathString cStringUsingEncoding:NSASCIIStringEncoding];
@@ -315,16 +313,9 @@
      * The application code is responsible for creating the socket
      * and establishing the connection
      */
-    sock = socket(AF_INET, SOCK_STREAM, 0);
-
-    sin.sin_family = AF_INET;
-    sin.sin_port = htons(22);
-    sin.sin_addr.s_addr = (in_addr_t)hostaddr;
-    if (connect(sock, (struct sockaddr*)(&sin),
-                sizeof(struct sockaddr_in)) != 0) {
-        fprintf(stderr, "failed to connect!\n");
-        NSString * errorString = [NSString stringWithFormat:@"SFTP connection failed (%d)", rc];
-        *sftpError = [NSError errorWithDomain:errorString code:2 userInfo:NULL];
+    sock = MacSVGConnectToHost(hostaddrString, portString, sftpError);
+    if (sock < 0)
+    {
         goto finalExit;
     }
 
@@ -345,13 +336,11 @@
     /* ... start it up. This will trade welcome banners, exchange keys,
      * and setup crypto, compression, and MAC layers
      */
-    while ((rc = libssh2_session_handshake(session, sock)) ==
-           LIBSSH2_ERROR_EAGAIN);
-    if(rc) {
-        fprintf(stderr, "Failure establishing SSH session: %d\n", rc);
-        //return -1;
-        NSString * errorString = [NSString stringWithFormat:@"SFTP handshake failed (%d)", rc];
-        *sftpError = [NSError errorWithDomain:errorString code:4 userInfo:NULL];
+    rc = MacSVGStartSession(session, sock, sftpError);
+    if (rc)
+    {
+        libssh2_session_free(session);
+        close(sock);
         goto finalExit;
     }
 

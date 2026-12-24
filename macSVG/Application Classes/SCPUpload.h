@@ -19,7 +19,7 @@
 
 @interface SCPUpload : NSObject
 
-- (NSError *)execSCPUploadData:(NSData *)data hostaddr:(NSString *)hostaddrString
+- (NSError *)execSCPUploadData:(NSData *)data hostaddr:(NSString *)hostaddrString port:(NSString *)portString
         user:(NSString *)usernameString password:(NSString *)passwordString
         scppath:(NSString *)scppathString;
 

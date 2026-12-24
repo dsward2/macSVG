@@ -19,7 +19,7 @@
 
 @interface SFTPDownload : NSObject
 
-- (NSData *)execSFTPDownloadHostaddr:(NSString *)hostaddrString user:(NSString *)usernameString
+- (NSData *)execSFTPDownloadHostaddr:(NSString *)hostaddrString port:(NSString *)portString user:(NSString *)usernameString
         password:(NSString *)passwordString sftppath:(NSString *)sftppathString
         sftpError:(NSError **)sftpError;
 

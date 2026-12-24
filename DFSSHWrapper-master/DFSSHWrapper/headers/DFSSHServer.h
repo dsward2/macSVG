@@ -47,6 +47,7 @@
 @property (nonatomic, strong) NSString *password;
 @property (nonatomic, strong) NSString *key;
 @property (nonatomic, strong) NSString *keypub;
+@property (nonatomic, strong) NSError *connectionError; /* Why the last connection failed */
 
 //sshServer Methods
 
