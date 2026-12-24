@@ -326,6 +326,29 @@ private extension EditAttribute {
     }
 }
 
+// MARK: - Hidden white space
+
+extension XMLNode {
+    /// For an element, comment or processing instruction, see `EditNode.spaceBefore`.
+    var hiddenSpaceBefore: String? {
+        let space = xmlString.prefix { $0 != "<" }
+        return space.isEmpty ? nil : String(space)
+    }
+}
+
+extension XMLElement {
+    /// See `EditNode.spaceBefore`.
+    var hiddenSpace: (before: String?, atEnd: String?) {
+        // Without its content, the element is written as space, start tag, space, end tag
+        guard let shell = copy() as? XMLElement else { return (nil, nil) }
+        shell.setChildren(nil)
+        shell.attributes = nil
+        shell.namespaces = nil
+        let atEnd = shell.xmlString.drop { $0 != ">" }.dropFirst().prefix { $0 != "<" }
+        return (shell.hiddenSpaceBefore, atEnd.isEmpty ? nil : String(atEnd))
+    }
+}
+
 // MARK: - Finding and changing XML nodes
 
 private extension XMLDocument {
@@ -364,12 +387,6 @@ private extension XMLDocument {
 }
 
 private extension XMLNode {
-    /// For an element, comment or processing instruction, see `EditNode.spaceBefore`.
-    var hiddenSpaceBefore: String? {
-        let space = xmlString.prefix { $0 != "<" }
-        return space.isEmpty ? nil : String(space)
-    }
-
     func insert(_ node: XMLNode, at index: Int) {
         if let element = self as? XMLElement {
             element.insertChild(node, at: index)
@@ -388,17 +405,6 @@ private extension XMLNode {
 private extension XMLElement {
     var identifier: String? {
         attribute(forName: EditNode.identifierName)?.stringValue
-    }
-
-    /// See `EditNode.spaceBefore`.
-    var hiddenSpace: (before: String?, atEnd: String?) {
-        // Without its content, the element is written as space, start tag, space, end tag
-        guard let shell = copy() as? XMLElement else { return (nil, nil) }
-        shell.setChildren(nil)
-        shell.attributes = nil
-        shell.namespaces = nil
-        let atEnd = shell.xmlString.drop { $0 != ">" }.dropFirst().prefix { $0 != "<" }
-        return (shell.hiddenSpaceBefore, atEnd.isEmpty ? nil : String(atEnd))
     }
 
     /// The first element, in document order, that passes the test.

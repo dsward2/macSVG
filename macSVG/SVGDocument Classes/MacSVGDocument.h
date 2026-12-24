@@ -53,8 +53,14 @@
 
 // Applies the commands completely or not at all, and updates the canvas, the outline and the other parts of
 // the window. Returns the commands that change the document back, or nil and the reason.
-// It does not register Undo, mark the document as edited, or end the use of a drawing tool: the caller does.
+// It does not register Undo or mark the document as edited. For edits, use the method below.
 - (MacSVGEditCommandList *)applyEditCommands:(MacSVGEditCommandList *)commands error:(NSError **)error;
+
+// Applies the commands as an edit that the user can undo. Returns NO and the reason if that is not possible.
+// For a drag or a slider, pass the same object in "gesture" with each change, and a new one for the next drag.
+// Then all its changes are one Undo step. Otherwise pass nil: then the changes of one event are one step.
+- (BOOL)changeWithEditCommands:(MacSVGEditCommandList *)commands actionName:(NSString *)actionName
+        gesture:(id)gesture error:(NSError **)error;
 
 - (NSString *) downloadSVGFromURL:(NSString *)svgURLString;
 

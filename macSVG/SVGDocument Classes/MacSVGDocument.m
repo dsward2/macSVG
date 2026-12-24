@@ -23,6 +23,12 @@
 #import "DOMMouseEventsController.h"
 #import "macSVG-Swift.h"
 
+@interface MacSVGDocument ()
+
+@property(strong) MacSVGEditUndoStep * lastUndoStep;
+@property(strong) id gestureOfLastUndoStep;     // nil if nothing more can be added to that step
+
+@end
 
 @implementation MacSVGDocument
 
@@ -1700,85 +1706,70 @@ style=\"zoom: 1;\">";
 }
 
 //==================================================================================
-//	xmlStringForUndo
+//	snapshotForUndo
 //==================================================================================
 
-- (NSString *)xmlStringForUndo
+- (MacSVGUndoSnapshot *)snapshotForUndo
 {
-    // Undo parses this text again, which fails if a namespace is declared twice
+    // Undo parses the text of the document again, which fails if a namespace is declared twice
     [self removeDuplicateNamespaceAttributesAtElement:[self.svgXmlDocument rootElement]];
 
-    return [self.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
+    return [[MacSVGUndoSnapshot alloc] initWithDocument:self.svgXmlDocument];
 }
 
 //==================================================================================
 //	undoRedoDocumentChanges:
 //==================================================================================
 
-- (void)undoRedoDocumentChanges:(NSString *)xmlDocumentString
+- (void)undoRedoDocumentChanges:(MacSVGUndoSnapshot *)snapshot
 {
     [self.macSVGDocumentWindowController beginArrowToolMode];
 
-    NSError * error;
-    // parsed as a document so that white space between <tspan> elements survives
-    NSXMLDocument * newDocument = [[NSXMLDocument alloc] initWithXMLString:xmlDocumentString
-            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace error:&error];
-    NSXMLElement * newRootElement = newDocument.rootElement;
-    [newRootElement detach];
-    
-    if (error == NULL)
-    {
-        NSMutableArray * expandedItemsArray = [NSMutableArray array];
- 
-        XMLOutlineController * xmlOutlineController = self.macSVGDocumentWindowController.xmlOutlineController;
-        XMLOutlineView * xmlOutlineView = xmlOutlineController.xmlOutlineView;
-       
-        NSInteger numberOfRows = xmlOutlineView.numberOfRows;
-        for (NSInteger i = 0; i < numberOfRows; i++)
-        {
-            NSXMLNode * xmlNode = [xmlOutlineView itemAtRow:i];
-            
-            BOOL itemIsExpanded = [xmlOutlineView isItemExpanded:xmlNode];
-            
-            NSXMLNodeKind nodeKind = xmlNode.kind;
-            
-            if (nodeKind == NSXMLElementKind)
-            {
-                if (itemIsExpanded == YES)
-                {
-                    NSXMLElement * xmlElement = (NSXMLElement *)xmlNode;
-                
-                    NSXMLNode * MacsvgidNode = [xmlElement attributeForName:@"macsvgid"];
-                    
-                    NSString * macsvgid = MacsvgidNode.stringValue;
-                    
-                    [expandedItemsArray addObject:macsvgid];
-                }
-            }
-        }
-    
-        NSString * existingXMLString = [self xmlStringForUndo];
-        
-        [[(self.macSVGDocumentWindowController).window.undoManager prepareWithInvocationTarget:self] 
-                undoRedoDocumentChanges:existingXMLString];
+    self.gestureOfLastUndoStep = nil;
 
-        [self.svgXmlDocument setRootElement:newRootElement];
+    NSMutableArray * expandedItemsArray = [NSMutableArray array];
+
+    XMLOutlineController * xmlOutlineController = self.macSVGDocumentWindowController.xmlOutlineController;
+    XMLOutlineView * xmlOutlineView = xmlOutlineController.xmlOutlineView;
+    
+    NSInteger numberOfRows = xmlOutlineView.numberOfRows;
+    for (NSInteger i = 0; i < numberOfRows; i++)
+    {
+        NSXMLNode * xmlNode = [xmlOutlineView itemAtRow:i];
         
-        [self.macSVGDocumentWindowController reloadAllViews];
-        
-        for (NSString * macsvgid in expandedItemsArray)
+        if (xmlNode.kind == NSXMLElementKind && [xmlOutlineView isItemExpanded:xmlNode])
         {
-            NSXMLElement * xmlElement = [self xmlElementForMacsvgid:macsvgid];
+            NSString * macsvgid = [(NSXMLElement *)xmlNode attributeForName:@"macsvgid"].stringValue;
             
-            if (xmlElement != NULL)
+            if (macsvgid != nil)
             {
-                [xmlOutlineView expandItem:xmlElement];
+                [expandedItemsArray addObject:macsvgid];
             }
         }
     }
-    else
+
+    MacSVGUndoSnapshot * existingSnapshot = [self snapshotForUndo];
+    NS_VALID_UNTIL_END_OF_SCOPE NSXMLElement * existingRootElement = self.svgXmlDocument.rootElement;   // the outline still shows it
+    
+    if ([snapshot restoreDocument:self.svgXmlDocument error:NULL] == NO)
     {
         NSBeep();
+        return;
+    }
+    
+    [[(self.macSVGDocumentWindowController).window.undoManager prepareWithInvocationTarget:self]
+            undoRedoDocumentChanges:existingSnapshot];
+
+    [self.macSVGDocumentWindowController reloadAllViews];
+    
+    for (NSString * macsvgid in expandedItemsArray)
+    {
+        NSXMLElement * xmlElement = [self xmlElementForMacsvgid:macsvgid];
+        
+        if (xmlElement != NULL)
+        {
+            [xmlOutlineView expandItem:xmlElement];
+        }
     }
 }
 
@@ -1797,15 +1788,67 @@ style=\"zoom: 1;\">";
 }
 
 //==================================================================================
+//	changeWithEditCommands:actionName:gesture:error:
+//==================================================================================
+
+- (BOOL)changeWithEditCommands:(MacSVGEditCommandList *)commands actionName:(NSString *)actionName
+        gesture:(id)gesture error:(NSError **)error
+{
+    MacSVGEditCommandList * inverse = [self applyEditCommands:commands error:error];
+    if (inverse == nil)
+    {
+        return NO;
+    }
+    
+    // If the document was saved during a drag, a new step marks it as edited again
+    if (gesture != nil && gesture == self.gestureOfLastUndoStep && self.isDocumentEdited)
+    {
+        [self.lastUndoStep addInverse:inverse];
+        return YES;
+    }
+    
+    MacSVGEditUndoStep * step = [[MacSVGEditUndoStep alloc] initWithInverse:inverse];
+    NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
+    
+    [[undoManager prepareWithInvocationTarget:self] undoEditStep:step];     // also marks the document as edited
+    [undoManager setActionName:actionName];
+    
+    self.lastUndoStep = step;
+    self.gestureOfLastUndoStep = gesture;
+    return YES;
+}
+
+//==================================================================================
+//	undoEditStep:
+//==================================================================================
+
+- (void)undoEditStep:(MacSVGEditUndoStep *)step     // also for Redo
+{
+    [self.macSVGDocumentWindowController beginArrowToolMode];
+    self.gestureOfLastUndoStep = nil;
+    
+    NSError * error = nil;
+    MacSVGEditCommandList * inverse = [self applyEditCommands:step.inverse error:&error];
+    if (inverse == nil)
+    {
+        NSLog(@"MacSVGDocument undoEditStep: %@", error);
+        NSBeep();
+        return;
+    }
+    MacSVGEditUndoStep * oppositeStep = [[MacSVGEditUndoStep alloc] initWithInverse:inverse];
+    [[self.macSVGDocumentWindowController.window.undoManager prepareWithInvocationTarget:self] undoEditStep:oppositeStep];
+}
+
+//==================================================================================
 //	pushUndoRedoDocumentChanges
 //==================================================================================
 
 - (void)pushUndoRedoDocumentChanges
 {
-    NSString * existingXMLString = [self xmlStringForUndo];
+    self.gestureOfLastUndoStep = nil;
 
-    [[(self.macSVGDocumentWindowController).window.undoManager prepareWithInvocationTarget:self] 
-            undoRedoDocumentChanges:existingXMLString];
+    [[(self.macSVGDocumentWindowController).window.undoManager prepareWithInvocationTarget:self]
+            undoRedoDocumentChanges:[self snapshotForUndo]];
     
     [self updateChangeCount:NSChangeDone];
 }
