@@ -1,5 +1,12 @@
 # macSVG Release Notes
 
+## Next release (not published yet)
+
+### Fixed
+
+* The JavaScript Utilities window shows the whole description of a utility. Before, long ones were cut off after two lines.
+* In the JavaScript Utilities window, the line numbers no longer cover the first letter of each line of code in utilities with 100 or more lines.
+
 ## macSVG v1.9 - December 2026
 
 macSVG 1.9 has five new JavaScript utilities, live previews with sliders, and utilities that AI apps can run. It requires macOS 14.6 or later.

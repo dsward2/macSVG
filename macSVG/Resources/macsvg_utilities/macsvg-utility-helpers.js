@@ -402,7 +402,7 @@ var macsvg = (function () {
         return referenced;
     }
 
-// the path data of a rect, circle, ellipse, line, polyline or polygon; null if it has no size. n turns a
+    // the path data of a rect, circle, ellipse, line, polyline or polygon; null if it has no size. n turns a
     // number into text.
     function shapePathData(element, n) {
         var name = element.localName;

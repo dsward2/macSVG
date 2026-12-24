@@ -10,7 +10,7 @@
 #import "MacSVGDocumentWindowController.h"
 
 @interface JSUtilityManagerController () <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate,
-        NSSearchFieldDelegate>
+        NSSearchFieldDelegate, NSSplitViewDelegate>
 
 @property (strong) NSArray<NSDictionary *> * allUtilities;
 @property (strong) NSArray<NSDictionary *> * shownUtilities;
@@ -118,6 +118,7 @@
     NSSplitView * split = [[NSSplitView alloc] initWithFrame:NSMakeRect(0, barHeight, NSWidth(frame), NSHeight(frame) - barHeight)];
     split.vertical = YES;
     split.dividerStyle = NSSplitViewDividerStyleThin;
+    split.delegate = self;
     split.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [content addSubview:split];
 
@@ -168,7 +169,7 @@
     self.summaryLabel = [NSTextField wrappingLabelWithString:@""];
     self.summaryLabel.frame = NSMakeRect(12, top - 76, 656, 44);
     self.summaryLabel.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-    self.summaryLabel.maximumNumberOfLines = 3;
+    self.summaryLabel.cell.truncatesLastVisibleLine = YES;
     self.summaryLabel.textColor = [NSColor secondaryLabelColor];
     [right addSubview:self.summaryLabel];
 
@@ -203,6 +204,30 @@
     {
         [window center];
     }
+}
+
+// gives the description the height it needs, and the editor the rest
+- (void)layoutDetails
+{
+    NSView * right = self.editorView.superview;
+    CGFloat width = NSWidth(right.frame) - 24;
+    CGFloat top = NSHeight(right.frame) - 32;       // under the name
+    if (right == nil || width < 50)
+    {
+        return;
+    }
+    CGFloat needed = ceil([self.summaryLabel.cell cellSizeForBounds:NSMakeRect(0, 0, width, 10000)].height);
+    CGFloat available = top - 52 - 26 - 100;        // leaves the editor at least 100
+    CGFloat height = MAX(44, MIN(needed, available));
+    self.summaryLabel.frame = NSMakeRect(12, top - height, width, height);
+    self.summaryLabel.toolTip = (needed > height) ? self.summaryLabel.stringValue : nil;
+    self.pathLabel.frame = NSMakeRect(12, top - height - 18, width, 14);
+    self.editorView.frame = NSMakeRect(12, 52, width, MAX(0, top - height - 26 - 52));
+}
+
+- (void)splitViewDidResizeSubviews:(NSNotification *)notification
+{
+    [self layoutDetails];
 }
 
 #pragma mark - list
@@ -364,6 +389,7 @@
     self.pathLabel.stringValue = utility ? ([utility[@"builtIn"] boolValue]
             ? @"Built-in utility (read only). Duplicate it to make your own copy to edit."
             : utility[@"path"]) : @"";
+    [self layoutDetails];
     [self validateEditor];
     [self updateButtons];
 }
