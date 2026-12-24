@@ -225,7 +225,7 @@
 //	attributesDidChange
 //==================================================================================
 
-// The attributes of the element in the table changed. Some attribute editors are also element editors.
+// The attributes of some elements changed. Some attribute editors are also element editors.
 - (void)attributesDidChange
 {
     [self.currentPlugin attributesDidChange];

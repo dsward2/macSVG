@@ -19,6 +19,8 @@
     IBOutlet NSTextField * heightAttributeTextField;
     IBOutlet NSPopUpButton * heightUnitPopUpButton;
     IBOutlet NSPopUpButton * scalePopUpButton;
+
+    NSArray * loadedAttributes;     // what the fields were made from
 }
 
 - (IBAction)saveChangesButtonAction:(id)sender;

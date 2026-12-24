@@ -312,19 +312,35 @@
 - (BOOL)setAttribute:(NSString *)attributeName value:(NSString *)value ofElement:(NSXMLElement *)element
         actionName:(NSString *)actionName gesture:(id)gesture
 {
+    NSDictionary * values = (value != nil) ? @{attributeName: value} : @{};
+    return [self setAttributes:@[attributeName] values:values ofElement:element actionName:actionName gesture:gesture];
+}
+
+- (BOOL)setAttributes:(NSArray<NSString *> *)attributeNames values:(NSDictionary<NSString *, NSString *> *)values
+        ofElement:(NSXMLElement *)element actionName:(NSString *)actionName gesture:(id)gesture
+{
     if (element == nil)
     {
         NSBeep();
         return NO;
     }
-    NSString * oldValue = [element attributeForName:attributeName].stringValue;
-    if (oldValue == value || [oldValue isEqualToString:value])
+    NSMutableArray<MacSVGEditCommandList *> * changes = [NSMutableArray array];
+    for (NSString * attributeName in attributeNames)
+    {
+        NSString * value = values[attributeName];
+        NSString * oldValue = [element attributeForName:attributeName].stringValue;
+        if (oldValue != value && [oldValue isEqualToString:value] == NO)
+        {
+            [changes addObject:[[MacSVGEditCommandList alloc] initWithElement:element attribute:attributeName value:value]];
+        }
+    }
+    if (changes.count == 0)
     {
         return YES;
     }
     
     MacSVGDocument * macSVGDocument = self.macSVGDocument;
-    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithElement:element attribute:attributeName value:value];
+    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithLists:changes];
     NSError * error = nil;
     if ([macSVGDocument changeWithEditCommands:commands actionName:actionName gesture:gesture error:&error] == NO)
     {

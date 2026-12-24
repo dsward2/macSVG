@@ -226,14 +226,29 @@
 
     BOOL result = [super beginEditForXMLElement:newPluginTargetXMLElement
             domElement:newPluginTargetElement];
-    
+
+    [self loadImageSettings];
+
+    return result;
+}
+
+//==================================================================================
+//	loadImageSettings
+//==================================================================================
+
+- (void)loadImageSettings
+{
+    NSXMLElement * newPluginTargetXMLElement = self.pluginTargetXMLElement;
+    loadedAttributes = [self imageAttributesOfElement:newPluginTargetXMLElement];
+
     if (newPluginTargetXMLElement != NULL)
     {
         if ([[newPluginTargetXMLElement name] isEqualToString:@"image"] == YES)
         {
             NSString * xlinkHrefAttributeString = NULL;
             
-            NSXMLNode * xlinkHrefAttributeNode = [newPluginTargetXMLElement attributeForName:@"xlink:href"];
+            NSXMLNode * xlinkHrefAttributeNode = [newPluginTargetXMLElement attributeForName:
+                    [self hrefNameOfElement:newPluginTargetXMLElement]];
             if (xlinkHrefAttributeNode != NULL)
             {
                 xlinkHrefAttributeString = [xlinkHrefAttributeNode stringValue];
@@ -333,8 +348,71 @@
             [self getImageFromURLButtonAction:self];
         }
     }
+}
 
-    return result;
+//==================================================================================
+//	hrefNameOfElement:
+//==================================================================================
+
+// Newer files can use href without the prefix
+- (NSString *)hrefNameOfElement:(NSXMLElement *)element
+{
+    BOOL isPlain = ([element attributeForName:@"xlink:href"] == NULL) && ([element attributeForName:@"href"] != NULL);
+    return isPlain ? @"href" : @"xlink:href";
+}
+
+//==================================================================================
+//	imageAttributesOfElement:
+//==================================================================================
+
+- (NSArray *)imageAttributesOfElement:(NSXMLElement *)element
+{
+    return @[[element attributeForName:[self hrefNameOfElement:element]].stringValue ?: @"",
+            [element attributeForName:@"xlink:role"].stringValue ?: @""];
+}
+
+//==================================================================================
+//	targetElement
+//==================================================================================
+
+// Undo can put a copy of the element into the document, so look it up each time
+- (NSXMLElement *)targetElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    return [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// Undo or the attributes table may have changed the image
+- (void)attributesDidChange
+{
+    NSXMLElement * targetElement = [self targetElement];
+    if ((targetElement != NULL) && ([[self imageAttributesOfElement:targetElement] isEqual:loadedAttributes] == NO))
+    {
+        self.pluginTargetXMLElement = targetElement;
+        [self loadImageSettings];
+    }
+}
+
+//==================================================================================
+//	setImageAttributes:
+//==================================================================================
+
+// Several attributes of the image in one Undo step
+- (void)setImageAttributes:(NSDictionary *)values
+{
+    NSXMLElement * targetElement = [self targetElement];
+    NSArray * attributeNames = [@[@"width", @"height", [self hrefNameOfElement:targetElement], @"xlink:role"]
+            filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF IN %@", values.allKeys]];
+
+    NSArray * currentAttributes = [self imageAttributesOfElement:targetElement];
+    loadedAttributes = @[values[[self hrefNameOfElement:targetElement]] ?: currentAttributes[0],
+            values[@"xlink:role"] ?: currentAttributes[1]];
+    [self.macSVGPluginCallbacks setAttributes:attributeNames values:values
+            ofElement:targetElement actionName:@"Set Image" gesture:NULL];
 }
 
 //==================================================================================
@@ -630,7 +708,11 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     
     NSArray * imageReps = newImage.representations;
 
-    NSBitmapImageRep * bits = imageReps[0];
+    NSBitmapImageRep * bits = (NSBitmapImageRep *)imageReps.firstObject;
+    if ([bits isKindOfClass:[NSBitmapImageRep class]] == NO)
+    {
+        bits = [NSBitmapImageRep imageRepWithData:newImage.TIFFRepresentation];     // for example for an SVG file
+    }
     
     NSString * xmlString = @"";
     
@@ -868,19 +950,41 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
 // ================================================================
 
-- (void)setXlinkRole:(NSString *)roleString
+// role: the address of the image, or NULL to leave the attribute as it is
+- (void)embedImage:(NSImage *)image outputFormat:(NSString *)outputFormat jpegCompressionNumber:(NSNumber *)jpegCompressionNumber
+        role:(NSString *)role imageDictionary:(NSMutableDictionary *)newImageDictionary
 {
-    NSXMLNode * roleNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    roleNode.name = @"xlink:role";
-    roleNode.stringValue = roleString;
-    [self.pluginTargetXMLElement removeAttributeForName:@"xlink:role"];
-    [self.pluginTargetXMLElement addAttribute:roleNode];
+    NSData * tiffData = image.TIFFRepresentation;
+    if (tiffData == NULL)
+    {
+        NSBeep();   // for example because the image could not be loaded
+        return;
+    }
+
+    NSString * embeddedDataString = [self xmlStringForEmbeddedImageData:tiffData outputFormat:outputFormat
+            jpegCompressionNumber:jpegCompressionNumber];
+
+    (self.macSVGPluginCallbacks).imageDictionary = self.imageDictionary;
+    self.imageDictionary = newImageDictionary;
+
+    NSMutableDictionary * values = [NSMutableDictionary dictionaryWithObject:embeddedDataString
+            forKey:[self hrefNameOfElement:self.pluginTargetXMLElement]];
+    values[@"xlink:role"] = role;
+    [self setImageAttributes:values];
 }
 
 // ================================================================
 
 - (IBAction)setXlinkHrefButtonAction:(id)sender
 {
+    NSXMLElement * targetElement = [self targetElement];
+    if (targetElement == NULL)
+    {
+        NSBeep();
+        return;
+    }
+    self.pluginTargetXMLElement = targetElement;
+
     NSString * pathExtension = @"";
     NSString * mimeType = @"image/jpeg";
 
@@ -909,7 +1013,8 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
     // get the element's existing xlink:href value
     NSString * xlinkHrefAttributeString = NULL;
-    NSXMLNode * xlinkHrefAttributeNode = [self.pluginTargetXMLElement attributeForName:@"xlink:href"];
+    NSString * hrefName = [self hrefNameOfElement:self.pluginTargetXMLElement];
+    NSXMLNode * xlinkHrefAttributeNode = [self.pluginTargetXMLElement attributeForName:hrefName];
     if (xlinkHrefAttributeNode != NULL)
     {
         NSString * linkAttributeString = [xlinkHrefAttributeNode stringValue];
@@ -1042,8 +1147,6 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             
             if (aSVGXMLString != NULL)
             {
-                [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-                
                 NSError * xmlError = NULL;
                 NSXMLDocument * previewSVGXMLDocument = [[NSXMLDocument alloc] initWithXMLString:aSVGXMLString options:0 error:&xmlError];
                 
@@ -1079,29 +1182,13 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
                     }
                 }
                 
-                NSXMLNode * widthAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                widthAttributeNode.name = @"width";
-                widthAttributeNode.stringValue = widthString;
-                [self.pluginTargetXMLElement addAttribute:widthAttributeNode];
-
-                NSXMLNode * heightAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                heightAttributeNode.name = @"height";
-                heightAttributeNode.stringValue = heightString;
-                [self.pluginTargetXMLElement addAttribute:heightAttributeNode];
-
-                xlinkHrefAttributeNode.stringValue = imageURLTextFieldString;
-
-                NSXMLNode * newXlinkRoleNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                newXlinkRoleNode.name = @"xlink:role";
-                newXlinkRoleNode.stringValue = imageURLTextFieldString;
-                [self.pluginTargetXMLElement addAttribute:newXlinkRoleNode];
-
                 (self.macSVGPluginCallbacks).imageDictionary = self.imageDictionary;
                 self.imageDictionary = imageDictionary;
-                
+
                 [self getImageFromURLButtonAction:self];
-                
-                [self updateDocumentViews];
+
+                [self setImageAttributes:@{@"width": widthString, @"height": heightString,
+                        hrefName: imageURLTextFieldString, @"xlink:role": imageURLTextFieldString}];
             }
         }
         else
@@ -1111,105 +1198,33 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             
             if (aImage != NULL)
             {
-                [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-
                 CGFloat widthFloat = aImage.size.width;
                 NSString * widthString = [NSString stringWithFormat:@"%fpx", widthFloat];
 
                 CGFloat heightFloat = aImage.size.height;
                 NSString * heightString = [NSString stringWithFormat:@"%fpx", heightFloat];
                 
-                NSXMLNode * widthAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                widthAttributeNode.name = @"width";
-                widthAttributeNode.stringValue = widthString;
-                [self.pluginTargetXMLElement addAttribute:widthAttributeNode];
-
-                NSXMLNode * heightAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                heightAttributeNode.name = @"height";
-                heightAttributeNode.stringValue = heightString;
-                [self.pluginTargetXMLElement addAttribute:heightAttributeNode];
-
-                xlinkHrefAttributeNode.stringValue = imageURLTextFieldString;
-
-                NSXMLNode * newXlinkRoleNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                newXlinkRoleNode.name = @"xlink:role";
-                newXlinkRoleNode.stringValue = imageURLTextFieldString;
-                [self.pluginTargetXMLElement addAttribute:newXlinkRoleNode];
-
                 (self.macSVGPluginCallbacks).imageDictionary = self.imageDictionary;
                 self.imageDictionary = imageDictionary;
 
                 [self getImageFromURLButtonAction:self];
-                
-                [self updateDocumentViews];
+
+                [self setImageAttributes:@{@"width": widthString, @"height": heightString,
+                        hrefName: imageURLTextFieldString, @"xlink:role": imageURLTextFieldString}];
             }
         }
     }
     else if ([imageReferenceOptionString isEqualToString:@"Embed PNG"] == YES)
     {
-        if (([requestURL length] > 0) || (previewImage != NULL))
-        {
-            [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-            
-            if (textFieldHasURL)
-            {
-                [self setXlinkRole:imageURLTextFieldString];
-            }
-            else if (xlinkRoleAttributeString == NULL)
-            {
-                if (xlinkHrefAttributeString != NULL)
-                {
-                    NSXMLNode * newXlinkRoleNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    newXlinkRoleNode.name = @"xlink:role";
-                    newXlinkRoleNode.stringValue = xlinkHrefAttributeString;
-                    [self.pluginTargetXMLElement addAttribute:newXlinkRoleNode];
-                }
-            }
-
-            NSData * tiffData = previewImage.TIFFRepresentation;
-            NSString * pngEmbeddedDataString = [self xmlStringForEmbeddedImageData:tiffData outputFormat:@"png" jpegCompressionNumber:jpegCompressionNumber];
-            xlinkHrefAttributeNode.stringValue = pngEmbeddedDataString;
-            mimeType = @"image/png";
-            pathExtension = @"pgn";
-
-            (self.macSVGPluginCallbacks).imageDictionary = self.imageDictionary;
-            self.imageDictionary = imageDictionary;
-
-            [self updateDocumentViews];
-        }
+        [self embedImage:previewImage outputFormat:@"png" jpegCompressionNumber:jpegCompressionNumber
+                role:(textFieldHasURL ? imageURLTextFieldString : (xlinkRoleAttributeString ?: xlinkHrefAttributeString))
+                imageDictionary:imageDictionary];
     }
     else if ([imageReferenceOptionString isEqualToString:@"Embed JPEG"] == YES)
     {
-        if (([requestURL length] > 0) || (previewImage != NULL))
-        {
-            [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-
-            if (textFieldHasURL)
-            {
-                [self setXlinkRole:imageURLTextFieldString];
-            }
-            else if (xlinkRoleAttributeString == NULL)
-            {
-                if (xlinkHrefAttributeString != NULL)
-                {
-                    NSXMLNode * newXlinkRoleNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    newXlinkRoleNode.name = @"xlink:role";
-                    newXlinkRoleNode.stringValue = xlinkHrefAttributeString;
-                    [self.pluginTargetXMLElement addAttribute:newXlinkRoleNode];
-                }
-            }
-
-            NSData * tiffData = previewImage.TIFFRepresentation;
-            NSString * jpegEmbeddedDataString = [self xmlStringForEmbeddedImageData:tiffData outputFormat:@"jpeg" jpegCompressionNumber:jpegCompressionNumber];
-            xlinkHrefAttributeNode.stringValue = jpegEmbeddedDataString;
-            mimeType = @"image/jpeg";
-            pathExtension = @"jpg";
-
-            (self.macSVGPluginCallbacks).imageDictionary = self.imageDictionary;
-            self.imageDictionary = imageDictionary;
-
-            [self updateDocumentViews];
-        }
+        [self embedImage:previewImage outputFormat:@"jpeg" jpegCompressionNumber:jpegCompressionNumber
+                role:(textFieldHasURL ? imageURLTextFieldString : (xlinkRoleAttributeString ?: xlinkHrefAttributeString))
+                imageDictionary:imageDictionary];
     }
 }
 

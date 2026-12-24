@@ -54,6 +54,10 @@
 - (BOOL)setAttribute:(NSString *)attributeName value:(NSString *)value ofElement:(NSXMLElement *)element
         actionName:(NSString *)actionName gesture:(id)gesture;
 
+// The same for several attributes in one Undo step. Attributes without a value in the dictionary are removed.
+- (BOOL)setAttributes:(NSArray<NSString *> *)attributeNames values:(NSDictionary<NSString *, NSString *> *)values
+        ofElement:(NSXMLElement *)element actionName:(NSString *)actionName gesture:(id)gesture;
+
 @property (readonly, copy) NSMutableArray *selectedElementsArray;
 - (void)setToolMode:(NSInteger)newToolMode;
 - (NSInteger)currentToolMode;

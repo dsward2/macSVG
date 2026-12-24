@@ -258,15 +258,14 @@
 - (void) loadSettingsForElement
 {
     [scalePopUpButton selectItemAtIndex:0];
+    loadedAttributes = [self sizeAttributesOfElement:self.pluginTargetXMLElement];
     
     BOOL viewBoxValuesSet = NO;
     
     NSXMLNode * viewBoxAttributeNode = [self.pluginTargetXMLElement attributeForName:@"viewBox"];
     if (viewBoxAttributeNode != NULL)
     {
-        NSString * viewBoxValueString = viewBoxAttributeNode.stringValue;
-    
-        NSArray * viewBoxValuesArray = [viewBoxValueString componentsSeparatedByString:@" "];
+        NSArray * viewBoxValuesArray = [self viewBoxValues:viewBoxAttributeNode.stringValue];
         
         if (viewBoxValuesArray.count == 4)
         {
@@ -443,75 +442,109 @@
 
 
 //==================================================================================
+//	viewBoxValues:
+//==================================================================================
+
+- (NSArray *)viewBoxValues:(NSString *)viewBoxString
+{
+    NSCharacterSet * delimitersCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@", \t\n\r"];
+    NSMutableArray * result = [[viewBoxString componentsSeparatedByCharactersInSet:delimitersCharacterSet] mutableCopy];
+    [result removeObject:@""];
+    return result;
+}
+
+//==================================================================================
+//	sizeAttributesOfElement:
+//==================================================================================
+
+- (NSArray *)sizeAttributesOfElement:(NSXMLElement *)element
+{
+    NSMutableArray * result = [NSMutableArray array];
+    for (NSString * attributeName in @[@"viewBox", @"width", @"height"])
+    {
+        [result addObject:[element attributeForName:attributeName].stringValue ?: [NSNull null]];
+    }
+    return result;
+}
+
+//==================================================================================
+//	targetElement
+//==================================================================================
+
+// Undo can put a copy of the element into the document, so look it up each time
+- (NSXMLElement *)targetElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    return [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// Undo, the attributes table or another editor may have changed the size. If not, keep the fields,
+// because they can have changes that are not saved yet.
+- (void)attributesDidChange
+{
+    NSXMLElement * targetElement = [self targetElement];
+    if ((targetElement != NULL) && ([[self sizeAttributesOfElement:targetElement] isEqual:loadedAttributes] == NO))
+    {
+        self.pluginTargetXMLElement = targetElement;
+        [self loadSettingsForElement];
+    }
+}
+
+//==================================================================================
+//	lengthWithTextField:unitPopUpButton:attributeNode:
+//==================================================================================
+
+- (NSString *)lengthWithTextField:(NSTextField *)textField unitPopUpButton:(NSPopUpButton *)unitPopUpButton
+        attributeNode:(NSXMLNode *)attributeNode
+{
+    NSString * numberString = textField.stringValue;
+    NSString * unitString = unitPopUpButton.titleOfSelectedItem ?: @"";
+    if (numberString.length == 0)
+    {
+        return NULL;
+    }
+
+    // The field can show a value less exactly than it is written. Then keep it, unless it was edited.
+    if ((attributeNode != NULL) && [numberString isEqualToString:[self numericStringWithAttributeNode:attributeNode]] &&
+            [unitString isEqualToString:[self unitForAttributeNode:attributeNode]])
+    {
+        return attributeNode.stringValue;
+    }
+    return [numberString stringByAppendingString:unitString];
+}
+
+//==================================================================================
 //	updateAttributeValue
 //==================================================================================
 
 - (void)updateAttributeValue
 {
-    [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
+    NSXMLElement * targetElement = [self targetElement];
+    NSMutableDictionary * values = [NSMutableDictionary dictionary];
 
-    NSXMLNode * viewBoxAttributeNode = [self.pluginTargetXMLElement attributeForName:@"viewBox"];
-    
-    if (viewBoxAttributeNode != NULL)
+    NSString * viewBoxString = [targetElement attributeForName:@"viewBox"].stringValue;
+    NSArray * newViewBoxValues = @[viewBoxMinXTextField.stringValue, viewBoxMinYTextField.stringValue,
+            viewBoxWidthTextField.stringValue, viewBoxHeightTextField.stringValue];
+    if (([newViewBoxValues containsObject:@""] == NO) &&
+            ([newViewBoxValues isEqual:[self viewBoxValues:viewBoxString]] == NO))
     {
-        NSString * viewBoxMinX = viewBoxMinXTextField.stringValue;
-        NSString * viewBoxMinY = viewBoxMinYTextField.stringValue;
-        NSString * viewBoxWidth = viewBoxWidthTextField.stringValue;
-        NSString * viewBoxHeight = viewBoxHeightTextField.stringValue;
-        
-        if ((viewBoxMinX.length > 0) && (viewBoxMinX.length > 0) &&
-                (viewBoxMinX.length > 0) && (viewBoxMinX.length > 0))
-        {
-            NSString * viewBoxString = [NSString stringWithFormat:@"%@ %@ %@ %@",
-                    viewBoxMinX, viewBoxMinY, viewBoxWidth, viewBoxHeight];
-            
-            viewBoxAttributeNode.stringValue = viewBoxString;
-        }
+        viewBoxString = [newViewBoxValues componentsJoinedByString:@" "];
     }
+    values[@"viewBox"] = viewBoxString;
 
-    NSString * widthString = widthAttributeTextField.stringValue;
-    NSString * widthUnitString = widthUnitPopUpButton.titleOfSelectedItem;
-    if (widthString.length > 0)
-    {
-        NSString * widthValue = [NSString stringWithFormat:@"%@%@", widthString, widthUnitString];
-        NSXMLNode * widthAttributeNode = [self.pluginTargetXMLElement attributeForName:@"width"];
-        if (widthAttributeNode == NULL)
-        {
-            widthAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            widthAttributeNode.name = @"width";
-            widthAttributeNode.stringValue = @"";
-            [self.pluginTargetXMLElement addAttribute:widthAttributeNode];
-        }
-        widthAttributeNode.stringValue = widthValue;
-    }
-    else
-    {
-        [self.pluginTargetXMLElement removeAttributeForName:@"width"];
-    }
+    values[@"width"] = [self lengthWithTextField:widthAttributeTextField unitPopUpButton:widthUnitPopUpButton
+            attributeNode:[targetElement attributeForName:@"width"]];
+    values[@"height"] = [self lengthWithTextField:heightAttributeTextField unitPopUpButton:heightUnitPopUpButton
+            attributeNode:[targetElement attributeForName:@"height"]];
 
-    NSString * heightString = heightAttributeTextField.stringValue;
-    NSString * heightUnitString = heightUnitPopUpButton.titleOfSelectedItem;
-    if (heightString.length > 0)
-    {
-        NSString * heightValue = [NSString stringWithFormat:@"%@%@", heightString, heightUnitString];
-        NSXMLNode * heightAttributeNode = [self.pluginTargetXMLElement attributeForName:@"height"];
-        if (heightAttributeNode == NULL)
-        {
-            heightAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            heightAttributeNode.name = @"height";
-            heightAttributeNode.stringValue = @"";
-            [self.pluginTargetXMLElement addAttribute:heightAttributeNode];
-        }
-        heightAttributeNode.stringValue = heightValue;
-    }
-    else
-    {
-        [self.pluginTargetXMLElement removeAttributeForName:@"height"];
-    }
-    
-    [self updateDocumentViews];
+    loadedAttributes = @[values[@"viewBox"] ?: [NSNull null], values[@"width"] ?: [NSNull null],
+            values[@"height"] ?: [NSNull null]];
+    [self.macSVGPluginCallbacks setAttributes:@[@"viewBox", @"width", @"height"] values:values
+            ofElement:targetElement actionName:@"Change Size" gesture:NULL];
 }
-
-
 
 @end

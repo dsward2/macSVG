@@ -26,6 +26,8 @@
     IBOutlet NSSlider * jpegCompressionSlider;
     
     float webViewUnitSquareScale;
+
+    NSArray * loadedAttributes;     // what the panel was made from
 }
 
 @property(strong) NSMutableDictionary * imageDictionary;
