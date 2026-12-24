@@ -7,6 +7,7 @@
 //
 
 #import <Cocoa/Cocoa.h>
+#import "MacSVGToolModes.h"
 
 @class FilterGeneratorWindowController;
 @class AnimationHelperWindowController;
@@ -390,22 +391,3 @@
 + (NSButton *)transportButtonWithSymbol:(NSString *)symbol toolTip:(NSString *)toolTip target:(id)target action:(SEL)action;
 
 @end
-
-// values of defines should correspond to toolButtonsArray in implementation
-#define toolModeNone 0
-#define toolModeArrowCursor 1
-#define toolModeRect 2
-#define toolModeCircle 3
-#define toolModeEllipse 4
-#define toolModeCrosshairCursor 5
-#define toolModePolyline 6
-#define toolModePolygon 7
-#define toolModeLine 8
-#define toolModePlugin 9
-#define toolModeText 10
-#define toolModeImage 11
-#define toolModePath 12
-#define toolModeMagnifier 13
-#define toolModeHand 14
-#define toolModeFreehand 15
-#define toolModeTransform 16    // palette button only; while active, currentToolMode is toolModePlugin
