@@ -1,6 +1,8 @@
-# macSVG 1.8
+# macSVG 1.9
 
 <img src="https://cdn.rawgit.com/dsward2/macSVG/7cf2b09884673e1bb65a0a9ab5df184741bb7c65/README_images/macsvg-logo-animation.svg?sanitize=true" width="660" height="105">
+
+**December 23, 2026 – [macSVG 1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0) adds five JavaScript utilities (Combine Shapes, Duplicate Around Circle, Scale Document, Clean Up Attributes and Merge Paths), shows live previews with sliders, and lets AI apps run the utilities.**
 
 **December 23, 2026 – [macSVG 1.8](https://github.com/dsward2/macSVG/releases/tag/v1.8.0) edits filters already in a drawing with the Filter Generator, including their animations, embeds animation libraries in new documents so they work offline, and improves Look Up and script debugging.**
 
@@ -32,7 +34,7 @@ macSVG uses the standard macOS WebKit framework for interactive editing and rend
 
 **The latest version of macSVG.app – signed with a Developer ID and notarized by Apple – is available for download at the Github project release page:** 
 
-**[https://github.com/dsward2/macSVG/releases/tag/v1.8.0](https://github.com/dsward2/macSVG/releases/tag/v1.8.0)**
+**[https://github.com/dsward2/macSVG/releases/tag/v1.9.0](https://github.com/dsward2/macSVG/releases/tag/v1.9.0)**
 
 **See the macSVG website for more documentation and release notes - [https://macsvg.org/](https://macsvg.org/)**
 
