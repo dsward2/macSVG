@@ -1681,6 +1681,18 @@ style=\"zoom: 1;\">";
 }
 
 //==================================================================================
+//	xmlStringForUndo
+//==================================================================================
+
+- (NSString *)xmlStringForUndo
+{
+    // Undo parses this text again, which fails if a namespace is declared twice
+    [self removeDuplicateNamespaceAttributesAtElement:[self.svgXmlDocument rootElement]];
+
+    return [self.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
+}
+
+//==================================================================================
 //	undoRedoDocumentChanges:
 //==================================================================================
 
@@ -1726,7 +1738,7 @@ style=\"zoom: 1;\">";
             }
         }
     
-        NSString * existingXMLString = [self.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
+        NSString * existingXMLString = [self xmlStringForUndo];
         
         [[(self.macSVGDocumentWindowController).window.undoManager prepareWithInvocationTarget:self] 
                 undoRedoDocumentChanges:existingXMLString];
@@ -1757,7 +1769,7 @@ style=\"zoom: 1;\">";
 
 - (void)pushUndoRedoDocumentChanges
 {
-    NSString * existingXMLString = [self.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
+    NSString * existingXMLString = [self xmlStringForUndo];
 
     [[(self.macSVGDocumentWindowController).window.undoManager prepareWithInvocationTarget:self] 
             undoRedoDocumentChanges:existingXMLString];

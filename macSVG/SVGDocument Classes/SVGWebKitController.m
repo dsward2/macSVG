@@ -513,6 +513,9 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     
     NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
     
+    // the web view, like Undo, cannot read a namespace that is declared twice
+    [macSVGDocument removeDuplicateNamespaceAttributesAtElement:[svgXmlDocument rootElement]];
+
     NSData * xmlData = [self dataByNamingInlineScripts:svgXmlDocument.XMLData];
 
     BOOL getXmlString = NO;
@@ -612,6 +615,9 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     
     NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
     
+    // the web view, like Undo, cannot read a namespace that is declared twice
+    [macSVGDocument removeDuplicateNamespaceAttributesAtElement:[svgXmlDocument rootElement]];
+
     NSData * originalXmlData = [[NSData alloc] initWithData:svgXmlDocument.XMLData];
     
     NSError * xmlError;

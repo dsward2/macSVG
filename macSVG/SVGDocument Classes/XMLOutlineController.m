@@ -1835,6 +1835,132 @@
 }
 
 //==================================================================================
+//	elementFromEditedXMLString:error:
+//==================================================================================
+
+- (NSXMLElement *)elementFromEditedXMLString:(NSString *)xmlString error:(NSError **)error
+{
+    NSXMLDocument * xmlDocument = [[NSXMLDocument alloc] initWithXMLString:xmlString options:NSXMLNodePreserveCDATA error:error];
+    if (xmlDocument != NULL)
+    {
+        NSXMLElement * xmlElement = [xmlDocument rootElement];
+        [xmlElement detach];
+        return xmlElement;
+    }
+
+    // The text of an element does not declare the namespace prefixes that it gets from the
+    // elements around it, such as xlink, so parse it again inside an element that does.
+    NSMutableDictionary * namespacesDictionary = [NSMutableDictionary dictionary];
+    for (NSXMLNode * ancestor = (self.editElement).parent; ancestor.kind == NSXMLElementKind; ancestor = ancestor.parent)
+    {
+        for (NSXMLNode * aNamespace in ((NSXMLElement *)ancestor).namespaces)
+        {
+            NSString * prefix = aNamespace.name;
+            if ((prefix.length > 0) && ([prefix isEqualToString:@"xml"] == NO) && (namespacesDictionary[prefix] == NULL))
+            {
+                namespacesDictionary[prefix] = aNamespace.stringValue;
+            }
+        }
+    }
+    if (namespacesDictionary.count == 0)
+    {
+        return NULL;
+    }
+
+    // all on one line, so that line numbers in error messages stay right
+    NSMutableString * wrapperString = [NSMutableString stringWithString:@"<g"];
+    for (NSString * prefix in namespacesDictionary)
+    {
+        NSXMLNode * attributeNode = [NSXMLNode attributeWithName:[@"xmlns:" stringByAppendingString:prefix]
+                stringValue:namespacesDictionary[prefix]];
+        [wrapperString appendFormat:@" %@", attributeNode.XMLString];    // XMLString escapes the value
+    }
+    [wrapperString appendFormat:@">%@</g>", xmlString];
+
+    NSError * wrapperError = NULL;
+    NSXMLDocument * wrapperDocument = [[NSXMLDocument alloc] initWithXMLString:wrapperString options:NSXMLNodePreserveCDATA error:&wrapperError];
+    if (wrapperDocument == NULL)
+    {
+        *error = wrapperError;      // without the prefixes that only seemed to be missing
+        return NULL;
+    }
+
+    NSXMLElement * xmlElement = NULL;
+    for (NSXMLNode * aChildNode in [wrapperDocument rootElement].children)
+    {
+        if ((aChildNode.kind == NSXMLElementKind) && (xmlElement == NULL))
+        {
+            xmlElement = (NSXMLElement *)aChildNode;
+        }
+        else if (aChildNode.kind != NSXMLCommentKind)
+        {
+            xmlElement = NULL;
+            break;
+        }
+    }
+    if (xmlElement == NULL)
+    {
+        *error = [NSError errorWithDomain:NSXMLParserErrorDomain code:NSXMLParserInternalError
+                userInfo:@{NSLocalizedDescriptionKey: @"The text must be one element, with nothing before or after it."}];
+        return NULL;
+    }
+
+    [xmlElement detach];
+    return xmlElement;
+}
+
+//==================================================================================
+//	collectMacsvgidsForElement:intoSet:
+//==================================================================================
+
+- (void)collectMacsvgidsForElement:(NSXMLElement *)aElement intoSet:(NSMutableSet *)macsvgids
+{
+    NSString * macsvgid = [aElement attributeForName:@"macsvgid"].stringValue;
+    if (macsvgid.length > 0)
+    {
+        [macsvgids addObject:macsvgid];
+    }
+
+    for (NSXMLNode * aChildNode in aElement.children)
+    {
+        if (aChildNode.kind == NSXMLElementKind)
+        {
+            [self collectMacsvgidsForElement:(NSXMLElement *)aChildNode intoSet:macsvgids];
+        }
+    }
+}
+
+//==================================================================================
+//	keepMacsvgidsForEditedElement:availableMacsvgids:
+//==================================================================================
+
+- (void)keepMacsvgidsForEditedElement:(NSXMLElement *)aElement availableMacsvgids:(NSMutableSet *)availableMacsvgids
+{
+    // An element keeps its macsvgid if the edited part had it before, and no earlier element
+    // in the text has it too.  Otherwise remove it, so that a new one is assigned.
+    NSString * macsvgid = [aElement attributeForName:@"macsvgid"].stringValue;
+    if (macsvgid != NULL)
+    {
+        if ([availableMacsvgids containsObject:macsvgid] == YES)
+        {
+            [availableMacsvgids removeObject:macsvgid];
+        }
+        else
+        {
+            [aElement removeAttributeForName:@"macsvgid"];
+        }
+    }
+
+    for (NSXMLNode * aChildNode in aElement.children)
+    {
+        if (aChildNode.kind == NSXMLElementKind)
+        {
+            [self keepMacsvgidsForEditedElement:(NSXMLElement *)aChildNode availableMacsvgids:availableMacsvgids];
+        }
+    }
+}
+
+//==================================================================================
 //	applyEditXMLText:
 //==================================================================================
 
@@ -1844,11 +1970,9 @@
     
     NSError * xmlError = NULL;
     
-    NSXMLDocument * xmlDocument = [[NSXMLDocument alloc] initWithXMLString:xmlString options:NSXMLNodePreserveCDATA error:&xmlError];
-    NSXMLElement * xmlElement = [xmlDocument rootElement];
-    [xmlElement detach];
+    NSXMLElement * xmlElement = [self elementFromEditedXMLString:xmlString error:&xmlError];
     
-    if (xmlError != NULL)
+    if (xmlElement == NULL)
     {
         NSString * errorString = xmlError.localizedDescription;
         
@@ -1865,7 +1989,15 @@
             
         [macSVGDocument pushUndoRedoDocumentChanges];
 
-        [macSVGDocument assignNewMacsvgidsForNode:xmlElement];
+        NSMutableSet * availableMacsvgids = [NSMutableSet set];
+        [self collectMacsvgidsForElement:self.editElement intoSet:availableMacsvgids];
+        [self keepMacsvgidsForEditedElement:xmlElement availableMacsvgids:availableMacsvgids];
+        [macSVGDocument assignMacsvgidsForNode:xmlElement];
+
+        // The selection holds the old element.  With the same macsvgid it would still find the
+        // new element on the canvas, and changes made there would go to the old one and be lost.
+        [self.xmlOutlineView deselectAll:self];
+        [self.macSVGDocumentWindowController.svgXMLDOMSelectionManager setSelectedXMLElements:@[]];
 
         NSXMLElement * parentElement = (NSXMLElement *)(self.editElement).parent;
         
@@ -1888,6 +2020,9 @@
         self.editElement = NULL;
         
         [self.macSVGDocumentWindowController reloadAllViews];
+
+        [self.xmlOutlineView expandItem:xmlElement expandChildren:YES];
+        [self.xmlOutlineView setSelectedItems:@[xmlElement]];
     }
 }
 
