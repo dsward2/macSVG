@@ -1347,12 +1347,36 @@ style=\"zoom: 1;\">";
 }
 
 //==================================================================================
-//	useElementForImageElement:x:y:
+//	insertNewElement:parent:index:gesture:
+//==================================================================================
+
+// Adds an element to the document and the canvas. Returns the element that is in the document then, or nil.
+- (NSXMLElement *)insertNewElement:(NSXMLElement *)newElement parent:(NSXMLElement *)parent index:(NSUInteger)index gesture:(id)gesture
+{
+    if (gesture == nil)
+    {
+        [parent insertChild:newElement atIndex:index];
+        [self.macSVGDocumentWindowController addDOMElementForXMLElement:newElement];
+        return newElement;
+    }
+    
+    NSError * error = nil;
+    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithNewElement:newElement parent:parent index:index error:&error];
+    if (commands == nil || [self changeWithEditCommands:commands actionName:@"Draw" gesture:gesture error:&error] == NO)
+    {
+        NSLog(@"insertNewElement failed: %@", error);
+        return nil;
+    }
+    return [self xmlElementForMacsvgid:[newElement attributeForName:@"macsvgid"].stringValue];
+}
+
+//==================================================================================
+//	useElementForImageElement:x:y:gesture:
 //==================================================================================
 
 // Puts the new image into the root <defs>, or finds the same picture already there,
 // and returns a new <use> element that shows it.  Returns nil if that isn't possible.
-- (NSXMLElement *)useElementForImageElement:(NSXMLElement *)imageElement x:(NSString *)xString y:(NSString *)yString
+- (NSXMLElement *)useElementForImageElement:(NSXMLElement *)imageElement x:(NSString *)xString y:(NSString *)yString gesture:(id)gesture
 {
     NSXMLElement * root = self.svgXmlDocument.rootElement;
     if (![root.name isEqualToString:@"svg"])
@@ -1366,8 +1390,11 @@ style=\"zoom: 1;\">";
         defs = [[NSXMLElement alloc] initWithName:@"defs"];
         [defs setAttributesWithDictionary:@{@"id": [self uniqueIDForElementTagName:@"defs" pendingIDs:NULL]}];
         [self assignNewMacsvgidsForNode:defs];
-        [root insertChild:defs atIndex:0];
-        [self.macSVGDocumentWindowController addDOMElementForXMLElement:defs];
+        defs = [self insertNewElement:defs parent:root index:0 gesture:gesture];
+        if (defs == nil)
+        {
+            return nil;
+        }
     }
 
     // the position and transform belong to each <use>, not to the shared picture
@@ -1395,9 +1422,11 @@ style=\"zoom: 1;\">";
 
     if (sharedImage == nil)
     {
-        sharedImage = imageElement;
-        [defs addChild:sharedImage];
-        [self.macSVGDocumentWindowController addDOMElementForXMLElement:sharedImage];
+        sharedImage = [self insertNewElement:imageElement parent:defs index:defs.childCount gesture:gesture];
+        if (sharedImage == nil)
+        {
+            return nil;
+        }
     }
 
     NSXMLElement * useElement = [[NSXMLElement alloc] initWithName:@"use"];
@@ -1415,7 +1444,12 @@ style=\"zoom: 1;\">";
 //	createElement:atPoint:
 //==================================================================================
 
-- (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint;
+- (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint
+{
+    return [self createElement:tagName atPoint:aPoint gesture:nil];
+}
+
+- (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint gesture:(id)gesture
 {
     NSXMLElement * newElement = [[NSXMLElement alloc] initWithName:tagName];
     
@@ -1626,7 +1660,7 @@ style=\"zoom: 1;\">";
     if ([tagName isEqualToString:@"image"] &&
             [[[NSUserDefaults standardUserDefaults] stringForKey:@"NewImageStructure"] isEqualToString:@"defs"])
     {
-        newElement = [self useElementForImageElement:newElement x:xString y:yString] ?: newElement;
+        newElement = [self useElementForImageElement:newElement x:xString y:yString gesture:gesture] ?: newElement;
     }
     
     NSDictionary * parentDictionary = [self validParentForNewElement:newElement];
@@ -1652,9 +1686,11 @@ style=\"zoom: 1;\">";
         NSNumber * insertIndexNumber = parentDictionary[@"insertIndex"];
         NSUInteger insertIndex = insertIndexNumber.unsignedIntValue;
         
-        [parentElement insertChild:newElement atIndex:insertIndex];
-        
-        [self.macSVGDocumentWindowController addDOMElementForXMLElement:newElement];
+        newElement = [self insertNewElement:newElement parent:parentElement index:insertIndex gesture:gesture];
+        if (newElement == nil)
+        {
+            return nil;
+        }
         
         [self.macSVGDocumentWindowController reloadData];
         

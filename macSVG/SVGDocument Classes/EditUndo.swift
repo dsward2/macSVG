@@ -18,6 +18,9 @@ final class EditUndoStep: NSObject {
     /// The attributes that the commands at the start of the list restore, before one that is not `setAttribute`.
     private var restored: Set<Attribute> = []
 
+    /// Elements that this step added. Undo removes them, so it does not need their attributes.
+    private var added: Set<String> = []
+
     private struct Attribute: Hashable {
         var element: String
         var name: String
@@ -31,20 +34,22 @@ final class EditUndoStep: NSObject {
     /// Adds what takes back a later change. Values from the middle of a drag are left out.
     @objc(addInverse:)
     func add(_ inverse: EditCommandList) {
-        var added: [EditCommand] = []       // the last change last
+        var newCommands: [EditCommand] = []     // the last change last
         for command in inverse.commands.reversed() {
             guard case let .setAttribute(element, name, value, position) = command else {
                 restored = []
-                added.append(command)
+                if case let .remove(node: .element(id)) = command { added.insert(id) }
+                newCommands.append(command)
                 continue
             }
+            if added.contains(element) { continue }
             let isNew = restored.insert(Attribute(element: element, name: name)).inserted
             // A value without a position: the attribute was there before the change, and still is.
             // So an earlier command in the list is enough to restore it.
             if !isNew && value != nil && position == nil { continue }
-            added.append(command)
+            newCommands.append(command)
         }
-        commands = added.reversed() + commands
+        commands = newCommands.reversed() + commands
     }
 }
 

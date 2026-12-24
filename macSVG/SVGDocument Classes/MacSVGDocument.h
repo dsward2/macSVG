@@ -47,7 +47,8 @@
 -(void) assignNewMacsvgidsForNode:(NSXMLNode *)aNode;
 - (void)removeDuplicateNamespaceAttributesAtElement:(NSXMLElement *)aElement;
 
-- (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint;
+- (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint;     // without Undo, for tools that use pushUndoRedoDocumentChanges
+- (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint gesture:(id)gesture;    // with Undo, see changeWithEditCommands:actionName:gesture:error:
 
 - (void) pushUndoRedoDocumentChanges;
 
