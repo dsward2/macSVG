@@ -20,6 +20,7 @@
 #import "MacSVGDocument.h"
 #import "DOMMouseEventsController.h"
 #import "SVGWebKitController.h"
+#import "DOMElement+Measurements.h"
 
 
 #define transformToolModeNone 0
@@ -1694,15 +1695,7 @@ enum {
 {
     CGAffineTransform matrix = TransformDragIdentity();
 
-    id ctm = [domElement.parentElement callWebScriptMethod:@"getCTM" withArguments:NULL];
-
-    if ([ctm isKindOfClass:NSClassFromString(@"WebScriptObject")] == YES)
-    {
-        matrix = CGAffineTransformMake(
-                [[ctm valueForKey:@"a"] doubleValue], [[ctm valueForKey:@"b"] doubleValue],
-                [[ctm valueForKey:@"c"] doubleValue], [[ctm valueForKey:@"d"] doubleValue],
-                [[ctm valueForKey:@"e"] doubleValue], [[ctm valueForKey:@"f"] doubleValue]);
-    }
+    [domElement.parentElement getMacSVGCTM:&matrix];
 
     return matrix;
 }

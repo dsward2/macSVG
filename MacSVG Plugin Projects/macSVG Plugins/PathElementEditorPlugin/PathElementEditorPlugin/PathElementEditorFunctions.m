@@ -13,6 +13,7 @@
 #import "SVGXMLDOMSelectionManager.h"
 #import "DOMSelectionControlsManager.h"
 #import "SVGWebKitController.h"
+#import "DOMElement+Measurements.h"
 #import "DOMMouseEventsController.h"
 #import "SVGPathEditor.h"
 #import <WebKit/WebKit.h>
@@ -1402,15 +1403,13 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     // center of the element, in its parent's coordinates
     DOMElement * targetDOMElement = [self.pathElementEditor.macSVGPluginCallbacks
             domElementForMacsvgid:[target attributeForName:@"macsvgid"].stringValue];
-    id box = [targetDOMElement callWebScriptMethod:@"getBBox" withArguments:@[]];
-    if ([box isKindOfClass:NSClassFromString(@"WebScriptObject")] == NO)
+    NSRect box;
+    if ([targetDOMElement getMacSVGBBox:&box] == NO)
     {
         [self showPathFunctionMessage:@"The size of that element could not be measured."];
         return;
     }
-    CGPoint center = CGPointMake(
-            [[box valueForKey:@"x"] doubleValue] + ([[box valueForKey:@"width"] doubleValue] / 2.0),
-            [[box valueForKey:@"y"] doubleValue] + ([[box valueForKey:@"height"] doubleValue] / 2.0));
+    CGPoint center = CGPointMake(NSMidX(box), NSMidY(box));
     center = CGPointApplyAffineTransform(center, [self transformOfElement:target]);
 
     NSXMLElement * motionElement = [self newElementWithName:@"animateMotion"];
@@ -1983,16 +1982,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 // the matrix from an element's coordinates to the web view's client coordinates, including zoom
 - (BOOL)getClientTransform:(CGAffineTransform *)transform ofElement:(DOMElement *)element
 {
-    id matrix = [element callWebScriptMethod:@"getScreenCTM" withArguments:@[]];
-    if ([matrix isKindOfClass:NSClassFromString(@"WebScriptObject")] == NO)
-    {
-        return NO;
-    }
-    *transform = CGAffineTransformMake(
-            [[matrix valueForKey:@"a"] doubleValue], [[matrix valueForKey:@"b"] doubleValue],
-            [[matrix valueForKey:@"c"] doubleValue], [[matrix valueForKey:@"d"] doubleValue],
-            [[matrix valueForKey:@"e"] doubleValue], [[matrix valueForKey:@"f"] doubleValue]);
-    return YES;
+    return [element getMacSVGScreenCTM:transform];
 }
 
 //==================================================================================

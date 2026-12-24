@@ -7,6 +7,7 @@
 //
 
 #import "WebKitInterface.h"
+#import "DOMElement+Measurements.h"
 #import <WebKit/WebKit.h>
 #import "objc/message.h"
 
@@ -48,20 +49,8 @@
 -(NSRect)bBoxForDOMElement:(DOMElement *)aDOMElement
 {
     NSRect resultRect = NSZeroRect;
-    
-    id bBox = [aDOMElement callWebScriptMethod:@"getBBox"
-        withArguments:NULL];  // call JavaScript function - note JavaScript must be enabled in the WebView
-    
-    if (bBox != NULL)
-    {
-        id xResult = [bBox valueForKey:@"x"];
-        id yResult = [bBox valueForKey:@"y"];
-        id widthResult = [bBox valueForKey:@"width"];
-        id heightResult = [bBox valueForKey:@"height"];
 
-        resultRect = NSMakeRect([xResult floatValue], [yResult floatValue], [widthResult floatValue], [heightResult floatValue]);
-    }
-    else
+    if ([aDOMElement getMacSVGBBox:&resultRect] == NO)
     {
         // this produces approximately the same result as getBBox, but with integer values, currently untested
         NSArray * lineBoxRectsArray = [aDOMElement lineBoxRects];   // gets an array of NSValue objects
@@ -168,41 +157,13 @@
 
 - (NSPoint)transformPoint:(NSPoint)aMousePoint fromElement:(DOMElement *)sourceElement toElement:(DOMElement *)targetElement
 {
-    //NSPoint resultPoint = NSZeroPoint;
+    // sourceElement is the svg element, whose coordinates are those of the drawing
     NSPoint resultPoint = aMousePoint;
+    CGAffineTransform ctm;     // current transform matrix
     
-    // current transform matrix
-    id ctmMatrix = [targetElement callWebScriptMethod:@"getCTM"
-            withArguments:NULL];  // call JavaScript function
-    
-    if (ctmMatrix != NULL)
+    if (([targetElement getMacSVGCTM:&ctm] == YES) && (((ctm.a * ctm.d) - (ctm.b * ctm.c)) != 0))
     {
-        id inverseCtmMatrix = [ctmMatrix callWebScriptMethod:@"inverse"
-                withArguments:NULL];  // call JavaScript function
-        
-        if (inverseCtmMatrix != NULL)
-        {
-            id svgMousePoint = [sourceElement callWebScriptMethod:@"createSVGPoint"
-                    withArguments:NULL];  // call JavaScript function
-            
-            NSNumber * xNumber = [NSNumber numberWithFloat:aMousePoint.x];
-            [svgMousePoint setValue:xNumber forKey:@"x"];
-            NSNumber * yNumber = [NSNumber numberWithFloat:aMousePoint.y];
-            [svgMousePoint setValue:yNumber forKey:@"y"];
-        
-            NSArray * xformArray = @[inverseCtmMatrix];
-            id transformCTMMousePoint = [svgMousePoint callWebScriptMethod:@"matrixTransform"
-                    withArguments:xformArray];  // call JavaScript function
-            
-            if (transformCTMMousePoint != [WebUndefined undefined])
-            {
-                id xResult = [transformCTMMousePoint valueForKey:@"x"];
-                
-                id yResult = [transformCTMMousePoint valueForKey:@"y"];
-
-                resultPoint = NSMakePoint([xResult floatValue], [yResult floatValue]);
-            }
-        }
+        resultPoint = CGPointApplyAffineTransform(aMousePoint, CGAffineTransformInvert(ctm));
     }
         
     return resultPoint;
@@ -280,72 +241,16 @@
 - (NSRect)pageRectForElement:(DOMElement *)aDOMElement svgRootElement:(DOMElement *)svgRootElement
 {
     NSRect resultRect = NSZeroRect;
-    
-    id boundingBox = [aDOMElement callWebScriptMethod:@"getBBox"
-            withArguments:NULL];  // call JavaScript function
+    NSRect elementRect;
+    CGAffineTransform ctm;
 
-    if (boundingBox != NULL)
+    if (([aDOMElement getMacSVGBBox:&elementRect] == YES) && ([aDOMElement getMacSVGCTM:&ctm] == YES))
     {
-        id xResult = [boundingBox valueForKey:@"x"];
-        id yResult = [boundingBox valueForKey:@"y"];
-        id widthResult = [boundingBox valueForKey:@"width"];
-        id heightResult = [boundingBox valueForKey:@"height"];
+        CGPoint topLeft = CGPointApplyAffineTransform(elementRect.origin, ctm);
+        CGPoint bottomRight = CGPointApplyAffineTransform(
+                CGPointMake(NSMaxX(elementRect), NSMaxY(elementRect)), ctm);
 
-        NSRect elementRect = NSMakeRect([xResult floatValue], [yResult floatValue], [widthResult floatValue], [heightResult floatValue]);
-
-        id elementCtmMatrix = [aDOMElement callWebScriptMethod:@"getCTM"
-                withArguments:NULL];  // call JavaScript function
-
-        if (elementCtmMatrix != NULL)
-        {
-            id topLeftSvgMousePoint = [svgRootElement callWebScriptMethod:@"createSVGPoint"
-                    withArguments:NULL];  // call JavaScript function
-            
-            NSNumber * xNumber = [NSNumber numberWithFloat:elementRect.origin.x];
-            NSNumber * yNumber = [NSNumber numberWithFloat:elementRect.origin.y];
-            
-            [topLeftSvgMousePoint setValue:xNumber forKey:@"x"];
-            [topLeftSvgMousePoint setValue:yNumber forKey:@"y"];
-            
-            NSArray * topleftMatrixArray = @[elementCtmMatrix];
-            id topLeftCTMPoint = [topLeftSvgMousePoint callWebScriptMethod:@"matrixTransform"
-                    withArguments:topleftMatrixArray];  // call JavaScript function
-            
-            if (topLeftCTMPoint != [WebUndefined undefined])
-            {
-                NSNumber * topLeftX = [topLeftCTMPoint valueForKey:@"x"];
-                NSNumber * topLeftY = [topLeftCTMPoint valueForKey:@"y"];
-                resultRect.origin.x = topLeftX.floatValue;
-                resultRect.origin.y = topLeftY.floatValue;
-
-                id bottomRightSvgMousePoint = [svgRootElement callWebScriptMethod:@"createSVGPoint"
-                        withArguments:NULL];  // call JavaScript function
-
-                NSNumber * bottomRightX = [NSNumber numberWithFloat:elementRect.origin.x + elementRect.size.width];
-                NSNumber * bottomRightY = [NSNumber numberWithFloat:elementRect.origin.y + elementRect.size.height];
-                [bottomRightSvgMousePoint setValue:bottomRightX forKey:@"x"];
-                [bottomRightSvgMousePoint setValue:bottomRightY forKey:@"y"];
-
-                //DOMSVGPoint * bottomRightCTMPoint = [bottomRightSvgMousePoint matrixTransform:elementCtmMatrix];
-
-                NSArray * bottomRightMatrixArray = @[elementCtmMatrix];
-                id bottomRightCTMPoint = [bottomRightSvgMousePoint callWebScriptMethod:@"matrixTransform"
-                        withArguments:bottomRightMatrixArray];  // call JavaScript function
-                
-                NSNumber * topLeftCTMXNumber = [topLeftCTMPoint valueForKey:@"x"];
-                NSNumber * topLeftCTMYNumber = [topLeftCTMPoint valueForKey:@"y"];
-                NSNumber * bottomRightCTMXNumber = [bottomRightCTMPoint valueForKey:@"x"];
-                NSNumber * bottomRightCTMYNumber = [bottomRightCTMPoint valueForKey:@"y"];
-                
-                float topLeftCTMX = topLeftCTMXNumber.floatValue;
-                float topLeftCTMY = topLeftCTMYNumber.floatValue;
-                float bottomRightCTMX = bottomRightCTMXNumber.floatValue;
-                float bottomRightCTMY = bottomRightCTMYNumber.floatValue;
-                
-                resultRect.size.width = bottomRightCTMX - topLeftCTMX;
-                resultRect.size.height = bottomRightCTMY - topLeftCTMY;
-            }
-        }
+        resultRect = NSMakeRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
     }
     
     return resultRect;

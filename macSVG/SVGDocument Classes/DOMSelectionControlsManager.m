@@ -29,6 +29,7 @@
 #import "EditorUIFrameController.h"
 #import "ElementEditorPlugInController.h"
 #import "PathSegment.h"
+#import "DOMElement+Measurements.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -348,8 +349,12 @@
     NSNumber * characterCount = [textElement callWebScriptMethod:@"getNumberOfChars" withArguments:NULL];
     if (characterCount.integerValue > 0)
     {
-        id startPoint = [textElement callWebScriptMethod:@"getStartPositionOfChar" withArguments:@[@0]];
-        offset.y = boundingBox.origin.y - [[startPoint valueForKey:@"y"] floatValue];
+        NSNumber * startY = [textElement macSVGNumbersFromMethod:@"getStartPositionOfChar"
+                arguments:@[@0] properties:@[@"y"]].firstObject;
+        if (startY != nil)
+        {
+            offset.y = boundingBox.origin.y - startY.floatValue;
+        }
     }
 
     offset.x += [textElement getAttribute:@"dx"].floatValue;
@@ -1523,17 +1528,17 @@
 // in place while the handle keeps its size and shape.
 - (void)preserveShapeOfHandlesInGroup:(DOMElement *)handlesGroup ownerElement:(DOMElement *)ownerElement
 {
-    id ctm = [ownerElement callWebScriptMethod:@"getCTM" withArguments:NULL];  // call JavaScript function
+    CGAffineTransform ctm;
     
-    if ([ctm isKindOfClass:[WebScriptObject class]] == NO)
+    if ([ownerElement getMacSVGCTM:&ctm] == NO)
     {
         return;
     }
     
-    double a = [[ctm valueForKey:@"a"] doubleValue];
-    double b = [[ctm valueForKey:@"b"] doubleValue];
-    double c = [[ctm valueForKey:@"c"] doubleValue];
-    double d = [[ctm valueForKey:@"d"] doubleValue];
+    double a = ctm.a;
+    double b = ctm.b;
+    double c = ctm.c;
+    double d = ctm.d;
     double determinant = (a * d) - (b * c);
     
     if (fabs(determinant) < 1e-9)
