@@ -96,6 +96,7 @@
 - (void) setDOMVisibility:(NSString *)visibility forMacsvgid:(NSString *)macsvgid;
 
 - (void)updateSelections;
+- (void)refreshSelectionRectsAndHandles;
 - (void) updateLiveCoordinates;
 
 - (void)reloadRulerViews;

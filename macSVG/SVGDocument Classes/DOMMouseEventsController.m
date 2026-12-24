@@ -392,6 +392,11 @@
         self.dragGesture = [[NSObject alloc] init];
     }
     _mouseMode = newMouseMode;
+    
+    if (newMouseMode == MOUSE_DISENGAGED)
+    {
+        [self removeFreehandPreview];   // also when Undo or another tool ends the drawing
+    }
 }
 
 //==================================================================================
@@ -3352,9 +3357,7 @@
         [event preventDefault];
         [event stopPropagation];
         
-        self.mouseMode = MOUSE_DISENGAGED;
-        
-        [self removeFreehandPreview];
+        self.mouseMode = MOUSE_DISENGAGED;     // removes the preview
         
         NSArray * points = freehandPoints;
         freehandPoints = NULL;
@@ -3374,28 +3377,31 @@
         
         macSVGDocumentWindowController.creatingNewElement = YES;
         
-        [macSVGDocument pushUndoRedoDocumentChanges];
-        
-        NSXMLElement * newXMLElement = [macSVGDocument createElement:@"path" atPoint:[points[0] pointValue]];
+        // the attributes below belong to the Undo step that adds the path
+        id gesture = [[NSObject alloc] init];
+        NSXMLElement * newXMLElement = [macSVGDocument createElement:@"path" atPoint:[points[0] pointValue] gesture:gesture];
         if (newXMLElement != NULL)
         {
-            [newXMLElement removeAttributeForName:@"d"];
-            [newXMLElement addAttribute:[NSXMLNode attributeWithName:@"d" stringValue:pathString]];
+            NSMutableArray<MacSVGEditCommandList *> * commands = [NSMutableArray array];
+            for (NSArray<NSString *> * attribute in @[@[@"d", pathString], @[@"fill", @"none"],
+                    @[@"stroke-linecap", @"round"], @[@"stroke-linejoin", @"round"]])
+            {
+                [commands addObject:[[MacSVGEditCommandList alloc] initWithElement:newXMLElement
+                        attribute:attribute[0] value:attribute[1]]];
+            }
             
-            [newXMLElement removeAttributeForName:@"fill"];
-            [newXMLElement addAttribute:[NSXMLNode attributeWithName:@"fill" stringValue:@"none"]];
-            
-            [newXMLElement removeAttributeForName:@"stroke-linecap"];
-            [newXMLElement addAttribute:[NSXMLNode attributeWithName:@"stroke-linecap" stringValue:@"round"]];
-            [newXMLElement removeAttributeForName:@"stroke-linejoin"];
-            [newXMLElement addAttribute:[NSXMLNode attributeWithName:@"stroke-linejoin" stringValue:@"round"]];
-            
-            [macSVGDocumentWindowController reloadAllViews];
+            NSError * error = nil;
+            if ([macSVGDocument changeWithEditCommands:[[MacSVGEditCommandList alloc] initWithLists:commands]
+                    actionName:@"Draw" gesture:gesture error:&error] == NO)
+            {
+                NSLog(@"Freehand drawing is not possible: %@", error);
+            }
             
             [self.svgXMLDOMSelectionManager selectXMLElement:newXMLElement];
         }
         
         macSVGDocumentWindowController.creatingNewElement = NO;
+        [svgWebKitController refreshSelectionRectsAndHandles];
     }
 }
 
