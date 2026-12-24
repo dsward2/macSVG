@@ -334,15 +334,48 @@
             [changes addObject:[[MacSVGEditCommandList alloc] initWithElement:element attribute:attributeName value:value]];
         }
     }
-    if (changes.count == 0)
+    return [self changeWithEditCommands:[[MacSVGEditCommandList alloc] initWithLists:changes]
+            actionName:actionName gesture:gesture error:nil];
+}
+
+- (BOOL)changeElementsToCopies:(NSArray<NSXMLElement *> *)changedCopies actionName:(NSString *)actionName
+{
+    NSMutableArray<MacSVGEditCommandList *> * changes = [NSMutableArray array];
+    for (NSXMLElement * changedCopy in changedCopies)
+    {
+        NSXMLElement * element = [self xmlElementForMacsvgid:[changedCopy attributeForName:@"macsvgid"].stringValue];
+        NSError * error = nil;
+        MacSVGEditCommandList * change = (element == nil) ? nil : [[MacSVGEditCommandList alloc]
+                initWithElement:element shownAs:nil changedTo:changedCopy error:&error];
+        if (change == nil)
+        {
+            return [self changeWithEditCommands:nil actionName:actionName gesture:nil error:error];
+        }
+        [changes addObject:change];
+    }
+    return [self changeWithEditCommands:[[MacSVGEditCommandList alloc] initWithLists:changes]
+            actionName:actionName gesture:nil error:nil];
+}
+
+- (BOOL)addElement:(NSXMLElement *)newElement parent:(NSXMLElement *)parentElement index:(NSUInteger)index
+        actionName:(NSString *)actionName
+{
+    NSError * error = nil;
+    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithNewElement:newElement
+            parent:parentElement index:index error:&error];
+    return [self changeWithEditCommands:commands actionName:actionName gesture:nil error:error];
+}
+
+// commands is nil if they could not be made, and then error tells why
+- (BOOL)changeWithEditCommands:(MacSVGEditCommandList *)commands actionName:(NSString *)actionName
+        gesture:(id)gesture error:(NSError *)error
+{
+    if (commands != nil && commands.isEmpty)
     {
         return YES;
     }
-    
     MacSVGDocument * macSVGDocument = self.macSVGDocument;
-    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithLists:changes];
-    NSError * error = nil;
-    if ([macSVGDocument changeWithEditCommands:commands actionName:actionName gesture:gesture error:&error] == NO)
+    if (commands == nil || [macSVGDocument changeWithEditCommands:commands actionName:actionName gesture:gesture error:&error] == NO)
     {
         NSLog(@"%@ failed: %@", actionName, error);
         NSBeep();

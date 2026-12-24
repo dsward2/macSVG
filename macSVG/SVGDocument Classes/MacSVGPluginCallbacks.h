@@ -58,6 +58,14 @@
 - (BOOL)setAttributes:(NSArray<NSString *> *)attributeNames values:(NSDictionary<NSString *, NSString *> *)values
         ofElement:(NSXMLElement *)element actionName:(NSString *)actionName gesture:(id)gesture;
 
+// Makes elements of the document the same as changed copies of them, in one Undo step. The macsvgid of a copy
+// tells which element it is for. Does nothing if the copies are the same.
+- (BOOL)changeElementsToCopies:(NSArray<NSXMLElement *> *)changedCopies actionName:(NSString *)actionName;
+
+// Adds a copy of a new element to the document in one Undo step. It needs a macsvgid, and so does everything in it.
+- (BOOL)addElement:(NSXMLElement *)newElement parent:(NSXMLElement *)parentElement index:(NSUInteger)index
+        actionName:(NSString *)actionName;
+
 @property (readonly, copy) NSMutableArray *selectedElementsArray;
 - (void)setToolMode:(NSInteger)newToolMode;
 - (NSInteger)currentToolMode;

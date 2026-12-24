@@ -9,8 +9,6 @@
 #import "TransformElementsDialogWindowController.h"
 #import "TransformElementsDialog.h"
 #import "MacSVGPlugin/MacSVGPluginCallbacks.h"
-#import "SVGWebKitController.h"
-#import "SVGWebView.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -139,1119 +137,323 @@
     
     [self.window close];
     
-    [transformElementsDialog.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-
     NSString * transformName = transformPopUpButton.titleOfSelectedItem;
-    
-    if ([transformName isEqualToString:@"Translate"] == YES)
+    float value1 = textValue1.floatValue;
+    float value2 = textValue2.floatValue;
+    float value3 = textValue3.floatValue;
+
+    // Change copies, then make one Undo step of what is different
+    NSMutableArray<NSXMLElement *> * changedCopies = [NSMutableArray array];
+    for (NSDictionary * selectedElement in (transformElementsDialog.macSVGPluginCallbacks).selectedElementsArray)
     {
-        float translateXFloat = textValue1.floatValue;
-        float translateYFloat = textValue2.floatValue;
+        NSXMLElement * element = [selectedElement[@"xmlElement"] copy];
 
-        [self translateSelectedElementsWithX:translateXFloat y:translateYFloat];
+        if ([transformName isEqualToString:@"Translate"] && (value1 != 0 || value2 != 0))
+        {
+            [self translateElement:element x:value1 y:value2];
+        }
+        else if ([transformName isEqualToString:@"Scale"] && (value1 != 1 || value2 != 1))
+        {
+            [self scaleElement:element xScale:value1 yScale:value2];
+        }
+        else if ([transformName isEqualToString:@"Rotate"] && (value3 != 0))
+        {
+            [self rotateElement:element centerPoint:CGPointMake(value1, value2) degrees:value3];
+        }
+        else
+        {
+            continue;
+        }
+        [changedCopies addObject:element];
     }
-
-    if ([transformName isEqualToString:@"Scale"] == YES)
-    {
-        float scaleXFloat = textValue1.floatValue;
-        float scaleYFloat = textValue2.floatValue;
-        
-        [self scaleSelectedElementsWithXScale:scaleXFloat yScale:scaleYFloat];
-    }
-
-    if ([transformName isEqualToString:@"Rotate"] == YES)
-    {
-        float centerXFloat = textValue1.floatValue;
-        float centerYFloat = textValue2.floatValue;
-        float degreesFloat = textValue3.floatValue;
-        
-        [self rotateSelectedElementsWithCenterX:centerXFloat centerY:centerYFloat degrees:degreesFloat];
-    }
-
-    [transformElementsDialog updateDocumentViews];
+    [transformElementsDialog.macSVGPluginCallbacks changeElementsToCopies:changedCopies
+            actionName:[transformName stringByAppendingString:@" Elements"]];
 }
 
-
 //==================================================================================
-//	translateSelectedElementsWithX:y:
+//	attributes
 //==================================================================================
 
-- (void)translateSelectedElementsWithX:(float)xTranslate y:(float)yTranslate
+- (float)floatOfAttribute:(NSString *)attributeName element:(NSXMLElement *)element
 {
-    NSMutableArray * selectedElementsArray = (transformElementsDialog.macSVGPluginCallbacks).selectedElementsArray;
-    
-    for (id aSelectedElement in selectedElementsArray)
+    return [element attributeForName:attributeName].stringValue.floatValue;
+}
+
+- (void)setAttribute:(NSString *)attributeName string:(NSString *)value element:(NSXMLElement *)element
+{
+    NSXMLNode * attributeNode = [element attributeForName:attributeName];
+    if (attributeNode != NULL)
     {
-        NSXMLElement * aSelectedXMLElement = aSelectedElement[@"xmlElement"];
-        
-        NSString * elementName = aSelectedXMLElement.name;
-        
-        if ([elementName isEqualToString:@"path"] == YES)
-        {
-            [self translatePathElement:aSelectedElement x:xTranslate y:yTranslate];
-        }
-        else if ([elementName isEqualToString:@"rect"] == YES)
-        {
-            [self translateRectElement:aSelectedElement x:xTranslate y:yTranslate];
-        }
-        else if ([elementName isEqualToString:@"circle"] == YES)
-        {
-            [self translateCircleElement:aSelectedElement x:xTranslate y:yTranslate];
-        }
-        else if ([elementName isEqualToString:@"ellipse"] == YES)
-        {
-            [self translateEllipseElement:aSelectedElement x:xTranslate y:yTranslate];
-        }
-        else if ([elementName isEqualToString:@"polyline"] == YES)
-        {
-            [self translatePolylineElement:aSelectedElement x:xTranslate y:yTranslate];
-        }
-        else if ([elementName isEqualToString:@"polygon"] == YES)
-        {
-            [self translatePolylineElement:aSelectedElement x:xTranslate y:yTranslate];
-        }
-        else if ([elementName isEqualToString:@"line"] == YES)
-        {
-            [self translateLineElement:aSelectedElement  x:xTranslate y:yTranslate];
-        }
-        else if ([elementName isEqualToString:@"text"] == YES)
-        {
-            [self translateRectElement:aSelectedElement  x:xTranslate y:yTranslate];
-        }
-        else if ([elementName isEqualToString:@"image"] == YES)
-        {
-            [self translateRectElement:aSelectedElement  x:xTranslate y:yTranslate];
-        }
-        else if ([elementName isEqualToString:@"foreignObject"] == YES)
-        {
-            [self translateRectElement:aSelectedElement  x:xTranslate y:yTranslate];
-        }
+        attributeNode.stringValue = value;
+    }
+    else
+    {
+        [element addAttribute:[NSXMLNode attributeWithName:attributeName stringValue:value]];
     }
 }
 
-//==================================================================================
-//	translatePathElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)translatePathElement:(NSMutableDictionary *)pathElementDictionary x:(float)xTranslate y:(float)yTranslate
+// An attribute that is missing counts as zero, and is only added if it becomes something else
+- (void)setAttribute:(NSString *)attributeName value:(float)value element:(NSXMLElement *)element
 {
-    NSXMLElement * pathElement = pathElementDictionary[@"xmlElement"];
-
-    NSXMLNode * pathAttributeNode = [pathElement attributeForName:@"d"];
-    NSString * pathAttributeString = pathAttributeNode.stringValue;
-    
-    NSMutableArray * pathSegmentsArray = [transformElementsDialog.macSVGPluginCallbacks buildPathSegmentsArrayWithPathString:pathAttributeString];
-    
-    NSMutableArray * rotatedSegmentsArray = [transformElementsDialog.macSVGPluginCallbacks
-            translatePathCoordinatesWithPathSegmentsArray:pathSegmentsArray x:xTranslate y:yTranslate];
-
-    [self updatePathElement:pathElementDictionary withPathSegmentsArray:rotatedSegmentsArray];
-}
-
-//==================================================================================
-//	translateRectElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)translateRectElement:(NSMutableDictionary *)rectElementDictionary x:(float)xTranslate y:(float)yTranslate
-{
-    NSXMLElement * rectElement = rectElementDictionary[@"xmlElement"];
-    DOMElement * domRectElement = rectElementDictionary[@"domElement"];
-    
-    NSXMLNode * xAttributeNode = [rectElement attributeForName:@"x"];
-    NSString * xAttributeString = xAttributeNode.stringValue;
-    float x = xAttributeString.floatValue;
-    
-    NSXMLNode * yAttributeNode = [rectElement attributeForName:@"y"];
-    NSString * yAttributeString = yAttributeNode.stringValue;
-    float y = yAttributeString.floatValue;
-    
-    float newX = x + xTranslate;
-    float newY = y + yTranslate;
-    
-    xAttributeString = [transformElementsDialog allocPxString:newX];
-    yAttributeString = [transformElementsDialog allocPxString:newY];
-    
-    xAttributeNode.stringValue = xAttributeString;
-    yAttributeNode.stringValue = yAttributeString;
-    
-    [domRectElement setAttribute:@"x" value:xAttributeString];
-    [domRectElement setAttribute:@"y" value:yAttributeString];
-}
-
-//==================================================================================
-//	translateCircleElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)translateCircleElement:(NSMutableDictionary *)circleElementDictionary  x:(float)xTranslate y:(float)yTranslate
-{
-    NSXMLElement * circleElement = circleElementDictionary[@"xmlElement"];
-    DOMElement * domCircleElement = circleElementDictionary[@"domElement"];
-    
-    NSXMLNode * cxAttributeNode = [circleElement attributeForName:@"cx"];
-    NSString * cxAttributeString = cxAttributeNode.stringValue;
-    float cx = cxAttributeString.floatValue;
-    
-    NSXMLNode * cyAttributeNode = [circleElement attributeForName:@"cy"];
-    NSString * cyAttributeString = cyAttributeNode.stringValue;
-    float cy = cyAttributeString.floatValue;
-    
-    float newCX = cx + xTranslate;
-    float newCY = cy + yTranslate;
-    
-    cxAttributeString = [transformElementsDialog allocPxString:newCX];
-    cyAttributeString = [transformElementsDialog allocPxString:newCY];
-    
-    cxAttributeNode.stringValue = cxAttributeString;
-    cyAttributeNode.stringValue = cyAttributeString;
-    
-    [domCircleElement setAttribute:@"cx" value:cxAttributeString];
-    [domCircleElement setAttribute:@"cy" value:cyAttributeString];
-}
-
-//==================================================================================
-//	translateEllipseElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)translateEllipseElement:(NSMutableDictionary *)ellipseElementDictionary x:(float)xTranslate y:(float)yTranslate
-{
-    NSXMLElement * ellipseElement = ellipseElementDictionary[@"xmlElement"];
-    DOMElement * domEllipseElement = ellipseElementDictionary[@"domElement"];
-    
-    NSXMLNode * cxAttributeNode = [ellipseElement attributeForName:@"cx"];
-    NSString * cxAttributeString = cxAttributeNode.stringValue;
-    float cx = cxAttributeString.floatValue;
-    
-    NSXMLNode * cyAttributeNode = [ellipseElement attributeForName:@"cy"];
-    NSString * cyAttributeString = cyAttributeNode.stringValue;
-    float cy = cyAttributeString.floatValue;
-    
-    float newCX = cx + xTranslate;
-    float newCY = cy + yTranslate;
-    
-    cxAttributeString = [transformElementsDialog allocPxString:newCX];
-    cyAttributeString = [transformElementsDialog allocPxString:newCY];
-    
-    cxAttributeNode.stringValue = cxAttributeString;
-    cyAttributeNode.stringValue = cyAttributeString;
-    
-    [domEllipseElement setAttribute:@"cx" value:cxAttributeString];
-    [domEllipseElement setAttribute:@"cy" value:cyAttributeString];
-}
-
-//==================================================================================
-//	translatePolylineElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)translatePolylineElement:(NSMutableDictionary *)polylineElementDictionary x:(float)xTranslate y:(float)yTranslate
-{
-    NSXMLElement * polylineElement = polylineElementDictionary[@"xmlElement"];
-
-    NSXMLNode * pointsAttributeNode = [polylineElement attributeForName:@"points"];
-    NSString * pointsAttributeString = pointsAttributeNode.stringValue;
-
-    NSCharacterSet * pointsCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@" ,"];
-    
-    NSArray * pointsComponents = [pointsAttributeString componentsSeparatedByCharactersInSet:pointsCharacterSet];
-    
-    NSMutableArray * pointsArray = [[NSMutableArray alloc] init];
-    
-    for (NSString * aString in pointsComponents)
+    if (value != [self floatOfAttribute:attributeName element:element])
     {
-        if ([aString isEqualToString:@""] == NO)
-        {
-            [pointsArray addObject:aString];
-        }
+        [self setAttribute:attributeName string:[transformElementsDialog allocPxString:value] element:element];
     }
-    
-    NSUInteger pointsArrayCount = pointsArray.count;
+}
 
-    NSMutableString * newPointsString = [[NSMutableString alloc] init];
-    
-    for (int i = 0; i < pointsArrayCount; i+=2) 
+- (void)addToAttribute:(NSString *)attributeName distance:(float)distance element:(NSXMLElement *)element
+{
+    [self setAttribute:attributeName value:[self floatOfAttribute:attributeName element:element] + distance element:element];
+}
+
+- (void)multiplyAttributes:(NSArray<NSString *> *)attributeNames by:(float)factor element:(NSXMLElement *)element
+{
+    for (NSString * attributeName in attributeNames)
     {
-        NSString * xString = pointsArray[i];
-        NSString * yString = pointsArray[(i + 1)];
-        
-        float x = xString.floatValue;
-        float y = yString.floatValue;
-        
-        x = x + xTranslate;
-        y = y + yTranslate;
-        
-        xString = [transformElementsDialog allocFloatString:x];
-        yString = [transformElementsDialog allocFloatString:y];
-        
-        if (i > 0) 
-        {
-            [newPointsString appendString:@" "];
-        }
-        
-        [newPointsString appendString:xString];
-        [newPointsString appendString:@","];
-        [newPointsString appendString:yString];
+        [self setAttribute:attributeName value:[self floatOfAttribute:attributeName element:element] * factor element:element];
     }
+}
 
-    pointsAttributeNode.stringValue = newPointsString;
-    
-    DOMElement * domCircleElement = polylineElementDictionary[@"domElement"];
-
-    [domCircleElement setAttribute:@"points" value:newPointsString];
+- (BOOL)isElement:(NSXMLElement *)element oneOf:(NSArray<NSString *> *)elementNames
+{
+    return [elementNames containsObject:element.name];
 }
 
 //==================================================================================
-//	translateLineElement:scaleX:scaleY:
+//	changePathOfElement:withBlock:
 //==================================================================================
 
-- (void)translateLineElement:(NSMutableDictionary *)lineElementDictionary x:(float)xTranslate y:(float)yTranslate
+- (void)changePathOfElement:(NSXMLElement *)element
+        withBlock:(NSMutableArray * (^)(MacSVGPluginCallbacks * callbacks, NSMutableArray * pathSegmentsArray))block
 {
-    NSXMLElement * lineElement = lineElementDictionary[@"xmlElement"];
-    DOMElement * domLineElement = lineElementDictionary[@"domElement"];
-    
-    NSXMLNode * x1AttributeNode = [lineElement attributeForName:@"x1"];
-    NSString * x1AttributeString = x1AttributeNode.stringValue;
-    float x1 = x1AttributeString.floatValue;
-    
-    NSXMLNode * y1AttributeNode = [lineElement attributeForName:@"y1"];
-    NSString * y1AttributeString = y1AttributeNode.stringValue;
-    float y1 = y1AttributeString.floatValue;
-    
-    NSXMLNode * x2AttributeNode = [lineElement attributeForName:@"x2"];
-    NSString * x2AttributeString = x2AttributeNode.stringValue;
-    float x2 = x2AttributeString.floatValue;
-    
-    NSXMLNode * y2AttributeNode = [lineElement attributeForName:@"y2"];
-    NSString * y2AttributeString = y2AttributeNode.stringValue;
-    float y2 = y2AttributeString.floatValue;
-    
-    float newX1 = x1 + xTranslate;
-    float newY1 = y1 + yTranslate;
-    float newX2 = x2 + yTranslate;
-    float newY2 = y2 + yTranslate;
-    
-    x1AttributeString = [transformElementsDialog allocPxString:newX1];
-    y1AttributeString = [transformElementsDialog allocPxString:newY1];
-    x2AttributeString = [transformElementsDialog allocPxString:newX2];
-    y2AttributeString = [transformElementsDialog allocPxString:newY2];
-    
-    x1AttributeNode.stringValue = x1AttributeString;
-    y1AttributeNode.stringValue = y1AttributeString;
-    x2AttributeNode.stringValue = x2AttributeString;
-    y2AttributeNode.stringValue = y2AttributeString;
-    
-    [domLineElement setAttribute:@"x1" value:x1AttributeString];
-    [domLineElement setAttribute:@"y1" value:y1AttributeString];
-    [domLineElement setAttribute:@"x2" value:x2AttributeString];
-    [domLineElement setAttribute:@"y2" value:y2AttributeString];
-}
-
-
-
-
-
-//==================================================================================
-//	scaleSelectedElementsWithXScale:yScale:
-//==================================================================================
-
-- (void)scaleSelectedElementsWithXScale:(float)xScale yScale:(float)yScale
-{
-    NSMutableArray * selectedElementsArray = (transformElementsDialog.macSVGPluginCallbacks).selectedElementsArray;
-    
-    for (id aSelectedElement in selectedElementsArray)
+    NSString * pathString = [element attributeForName:@"d"].stringValue;
+    if (pathString.length > 0)
     {
-        NSXMLElement * aSelectedXMLElement = aSelectedElement[@"xmlElement"];
-        
-        NSString * elementName = aSelectedXMLElement.name;
-        
-        if ([elementName isEqualToString:@"path"] == YES)
-        {
-            [self scalePathElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
-        else if ([elementName isEqualToString:@"rect"] == YES)
-        {
-            [self scaleRectElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
-        else if ([elementName isEqualToString:@"circle"] == YES)
-        {
-            [self scaleCircleElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
-        else if ([elementName isEqualToString:@"ellipse"] == YES)
-        {
-            [self scaleEllipseElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
-        else if ([elementName isEqualToString:@"polyline"] == YES)
-        {
-            [self scalePolylineElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
-        else if ([elementName isEqualToString:@"polygon"] == YES)
-        {
-            [self scalePolylineElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
-        else if ([elementName isEqualToString:@"line"] == YES)
-        {
-            [self scaleLineElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
-        else if ([elementName isEqualToString:@"text"] == YES)
-        {
-            [self scaleTextElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
-        else if ([elementName isEqualToString:@"image"] == YES)
-        {
-            [self scaleRectElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
-        else if ([elementName isEqualToString:@"foreignObject"] == YES)
-        {
-            [self scaleRectElement:aSelectedElement xScale:xScale yScale:yScale];
-        }
+        MacSVGPluginCallbacks * callbacks = transformElementsDialog.macSVGPluginCallbacks;
+        NSMutableArray * pathSegmentsArray = block(callbacks, [callbacks buildPathSegmentsArrayWithPathString:pathString]);
+        [self setAttribute:@"d" string:[callbacks pathStringWithPathSegmentsArray:pathSegmentsArray] element:element];
     }
 }
 
 //==================================================================================
-//	scalePathElement:scaleX:scaleY:
+//	changePointsOfElement:withBlock:
 //==================================================================================
 
-- (void)scalePathElement:(NSMutableDictionary *)pathElementDictionary xScale:(float)xScale yScale:(float)yScale
+- (void)changePointsOfElement:(NSXMLElement *)element withBlock:(CGPoint (^)(CGPoint point))block
 {
-    NSXMLElement * pathElement = pathElementDictionary[@"xmlElement"];
+    NSCharacterSet * delimitersCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@", \t\n\r"];
+    NSMutableArray * numbers = [[[element attributeForName:@"points"].stringValue
+            componentsSeparatedByCharactersInSet:delimitersCharacterSet] mutableCopy];
+    [numbers removeObject:@""];
 
-    NSXMLNode * pathAttributeNode = [pathElement attributeForName:@"d"];
-    NSString * pathAttributeString = pathAttributeNode.stringValue;
-    
-    NSMutableArray * pathSegmentsArray = [transformElementsDialog.macSVGPluginCallbacks buildPathSegmentsArrayWithPathString:pathAttributeString];
-    
-    NSMutableArray * rotatedSegmentsArray = [transformElementsDialog.macSVGPluginCallbacks
-            scalePathCoordinatesWithPathSegmentsArray:pathSegmentsArray scaleX:xScale scaleY:yScale];
-
-    NSXMLNode * strokeWidthAttributeNode = [pathElement attributeForName:@"stroke-width"];
-    NSString * strokeWidthAttributeString = strokeWidthAttributeNode.stringValue;
-    float strokeWidth = strokeWidthAttributeString.floatValue;
-
-    float newStrokeWidth = strokeWidth * xScale;
-
-    strokeWidthAttributeString = [transformElementsDialog allocPxString:newStrokeWidth];
-
-    strokeWidthAttributeNode.stringValue = strokeWidthAttributeString;
-    
-    DOMElement * domPathElement = pathElementDictionary[@"domElement"];
-
-    [domPathElement setAttribute:@"stroke-width" value:strokeWidthAttributeString];
-
-    [self updatePathElement:pathElementDictionary withPathSegmentsArray:rotatedSegmentsArray];
-}
-
-//==================================================================================
-//	scaleRectElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)scaleRectElement:(NSMutableDictionary *)rectElementDictionary xScale:(float)xScale yScale:(float)yScale
-{
-    NSXMLElement * rectElement = rectElementDictionary[@"xmlElement"];
-    DOMElement * domRectElement = rectElementDictionary[@"domElement"];
-    
-    NSXMLNode * xAttributeNode = [rectElement attributeForName:@"x"];
-    NSString * xAttributeString = xAttributeNode.stringValue;
-    float x = xAttributeString.floatValue;
-    
-    NSXMLNode * yAttributeNode = [rectElement attributeForName:@"y"];
-    NSString * yAttributeString = yAttributeNode.stringValue;
-    float y = yAttributeString.floatValue;
-    
-    NSXMLNode * widthAttributeNode = [rectElement attributeForName:@"width"];
-    NSString * widthAttributeString = widthAttributeNode.stringValue;
-    float width = widthAttributeString.floatValue;
-    
-    NSXMLNode * heightAttributeNode = [rectElement attributeForName:@"height"];
-    NSString * heightAttributeString = heightAttributeNode.stringValue;
-    float height = heightAttributeString.floatValue;
-
-    NSXMLNode * strokeWidthAttributeNode = [rectElement attributeForName:@"stroke-width"];
-    NSString * strokeWidthAttributeString = strokeWidthAttributeNode.stringValue;
-    float strokeWidth = strokeWidthAttributeString.floatValue;
-
-    float newX = x * xScale;
-    float newY = y * yScale;
-    float newWidth = width * xScale;
-    float newHeight = height * yScale;
-    float newStrokeWidth = strokeWidth * xScale;
-    
-    xAttributeString = [transformElementsDialog allocPxString:newX];
-    yAttributeString = [transformElementsDialog allocPxString:newY];
-    widthAttributeString = [transformElementsDialog allocPxString:newWidth];
-    heightAttributeString = [transformElementsDialog allocPxString:newHeight];
-    strokeWidthAttributeString = [transformElementsDialog allocPxString:newStrokeWidth];
-    
-    xAttributeNode.stringValue = xAttributeString;
-    yAttributeNode.stringValue = yAttributeString;
-    widthAttributeNode.stringValue = widthAttributeString;
-    heightAttributeNode.stringValue = heightAttributeString;
-    strokeWidthAttributeNode.stringValue = strokeWidthAttributeString;
-    
-    [domRectElement setAttribute:@"x" value:xAttributeString];
-    [domRectElement setAttribute:@"y" value:yAttributeString];
-    [domRectElement setAttribute:@"width" value:widthAttributeString];
-    [domRectElement setAttribute:@"height" value:heightAttributeString];
-    [domRectElement setAttribute:@"stroke-width" value:strokeWidthAttributeString];
-}
-
-//==================================================================================
-//	scaleCircleElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)scaleCircleElement:(NSMutableDictionary *)circleElementDictionary xScale:(float)xScale yScale:(float)yScale
-{
-    NSXMLElement * circleElement = circleElementDictionary[@"xmlElement"];
-    DOMElement * domCircleElement = circleElementDictionary[@"domElement"];
-    
-    NSXMLNode * cxAttributeNode = [circleElement attributeForName:@"cx"];
-    NSString * cxAttributeString = cxAttributeNode.stringValue;
-    float cx = cxAttributeString.floatValue;
-    
-    NSXMLNode * cyAttributeNode = [circleElement attributeForName:@"cy"];
-    NSString * cyAttributeString = cyAttributeNode.stringValue;
-    float cy = cyAttributeString.floatValue;
-    
-    NSXMLNode * rAttributeNode = [circleElement attributeForName:@"r"];
-    NSString * rAttributeString = rAttributeNode.stringValue;
-    float r = rAttributeString.floatValue;
-
-    NSXMLNode * strokeWidthAttributeNode = [circleElement attributeForName:@"stroke-width"];
-    NSString * strokeWidthAttributeString = strokeWidthAttributeNode.stringValue;
-    float strokeWidth = strokeWidthAttributeString.floatValue;
-    
-    float newCX = cx * xScale;
-    float newCY = cy * yScale;
-    float newR = r * xScale;
-    float newStrokeWidth = strokeWidth * xScale;
-    
-    cxAttributeString = [transformElementsDialog allocPxString:newCX];
-    cyAttributeString = [transformElementsDialog allocPxString:newCY];
-    rAttributeString = [transformElementsDialog allocPxString:newR];
-    strokeWidthAttributeString = [transformElementsDialog allocPxString:newStrokeWidth];
-    
-    cxAttributeNode.stringValue = cxAttributeString;
-    cyAttributeNode.stringValue = cyAttributeString;
-    rAttributeNode.stringValue = rAttributeString;
-    strokeWidthAttributeNode.stringValue = strokeWidthAttributeString;
-    
-    [domCircleElement setAttribute:@"cx" value:cxAttributeString];
-    [domCircleElement setAttribute:@"cy" value:cyAttributeString];
-    [domCircleElement setAttribute:@"r" value:rAttributeString];
-    [domCircleElement setAttribute:@"stroke-width" value:strokeWidthAttributeString];
-}
-
-//==================================================================================
-//	scaleEllipseElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)scaleEllipseElement:(NSMutableDictionary *)ellipseElementDictionary xScale:(float)xScale yScale:(float)yScale
-{
-    NSXMLElement * ellipseElement = ellipseElementDictionary[@"xmlElement"];
-    DOMElement * domEllipseElement = ellipseElementDictionary[@"domElement"];
-    
-    NSXMLNode * cxAttributeNode = [ellipseElement attributeForName:@"cx"];
-    NSString * cxAttributeString = cxAttributeNode.stringValue;
-    float cx = cxAttributeString.floatValue;
-    
-    NSXMLNode * cyAttributeNode = [ellipseElement attributeForName:@"cy"];
-    NSString * cyAttributeString = cyAttributeNode.stringValue;
-    float cy = cyAttributeString.floatValue;
-    
-    NSXMLNode * rxAttributeNode = [ellipseElement attributeForName:@"rx"];
-    NSString * rxAttributeString = rxAttributeNode.stringValue;
-    float rx = rxAttributeString.floatValue;
-    
-    NSXMLNode * ryAttributeNode = [ellipseElement attributeForName:@"ry"];
-    NSString * ryAttributeString = ryAttributeNode.stringValue;
-    float ry = ryAttributeString.floatValue;
-
-    NSXMLNode * strokeWidthAttributeNode = [ellipseElement attributeForName:@"stroke-width"];
-    NSString * strokeWidthAttributeString = strokeWidthAttributeNode.stringValue;
-    float strokeWidth = strokeWidthAttributeString.floatValue;
-    
-    float newCX = cx * xScale;
-    float newCY = cy * yScale;
-    float newRX = rx * xScale;
-    float newRY = ry * yScale;
-    float newStrokeWidth = strokeWidth * xScale;
-    
-    cxAttributeString = [transformElementsDialog allocPxString:newCX];
-    cyAttributeString = [transformElementsDialog allocPxString:newCY];
-    rxAttributeString = [transformElementsDialog allocPxString:newRX];
-    ryAttributeString = [transformElementsDialog allocPxString:newRY];
-    strokeWidthAttributeString = [transformElementsDialog allocPxString:newStrokeWidth];
-    
-    cxAttributeNode.stringValue = cxAttributeString;
-    cyAttributeNode.stringValue = cyAttributeString;
-    rxAttributeNode.stringValue = rxAttributeString;
-    ryAttributeNode.stringValue = ryAttributeString;
-    strokeWidthAttributeNode.stringValue = strokeWidthAttributeString;
-    
-    [domEllipseElement setAttribute:@"cx" value:cxAttributeString];
-    [domEllipseElement setAttribute:@"cy" value:cyAttributeString];
-    [domEllipseElement setAttribute:@"rx" value:rxAttributeString];
-    [domEllipseElement setAttribute:@"ry" value:ryAttributeString];
-    [domEllipseElement setAttribute:@"stroke-width" value:strokeWidthAttributeString];
-}
-
-//==================================================================================
-//	scalePolylineElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)scalePolylineElement:(NSMutableDictionary *)polylineElementDictionary xScale:(float)xScale yScale:(float)yScale
-{
-    NSXMLElement * polylineElement = polylineElementDictionary[@"xmlElement"];
-
-    NSXMLNode * pointsAttributeNode = [polylineElement attributeForName:@"points"];
-    NSString * pointsAttributeString = pointsAttributeNode.stringValue;
-
-    NSCharacterSet * pointsCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@" ,"];
-    
-    NSArray * pointsComponents = [pointsAttributeString componentsSeparatedByCharactersInSet:pointsCharacterSet];
-    
-    NSMutableArray * pointsArray = [[NSMutableArray alloc] init];
-    
-    for (NSString * aString in pointsComponents)
+    NSMutableArray * points = [NSMutableArray array];
+    for (NSUInteger i = 0; i + 1 < numbers.count; i += 2)
     {
-        if ([aString isEqualToString:@""] == NO)
-        {
-            [pointsArray addObject:aString];
-        }
+        CGPoint point = block(CGPointMake([numbers[i] floatValue], [numbers[i + 1] floatValue]));
+        [points addObject:[NSString stringWithFormat:@"%@,%@",
+                [transformElementsDialog allocFloatString:point.x], [transformElementsDialog allocFloatString:point.y]]];
     }
-    
-    NSUInteger pointsArrayCount = pointsArray.count;
-
-    NSMutableString * newPointsString = [[NSMutableString alloc] init];
-    
-    for (int i = 0; i < pointsArrayCount; i+=2) 
+    if (points.count > 0)
     {
-        NSString * xString = pointsArray[i];
-        NSString * yString = pointsArray[(i + 1)];
-        
-        float x = xString.floatValue;
-        float y = yString.floatValue;
-        
-        x = x * xScale;
-        y = y * yScale;
-        
-        xString = [transformElementsDialog allocFloatString:x];
-        yString = [transformElementsDialog allocFloatString:y];
-        
-        if (i > 0) 
-        {
-            [newPointsString appendString:@" "];
-        }
-        
-        [newPointsString appendString:xString];
-        [newPointsString appendString:@","];
-        [newPointsString appendString:yString];
-    }
-
-    pointsAttributeNode.stringValue = newPointsString;
-
-    NSXMLNode * strokeWidthAttributeNode = [polylineElement attributeForName:@"stroke-width"];
-    NSString * strokeWidthAttributeString = strokeWidthAttributeNode.stringValue;
-    float strokeWidth = strokeWidthAttributeString.floatValue;
-
-    float newStrokeWidth = strokeWidth * xScale;
-
-    strokeWidthAttributeString = [transformElementsDialog allocPxString:newStrokeWidth];
-
-    strokeWidthAttributeNode.stringValue = strokeWidthAttributeString;
-    
-    DOMElement * domPolylineElement = polylineElementDictionary[@"domElement"];
-
-    [domPolylineElement setAttribute:@"points" value:newPointsString];
-    [domPolylineElement setAttribute:@"stroke-width" value:strokeWidthAttributeString];
-}
-
-//==================================================================================
-//	scaleLineElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)scaleLineElement:(NSMutableDictionary *)lineElementDictionary xScale:(float)xScale yScale:(float)yScale
-{
-    NSXMLElement * lineElement = lineElementDictionary[@"xmlElement"];
-    DOMElement * domLineElement = lineElementDictionary[@"domElement"];
-    
-    NSXMLNode * x1AttributeNode = [lineElement attributeForName:@"x1"];
-    NSString * x1AttributeString = x1AttributeNode.stringValue;
-    float x1 = x1AttributeString.floatValue;
-    
-    NSXMLNode * y1AttributeNode = [lineElement attributeForName:@"y1"];
-    NSString * y1AttributeString = y1AttributeNode.stringValue;
-    float y1 = y1AttributeString.floatValue;
-    
-    NSXMLNode * x2AttributeNode = [lineElement attributeForName:@"x2"];
-    NSString * x2AttributeString = x2AttributeNode.stringValue;
-    float x2 = x2AttributeString.floatValue;
-    
-    NSXMLNode * y2AttributeNode = [lineElement attributeForName:@"y2"];
-    NSString * y2AttributeString = y2AttributeNode.stringValue;
-    float y2 = y2AttributeString.floatValue;
-
-    NSXMLNode * strokeWidthAttributeNode = [lineElement attributeForName:@"stroke-width"];
-    NSString * strokeWidthAttributeString = strokeWidthAttributeNode.stringValue;
-    float strokeWidth = strokeWidthAttributeString.floatValue;
-    
-    float newX1 = x1 * xScale;
-    float newY1 = y1 * yScale;
-    float newX2 = x2 * xScale;
-    float newY2 = y2 * yScale;
-    float newStrokeWidth = strokeWidth * xScale;
-    
-    x1AttributeString = [transformElementsDialog allocPxString:newX1];
-    y1AttributeString = [transformElementsDialog allocPxString:newY1];
-    x2AttributeString = [transformElementsDialog allocPxString:newX2];
-    y2AttributeString = [transformElementsDialog allocPxString:newY2];
-    strokeWidthAttributeString = [transformElementsDialog allocPxString:newStrokeWidth];
-    
-    x1AttributeNode.stringValue = x1AttributeString;
-    y1AttributeNode.stringValue = y1AttributeString;
-    x2AttributeNode.stringValue = x2AttributeString;
-    y2AttributeNode.stringValue = y2AttributeString;
-    strokeWidthAttributeNode.stringValue = strokeWidthAttributeString;
-    
-    [domLineElement setAttribute:@"x1" value:x1AttributeString];
-    [domLineElement setAttribute:@"y1" value:y1AttributeString];
-    [domLineElement setAttribute:@"x2" value:x2AttributeString];
-    [domLineElement setAttribute:@"y2" value:y2AttributeString];
-    [domLineElement setAttribute:@"stroke-width" value:strokeWidthAttributeString];
-}
-
-//==================================================================================
-//	scaleTextElement:scaleX:scaleY:
-//==================================================================================
-
-- (void)scaleTextElement:(NSMutableDictionary *)textElementDictionary xScale:(float)xScale yScale:(float)yScale
-{
-    NSXMLElement * textElement = textElementDictionary[@"xmlElement"];
-    DOMElement * domTextElement = textElementDictionary[@"domElement"];
-    
-    NSXMLNode * xAttributeNode = [textElement attributeForName:@"x"];
-    NSString * xAttributeString = xAttributeNode.stringValue;
-    float x = xAttributeString.floatValue;
-    
-    NSXMLNode * yAttributeNode = [textElement attributeForName:@"y"];
-    NSString * yAttributeString = yAttributeNode.stringValue;
-    float y = yAttributeString.floatValue;
-    
-    NSXMLNode * fontSizeAttributeNode = [textElement attributeForName:@"font-size"];
-    NSString * fontSizeAttributeString = fontSizeAttributeNode.stringValue;
-    float fontSize = fontSizeAttributeString.floatValue;
-    
-    float newX = x * xScale;
-    float newY = y * yScale;
-    float newFontSize = fontSize * xScale;
-    
-    xAttributeString = [transformElementsDialog allocPxString:newX];
-    yAttributeString = [transformElementsDialog allocPxString:newY];
-    fontSizeAttributeString = [transformElementsDialog allocPxString:newFontSize];
-    
-    xAttributeNode.stringValue = xAttributeString;
-    yAttributeNode.stringValue = yAttributeString;
-    fontSizeAttributeNode.stringValue = fontSizeAttributeString;
-    
-    [domTextElement setAttribute:@"x" value:xAttributeString];
-    [domTextElement setAttribute:@"y" value:yAttributeString];
-    [domTextElement setAttribute:@"font-size" value:fontSizeAttributeString];
-
-    NSXMLNode * strokeWidthAttributeNode = [textElement attributeForName:@"stroke-width"];
-    if (strokeWidthAttributeNode != NULL)
-    {
-        NSString * strokeWidthAttributeString = strokeWidthAttributeNode.stringValue;
-        float strokeWidth = strokeWidthAttributeString.floatValue;
-
-        float newStrokeWidth = strokeWidth * xScale;
-
-        strokeWidthAttributeString = [transformElementsDialog allocPxString:newStrokeWidth];
-
-        strokeWidthAttributeNode.stringValue = strokeWidthAttributeString;
-        
-        [domTextElement setAttribute:@"stroke-width" value:strokeWidthAttributeString];
+        [self setAttribute:@"points" string:[points componentsJoinedByString:@" "] element:element];
     }
 }
 
 //==================================================================================
-//	rotateSelectedElementsWithCenterX:centerY:degrees:
+//	translateElement:x:y:
 //==================================================================================
 
-- (void)rotateSelectedElementsWithCenterX:(float)centerX centerY:(float)centerY degrees:(float)degrees
+- (void)translateElement:(NSXMLElement *)element x:(float)xTranslate y:(float)yTranslate
 {
-    NSMutableArray * selectedElementsArray = (transformElementsDialog.macSVGPluginCallbacks).selectedElementsArray;
-    
-    for (id aSelectedElement in selectedElementsArray)
+    if ([self isElement:element oneOf:@[@"path"]])
     {
-        NSXMLElement * aSelectedXMLElement = aSelectedElement[@"xmlElement"];
-        
-        NSString * elementName = aSelectedXMLElement.name;
-        
-        if ([elementName isEqualToString:@"path"] == YES)
+        [self changePathOfElement:element withBlock:^(MacSVGPluginCallbacks * callbacks, NSMutableArray * pathSegmentsArray)
         {
-            [self rotatePathElement:aSelectedElement centerX:centerX centerY:centerY degrees:degrees];
-        }
-        else if ([elementName isEqualToString:@"rect"] == YES)
+            return [callbacks translatePathCoordinatesWithPathSegmentsArray:pathSegmentsArray x:xTranslate y:yTranslate];
+        }];
+    }
+    else if ([self isElement:element oneOf:@[@"polyline", @"polygon"]])
+    {
+        [self changePointsOfElement:element withBlock:^(CGPoint point)
         {
-            [self rotateRectElement:aSelectedElement centerX:centerX centerY:centerY degrees:degrees];
-        }
-        else if ([elementName isEqualToString:@"circle"] == YES)
-        {
-            [self rotateCircleElement:aSelectedElement centerX:centerX centerY:centerY degrees:degrees];
-        }
-        else if ([elementName isEqualToString:@"ellipse"] == YES)
-        {
-            [self rotateEllipseElement:aSelectedElement centerX:centerX centerY:centerY degrees:degrees];
-        }
-        else if ([elementName isEqualToString:@"polyline"] == YES)
-        {
-            [self rotatePolylineElement:aSelectedElement centerX:centerX centerY:centerY degrees:degrees];
-        }
-        else if ([elementName isEqualToString:@"polygon"] == YES)
-        {
-            [self rotatePolylineElement:aSelectedElement centerX:centerX centerY:centerY degrees:degrees];
-        }
-        else if ([elementName isEqualToString:@"line"] == YES)
-        {
-            [self rotateLineElement:aSelectedElement centerX:centerX centerY:centerY degrees:degrees];
-        }
+            return CGPointMake((float)point.x + xTranslate, (float)point.y + yTranslate);
+        }];
+    }
+    else if ([self isElement:element oneOf:@[@"rect", @"text", @"image", @"foreignObject"]])
+    {
+        [self addToAttribute:@"x" distance:xTranslate element:element];
+        [self addToAttribute:@"y" distance:yTranslate element:element];
+    }
+    else if ([self isElement:element oneOf:@[@"circle", @"ellipse"]])
+    {
+        [self addToAttribute:@"cx" distance:xTranslate element:element];
+        [self addToAttribute:@"cy" distance:yTranslate element:element];
+    }
+    else if ([self isElement:element oneOf:@[@"line"]])
+    {
+        [self addToAttribute:@"x1" distance:xTranslate element:element];
+        [self addToAttribute:@"y1" distance:yTranslate element:element];
+        [self addToAttribute:@"x2" distance:xTranslate element:element];
+        [self addToAttribute:@"y2" distance:yTranslate element:element];
     }
 }
 
 //==================================================================================
-//	rotatePathElement:centerX:centerY:degrees:
+//	scaleElement:xScale:yScale:
 //==================================================================================
 
-- (void)rotatePathElement:(NSMutableDictionary *)pathElementDictionary centerX:(float)centerX centerY:(float)centerY degrees:(float)degrees
+- (void)scaleElement:(NSXMLElement *)element xScale:(float)xScale yScale:(float)yScale
 {
-    NSXMLElement * pathElement = pathElementDictionary[@"xmlElement"];
+    NSArray * xAttributes = @[];
+    NSArray * yAttributes = @[];
 
-    NSXMLNode * pathAttributeNode = [pathElement attributeForName:@"d"];
-    NSString * pathAttributeString = pathAttributeNode.stringValue;
-    
-    NSMutableArray * pathSegmentsArray = [transformElementsDialog.macSVGPluginCallbacks buildPathSegmentsArrayWithPathString:pathAttributeString];
-    
-    NSMutableArray * rotatedSegmentsArray = [transformElementsDialog.macSVGPluginCallbacks
-            rotatePathCoordinatesWithPathSegmentsArray:pathSegmentsArray
-            x:centerX y:centerY degrees:degrees];
-
-    [self updatePathElement:pathElementDictionary withPathSegmentsArray:rotatedSegmentsArray];
-}
-
-//==================================================================================
-//	updatePathElement:withPathSegmentsArray:
-//==================================================================================
-
-- (void)updatePathElement:(NSMutableDictionary *)pathElementDictionary withPathSegmentsArray:(NSMutableArray *)aPathSegmentsArray
-{
-    NSXMLElement * pathElement = pathElementDictionary[@"xmlElement"];
-
-    NSXMLElement * holdSelectedPathElement = (transformElementsDialog.macSVGPluginCallbacks).svgPathEditorSelectedPathElement;
-
-    [transformElementsDialog.macSVGPluginCallbacks svgPathEditorSetSelectedPathElement:pathElement];
-    
-    (transformElementsDialog.macSVGPluginCallbacks).pathSegmentsArray = aPathSegmentsArray;
-
-    [transformElementsDialog.macSVGPluginCallbacks updateSelectedPathInDOM:NO];
-
-    [transformElementsDialog.macSVGPluginCallbacks svgPathEditorSetSelectedPathElement:holdSelectedPathElement];
-}
-
-//==================================================================================
-//	rotateCircleElement:centerX:centerY:degrees:
-//==================================================================================
-
-- (void)rotateCircleElement:(NSMutableDictionary *)circleElementDictionary centerX:(float)centerX centerY:(float)centerY degrees:(float)degrees
-{
-    NSXMLElement * circleElement = circleElementDictionary[@"xmlElement"];
-
-    NSXMLNode * cxAttributeNode = [circleElement attributeForName:@"cx"];
-    NSString * cxAttributeString = cxAttributeNode.stringValue;
-    float cx = cxAttributeString.floatValue;
-    
-    NSXMLNode * cyAttributeNode = [circleElement attributeForName:@"cy"];
-    NSString * cyAttributeString = cyAttributeNode.stringValue;
-    float cy = cyAttributeString.floatValue;
-    
-    CGPoint circlePoint = CGPointMake(cx, cy);
-    CGPoint rotationPoint = CGPointMake(centerX, centerY);
-    
-    CGPoint rotatedPoint = [self rotatePoint:circlePoint
-            centerPoint:rotationPoint degrees:degrees];
-    
-    cxAttributeString = [transformElementsDialog allocPxString:rotatedPoint.x];
-    cyAttributeString = [transformElementsDialog allocPxString:rotatedPoint.y];
-    
-    cxAttributeNode.stringValue = cxAttributeString;
-    cyAttributeNode.stringValue = cyAttributeString;
-
-    DOMElement * domCircleElement = circleElementDictionary[@"domElement"];
-
-    [domCircleElement setAttribute:@"cx" value:cxAttributeString];
-    [domCircleElement setAttribute:@"cy" value:cyAttributeString];
-}
-
-//==================================================================================
-//	rotateEllipseElement:centerX:centerY:degrees:
-//==================================================================================
-
-- (void)rotateEllipseElement:(NSMutableDictionary *)elementDictionary
-        centerX:(float)centerX centerY:(float)centerY degrees:(float)degrees
-{
-    // convert rect element to a path element with four cubic beziers
-
-    NSXMLElement * ellipseElement = elementDictionary[@"xmlElement"];
-    DOMElement * domEllipseElement = elementDictionary[@"domElement"];
-    
-    NSXMLNode * cxAttributeNode = [ellipseElement attributeForName:@"cx"];
-    NSString * cxAttributeString = cxAttributeNode.stringValue;
-    float cx = cxAttributeString.floatValue;
-    
-    NSXMLNode * cyAttributeNode = [ellipseElement attributeForName:@"cy"];
-    NSString * cyAttributeString = cyAttributeNode.stringValue;
-    float cy = cyAttributeString.floatValue;
-    
-    NSXMLNode * rxAttributeNode = [ellipseElement attributeForName:@"rx"];
-    NSString * rxAttributeString = rxAttributeNode.stringValue;
-    float rx = rxAttributeString.floatValue;
-    
-    NSXMLNode * ryAttributeNode = [ellipseElement attributeForName:@"ry"];
-    NSString * ryAttributeString = ryAttributeNode.stringValue;
-    float ry = ryAttributeString.floatValue;
-    
-    float rxDiv2 = rx / 2.0f;
-    float ryDiv2 = ry / 2.0f;
-    
-    NSString * pathString = [NSString stringWithFormat:@"M %f,%f C %f,%f %f,%f %f,%f C %f,%f %f,%f %f,%f C %f,%f %f,%f %f,%f C %f,%f %f,%f %f,%f Z",
-            cx, cy - ry,    // moveto top of ellipse
-            cx + rxDiv2, cy - ry, cx + rx, cy - ryDiv2, cx + rx, cy,    // top right curve
-            cx + rx, cy + ryDiv2, cx + rxDiv2, cy + ry, cx, cy + ry,         // bottom right curve
-            cx - rxDiv2, cy + ry, cx - rx, cy + ryDiv2, cx - rx, cy,        // bottom left curve
-            cx - rx, cy - ryDiv2, cx - rxDiv2, cy - ry, cx, cy - ry     // top left curve
-            ];
-
-    ellipseElement.name = @"path";
-    [ellipseElement removeAttributeForName:@"cx"];
-    [ellipseElement removeAttributeForName:@"cy"];
-    [ellipseElement removeAttributeForName:@"rx"];
-    [ellipseElement removeAttributeForName:@"ry"];
-    
-    NSXMLNode * pathAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    pathAttributeNode.name = @"d";
-    pathAttributeNode.stringValue = pathString;
-    [ellipseElement addAttribute:pathAttributeNode];
-    
-    SVGWebKitController * svgWebKitController = (transformElementsDialog.macSVGPluginCallbacks).svgWebKitController;
-    
-    DOMDocument * domDocument = (svgWebKitController.svgWebView).mainFrame.DOMDocument;
-    
-    DOMElement * newDOMPathElement = [domDocument createElementNS:svgNamespace
-            qualifiedName:@"path"];
-    
-    NSArray * xmlAttributesArray = ellipseElement.attributes;
-    for (NSXMLNode * attributeNode in xmlAttributesArray)
+    if ([self isElement:element oneOf:@[@"path"]])
     {
-        NSString * attributeName = attributeNode.name;
-        NSString * attributeValue = attributeNode.stringValue;
-        
-        attributeName = [attributeName copy];
-        attributeValue = [attributeValue copy];
-        
-        [newDOMPathElement setAttribute:attributeName value:attributeValue];
+        [self changePathOfElement:element withBlock:^(MacSVGPluginCallbacks * callbacks, NSMutableArray * pathSegmentsArray)
+        {
+            return [callbacks scalePathCoordinatesWithPathSegmentsArray:pathSegmentsArray scaleX:xScale scaleY:yScale];
+        }];
+    }
+    else if ([self isElement:element oneOf:@[@"polyline", @"polygon"]])
+    {
+        [self changePointsOfElement:element withBlock:^(CGPoint point)
+        {
+            return CGPointMake((float)point.x * xScale, (float)point.y * yScale);
+        }];
+    }
+    else if ([self isElement:element oneOf:@[@"rect", @"image", @"foreignObject"]])
+    {
+        xAttributes = @[@"x", @"width"];
+        yAttributes = @[@"y", @"height"];
+    }
+    else if ([self isElement:element oneOf:@[@"circle"]])
+    {
+        xAttributes = @[@"cx", @"r"];
+        yAttributes = @[@"cy"];
+    }
+    else if ([self isElement:element oneOf:@[@"ellipse"]])
+    {
+        xAttributes = @[@"cx", @"rx"];
+        yAttributes = @[@"cy", @"ry"];
+    }
+    else if ([self isElement:element oneOf:@[@"line"]])
+    {
+        xAttributes = @[@"x1", @"x2"];
+        yAttributes = @[@"y1", @"y2"];
+    }
+    else if ([self isElement:element oneOf:@[@"text"]])
+    {
+        xAttributes = @[@"x", @"font-size"];
+        yAttributes = @[@"y"];
+    }
+    else
+    {
+        return;
+    }
+    [self multiplyAttributes:[xAttributes arrayByAddingObject:@"stroke-width"] by:xScale element:element];
+    [self multiplyAttributes:yAttributes by:yScale element:element];
+}
+
+//==================================================================================
+//	rotateElement:centerPoint:degrees:
+//==================================================================================
+
+- (void)rotateElement:(NSXMLElement *)element centerPoint:(CGPoint)centerPoint degrees:(float)degrees
+{
+    if ([self isElement:element oneOf:@[@"rect"]])
+    {
+        [self convertRectToPath:element];
+    }
+    else if ([self isElement:element oneOf:@[@"ellipse"]])
+    {
+        [self convertEllipseToPath:element];
     }
 
-    DOMElement * parentElement = domEllipseElement.parentElement;
+    if ([self isElement:element oneOf:@[@"path"]])
+    {
+        [self changePathOfElement:element withBlock:^(MacSVGPluginCallbacks * callbacks, NSMutableArray * pathSegmentsArray)
+        {
+            return [callbacks rotatePathCoordinatesWithPathSegmentsArray:pathSegmentsArray
+                    x:centerPoint.x y:centerPoint.y degrees:degrees];
+        }];
+    }
+    else if ([self isElement:element oneOf:@[@"polyline", @"polygon"]])
+    {
+        [self changePointsOfElement:element withBlock:^(CGPoint point)
+        {
+            return [self rotatePoint:point centerPoint:centerPoint degrees:degrees];
+        }];
+    }
+    else if ([self isElement:element oneOf:@[@"circle"]])
+    {
+        [self rotateAttribute:@"cx" and:@"cy" element:element centerPoint:centerPoint degrees:degrees];
+    }
+    else if ([self isElement:element oneOf:@[@"line"]])
+    {
+        [self rotateAttribute:@"x1" and:@"y1" element:element centerPoint:centerPoint degrees:degrees];
+        [self rotateAttribute:@"x2" and:@"y2" element:element centerPoint:centerPoint degrees:degrees];
+    }
+}
 
-    [parentElement replaceChild:newDOMPathElement oldChild:domEllipseElement];
-    
-    elementDictionary[@"domElement"] = newDOMPathElement;
-    
-    [self rotatePathElement:elementDictionary centerX:centerX centerY:centerY degrees:degrees];
+- (void)rotateAttribute:(NSString *)xName and:(NSString *)yName element:(NSXMLElement *)element
+        centerPoint:(CGPoint)centerPoint degrees:(float)degrees
+{
+    CGPoint point = CGPointMake([self floatOfAttribute:xName element:element], [self floatOfAttribute:yName element:element]);
+    CGPoint rotatedPoint = [self rotatePoint:point centerPoint:centerPoint degrees:degrees];
+    [self setAttribute:xName value:rotatedPoint.x element:element];
+    [self setAttribute:yName value:rotatedPoint.y element:element];
 }
 
 //==================================================================================
-//	rotateRectElement:centerX:centerY:degrees:
+//	converting to paths
 //==================================================================================
 
-- (void)rotateRectElement:(NSMutableDictionary *)elementDictionary
-        centerX:(float)centerX centerY:(float)centerY degrees:(float)degrees
+- (void)convertElement:(NSXMLElement *)element toPath:(NSString *)pathString removingAttributes:(NSArray<NSString *> *)attributeNames
 {
-    // convert rect element to a path element
-    
-    NSXMLElement * rectElement = elementDictionary[@"xmlElement"];
-    DOMElement * domRectElement = elementDictionary[@"domElement"];
-    
-    NSXMLNode * xAttributeNode = [rectElement attributeForName:@"x"];
-    NSString * xAttributeString = xAttributeNode.stringValue;
-    float x = xAttributeString.floatValue;
-    
-    NSXMLNode * yAttributeNode = [rectElement attributeForName:@"y"];
-    NSString * yAttributeString = yAttributeNode.stringValue;
-    float y = yAttributeString.floatValue;
-    
-    NSXMLNode * widthAttributeNode = [rectElement attributeForName:@"width"];
-    NSString * widthAttributeString = widthAttributeNode.stringValue;
-    float width = widthAttributeString.floatValue;
-    
-    NSXMLNode * heightAttributeNode = [rectElement attributeForName:@"height"];
-    NSString * heightAttributeString = heightAttributeNode.stringValue;
-    float height = heightAttributeString.floatValue;
-    
+    element.name = @"path";
+    for (NSString * attributeName in attributeNames)
+    {
+        [element removeAttributeForName:attributeName];
+    }
+    [self setAttribute:@"d" string:pathString element:element];
+}
+
+- (void)convertRectToPath:(NSXMLElement *)rectElement
+{
+    float x = [self floatOfAttribute:@"x" element:rectElement];
+    float y = [self floatOfAttribute:@"y" element:rectElement];
+    float width = [self floatOfAttribute:@"width" element:rectElement];
+    float height = [self floatOfAttribute:@"height" element:rectElement];
+
     NSString * pathString = [NSString stringWithFormat:@"M %f,%f L %f,%f L %f,%f L %f,%f L %f,%f Z",
             x, y,
             (x + width), y,
             (x + width), (y + height),
             x, (y + height),
             x, y];
-
-    rectElement.name = @"path";
-    [rectElement removeAttributeForName:@"x"];
-    [rectElement removeAttributeForName:@"y"];
-    [rectElement removeAttributeForName:@"width"];
-    [rectElement removeAttributeForName:@"height"];
-    
-    NSXMLNode * pathAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    pathAttributeNode.name = @"d";
-    pathAttributeNode.stringValue = pathString;
-    [rectElement addAttribute:pathAttributeNode];
-    
-    SVGWebKitController * svgWebKitController = (transformElementsDialog.macSVGPluginCallbacks).svgWebKitController;
-    
-    DOMDocument * domDocument = (svgWebKitController.svgWebView).mainFrame.DOMDocument;
-    
-    DOMElement * newDOMPathElement = [domDocument createElementNS:svgNamespace
-            qualifiedName:@"path"];
-    
-    NSArray * xmlAttributesArray = rectElement.attributes;
-    for (NSXMLNode * attributeNode in xmlAttributesArray)
-    {
-        NSString * attributeName = attributeNode.name;
-        NSString * attributeValue = attributeNode.stringValue;
-        
-        attributeName = [attributeName copy];
-        attributeValue = [attributeValue copy];
-        
-        [newDOMPathElement setAttribute:attributeName value:attributeValue];
-    }
-
-    DOMElement * parentElement = domRectElement.parentElement;
-
-    [parentElement replaceChild:newDOMPathElement oldChild:domRectElement];
-    
-    elementDictionary[@"domElement"] = newDOMPathElement;
-    
-    [self rotatePathElement:elementDictionary centerX:centerX centerY:centerY degrees:degrees];
+    [self convertElement:rectElement toPath:pathString removingAttributes:@[@"x", @"y", @"width", @"height"]];
 }
 
-//==================================================================================
-//	rotatePolylineElement:centerX:centerY:degrees:
-//==================================================================================
-
-- (void)rotatePolylineElement:(NSMutableDictionary *)polylineElementDictionary centerX:(float)centerX centerY:(float)centerY degrees:(float)degrees
+// Four cubic curves
+- (void)convertEllipseToPath:(NSXMLElement *)ellipseElement
 {
-    NSXMLElement * polylineElement = polylineElementDictionary[@"xmlElement"];
+    float cx = [self floatOfAttribute:@"cx" element:ellipseElement];
+    float cy = [self floatOfAttribute:@"cy" element:ellipseElement];
+    float rx = [self floatOfAttribute:@"rx" element:ellipseElement];
+    float ry = [self floatOfAttribute:@"ry" element:ellipseElement];
 
-    NSXMLNode * pointsAttributeNode = [polylineElement attributeForName:@"points"];
-    NSString * pointsAttributeString = pointsAttributeNode.stringValue;
+    // This distance of the control points comes closest to an ellipse
+    float controlX = rx * 0.5522848f;
+    float controlY = ry * 0.5522848f;
 
-    NSCharacterSet * pointsCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@" ,"];
-    
-    NSArray * pointsComponents = [pointsAttributeString componentsSeparatedByCharactersInSet:pointsCharacterSet];
-    
-    NSMutableArray * pointsArray = [[NSMutableArray alloc] init];
-    
-    for (NSString * aString in pointsComponents)
-    {
-        if ([aString isEqualToString:@""] == NO)
-        {
-            [pointsArray addObject:aString];
-        }
-    }
-    
-    NSUInteger pointsArrayCount = pointsArray.count;
-
-    NSMutableString * newPointsString = [[NSMutableString alloc] init];
-    
-    for (int i = 0; i < pointsArrayCount; i+=2) 
-    {
-        NSString * xString = pointsArray[i];
-        NSString * yString = pointsArray[(i + 1)];
-        
-        float x = xString.floatValue;
-        float y = yString.floatValue;
-        
-        CGPoint polylinePoint = CGPointMake(x, y);
-        CGPoint rotationPoint = CGPointMake(centerX, centerY);
-
-        CGPoint rotatedPoint = [self rotatePoint:polylinePoint
-                centerPoint:rotationPoint degrees:degrees];
-        
-        xString = [transformElementsDialog allocFloatString:rotatedPoint.x];
-        yString = [transformElementsDialog allocFloatString:rotatedPoint.y];
-        
-        if (i > 0) 
-        {
-            [newPointsString appendString:@" "];
-        }
-        
-        [newPointsString appendString:xString];
-        [newPointsString appendString:@","];
-        [newPointsString appendString:yString];
-    }
-
-    pointsAttributeNode.stringValue = newPointsString;
-    
-    DOMElement * domCircleElement = polylineElementDictionary[@"domElement"];
-
-    [domCircleElement setAttribute:@"points" value:newPointsString];
-}
-
-//==================================================================================
-//	rotateLineElement:centerX:centerY:degrees:
-//==================================================================================
-
-- (void)rotateLineElement:(NSMutableDictionary *)lineElementDictionary centerX:(float)centerX centerY:(float)centerY degrees:(float)degrees
-{
-    NSXMLElement * lineElement = lineElementDictionary[@"xmlElement"];
-
-    NSXMLNode * x1AttributeNode = [lineElement attributeForName:@"x1"];
-    NSString * x1AttributeString = x1AttributeNode.stringValue;
-    float x1 = x1AttributeString.floatValue;
-
-    NSXMLNode * y1AttributeNode = [lineElement attributeForName:@"y1"];
-    NSString * y1AttributeString = y1AttributeNode.stringValue;
-    float y1 = y1AttributeString.floatValue;
-
-    NSXMLNode * x2AttributeNode = [lineElement attributeForName:@"x2"];
-    NSString * x2AttributeString = x2AttributeNode.stringValue;
-    float x2 = x2AttributeString.floatValue;
-
-    NSXMLNode * y2AttributeNode = [lineElement attributeForName:@"y2"];
-    NSString * y2AttributeString = y2AttributeNode.stringValue;
-    float y2 = y2AttributeString.floatValue;
-
-    CGPoint xy1Point = CGPointMake(x1, y1);
-    CGPoint xy2Point = CGPointMake(x2, y2);
-    CGPoint rotationPoint = CGPointMake(centerX, centerY);
-
-    CGPoint rotatedXY1Point = [self rotatePoint:xy1Point
-            centerPoint:rotationPoint degrees:degrees];
-    CGPoint rotatedXY2Point = [self rotatePoint:xy2Point
-            centerPoint:rotationPoint degrees:degrees];
-    
-    x1AttributeString = [transformElementsDialog allocPxString:rotatedXY1Point.x];
-    y1AttributeString = [transformElementsDialog allocPxString:rotatedXY1Point.y];
-    x2AttributeString = [transformElementsDialog allocPxString:rotatedXY2Point.x];
-    y2AttributeString = [transformElementsDialog allocPxString:rotatedXY2Point.y];
-    
-    x1AttributeNode.stringValue = x1AttributeString;
-    y1AttributeNode.stringValue = y1AttributeString;
-    x2AttributeNode.stringValue = x2AttributeString;
-    y2AttributeNode.stringValue = y2AttributeString;
-    
-    DOMElement * domLineElement = lineElementDictionary[@"domElement"];
-
-    [domLineElement setAttribute:@"x1" value:x1AttributeString];
-    [domLineElement setAttribute:@"y1" value:y1AttributeString];
-    [domLineElement setAttribute:@"x2" value:x2AttributeString];
-    [domLineElement setAttribute:@"y2" value:y2AttributeString];
+    NSString * pathString = [NSString stringWithFormat:@"M %f,%f C %f,%f %f,%f %f,%f C %f,%f %f,%f %f,%f C %f,%f %f,%f %f,%f C %f,%f %f,%f %f,%f Z",
+            cx, cy - ry,    // moveto top of ellipse
+            cx + controlX, cy - ry, cx + rx, cy - controlY, cx + rx, cy,    // top right curve
+            cx + rx, cy + controlY, cx + controlX, cy + ry, cx, cy + ry,    // bottom right curve
+            cx - controlX, cy + ry, cx - rx, cy + controlY, cx - rx, cy,    // bottom left curve
+            cx - rx, cy - controlY, cx - controlX, cy - ry, cx, cy - ry     // top left curve
+            ];
+    [self convertElement:ellipseElement toPath:pathString removingAttributes:@[@"cx", @"cy", @"rx", @"ry"]];
 }
 
 //==================================================================================
