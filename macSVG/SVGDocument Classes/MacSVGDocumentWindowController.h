@@ -93,7 +93,7 @@
 @property(weak) IBOutlet HorizontalRulerView * horizontalRulerView;
 @property(weak) IBOutlet VerticalRulerView * verticalRulerView;
 
-@property(nonatomic, readonly) MacSVGEditorState * editorState;   // owns the tool mode, path mode and zoom of this window
+@property(nonatomic, readonly) MacSVGEditorState * editorState;   // the editing state of this window
 @property(nonatomic, assign) NSUInteger currentToolMode;           // kept in editorState
 @property(assign) BOOL creatingNewElement;
 @property(assign) BOOL pastingFromCanvasMenu;
@@ -180,7 +180,8 @@
 @property(weak) IBOutlet EmbeddedFontEncoder * embeddedFontEncoder;
 @property(weak) IBOutlet NSTextField * liveCoordinatesTextField;
 //@property(weak) IBOutlet NSTextField * liveInfoTextField;
-@property(weak) IBOutlet NSButton * enableAnimationCheckbox;
+@property(weak) IBOutlet NSButton * enableAnimationCheckbox;       // shows animationEnabled
+@property(nonatomic, assign) BOOL animationEnabled;                // kept in editorState
 @property(weak) IBOutlet NSButton * pausePlayAnimationButton;
 
 @property(weak) IBOutlet NSButton * showElementHelpButton;

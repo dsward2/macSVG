@@ -372,7 +372,7 @@
 {
     //NSLog(@"enter copyChildAnimationFromElement:toElement:");
 
-    NSInteger animationEnabled = macSVGDocumentWindowController.enableAnimationCheckbox.state;
+    BOOL animationEnabled = macSVGDocumentWindowController.animationEnabled;
 
     DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;
 
@@ -3026,7 +3026,7 @@
         [self makeDOMSelectionHandles:keyDOMElement];
     }
 
-    NSInteger animationEnabled = macSVGDocumentWindowController.enableAnimationCheckbox.state;
+    BOOL animationEnabled = macSVGDocumentWindowController.animationEnabled;
     if (animationEnabled != 0)
     {
         DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;

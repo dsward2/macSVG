@@ -11,6 +11,7 @@
 #import "MacSVGDocumentWindowController.h"
 #import "SVGWebView.h"
 #import "SVGWebKitController.h"
+#import "macSVG-Swift.h"
 
 @interface SelectedElementsManager()
 {
@@ -51,6 +52,17 @@
 }
 
 //==================================================================================
+//	setEditorState:
+//==================================================================================
+
+- (void)setEditorState:(MacSVGEditorState *)editorState
+{
+    _editorState = editorState;
+    
+    editorState.selectedElementIDs = [self selectedXMLElementIDs];
+}
+
+//==================================================================================
 //	selectedElementsArray
 //==================================================================================
 
@@ -75,6 +87,8 @@
 - (void)removeElementDictionary:(NSDictionary *)aDictionary
 {
     [selectedElementsDictionariesArray removeObject:aDictionary];
+    
+    self.editorState.selectedElementIDs = [self selectedXMLElementIDs];
 }
 
 //==================================================================================
@@ -84,6 +98,11 @@
 - (void)removeAllElements
 {
     [selectedElementsDictionariesArray removeAllObjects];
+    
+    if (self.editorState.selectedElementIDs.count > 0)
+    {
+        self.editorState.selectedElementIDs = @[];
+    }
 }
 
 //==================================================================================
@@ -222,7 +241,7 @@
     {
         BOOL isFilteredAnimationElement = NO;
         
-        NSInteger animationEnabled = self.macSVGDocumentWindowController.enableAnimationCheckbox.state;
+        BOOL animationEnabled = self.editorState.animationEnabled;
         if (animationEnabled == NO)
         {
             NSString * xmlElementName = [xmlElement name];
@@ -274,6 +293,12 @@
             domElement, @"domElement",
             nil];
     [selectedElementsDictionariesArray addObject:elementDictionary];
+    
+    NSString * macsvgid = [xmlElement attributeForName:@"macsvgid"].stringValue;
+    if (macsvgid != NULL)
+    {
+        [self.editorState addSelectedElementID:macsvgid];
+    }
 }
 
 //==================================================================================

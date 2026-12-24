@@ -677,7 +677,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 
 - (NSString *)animationStateOfDocument:(MacSVGDocument *)document
 {
-    if (document.macSVGDocumentWindowController.enableAnimationCheckbox.state != NSControlStateValueOn)
+    if (!document.macSVGDocumentWindowController.animationEnabled)
     {
         return @"off";
     }
@@ -726,7 +726,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 
     MacSVGDocumentWindowController * windowController = document.macSVGDocumentWindowController;
     BOOL wanted = ![state isEqualToString:@"off"];
-    BOOL checked = (windowController.enableAnimationCheckbox.state == NSControlStateValueOn);
+    BOOL enabled = windowController.animationEnabled;
 
     void (^finish)(void) = ^{
         DOMElement * svgElement = [self svgDOMElementOfDocument:document];
@@ -741,19 +741,20 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
             {
                 [[self webKitInterface] unpauseAnimationsForSvgElement:svgElement];
             }
+            [windowController.svgWebKitController updateAnimationPausedState];
             [self setPlayButtonShowsPause:!pause document:document];
         }
         completion([self textContent:[@"Animation is " stringByAppendingString:
                 [self animationStateOfDocument:document]]], NO);
     };
 
-    if (wanted == checked)
+    if (wanted == enabled)
     {
         finish();
         return;
     }
 
-    windowController.enableAnimationCheckbox.state = wanted ? NSControlStateValueOn : NSControlStateValueOff;
+    windowController.animationEnabled = wanted;
     [windowController enableAnimationCheckboxAction:nil];
     [self afterLoadingDocument:document triesLeft:25 then:finish];
 }

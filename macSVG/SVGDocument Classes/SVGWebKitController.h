@@ -76,6 +76,7 @@
 
 - (IBAction)restartAnimationButtonClicked:(id)sender;
 - (IBAction)pausePlayAnimationButtonClicked:(id)sender;
+- (void)updateAnimationPausedState;    // call after pausing or resuming the animation in the web page
 
 // Pauses the animation, if it is playing, and moves it to the next or previous frame (frames = 1 or -1), or
 // to the start (frames = 0 with toStart YES). A frame is 1/framesPerSecond seconds, counted from time zero.
