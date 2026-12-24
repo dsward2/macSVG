@@ -13,8 +13,11 @@ import Observation
 /// A SwiftUI view that reads a property here is updated when Objective-C or Swift code sets it.
 /// Use it on the main thread only.
 ///
-/// Nothing uses this class yet. The window controller, the web view and the selection manager
-/// still own these values, and will be changed to keep them here.
+/// The window controller creates one. The tool mode, path mode and zoom are kept only here: the
+/// older `currentToolMode`, `selectedPathMode` and `zoomFactor` properties read and set them.
+///
+/// The selection and the animation values are not connected yet, so do not read them. The selection
+/// manager, the Animate checkbox and the web view still own those.
 @MainActor
 @Observable
 @objc(MacSVGEditorState)

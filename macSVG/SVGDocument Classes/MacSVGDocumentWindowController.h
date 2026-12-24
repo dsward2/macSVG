@@ -27,6 +27,7 @@
 @class DOMElement;
 @class SVGtoCoreGraphicsConverter;
 @class PathFunctions;
+@class MacSVGEditorState;
 
 // The current time of an animation: it shows the running time, and accepts a new time typed by the user.
 // Return jumps to the typed time; Escape, Tab or a click elsewhere leaves the time unchanged.
@@ -92,12 +93,13 @@
 @property(weak) IBOutlet HorizontalRulerView * horizontalRulerView;
 @property(weak) IBOutlet VerticalRulerView * verticalRulerView;
 
-@property(assign) NSUInteger currentToolMode;
+@property(nonatomic, readonly) MacSVGEditorState * editorState;   // owns the tool mode, path mode and zoom of this window
+@property(nonatomic, assign) NSUInteger currentToolMode;           // kept in editorState
 @property(assign) BOOL creatingNewElement;
 @property(assign) BOOL pastingFromCanvasMenu;
 
 @property(strong) NSMutableArray * pluginsArray;
-@property(strong) NSString * selectedPathMode;
+@property(nonatomic, copy) NSString * selectedPathMode;            // kept in editorState
 @property(strong) NSString * currentTimeString;
 @property(assign) NSInteger animationFramesPerSecond;   // size of one step of the frame stepper; the export dialogs start from it
 @property(strong) NSTextField * framesPerSecondTextField;

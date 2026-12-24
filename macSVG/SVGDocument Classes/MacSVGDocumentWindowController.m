@@ -45,6 +45,7 @@
 #import "SVGtoVideoConverter.h"
 #import "SVGtoImagesConverter.h"
 #import "ToolSettingsPopoverViewController.h"
+#import "macSVG-Swift.h"
 
 #import <stdio.h>
 #import <string.h>
@@ -149,7 +150,6 @@
     
     [self.svgWebKitController stopPeriodicTimer];
     
-    self.selectedPathMode = NULL;
     self.currentTimeString = NULL;
     self.pluginsArray = NULL;
     self.menuPlugInsArray = NULL;
@@ -164,11 +164,10 @@
     self = [super initWithWindow:window];
     if (self) {
         // Initialization code here.
+        _editorState = [[MacSVGEditorState alloc] init];
         self.pluginsArray = [[NSMutableArray alloc] init];
         self.menuPlugInsArray = [[NSMutableArray alloc] init];
-        self.currentToolMode = toolModeArrowCursor;
         self.currentToolSettingsView = NULL;
-        self.selectedPathMode = @"Cubic Curve";     // default
     }
     
     return self;
@@ -190,9 +189,32 @@
         self.menuPlugInsArray = [[NSMutableArray alloc] init];
         self.creatingNewElement = NO;
         self.currentToolSettingsView = NULL;
-        self.selectedPathMode = @"Cubic Curve";     // default
     }
     return self;
+}
+
+//==================================================================================
+//	Editing state, kept in editorState
+//==================================================================================
+
+- (NSUInteger)currentToolMode
+{
+    return self.editorState.toolMode;
+}
+
+- (void)setCurrentToolMode:(NSUInteger)newToolMode
+{
+    self.editorState.toolMode = newToolMode;
+}
+
+- (NSString *)selectedPathMode
+{
+    return self.editorState.pathMode;
+}
+
+- (void)setSelectedPathMode:(NSString *)newPathMode
+{
+    self.editorState.pathMode = newPathMode;
 }
 
 //==================================================================================
