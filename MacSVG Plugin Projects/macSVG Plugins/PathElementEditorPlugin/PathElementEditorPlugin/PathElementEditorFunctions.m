@@ -128,6 +128,19 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 {
     NSString * functionTitle = (self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem;
     
+    if ([self.pathElementEditor isDrawingPath] && ([functionTitle isEqualToString:@"Close Path"] == NO))
+    {
+        NSTableView * pathTableView = self.pathElementEditor.pathTableView;
+        NSInteger selectedRow = pathTableView.selectedRow;
+
+        [self.pathElementEditor.macSVGPluginCallbacks setToolMode:toolModeArrowCursor];     // the path is finished
+
+        if ((selectedRow >= 0) && (selectedRow < pathTableView.numberOfRows))
+        {
+            [pathTableView selectRowIndexes:[NSIndexSet indexSetWithIndex:selectedRow] byExtendingSelection:NO];
+        }
+    }
+
     if ([functionTitle isEqualToString:@"Convert to Absolute Coordinates"] == YES)
     {
         [self convertToAbsoluteCoordinates];
@@ -628,8 +641,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * pathSegmentsArray = [self.pathElementEditor.macSVGPluginCallbacks
             convertToAbsoluteCoordinates:self.pathElementEditor.pluginTargetXMLElement];
 
-    [self.pathElementEditor updateWithPathSegmentsArray:pathSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:pathSegmentsArray];
 }
 
 
@@ -642,8 +654,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * pathSegmentsArray = [self.pathElementEditor.macSVGPluginCallbacks
             convertCurvesToAbsoluteCubicBezier:self.pathElementEditor.pluginTargetXMLElement];
 
-    [self.pathElementEditor updateWithPathSegmentsArray:pathSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:pathSegmentsArray];
 }
 
 //==================================================================================
@@ -655,8 +666,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * pathSegmentsArray = [self.pathElementEditor.macSVGPluginCallbacks
             convertPathToAbsoluteCubicBezier:self.pathElementEditor.pluginTargetXMLElement];
 
-    [self.pathElementEditor updateWithPathSegmentsArray:pathSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:pathSegmentsArray];
 }
 
 //==================================================================================
@@ -670,8 +680,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * relativeSegmentsArray = [self.pathElementEditor.macSVGPluginCallbacks
             convertToRelativeCoordinatesWithPathSegmentsArray:pathSegmentsArray];
 
-    [self.pathElementEditor updateWithPathSegmentsArray:relativeSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:relativeSegmentsArray];
 }
 
 //==================================================================================
@@ -694,13 +703,61 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 //	setPathSegments:forElement:
 //==================================================================================
 
+// for a copy of the path, see copyOfDocument
+
 - (void)setPathSegments:(NSArray *)pathSegmentsArray forElement:(NSXMLElement *)pathElement
 {
     NSString * pathString = [self.pathElementEditor.macSVGPluginCallbacks
             pathStringWithPathSegmentsArray:pathSegmentsArray];
 
-    [pathElement removeAttributeForName:@"d"];
-    [pathElement addAttribute:[NSXMLNode attributeWithName:@"d" stringValue:pathString]];
+    [self setAttribute:@"d" value:pathString forElement:pathElement];
+}
+
+//==================================================================================
+//	changePathSegments:
+//==================================================================================
+
+// For the path in the document; the Undo step has the name of the function. The path is written again
+// even if only its spelling changes, such as a first command "m" that becomes "M".
+
+- (void)changePathSegments:(NSMutableArray *)pathSegmentsArray
+{
+    [self.pathElementEditor.macSVGPluginCallbacks setAttribute:@"d"
+            value:[self.pathElementEditor.macSVGPluginCallbacks pathStringWithPathSegmentsArray:pathSegmentsArray]
+            ofElement:[self.pathElementEditor pathElement]
+            actionName:(self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem gesture:NULL];
+}
+
+//==================================================================================
+//	copyOfDocument, elementLike:inDocument: and changeDocumentToCopy:
+//==================================================================================
+
+// A function that changes several elements changes them in a copy first. Then changeDocumentToCopy:
+// makes the same changes in the document, in one Undo step.
+
+- (NSXMLDocument *)copyOfDocument
+{
+    NSXMLElement * rootElement = self.pathElementEditor.pluginTargetXMLElement.rootDocument.rootElement;
+    return [NSXMLDocument documentWithRootElement:[rootElement copy]];
+}
+
+- (NSXMLElement *)elementLike:(NSXMLElement *)element inDocument:(NSXMLDocument *)document
+{
+    NSString * macsvgid = [element attributeForName:@"macsvgid"].stringValue;
+    for (NSXMLElement * otherElement in [document nodesForXPath:@"//*" error:NULL])
+    {
+        if ([[otherElement attributeForName:@"macsvgid"].stringValue isEqualToString:macsvgid])
+        {
+            return otherElement;
+        }
+    }
+    return nil;
+}
+
+- (void)changeDocumentToCopy:(NSXMLDocument *)changedDocument
+{
+    [self.pathElementEditor.macSVGPluginCallbacks changeElementsToCopies:@[changedDocument.rootElement]
+            actionName:(self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem];
 }
 
 //==================================================================================
@@ -722,22 +779,6 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     {
         [alert runModal];
     }
-}
-
-//==================================================================================
-//	reloadAfterChangingElements
-//==================================================================================
-
-- (void)reloadAfterChangingElements
-{
-    NSXMLElement * pathElement = self.pathElementEditor.pluginTargetXMLElement;
-
-    [self.pathElementEditor.macSVGPluginCallbacks setPathSegmentsArray:[self pathSegmentsForElement:pathElement]];
-    [self.pathElementEditor.macSVGPluginCallbacks reloadAllViews];
-    [self.pathElementEditor.macSVGPluginCallbacks selectXMLElement:pathElement];
-
-    // selecting the same element does not reload its attributes
-    [[self windowController] reloadAttributesTableData];
 }
 
 //==================================================================================
@@ -773,8 +814,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * segments = [self.pathElementEditor.macSVGPluginCallbacks
             buildPathSegmentsArrayWithPathString:[pathString stringByAppendingString:@" Z"]];
 
-    [self setPathSegments:segments forElement:pathElement];
-    [self reloadAfterChangingElements];
+    [self changePathSegments:segments];
 }
 
 //==================================================================================
@@ -818,12 +858,15 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     [newPathElement addAttribute:[NSXMLNode attributeWithName:@"macsvgid"
             stringValue:[NSProcessInfo processInfo].globallyUniqueString]];
 
+    NSXMLDocument * changedDocument = [self copyOfDocument];
+    pathElement = [self elementLike:pathElement inDocument:changedDocument];
+
     [self setPathSegments:splitArrays[0] forElement:pathElement];
     [self setPathSegments:splitArrays[1] forElement:newPathElement];
 
-    [parentElement insertChild:newPathElement atIndex:pathElement.index + 1];
+    [(NSXMLElement *)pathElement.parent insertChild:newPathElement atIndex:pathElement.index + 1];
 
-    [self reloadAfterChangingElements];
+    [self changeDocumentToCopy:changedDocument];
 }
 
 //==================================================================================
@@ -899,10 +942,12 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
             joinPathSegmentsArray:[self pathSegmentsForElement:pathElement]
             secondPathSegmentsArray:[self pathSegmentsForElement:otherElement]];
 
-    [self setPathSegments:joinedSegmentsArray forElement:pathElement];
-    [otherElement detach];
+    NSXMLDocument * changedDocument = [self copyOfDocument];
 
-    [self reloadAfterChangingElements];
+    [self setPathSegments:joinedSegmentsArray forElement:[self elementLike:pathElement inDocument:changedDocument]];
+    [[self elementLike:otherElement inDocument:changedDocument] detach];
+
+    [self changeDocumentToCopy:changedDocument];
 
     [self setInputFieldsForFunction];
 }
@@ -1001,12 +1046,12 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 }
 
 //==================================================================================
-//	declareXLinkNamespace
+//	declareXLinkNamespaceInDocument:
 //==================================================================================
 
-- (void)declareXLinkNamespace
+- (void)declareXLinkNamespaceInDocument:(NSXMLDocument *)document
 {
-    NSXMLElement * rootElement = self.pathElementEditor.pluginTargetXMLElement.rootDocument.rootElement;
+    NSXMLElement * rootElement = document.rootElement;
     if (([rootElement namespaceForPrefix:@"xlink"] == nil) && ([rootElement attributeForName:@"xmlns:xlink"] == nil))
     {
         [rootElement addNamespace:[NSXMLNode namespaceWithName:@"xlink" stringValue:@"http://www.w3.org/1999/xlink"]];
@@ -1154,7 +1199,6 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         attribute:(NSString * (^)(NSInteger))attributeForCopy
 {
     NSXMLElement * pathElement = self.pathElementEditor.pluginTargetXMLElement;
-    NSXMLElement * parentElement = (NSXMLElement *)pathElement.parent;
 
     NSString * ownTransform = [pathElement attributeForName:@"transform"].stringValue;
     CGAffineTransform own = [self transformOfElement:pathElement];
@@ -1170,7 +1214,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
                     transformPathSegmentsArray:originalSegments transform:transformForCopy(i) selectedKeys:nil]];
         }
 
-        [self setPathSegments:segments forElement:pathElement];
+        [self changePathSegments:segments];
     }
     else
     {
@@ -1184,8 +1228,16 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
                 [self showPathFunctionMessage:@"The path's transform can not be inverted, so it can not be reused."];
                 return;
             }
+        }
+
+        NSXMLDocument * changedDocument = [self copyOfDocument];
+        pathElement = [self elementLike:pathElement inDocument:changedDocument];
+        NSXMLElement * parentElement = (NSXMLElement *)pathElement.parent;
+
+        if (useReferences)
+        {
             pathID = [self identifierForElement:pathElement];
-            [self declareXLinkNamespace];
+            [self declareXLinkNamespaceInDocument:changedDocument];
         }
 
         NSMutableArray * pendingIDs = [NSMutableArray array];
@@ -1223,9 +1275,9 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
             [parentElement insertChild:newElement atIndex:insertIndex];
             insertIndex++;
         }
-    }
 
-    [self reloadAfterChangingElements];
+        [self changeDocumentToCopy:changedDocument];
+    }
 }
 
 //==================================================================================
@@ -1261,6 +1313,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     }
 
     CGAffineTransform transform = CGAffineTransformIdentity;
+    NSArray * changedAttributes = @[@"d"];
 
     if ([operation isEqualToString:@"Translate"])
     {
@@ -1295,23 +1348,18 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
                     : @"This path has no transform attribute to apply."];
             return;
         }
-        [pathElement removeAttributeForName:@"transform"];
+        changedAttributes = @[@"d", @"transform"];      // the transform is removed
     }
 
     NSArray * segments = [self.pathElementEditor.macSVGPluginCallbacks
             transformPathSegmentsArray:[self pathSegmentsForElement:pathElement]
             transform:transform selectedKeys:keys];
 
-    BOOL wasSelecting = [self isSelectingVertices];
+    [self.pathElementEditor.macSVGPluginCallbacks setAttributes:changedAttributes
+            values:@{@"d": [self.pathElementEditor.macSVGPluginCallbacks pathStringWithPathSegmentsArray:segments]}
+            ofElement:pathElement actionName:(self.pathElementEditor.pathFunctionsPopupButton).titleOfSelectedItem gesture:NULL];
 
-    [self setPathSegments:segments forElement:pathElement];
-    [self reloadAfterChangingElements];
-
-    // reselecting the path returns to the arrow tool; go back to showing the points
-    if (wasSelecting)
-    {
-        [self.pathElementEditor.macSVGPluginCallbacks beginPluginEditorToolMode];
-    }
+    // while selecting points, the canvas shows them and not the selection handles
     [self webViewReloaded];
 }
 
@@ -1339,8 +1387,12 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
             [self transformChainOfElement:(NSXMLElement *)pathElement.parent],
             CGAffineTransformInvert(targetChain));
 
+    NSXMLDocument * changedDocument = [self copyOfDocument];
+    pathElement = [self elementLike:pathElement inDocument:changedDocument];
+    target = [self elementLike:target inDocument:changedDocument];
+
     NSString * pathID = [self identifierForElement:pathElement];
-    [self declareXLinkNamespace];
+    [self declareXLinkNamespaceInDocument:changedDocument];
 
     NSXMLElement * clipPathElement = [self newElementWithName:@"clipPath"];
     NSXMLElement * useElement = [self newElementWithName:@"use"];
@@ -1351,7 +1403,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     }
     [clipPathElement addChild:useElement];
 
-    NSXMLElement * rootElement = pathElement.rootDocument.rootElement;
+    NSXMLElement * rootElement = changedDocument.rootElement;
     NSXMLElement * defsElement = [rootElement elementsForName:@"defs"].firstObject;
     if (defsElement == nil)
     {
@@ -1364,7 +1416,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
             value:[NSString stringWithFormat:@"url(#%@)", [clipPathElement attributeForName:@"id"].stringValue]
             forElement:target];
 
-    [self reloadAfterChangingElements];
+    [self changeDocumentToCopy:changedDocument];
 }
 
 //==================================================================================
@@ -1412,6 +1464,10 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     CGPoint center = CGPointMake(NSMidX(box), NSMidY(box));
     center = CGPointApplyAffineTransform(center, [self transformOfElement:target]);
 
+    NSXMLDocument * changedDocument = [self copyOfDocument];
+    pathElement = [self elementLike:pathElement inDocument:changedDocument];
+    target = [self elementLike:target inDocument:changedDocument];
+
     NSXMLElement * motionElement = [self newElementWithName:@"animateMotion"];
     [self setAttribute:@"begin" value:@"0s" forElement:motionElement];
     [self setAttribute:@"dur" value:[[self numberString:seconds] stringByAppendingString:@"s"] forElement:motionElement];
@@ -1427,7 +1483,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     if (TransformIsIdentity(mapping) && TransformIsIdentity([self transformOfElement:pathElement]))
     {
         NSString * pathID = [self identifierForElement:pathElement];
-        [self declareXLinkNamespace];
+        [self declareXLinkNamespaceInDocument:changedDocument];
 
         NSXMLElement * mpathElement = [self newElementWithName:@"mpath"];
         [self setAttribute:@"xlink:href" value:[@"#" stringByAppendingString:pathID] forElement:mpathElement];
@@ -1451,7 +1507,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
 
     [target addChild:motionElement];
 
-    [self reloadAfterChangingElements];
+    [self changeDocumentToCopy:changedDocument];
 }
 
 #pragma mark - Multi-Vertex Select
@@ -2126,8 +2182,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * reversedSegmentsArray = [self.pathElementEditor.macSVGPluginCallbacks
             reversePathWithPathSegmentsArray:pathSegmentsArray];
     
-    [self.pathElementEditor updateWithPathSegmentsArray:reversedSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:reversedSegmentsArray];
 }
 
 
@@ -2151,8 +2206,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         [pathSegmentsArray addObject:flippedSegment];
     }
 
-    [self.pathElementEditor updateWithPathSegmentsArray:pathSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:pathSegmentsArray];
 }
 
 //==================================================================================
@@ -2175,8 +2229,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
         [pathSegmentsArray addObject:flippedSegment];
     }
 
-    [self.pathElementEditor updateWithPathSegmentsArray:pathSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:pathSegmentsArray];
 }
 
 //==================================================================================
@@ -2194,8 +2247,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * flippedSegmentsArray = [self.pathElementEditor.macSVGPluginCallbacks
             flipPathHorizontallyWithPathSegmentsArray:pathSegmentsArray];
     
-    [self.pathElementEditor updateWithPathSegmentsArray:flippedSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:flippedSegmentsArray];
 }
 
 
@@ -2213,8 +2265,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * flippedSegmentsArray = [self.pathElementEditor.macSVGPluginCallbacks
             flipPathVerticallyWithPathSegmentsArray:pathSegmentsArray];
     
-    [self.pathElementEditor updateWithPathSegmentsArray:flippedSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:flippedSegmentsArray];
 }
 
 //==================================================================================
@@ -2235,8 +2286,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
             scalePathCoordinatesWithPathSegmentsArray:pathSegmentsArray
             scaleX:scaleX scaleY:scaleY];
     
-    [self.pathElementEditor updateWithPathSegmentsArray:scaledSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:scaledSegmentsArray];
 }
 
 //==================================================================================
@@ -2258,8 +2308,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
             rotatePathCoordinatesWithPathSegmentsArray:pathSegmentsArray
             x:rotateX y:rotateY degrees:degrees];
     
-    [self.pathElementEditor updateWithPathSegmentsArray:rotatedSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:rotatedSegmentsArray];
 }
 
 //==================================================================================
@@ -2276,8 +2325,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * rotatedSegmentsArray = [self.pathElementEditor.macSVGPluginCallbacks
             rotateSegmentsWithPathSegmentsArray:pathSegmentsArray offset:-1];
     
-    [self.pathElementEditor updateWithPathSegmentsArray:rotatedSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:rotatedSegmentsArray];
 }
 
 //==================================================================================
@@ -2294,8 +2342,7 @@ static BOOL TransformIsIdentity(CGAffineTransform t)
     NSMutableArray * rotatedSegmentsArray = [self.pathElementEditor.macSVGPluginCallbacks
             rotateSegmentsWithPathSegmentsArray:pathSegmentsArray offset:1];
     
-    [self.pathElementEditor updateWithPathSegmentsArray:rotatedSegmentsArray updatePathLength:NO];
-    [self.pathElementEditor updateDocumentViews];
+    [self changePathSegments:rotatedSegmentsArray];
 }
 
 

@@ -28,6 +28,11 @@
 static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEditorHighlightSelectedSegment";
 
 @implementation PathElementEditor
+{
+    NSString * loadedPathString;        // the path data that the table shows
+    NSString * loadedTransforms;        // where the points on the canvas are
+    BOOL isShowingChange;
+}
 
 //==================================================================================
 //	init
@@ -160,10 +165,11 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 
 - (void)updateEditForXMLElement:(NSXMLElement *)xmlElement domElement:(DOMElement *)domElement info:(id)infoData updatePathLength:(BOOL)updatePathLength
 {
-    // subclasses can override as needed
-    
-    NSArray * aPathSegmentArray = infoData;
-    #pragma unused(aPathSegmentArray)
+    // drawing the path or moving its points has changed the segments
+    if ([[xmlElement attributeForName:@"macsvgid"].stringValue isEqualToString:self.selectedElementMacsvgid] == YES)
+    {
+        loadedPathString = [domElement getAttribute:@"d"];
+    }
     
     [self.pathTableView reloadData];
 
@@ -191,6 +197,7 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 - (void) svgWebViewReloaded:(NSNotification *)aNotification
 {
     [self.pathFunctions webViewReloaded];
+    [self.pathFunctions setInputFieldsForFunction];     // there may be other elements to choose from
 
     // After Undo/Redo, the path element should be re-selected
     if ([self.svgXmlOutlineView selectedRow] == -1)
@@ -202,6 +209,16 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
             [self.macSVGPluginCallbacks selectXMLElement:selectedElement];
         }
     }
+}
+
+//==================================================================================
+//	svgWebViewDidFinishLoading:
+//==================================================================================
+
+// The page measures the path, so that has to wait until the page is there
+- (void)svgWebViewDidFinishLoading:(NSNotification *)aNotification
+{
+    [self updateTotalLengthForPathElement:[self pathElement]];
 }
 
 //==================================================================================
@@ -302,25 +319,121 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 }
 
 //==================================================================================
-//	updateWithPathSegmentsArray:
+//	changePathSegments:actionName:
 //==================================================================================
 
-- (void)updateWithPathSegmentsArray:(NSMutableArray *)aPathSegmentsArray updatePathLength:(BOOL)updatePathLength
+- (void)changePathSegments:(NSMutableArray *)newPathSegmentsArray actionName:(NSString *)actionName
 {
+    if ([self isDrawingPath] == NO)
+    {
+        NSXMLElement * pathElement = [self pathElement];
+        NSString * pathString = [pathElement attributeForName:@"d"].stringValue ?: @"";
+        NSString * newPathString = [self.macSVGPluginCallbacks pathStringWithPathSegmentsArray:newPathSegmentsArray];
+
+        // The same segments can be written with other spaces and commas. That is not a change.
+        if ([newPathString isEqualToString:[self.macSVGPluginCallbacks pathStringWithPathSegmentsArray:
+                [self.macSVGPluginCallbacks buildPathSegmentsArrayWithPathString:pathString]]] == NO)
+        {
+            // attributesDidChange shows the new segments
+            [self.macSVGPluginCallbacks setAttribute:@"d" value:newPathString
+                    ofElement:pathElement actionName:actionName gesture:NULL];
+        }
+        return;
+    }
+
     NSXMLElement * holdSelectedPathElement = (self.macSVGPluginCallbacks).svgPathEditorSelectedPathElement;
 
-    [self.macSVGPluginCallbacks svgPathEditorSetSelectedPathElement:self.pluginTargetXMLElement];
+    [self.macSVGPluginCallbacks svgPathEditorSetSelectedPathElement:[self pathElement]];
     
-    (self.macSVGPluginCallbacks).pathSegmentsArray = aPathSegmentsArray;
+    [self.macSVGPluginCallbacks updatePathSegmentsAbsoluteValues:newPathSegmentsArray];
+    (self.macSVGPluginCallbacks).pathSegmentsArray = newPathSegmentsArray;
 
-    [self.macSVGPluginCallbacks updateSelectedPathInDOM:updatePathLength];
+    [self.macSVGPluginCallbacks updateSelectedPathInDOM:YES];
 
     [self.macSVGPluginCallbacks svgPathEditorSetSelectedPathElement:holdSelectedPathElement];
-    
-    if (updatePathLength == YES)
+}
+
+//==================================================================================
+//	pathElement
+//==================================================================================
+
+- (NSXMLElement *)pathElement
+{
+    return [self.macSVGPluginCallbacks xmlElementForMacsvgid:self.selectedElementMacsvgid];
+}
+
+//==================================================================================
+//	isDrawingPath
+//==================================================================================
+
+- (DOMMouseEventsController *)domMouseEventsController
+{
+    MacSVGDocumentWindowController * macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
+    return macSVGDocumentWindowController.svgWebKitController.domMouseEventsController;
+}
+
+// The path tool can also be active without drawing
+- (BOOL)isDrawingPath
+{
+    return ([self.macSVGPluginCallbacks currentToolMode] == toolModePath) && [self domMouseEventsController].drawsWithEditCommands;
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// The path has changed, here or with Undo or in another way
+- (void)attributesDidChange
+{
+    NSXMLElement * pathElement = [self pathElement];
+    if ((pathElement == NULL) || [self isDrawingPath] || [self domMouseEventsController].isMovingPoint)
     {
-        [self updateTotalLengthForPathElement:self.pluginTargetXMLElement];
+        return;     // the path tool and the crosshair tool still need their list of segments
     }
+    self.pluginTargetXMLElement = pathElement;
+    
+    NSString * pathString = [pathElement attributeForName:@"d"].stringValue ?: @"";
+    NSString * transforms = [self.pathFunctions transformChainForElement:pathElement];
+    BOOL segmentsChanged = ([pathString isEqualToString:loadedPathString] == NO) ||
+            ((pathString.length > 0) && ([self pathSegmentsArray].count == 0));
+
+    if (segmentsChanged)
+    {
+        NSInteger selectedRow = (self.pathTableView).selectedRow;
+        isShowingChange = YES;
+
+        [self loadPathSegments];
+        [self updateTotalLengthForPathElement:pathElement];
+
+        [self.pathTableView deselectAll:self];      // so that the highlight is drawn again
+        if ((selectedRow >= 0) && (selectedRow < (self.pathTableView).numberOfRows))
+        {
+            [self.pathTableView selectRowIndexes:[NSIndexSet indexSetWithIndex:selectedRow] byExtendingSelection:NO];
+        }
+        isShowingChange = NO;
+    }
+    if (segmentsChanged || ([transforms isEqualToString:loadedTransforms] == NO))
+    {
+        loadedTransforms = transforms;
+        [self.pathFunctions webViewReloaded];       // the points and the center are drawn on the canvas
+    }
+}
+
+//==================================================================================
+//	loadPathSegments
+//==================================================================================
+
+- (void)loadPathSegments
+{
+    loadedPathString = [self.pluginTargetXMLElement attributeForName:@"d"].stringValue ?: @"";
+
+    NSMutableArray * pathSegmentsArray = [self.macSVGPluginCallbacks buildPathSegmentsArrayWithPathString:loadedPathString];
+
+    [self.macSVGPluginCallbacks updatePathSegmentsAbsoluteValues:pathSegmentsArray];
+
+    (self.macSVGPluginCallbacks).pathSegmentsArray = pathSegmentsArray;     // showing a path does not write it again
+
+    [self.pathTableView reloadData];
 }
 
 //==================================================================================
@@ -397,7 +510,9 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 
 - (void)closePathAndContinue:(BOOL)continuePath
 {
-    NSMutableArray * pathSegmentsArray = [self pathSegmentsArray];
+    BOOL isDrawingPath = [self isDrawingPath];
+
+    NSMutableArray * pathSegmentsArray = isDrawingPath ? [self pathSegmentsArray] : [self copyOfPathSegmentsArray];
     
     pathSegmentsArray = [self.macSVGPluginCallbacks closePathWithPathSegmentsArray:pathSegmentsArray];
     
@@ -405,14 +520,15 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
     
     if (pathSegmentsArrayCount > 0)
     {
-        PathSegment * closePathSegment = [pathSegmentsArray objectAtIndex:pathSegmentsArrayCount - 1];
-        PathSegment * newClosePathSegment = [[PathSegment alloc] init];
-        [newClosePathSegment copyValuesFromPathSegment:closePathSegment];
-        [pathSegmentsArray addObject:newClosePathSegment];   // add temporary Z or z segment, it will be removed on continuation
+        if (isDrawingPath)
+        {
+            PathSegment * closePathSegment = [pathSegmentsArray objectAtIndex:pathSegmentsArrayCount - 1];
+            PathSegment * newClosePathSegment = [[PathSegment alloc] init];
+            [newClosePathSegment copyValuesFromPathSegment:closePathSegment];
+            [pathSegmentsArray addObject:newClosePathSegment];   // add temporary Z or z segment, it will be removed on continuation
+        }
         
-        [self.macSVGPluginCallbacks updatePathSegmentsAbsoluteValues:pathSegmentsArray];
-        
-        [self updateWithPathSegmentsArray:pathSegmentsArray updatePathLength:YES];
+        [self changePathSegments:pathSegmentsArray actionName:@"Close Path"];
 
         if (continuePath == NO)
         {
@@ -421,7 +537,10 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 
             [macSVGDocumentWindowController setToolMode:toolModeArrowCursor];
             
-            [self updateDocumentViews];
+            if (isDrawingPath)
+            {
+                [self updateDocumentViews];
+            }
         }
         else
         {
@@ -596,22 +715,14 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
     (self.arcSettingsPopoverViewController.pathRadiusXTextField).stringValue = pathRadiusXString;
     (self.arcSettingsPopoverViewController.pathRadiusYTextField).stringValue = pathRadiusYString;
 
-    NSXMLNode * pathAttributeNode = [self.pluginTargetXMLElement attributeForName:@"d"];
-    NSString * pathAttributeString = pathAttributeNode.stringValue;
-
-    NSMutableArray * pathSegmentsArray = [self.macSVGPluginCallbacks buildPathSegmentsArrayWithPathString:pathAttributeString];
-
-    [self.macSVGPluginCallbacks updatePathSegmentsAbsoluteValues:pathSegmentsArray];
-    
-    (self.macSVGPluginCallbacks).pathSegmentsArray = pathSegmentsArray;     // showing a path does not write it again
-    
-    [self.pathTableView reloadData];
+    [self loadPathSegments];
+    loadedTransforms = [self.pathFunctions transformChainForElement:self.pluginTargetXMLElement];
     
     NSInteger rowIndex = (self.pathTableView).selectedRow;
 
     if (rowIndex >= 0)
     {
-        pathSegmentsArray = [self pathSegmentsArray];
+        NSMutableArray * pathSegmentsArray = [self pathSegmentsArray];
 
         PathSegment * pathSegment = pathSegmentsArray[rowIndex];
             
@@ -649,6 +760,10 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
             selector:@selector(svgWebViewReloaded:)
             name:@"SVGWebViewReloaded"
             object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+            selector:@selector(svgWebViewDidFinishLoading:)
+            name:WebViewProgressFinishedNotification
+            object:self.svgWebView];
 
     return result;
 }
@@ -669,6 +784,10 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
             selector:@selector(svgWebViewReloaded:)
             name:@"SVGWebViewReloaded"
             object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+            selector:@selector(svgWebViewDidFinishLoading:)
+            name:WebViewProgressFinishedNotification
+            object:self.svgWebView];
 
     return result;
 }
@@ -680,6 +799,7 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 - (void)endEdit
 {
     [[NSNotificationCenter defaultCenter] removeObserver:self name:@"SVGWebViewReloaded" object:NULL];
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:WebViewProgressFinishedNotification object:NULL];
 
     [self.pathFunctions endEditingElement];
     
@@ -692,12 +812,6 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 
 - (IBAction)performPathFunctionButtonAction:(id)sender
 {
-    // selecting points changes nothing, so it needs no undo step
-    if ([(self.pathFunctionsPopupButton).titleOfSelectedItem isEqualToString:@"Multi-Vertex Select"] == NO)
-    {
-        [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-    }
-    
     [self.pathFunctions performPathFunction];
 }
 
@@ -1170,16 +1284,13 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 - (IBAction)deletePathSegmentButtonAction:(id)sender
 {
     NSInteger selectedRow = (self.pathTableView).selectedRow;
+    NSMutableArray * pathSegmentsArray = [self copyOfPathSegmentsArray];
 
-    if (selectedRow >= 0)
+    if ((selectedRow >= 0) && (selectedRow < pathSegmentsArray.count))
     {
-        [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-
-        [self.pathSegmentsArray removeObjectAtIndex:selectedRow];
+        [pathSegmentsArray removeObjectAtIndex:selectedRow];
         
-        [self.macSVGPluginCallbacks updatePathSegmentsAbsoluteValues:self.pathSegmentsArray];
-        
-        [self updateWithPathSegmentsArray:self.pathSegmentsArray updatePathLength:YES];
+        [self changePathSegments:pathSegmentsArray actionName:@"Delete Path Segment"];
     }
 }
 
@@ -1198,57 +1309,20 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 }
 
 //==================================================================================
-//	syncDOMElementToXMLDocument:
+//	copyOfPathSegmentsArray
 //==================================================================================
 
--(void) syncDOMElementToXMLDocument
+// Segments that can be changed without changing the ones in the table
+- (NSMutableArray *)copyOfPathSegmentsArray
 {
-    NSMutableDictionary * newAttributesDictionary = [[NSMutableDictionary alloc] init];
-
-    DOMNamedNodeMap * domAttributes = (self.pluginTargetDOMElement).attributes;
-    NSInteger attCount = domAttributes.length;
-    
-    for (unsigned int a = 0; a < attCount; a++) 
+    NSMutableArray * result = [NSMutableArray array];
+    for (PathSegment * pathSegment in [self pathSegmentsArray])
     {
-        DOMNode * attributes = [domAttributes item:a];
-        NSString * attributeName = attributes.nodeName;
-        NSString * attributeValue = attributes.nodeValue;
-
-        NSRange xmlnsRange = [attributeName rangeOfString:@"xmlns"];
-        if (xmlnsRange.location != NSNotFound)
-        {
-            NSLog(@"syncDOMElementToXMLDocument - xmlns namespace found as attribute");
-        }
-        
-        if (attributeName.length > 0)
-        {
-            unichar firstChar = [attributeName characterAtIndex:0];
-            if (firstChar != '_')
-            {
-                newAttributesDictionary[attributeName] = attributeValue;
-            }
-        }
+        PathSegment * newPathSegment = [[PathSegment alloc] init];
+        [newPathSegment copyValuesFromPathSegment:pathSegment];
+        [result addObject:newPathSegment];
     }
-    
-    [self.pluginTargetXMLElement setAttributesWithDictionary:newAttributesDictionary];
-    
-}
-
-//==================================================================================
-//	setPathDataAttribute
-//==================================================================================
-
--(void) setPathDataAttribute
-{
-    [self syncDOMElementToXMLDocument];
-
-    [self.macSVGDocument updateSelections]; // update selection rectangles and handles
-    
-    NSInteger selectedRow = (self.pathTableView).selectedRow;
-    [self.pathTableView setNeedsDisplayInRect:[self.pathTableView
-            frameOfCellAtColumn:0 row:selectedRow]];
-
-    [self updateTotalLengthForPathElement:(self.macSVGPluginCallbacks).svgPathEditorSelectedPathElement];
+    return result;
 }
 
 //==================================================================================
@@ -1288,47 +1362,23 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
     NSPasteboard * pboard = [info draggingPasteboard];
     NSData * rowData = [pboard dataForType:PathTableViewDataType];
 
-    NSMutableArray * pathSegmentsArray = [self pathSegmentsArray];
-
-    //NSIndexSet * rowIndexes = [NSKeyedUnarchiver unarchiveObjectWithData:rowData];
+    NSMutableArray * pathSegmentsArray = [self copyOfPathSegmentsArray];
 
     // unarchivedObjectOfClass:fromData:error:
     NSError * archiveDataError = NULL;
     NSIndexSet * rowIndexes = [NSKeyedUnarchiver unarchivedObjectOfClass:[NSIndexSet class] fromData:rowData error:&archiveDataError];
 
-    NSInteger from = rowIndexes.firstIndex;
-
-    NSMutableDictionary * traveller = pathSegmentsArray[from];
-    
-    NSInteger length = pathSegmentsArray.count;
-    //NSMutableArray * replacement = [NSMutableArray new];
-
-    NSInteger i;
-    for (i = 0; i <= length; i++)
+    NSUInteger from = rowIndexes.firstIndex;
+    if ((rowIndexes == NULL) || (from >= pathSegmentsArray.count) || (row < 0) || (row > pathSegmentsArray.count))
     {
-        if (i == row)
-        {
-            if (from > row)
-            {
-                [pathSegmentsArray insertObject:traveller atIndex:row];
-                [pathSegmentsArray removeObjectAtIndex:(from + 1)];
-            }
-            else
-            {
-                [pathSegmentsArray insertObject:traveller atIndex:row];
-                [pathSegmentsArray removeObjectAtIndex:from];
-            }
-        }
+        return NO;
     }
-    
-    [self.pathTableView reloadData];
 
-    [self updateTotalLengthForPathElement:(self.macSVGPluginCallbacks).svgPathEditorSelectedPathElement];
-    
-    [self setPathDataAttribute];
+    PathSegment * traveller = pathSegmentsArray[from];
+    [pathSegmentsArray removeObjectAtIndex:from];
+    [pathSegmentsArray insertObject:traveller atIndex:(from < row) ? row - 1 : row];
 
-    [self updateWithPathSegmentsArray:pathSegmentsArray updatePathLength:NO];
-    [self updateDocumentViews];
+    [self changePathSegments:pathSegmentsArray actionName:@"Move Path Segment"];
     
     return YES;
 }
@@ -1456,7 +1506,7 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
         {
             NSWindow * keyWindow = NSApp.keyWindow;
             id firstResponder = keyWindow.firstResponder;
-            if (firstResponder != self.pathTableView)
+            if ((firstResponder != self.pathTableView) && (isShowingChange == NO))   // someone may be typing in another place
             {
                 [keyWindow makeFirstResponder:self.pathTableView];
             }
@@ -1562,9 +1612,9 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
     
     NSInteger selectedRow = (self.pathTableView).selectedRow;
 
-    NSMutableArray * pathSegmentsArray = [self pathSegmentsArray];
+    NSMutableArray * pathSegmentsArray = [self copyOfPathSegmentsArray];
     
-    if (selectedRow != -1)
+    if ((selectedRow >= 0) && (selectedRow < pathSegmentsArray.count))
     {
         PathSegment * pathSegment = pathSegmentsArray[selectedRow];
 
@@ -1972,14 +2022,7 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
             [pathSegmentsArray insertObject:newPathSegment atIndex:(selectedRow + 1)];
         }
 
-            
-        [self.macSVGPluginCallbacks updatePathSegmentsAbsoluteValues:pathSegmentsArray];
-        
-        [self updateWithPathSegmentsArray:pathSegmentsArray updatePathLength:YES];
-
-        [self.pathTableView reloadData];
-
-        [self updateTotalLengthForPathElement:(self.macSVGPluginCallbacks).svgPathEditorSelectedPathElement];
+        [self changePathSegments:pathSegmentsArray actionName:@"Subdivide Path Segment"];
         
         [self.macSVGPluginCallbacks setActiveXMLElement:self.pluginTargetXMLElement];
 

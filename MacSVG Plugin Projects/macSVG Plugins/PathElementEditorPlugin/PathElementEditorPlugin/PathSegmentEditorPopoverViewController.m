@@ -414,7 +414,7 @@
 {
     NSInteger selectedRow = (self.pathElementEditor.pathTableView).selectedRow;
 
-    if (selectedRow >= 0)
+    if ((selectedRow >= 0) && (selectedRow < self.pathElementEditor.pathSegmentsArray.count))
     {
         PathSegment * pathSegment = (self.pathElementEditor.pathSegmentsArray)[selectedRow];
         
@@ -657,20 +657,18 @@
             }
         }
         
-        [self.pathElementEditor.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
+        NSMutableArray * newPathSegmentsArray = [self.pathElementEditor.pathSegmentsArray mutableCopy];
         
         if (self.pathElementEditor.pathSegmentEditorMode == kEditPathSegment)
         {
-            (self.pathElementEditor.pathSegmentsArray)[selectedRow] = newPathSegment;
+            newPathSegmentsArray[selectedRow] = newPathSegment;
+            [self.pathElementEditor changePathSegments:newPathSegmentsArray actionName:@"Edit Path Segment"];
         }
         else if (self.pathElementEditor.pathSegmentEditorMode == kAddPathSegment)
         {
-            [self.pathElementEditor.pathSegmentsArray insertObject:newPathSegment atIndex:(selectedRow + 1)];
+            [newPathSegmentsArray insertObject:newPathSegment atIndex:(selectedRow + 1)];
+            [self.pathElementEditor changePathSegments:newPathSegmentsArray actionName:@"Add Path Segment"];
         }
-        
-        [self.pathElementEditor.macSVGPluginCallbacks updatePathSegmentsAbsoluteValues:self.pathElementEditor.pathSegmentsArray];
-        
-        [self.pathElementEditor updateWithPathSegmentsArray:self.pathElementEditor.pathSegmentsArray updatePathLength:YES];
     }
     else
     {

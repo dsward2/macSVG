@@ -1709,8 +1709,7 @@
 //	drawsWithEditCommands
 //==================================================================================
 
-// The path tool can be active without drawing. The functions of the Path Element Editor then use
-// pushUndoRedoDocumentChanges.
+// The path tool can be active without drawing. The Path Element Editor then makes its own Undo steps.
 - (BOOL)drawsWithEditCommands
 {
     switch (macSVGDocumentWindowController.currentToolMode)
