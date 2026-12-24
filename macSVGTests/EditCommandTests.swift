@@ -256,6 +256,30 @@ final class EditCommandTests: XCTestCase {
         XCTAssertThrowsError(try change.apply(to: document))
     }
 
+    func testManyElements() throws {
+        let document = try Self.document()
+        let before = Self.text(document)
+        let elements = try document.nodes(forXPath: "//*").compactMap { $0 as? XMLElement }
+        let lists = elements.map { EditCommandList(element: $0, attribute: "opacity", value: "0.5") }
+        let list = EditCommandList(lists: lists)
+        XCTAssertEqual(list.commands, lists.flatMap(\.commands))
+        let found = list.changedElements(in: document)
+        XCTAssertEqual(found.count, elements.count)
+        for element in elements {
+            XCTAssertTrue(found[try XCTUnwrap(element.attribute(forName: "macsvgid")?.stringValue)] === element)
+        }
+        let inverse = try list.apply(to: document)
+        XCTAssertTrue(elements.allSatisfy { $0.attribute(forName: "opacity")?.stringValue == "0.5" })
+        _ = try inverse.apply(to: document)
+        XCTAssertEqual(Self.text(document), before)
+
+        // One element that is not there: nothing changes
+        let wrong = EditCommandList(list.commands + [.setAttribute(element: "none", name: "x", value: "1")])
+        XCTAssertThrowsError(try wrong.apply(to: document))
+        XCTAssertEqual(Self.text(document), before)
+        XCTAssertTrue(EditCommandList([.remove(node: .element("r"))]).changedElements(in: document).isEmpty)
+    }
+
     // MARK: - messages
 
     /// Other copies of macSVG must be able to read these, so their form must not change by accident.

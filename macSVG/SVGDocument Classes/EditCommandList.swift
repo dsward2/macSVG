@@ -39,6 +39,12 @@ final class EditCommandList: NSObject {
         ])
     }
 
+    /// All commands of the lists, in order.
+    @objc(initWithLists:)
+    convenience init(lists: [EditCommandList]) {
+        self.init(lists.flatMap(\.commands))
+    }
+
     @objc func message() throws -> Data {
         try JSONEncoder().encode(commands)
     }
@@ -51,13 +57,12 @@ final class EditCommandList: NSObject {
 
     /// If the commands only set or remove attributes: the names of the attributes, by the `macsvgid` of
     /// their element. Otherwise nil. Then nodes were added, removed or moved, or text has changed.
-    @objc var changedAttributes: [String: Set<String>]? {
-        var result: [String: Set<String>] = [:]
-        for command in commands {
-            guard case let .setAttribute(element, name, _, _) = command else { return nil }
-            result[element, default: []].insert(name)
-        }
-        return result
+    @objc var changedAttributes: [String: Set<String>]? { EditCommand.attributesChanged(by: commands) }
+
+    /// The elements in `changedAttributes`, by their `macsvgid`.
+    @objc(changedElementsInXMLDocument:)
+    func changedElements(in document: XMLDocument) -> [String: XMLElement] {
+        document.elements(withIDs: Set((changedAttributes ?? [:]).keys))
     }
 }
 

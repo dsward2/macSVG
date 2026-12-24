@@ -1816,8 +1816,7 @@ style=\"zoom: 1;\">";
         return NO;
     }
     
-    // If the document was saved during a drag, a new step marks it as edited again
-    if (gesture != nil && gesture == self.gestureOfLastUndoStep && self.isDocumentEdited)
+    if (gesture != nil && gesture == self.gestureOfLastUndoStep)
     {
         [self.lastUndoStep addInverse:inverse];
         return YES;
@@ -1832,6 +1831,29 @@ style=\"zoom: 1;\">";
     self.lastUndoStep = step;
     self.gestureOfLastUndoStep = gesture;
     return YES;
+}
+
+//==================================================================================
+//	saving during a drag
+//==================================================================================
+
+// After saving, the rest of a drag is a new Undo step, so that Undo can go back to the saved document
+- (void)updateChangeCount:(NSDocumentChangeType)change
+{
+    [super updateChangeCount:change];
+    if (change == NSChangeCleared)
+    {
+        self.gestureOfLastUndoStep = nil;
+    }
+}
+
+- (void)updateChangeCountWithToken:(id)changeCountToken forSaveOperation:(NSSaveOperationType)saveOperation
+{
+    [super updateChangeCountWithToken:changeCountToken forSaveOperation:saveOperation];
+    if (self.isDocumentEdited == NO)
+    {
+        self.gestureOfLastUndoStep = nil;
+    }
 }
 
 //==================================================================================

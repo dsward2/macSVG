@@ -28,6 +28,7 @@
 
 #import "DOMSelectionCacheRecord.h"
 #import "DOMElement+Measurements.h"
+#import "macSVG-Swift.h"
 
 
 #pragma clang diagnostic push
@@ -35,6 +36,10 @@
 
 
 @class DOMSVGSVGElement;
+
+@interface DOMMouseEventsController()
+@property (strong) id dragGesture;      // a new object for each drag, see changeWithEditCommands:actionName:gesture:error:
+@end
 
 @implementation DOMMouseEventsController
 
@@ -1363,6 +1368,7 @@
         }
         
         mouseMoveCount = 0;
+        self.dragGesture = [[NSObject alloc] init];
 
         if ((currentToolMode != toolModeCrosshairCursor) && (currentToolMode != toolModePath) && (currentToolMode != toolModePolyline)  && (currentToolMode != toolModePolygon)&& (currentToolMode != toolModeLine))
         {
@@ -1662,6 +1668,53 @@
 }
 
 //==================================================================================
+//	changeDocumentByDragWithActionName:otherElement:
+//==================================================================================
+
+// A drag changes the selected elements on the canvas first. This makes the same changes in the document,
+// and one Undo step for the whole drag. "otherElement" is one that changes too but is not selected.
+- (void)changeDocumentByDragWithActionName:(NSString *)actionName otherElement:(NSDictionary *)otherElement
+{
+    NSArray * changedElements = self.svgXMLDOMSelectionManager.selectedElementsManager.selectedElementsArray;
+    if (otherElement != nil)
+    {
+        changedElements = [changedElements arrayByAddingObject:otherElement];
+    }
+
+    NSMutableArray<MacSVGEditCommandList *> * commands = [NSMutableArray array];
+    for (NSDictionary * elementDictionary in changedElements)
+    {
+        DOMElement * domElement = elementDictionary[@"domElement"];
+        NSXMLElement * xmlElement = elementDictionary[@"xmlElement"];
+        
+        for (NSString * name in @[@"x", @"y", @"width", @"height", @"cx", @"cy", @"r", @"rx", @"ry",
+                @"x1", @"y1", @"x2", @"y2", @"points", @"d"])
+        {
+            if ([domElement hasAttribute:name] == NO)
+            {
+                continue;
+            }
+            NSString * value = [domElement getAttribute:name];
+            if ([value isEqualToString:[xmlElement attributeForName:name].stringValue] == NO)
+            {
+                [commands addObject:[[MacSVGEditCommandList alloc] initWithElement:xmlElement attribute:name value:value]];
+            }
+        }
+    }
+
+    if (commands.count > 0)
+    {
+        NSError * error = nil;
+        if ([(MacSVGDocument *)macSVGDocumentWindowController.document
+                changeWithEditCommands:[[MacSVGEditCommandList alloc] initWithLists:commands]
+                actionName:actionName gesture:self.dragGesture error:&error] == NO)
+        {
+            NSLog(@"%@ is not possible: %@", actionName, error);
+        }
+    }
+}
+
+//==================================================================================
 //	dragHandleForImageUseElement:
 //==================================================================================
 
@@ -1715,14 +1768,10 @@
     {
         NSString * value = [self allocPxString:([name isEqualToString:@"width"] ? width : height)];
         [imageDOMElement setAttribute:name value:value];
-        NSXMLNode * attribute = [NSXMLNode attributeWithName:name stringValue:value];
-        [imageElement removeAttributeForName:name];
-        [imageElement addAttribute:attribute];
     }
 
-    [self syncSelectedElementsToXMLDocument];
-
-    [macSVGDocumentWindowController reloadAttributesTableData];
+    [self changeDocumentByDragWithActionName:@"Resize"
+            otherElement:@{@"domElement": imageDOMElement, @"xmlElement": imageElement}];
 
     return YES;
 }
@@ -1977,9 +2026,7 @@
                 }
             }
             
-            [self syncSelectedElementsToXMLDocument];
-            
-            [macSVGDocumentWindowController reloadAttributesTableData];
+            [self changeDocumentByDragWithActionName:@"Resize" otherElement:nil];
         }
         else if ([tagName isEqualToString:@"circle"] == YES)
         {
@@ -2119,9 +2166,7 @@
                 }
             }
             
-            [self syncSelectedElementsToXMLDocument];
-            
-            [macSVGDocumentWindowController reloadAttributesTableData];
+            [self changeDocumentByDragWithActionName:@"Resize" otherElement:nil];
         }
         else if ([tagName isEqualToString:@"ellipse"] == YES)
         {
@@ -2255,9 +2300,7 @@
                 }
             }
             
-            [self syncSelectedElementsToXMLDocument];
-            
-            [macSVGDocumentWindowController reloadAttributesTableData];
+            [self changeDocumentByDragWithActionName:@"Resize" otherElement:nil];
         }
         else if ([tagName isEqualToString:@"line"] == YES)
         {
@@ -2273,13 +2316,6 @@
         }
         else
         {
-        }
-        
-        // apply update selection rectangles
-        NSUInteger currentToolMode = macSVGDocumentWindowController.currentToolMode;
-        if (currentToolMode != toolModeCrosshairCursor)
-        {
-            [domSelectionControlsManager updateDOMSelectionRectsAndHandles];
         }
     }
     
@@ -2323,13 +2359,6 @@
 {
     //NSLog(@"handleMouseMoveEventForSelection");
 
-    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
-
-    if (mouseMoveCount == 1)
-    {
-        [macSVGDocument pushUndoRedoDocumentChanges];
-    }
-    
     SelectedElementsManager * selectedElementsManager =
             self.svgXMLDOMSelectionManager.selectedElementsManager;
 
@@ -2337,6 +2366,10 @@
 
     NSPoint pageDelta = NSMakePoint(self.currentMousePagePoint.x - self.previousMousePagePoint.x,
             self.currentMousePagePoint.y - self.previousMousePagePoint.y);
+    if (NSEqualPoints(pageDelta, NSZeroPoint))
+    {
+        return;     // a click can have such events too, and must not change the document
+    }
 
     // update the positions of the selected SVG elements
     NSUInteger selectedItemsCount = [selectedElementsManager selectedElementsCount];
@@ -2466,17 +2499,8 @@
         }
     }
 
-    [self syncSelectedElementsToXMLDocument];
-    [macSVGDocumentWindowController reloadAttributesTableData];
-
-    // apply update selection rectangles
-    // TEST 20130709
-    NSUInteger currentToolMode = macSVGDocumentWindowController.currentToolMode;
-    if (currentToolMode != toolModeCrosshairCursor)
-    {
-        [domSelectionControlsManager updateDOMSelectionRectsAndHandles];
-    }
-}    
+    [self changeDocumentByDragWithActionName:@"Move" otherElement:nil];
+}
 
 //==================================================================================
 //	handleMouseMoveEventForDrawingTool:
@@ -2740,11 +2764,6 @@
 
     if (selectionHandleClicked == YES)
     {
-        if (mouseMoveCount == 1)
-        {
-            [macSVGDocument pushUndoRedoDocumentChanges];
-        }
-        
         [self dragHandleForDOMElement:targetElement];
     }
     else
