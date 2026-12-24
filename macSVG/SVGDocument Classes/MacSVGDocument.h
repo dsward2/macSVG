@@ -42,6 +42,7 @@
 
 - (void) updateXMLTextContent:(NSString *)textContent macsvgid:(NSString *)macsvgid;
 
+-(void)assignMacsvgidsForNode:(NSXMLNode *)aNode;
 -(void) assignNewMacsvgidsForNode:(NSXMLNode *)aNode;
 
 - (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint;
