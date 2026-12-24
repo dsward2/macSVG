@@ -351,7 +351,8 @@
                 }
             }
 
-            if ((valueString.length > 0) && [self nextParameterIsArcFlag:currentPathSegment])
+            if (([valueString isEqualToString:@"0"] || [valueString isEqualToString:@"1"])
+                    && [self nextParameterIsArcFlag:currentPathSegment])
             {
                 // an arc flag is one digit, and the next value can follow it without a space
                 endOfParameterFound = YES;

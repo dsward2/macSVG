@@ -94,6 +94,14 @@ typedef NSArray * (^PathOperation)(PathFunctions * functions, NSMutableArray * s
     } transform:&same operation:^(PathFunctions * functions, NSMutableArray * segments) { return segments; }];
 }
 
+- (void)testInvalidArcFlagsKeepTheirValues
+{
+    [self check:@{
+        @"M360 120a25 25 0 1 -1 25 25": @"M360,120 a25,25 0 1 -1 25,25",
+        @"M360 200a25 25 0 -1 0 25 -25": @"M360,200 a25,25 0 -1 0 25,-25",
+    } transform:NULL operation:^(PathFunctions * functions, NSMutableArray * segments) { return segments; }];
+}
+
 - (void)testAbsoluteValues
 {
     NSArray<PathSegment *> * segments = [self.window segments:@"M10 20c10 10 30 30 50 0h5v-7l-5 7s1 2 3 4"];
