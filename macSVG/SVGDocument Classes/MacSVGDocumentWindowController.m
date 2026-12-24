@@ -1775,8 +1775,9 @@
     {
         [self.xmlAttributesTableController reloadView];
         [self.editorUIFrameController.attributeEditorPlugInController attributesDidChange];
-        [self.editorUIFrameController.elementEditorPlugInController attributesDidChange];
     }
+    // For a <use> element, the image editor shows the image, which is not in the table
+    [self.editorUIFrameController.elementEditorPlugInController attributesDidChange];
     [self.animationTimelineView reloadData];
     
     if (canvasIsCurrent)
