@@ -675,8 +675,8 @@
 		0E9637AF17868B3A0011861A /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E9637AE17868B3A0011861A /* Security.framework */; };
 		0E97020414BE6602004F2BF6 /* DOMSelectionCacheRecord.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E97020314BE6602004F2BF6 /* DOMSelectionCacheRecord.m */; };
 		0E9A70D01D0181340018CA53 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E9A70CF1D0181340018CA53 /* WebKit.framework */; };
-		0E9B317B149E9DCE008E38C7 /* AnimationTimelineElement.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E9B317A149E9DCE008E38C7 /* AnimationTimelineElement.m */; };
-		0E9B317F149EA4E6008E38C7 /* AnimationTimespan.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E9B317E149EA4E6008E38C7 /* AnimationTimespan.m */; };
+		0E9B317B149E9DCE008E38C7 /* AnimationTimelineElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E9B317A149E9DCE008E38C7 /* AnimationTimelineElement.swift */; };
+		0E9B317F149EA4E6008E38C7 /* AnimationTimespan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E9B317E149EA4E6008E38C7 /* AnimationTimespan.swift */; };
 		0E9C05FB1449582B0011EE06 /* XMLAttributesTableView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E9C05FA1449582B0011EE06 /* XMLAttributesTableView.m */; };
 		0E9C42051E0115D500E3A668 /* animate_stroke-dasharray_on_path.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E9C42041E01132C00E3A668 /* animate_stroke-dasharray_on_path.svg */; };
 		0E9C42AD145414330090C649 /* svg11-flat-20110816.dtd in Resources */ = {isa = PBXBuildFile; fileRef = 0E9C42AC145414330090C649 /* svg11-flat-20110816.dtd */; };
@@ -2514,10 +2514,10 @@
 		0E97020214BE6602004F2BF6 /* DOMSelectionCacheRecord.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = DOMSelectionCacheRecord.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		0E97020314BE6602004F2BF6 /* DOMSelectionCacheRecord.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = DOMSelectionCacheRecord.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
 		0E9A70CF1D0181340018CA53 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
-		0E9B3179149E9DCE008E38C7 /* AnimationTimelineElement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = AnimationTimelineElement.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
-		0E9B317A149E9DCE008E38C7 /* AnimationTimelineElement.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = AnimationTimelineElement.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
-		0E9B317D149EA4E6008E38C7 /* AnimationTimespan.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = AnimationTimespan.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
-		0E9B317E149EA4E6008E38C7 /* AnimationTimespan.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = AnimationTimespan.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
+		0E9B317A149E9DCE008E38C7 /* AnimationTimelineElement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimationTimelineElement.swift; sourceTree = "<group>"; };
+		0E5C7A112F0A1B2C003D4E51 /* AnimationTimelineMetrics.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AnimationTimelineMetrics.h; sourceTree = "<group>"; };
+		0E5C7A122F0A1B2C003D4E51 /* macSVG-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "macSVG-Bridging-Header.h"; sourceTree = "<group>"; };
+		0E9B317E149EA4E6008E38C7 /* AnimationTimespan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimationTimespan.swift; sourceTree = "<group>"; };
 		0E9C05F91449582B0011EE06 /* XMLAttributesTableView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XMLAttributesTableView.h; sourceTree = "<group>"; };
 		0E9C05FA1449582B0011EE06 /* XMLAttributesTableView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XMLAttributesTableView.m; sourceTree = "<group>"; };
 		0E9C42041E01132C00E3A668 /* animate_stroke-dasharray_on_path.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "animate_stroke-dasharray_on_path.svg"; sourceTree = "<group>"; };
@@ -4662,10 +4662,9 @@
 			children = (
 				0EA9DF23149D3100001672D1 /* AnimationTimelineView.h */,
 				0EA9DF24149D3100001672D1 /* AnimationTimelineView.m */,
-				0E9B3179149E9DCE008E38C7 /* AnimationTimelineElement.h */,
-				0E9B317A149E9DCE008E38C7 /* AnimationTimelineElement.m */,
-				0E9B317D149EA4E6008E38C7 /* AnimationTimespan.h */,
-				0E9B317E149EA4E6008E38C7 /* AnimationTimespan.m */,
+				0E9B317A149E9DCE008E38C7 /* AnimationTimelineElement.swift */,
+				0E5C7A112F0A1B2C003D4E51 /* AnimationTimelineMetrics.h */,
+				0E9B317E149EA4E6008E38C7 /* AnimationTimespan.swift */,
 				0EA9DF26149D6CFF001672D1 /* AnimationTimescaleView.h */,
 				0EA9DF27149D6CFF001672D1 /* AnimationTimescaleView.m */,
 				0E1D0C01270000010001A001 /* ElementIDController.h */,
@@ -4874,6 +4873,7 @@
 				0EC902C01D831B7F003FDF32 /* MacSVG-Info.plist */,
 				0EB6638514286398003723F0 /* InfoPlist.strings */,
 				0EB6638814286398003723F0 /* macSVG-Prefix.pch */,
+				0E5C7A122F0A1B2C003D4E51 /* macSVG-Bridging-Header.h */,
 				0EB6638914286398003723F0 /* main.m */,
 			);
 			name = "Supporting Files";
@@ -6706,13 +6706,13 @@
 				0E4DAF2117DDEFAE00E5BAEB /* DOMSelectionControlsManager.m in Sources */,
 				0EC7C1A224299D8A00C16DFD /* GCDWebServer.m in Sources */,
 				0EDDC38B178DEE26003B014D /* SVGDTDData.m in Sources */,
-				0E9B317B149E9DCE008E38C7 /* AnimationTimelineElement.m in Sources */,
+				0E9B317B149E9DCE008E38C7 /* AnimationTimelineElement.swift in Sources */,
 				0EC7C1A324299D8E00C16DFD /* GCDWebServerConnection.m in Sources */,
 				0E4072F517F34D9C0050C32F /* NetworkConnectionManager.m in Sources */,
 				0E363BD6181328EE004715A7 /* SFTPUploadWithBlocking.m in Sources */,
 				0EC7C1AA24299DB400C16DFD /* GCDWebServerURLEncodedFormRequest.m in Sources */,
 				0EC7C1A724299DAA00C16DFD /* GCDWebServerDataRequest.m in Sources */,
-				0E9B317F149EA4E6008E38C7 /* AnimationTimespan.m in Sources */,
+				0E9B317F149EA4E6008E38C7 /* AnimationTimespan.swift in Sources */,
 				0EDD0C1914A1A44B00430652 /* SynchroScrollView.m in Sources */,
 				0EDD0C1D14A1E6F000430652 /* FlippedView.m in Sources */,
 				0E7967CA14A425080070B099 /* TimelineLabelsTableViewDelegate.m in Sources */,
@@ -7142,6 +7142,9 @@
 				PRODUCT_NAME = macSVG;
 				SDKROOT = macosx;
 				SYMROOT = build;
+				SWIFT_OBJC_BRIDGING_HEADER = "macSVG/macSVG-Bridging-Header.h";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
 				WRAPPER_EXTENSION = app;
 			};
 			name = Debug;
@@ -7191,6 +7194,9 @@
 				PRODUCT_NAME = macSVG;
 				SDKROOT = macosx;
 				SYMROOT = build;
+				SWIFT_OBJC_BRIDGING_HEADER = "macSVG/macSVG-Bridging-Header.h";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
 				WRAPPER_EXTENSION = app;
 			};
 			name = Release;

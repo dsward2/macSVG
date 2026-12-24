@@ -8,11 +8,12 @@
 
 #import "TimelineLabelsTableViewDelegate.h"
 #import "AnimationTimelineView.h"
-#import "AnimationTimelineElement.h"
+#import "AnimationTimelineMetrics.h"
 #import "MacSVGDocumentWindowController.h"
 #import "MacSVGDocument.h"
 #import "XMLOutlineController.h"
 #import "NSOutlineView_Extensions.h"
+#import "macSVG-Swift.h"
 
 @implementation TimelineLabelsTableViewDelegate
 
