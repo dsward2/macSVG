@@ -1824,6 +1824,17 @@ style=\"zoom: 1;\">";
         return YES;
     }
     
+    [self addUndoStepWithInverse:inverse actionName:actionName];
+    self.gestureOfLastUndoStep = gesture;
+    return YES;
+}
+
+//==================================================================================
+//	addUndoStepWithInverse:actionName:
+//==================================================================================
+
+- (void)addUndoStepWithInverse:(MacSVGEditCommandList *)inverse actionName:(NSString *)actionName
+{
     MacSVGEditUndoStep * step = [[MacSVGEditUndoStep alloc] initWithInverse:inverse];
     NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
     
@@ -1831,8 +1842,7 @@ style=\"zoom: 1;\">";
     [undoManager setActionName:actionName];
     
     self.lastUndoStep = step;
-    self.gestureOfLastUndoStep = gesture;
-    return YES;
+    self.gestureOfLastUndoStep = nil;
 }
 
 //==================================================================================

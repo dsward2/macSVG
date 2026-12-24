@@ -392,6 +392,24 @@ final class EditCommandTests: XCTestCase {
         XCTAssertTrue(try Self.element("ts", in: document).parent === elements[1])
     }
 
+    func testCopiedDocument() throws {
+        let document = try Self.document()
+        let root = try XCTUnwrap(document.rootElement())
+        let copy = try XCTUnwrap((document.copy() as? XMLDocument)?.rootElement())
+        XCTAssertEqual(copy.xmlString, root.xmlString)
+        XCTAssertTrue(try EditCommandList(element: root, shownAs: nil, changedTo: copy).isEmpty)
+    }
+
+    func testReplacedElement() throws {
+        let document = try Self.document()
+        let old = try Self.element("ts2", in: document)
+        let text = try Self.element("t", in: document).xmlString
+        try apply(EditCommandList(element: old, replacedWith: XMLElement(xmlString: "<a macsvgid=\"new\"/>")), to: document)
+        // Also keeps the hidden space before it
+        XCTAssertEqual(try Self.element("t", in: document).xmlString,
+                       text.replacingOccurrences(of: "<tspan macsvgid=\"ts2\">é</tspan>", with: "<a macsvgid=\"new\"></a>"))
+    }
+
     func testChangedElement() throws {
         func change(_ id: String, _ old: [String], _ new: [String], commands: Int? = nil, line: UInt = #line) throws {
             let document = try Self.document()
@@ -427,6 +445,9 @@ final class EditCommandTests: XCTestCase {
         // The rect goes into another element, and back to an earlier one
         try change("root", ["<rect macsvgid=\"r\" x=\"1\" y=\"2\"></rect>", "</tspan></text>"], ["", "</tspan><rect macsvgid=\"r\"/></text>"])
         try change("root", ["<tspan macsvgid=\"ts2\">é</tspan>", "<rect "], ["", "<tspan macsvgid=\"ts2\"/><rect "])
+
+        // What is between two changes stays
+        try change("root", ["x=\"1\"", "</svg>"], ["x=\"5\"", "<rect macsvgid=\"new\"/></svg>"], commands: 2)
 
         // The space between the <tspan> elements is hidden. It stays when something else in the text changes.
         let document = try Self.document()

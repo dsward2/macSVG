@@ -8,7 +8,7 @@
 import Foundation
 
 /// Edit commands that belong together, for Objective-C. To change an open document, use
-/// `-[MacSVGDocument applyEditCommands:error:]`, which also updates the window.
+/// `-[MacSVGDocument changeWithEditCommands:actionName:gesture:error:]`, which also updates the window.
 @objc(MacSVGEditCommandList)
 final class EditCommandList: NSObject {
     let commands: [EditCommand]
@@ -51,6 +51,14 @@ final class EditCommandList: NSObject {
         self.init(try newElements.enumerated().map { offset, element in
             .insert(try EditNode(element), at: EditPlace(parent: parent.commandID, index: index + offset))
         })
+    }
+
+    /// Puts a copy of `newElement`, with everything in it, in the place of an element.
+    @objc(initWithElement:replacedWith:error:)
+    convenience init(element: XMLElement, replacedWith newElement: XMLElement) throws {
+        var node = try EditNode(newElement)
+        node.spaceBefore = element.hiddenSpaceBefore
+        self.init([.remove(node: .element(element.commandID)), .insert(node, at: try element.place())])
     }
 
     /// Adds a copy of an element, and moves other elements into it, behind what is in it already.
@@ -224,25 +232,22 @@ private extension EditCommand {
         }
         others += attributeChanges(of: id, from: declarations(oldNamespaces), to: declarations(newNamespaces))
 
-        // Leave out the children that stay the same at the start and at the end
-        let shorter = min(oldChildren.count, newChildren.count)
-        let start = zip(oldChildren, newChildren).prefix { $0.isSame(as: $1) }.count
-        let end = min(shorter - start, zip(oldChildren.reversed(), newChildren.reversed()).prefix { $0.isSame(as: $1) }.count)
-        let oldPart = oldChildren[start ..< oldChildren.count - end]
-        let newPart = newChildren[start ..< newChildren.count - end]
-
-        let pairs = zip(oldPart, newPart)
-        if oldPart.count == newPart.count, pairs.allSatisfy({ $0.isSame(as: $1) || ($0.identifier != nil && $0.identifier == $1.identifier) }) {
-            for (oldChild, newChild) in pairs where !oldChild.isSame(as: newChild) {
-                addChanges(from: oldChild, to: newChild, removals: &removals, others: &others)
+        // Elements with the same macsvgid stay, and so do other nodes that are the same
+        var oldIndexes = Array(oldChildren.indices), newIndexes = Array(newChildren.indices)
+        for change in newChildren.map(\.matchKey).difference(from: oldChildren.map(\.matchKey)) {
+            switch change {
+            case let .remove(index, _, _):
+                let child = oldChildren[index].identifier.map(EditNodeReference.element) ?? .child(EditPlace(parent: id, index: index))
+                removals.append(.remove(node: child))
+                oldIndexes[index] = -1
+            case let .insert(index, _, _):
+                others.append(.insert(newChildren[index], at: EditPlace(parent: id, index: index)))
+                newIndexes[index] = -1
             }
-            return
         }
-        for (index, child) in zip(oldPart.indices, oldPart).reversed() {
-            removals.append(.remove(node: child.identifier.map(EditNodeReference.element) ?? .child(EditPlace(parent: id, index: index))))
-        }
-        for (index, child) in zip(newPart.indices, newPart) {
-            others.append(.insert(child, at: EditPlace(parent: id, index: index)))
+        for (oldIndex, newIndex) in zip(oldIndexes.filter { $0 >= 0 }, newIndexes.filter { $0 >= 0 })
+        where !oldChildren[oldIndex].isSame(as: newChildren[newIndex]) {
+            addChanges(from: oldChildren[oldIndex], to: newChildren[newIndex], removals: &removals, others: &others)
         }
     }
 
@@ -269,7 +274,15 @@ private extension EditCommand {
     }
 }
 
+/// What makes two nodes the same one, before and after a change.
+private enum MatchKey: Equatable {
+    case element(String)
+    case other(EditNode.Content)
+}
+
 private extension EditNode {
+    var matchKey: MatchKey { identifier.map(MatchKey.element) ?? .other(content) }
+
     /// True if the places and the `macsvgid` of all nodes are the same, so that commands for one can be used on the other.
     func hasSameNodes(as other: EditNode) -> Bool {
         switch (content, other.content) {

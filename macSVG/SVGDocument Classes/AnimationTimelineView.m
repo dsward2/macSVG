@@ -1646,10 +1646,7 @@ static const CGFloat kBreakpointGrab = 6.0;
     {
         return;
     }
-    [MCPDocumentEditor changeDocument:macSVGDocument actionName:@"Set Export Length" block:^{
-        [AnimationLoopEstimator setStoredExportSeconds:seconds
-                onRootElement:macSVGDocument.svgXmlDocument.rootElement];
-    }];
+    [MCPDocumentEditor setExportSeconds:seconds document:macSVGDocument];
     [self.window invalidateCursorRectsForView:self];
     [self setNeedsDisplay:YES];
 }
