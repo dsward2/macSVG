@@ -7,3 +7,4 @@
 //
 
 #import "AnimationTimelineMetrics.h"
+#import "MacSVGToolModes.h"
