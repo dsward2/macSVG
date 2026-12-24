@@ -79,6 +79,17 @@ typedef NSArray * (^PathOperation)(PathFunctions * functions, NSMutableArray * s
         @"M.5.5L1.5-2.5": @"M.5,.5 L1.5,-2.5",
         @"M10 20L30 40e-1": @"M10,20 L30,40e-1",
         @"M10 20L": @"M10,20",
+        @"M10,20 30,40 50,10": @"M10,20 L30,40 L50,10",         // after the first point, lines
+        @"m10 20 30 40 5-5": @"M10,20 l30,40 l5,-5",
+        @"M10 20 30 40ZM50 60 70 80H5": @"M10,20 L30,40  Z M50,60 L70,80 H5",
+        @"M10 20m5 5 6 6m7 7": @"M10,20 m5,5 l6,6 m7,7",
+        @"M10 20M30 40L50 60": @"M10,20 M30,40 L50,60",         // a written M is never a line
+        @"M10 20a30 20 0 0150 20": @"M10,20 a30,20 0 0 1 50,20",    // flags need no spaces
+        @"M10 20a30 20 0 10-50-20": @"M10,20 a30,20 0 1 0 -50,-20",
+        @"M10 20a30 20 0 01.5.5L9 9": @"M10,20 a30,20 0 0 1 .5,.5 L9,9",
+        @"M10 20A30 20 15 1,0 60 40 30 20 0 0190 50": @"M10,20 A30,20 15 1 0 60,40 A30,20 0 0 1 90,50",
+        @"M10 20a10 10 0 000 9 10 10 0 110-9": @"M10,20 a10,10 0 0 0 0,9 a10,10 0 1 1 0,-9",
+        @"M10 20L3E1 40e0 5E-1-2E+1": @"M10,20 L3E1,40e0 L5E-1,-2E+1",
         @"": @"",
     } transform:&same operation:^(PathFunctions * functions, NSMutableArray * segments) { return segments; }];
 }
@@ -423,24 +434,6 @@ typedef NSArray * (^PathOperation)(PathFunctions * functions, NSMutableArray * s
     XCTExpectFailure(fault);
     NSString * result = [self apply:operation to:path];
     [self check:result draws:expected transform:CGAffineTransformIdentity];
-}
-
-- (void)testKnownFaultPointsAfterMoveto
-{
-    [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return segments; }
-            of:@"M10,20 30,40 50,10" toDraw:@"M10 20L30 40L50 10" fault:@"More points after M are lines, but are read as separate M commands"];
-}
-
-- (void)testKnownFaultArcFlagsWithoutSpaces
-{
-    [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return segments; }
-            of:@"M10 20a30 20 0 0150 20" toDraw:@"M10 20a30 20 0 0 1 50 20" fault:@"An arc with its flags written together is misread"];
-}
-
-- (void)testKnownFaultCapitalExponent
-{
-    [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return segments; }
-            of:@"M10 20L3E1 40" toDraw:@"M10 20L30 40" fault:@"The exponent is read only with a small e"];
 }
 
 - (void)testKnownFaultAbsoluteAfterSmallMoveto

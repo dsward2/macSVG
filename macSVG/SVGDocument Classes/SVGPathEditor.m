@@ -218,6 +218,17 @@
 #define kCommandMode 1
 #define kValueMode 2
 
+- (BOOL)nextParameterIsArcFlag:(PathSegment *)pathSegment
+{
+    if ((pathSegment.pathCommand != 'A') && (pathSegment.pathCommand != 'a'))
+    {
+        return NO;
+    }
+    // values are stored in order: after the rotation come the two flags
+    return ([pathSegment.xAxisRotationString isEqualToString:@"NAN"] == NO)
+            && ([pathSegment.sweepFlagString isEqualToString:@"NAN"] == YES);
+}
+
 - (NSMutableArray *)buildPathSegmentsArrayWithPathString:(NSString *)aPathString
 {
     // two-pass path data parser, building an array of PathSegment objects
@@ -243,7 +254,6 @@
     for (NSInteger i = 0; i <= pathStringLength; i++) // intentionally one character past end of string length
     {
         unichar aChar = ' ';    // a space character for padding at end of pathString
-        unichar originalCommand = ' ';
         
         if (i < pathStringLength)
         {
@@ -274,6 +284,7 @@
             case '8':
             case '9':
             case 'e':
+            case 'E':
                 newMode = kValueMode;  // value mode
                 break;
 
@@ -299,7 +310,6 @@
             case 'z':     // closepath
                 newMode = kCommandMode;  // command mode
                 newCommand = aChar;
-                originalCommand = aChar;
                 break;
 
             default:
@@ -323,7 +333,7 @@
                         previousChar = [pathString characterAtIndex:(i - 1)];
                     }
                     
-                    if (previousChar != 'e')
+                    if ((previousChar != 'e') && (previousChar != 'E'))
                     {
                         // minus sign allowed only at the beginning of a value
                         endOfParameterFound = YES;
@@ -339,6 +349,12 @@
                     // only one decimal allowed in a value
                     endOfParameterFound = YES;
                 }
+            }
+
+            if ((valueString.length > 0) && [self nextParameterIsArcFlag:currentPathSegment])
+            {
+                // an arc flag is one digit, and the next value can follow it without a space
+                endOfParameterFound = YES;
             }
         }
 
@@ -513,10 +529,18 @@
 
                 [newPathSegmentsArray addObject:newPathSegment];
                 
-                unichar currentPathCommand = newPathSegment.pathCommand;
+                // more values can follow for the same command, but after a moveto they are lines
+                unichar nextPathCommand = newPathSegment.pathCommand;
+                if (nextPathCommand == 'M')
+                {
+                    nextPathCommand = 'L';
+                }
+                else if (nextPathCommand == 'm')
+                {
+                    nextPathCommand = 'l';
+                }
                 [currentPathSegment resetValues];
-                currentPathSegment.pathCommand = currentPathCommand;
-                currentPathSegment.originalPathCommand = currentPathCommand;
+                currentPathSegment.pathCommand = nextPathCommand;
             }
             else
             {
@@ -591,8 +615,6 @@
             
             currentPathSegment.pathCommand = newCommand;
             
-            currentPathSegment.originalPathCommand = originalCommand;
-            
             [valueString setString:@""];
 
             // A closepath has no parameters, so it is complete as soon as it is read
@@ -600,7 +622,6 @@
             {
                 PathSegment * closePathSegment = [[PathSegment alloc] init];
                 [closePathSegment copyValuesFromPathSegment:currentPathSegment];
-                closePathSegment.originalPathCommand = originalCommand;
                 [newPathSegmentsArray addObject:closePathSegment];
             }
         }
@@ -614,79 +635,9 @@
         previousMode = newMode;
     }
     
-    // Second pass
-    // Although not in the official SVG standard, some clipart and browsers interpret
-    // consecutive Moveto commands as Lineto commands.  Change those segments to Lineto commands.
-    unichar previousPathCommand = '?';
+    // Second pass, cleanup segments
     for (PathSegment * aPathSegment in newPathSegmentsArray)
     {
-        NSInteger currentSegmentIndex = [newPathSegmentsArray indexOfObject:aPathSegment];
-        
-        unichar currentPathCommand = aPathSegment.pathCommand;
-        unichar originalPathCommand = aPathSegment.originalPathCommand;
-        
-        switch (currentPathCommand)
-        {
-            case 'M':     // moveto
-            case 'm':     // moveto
-            case 'L':     // lineto
-            case 'l':     // lineto
-            case 'H':     // horizontal lineto
-            case 'h':     // horizontal lineto
-            case 'V':     // vertical lineto
-            case 'v':     // vertical lineto
-            case 'C':     // curveto
-            case 'c':     // curveto
-            case 'S':     // smooth curveto
-            case 's':     // smooth curveto
-            case 'Q':     // quadratic Bezier curve
-            case 'q':     // quadratic Bezier curve
-            case 'T':     // smooth quadratic Bezier curve
-            case 't':     // smooth quadratic Bezier curve
-            case 'A':     // elliptical arc
-            case 'a':     // elliptical arc
-            case 'Z':     // closepath
-            case 'z':     // closepath
-                break;
-            default:
-                currentPathCommand = previousPathCommand;
-        }
-
-        if (currentSegmentIndex == 0)
-        {
-            if (originalPathCommand == 'm')
-            {
-                currentPathCommand = 'M';
-            }
-        }
-        else
-        {
-            if (currentPathCommand == 'M')
-            {
-                if ((previousPathCommand == 'M') || (previousPathCommand == 'm'))
-                {
-                    currentPathCommand = 'L';
-                }
-            }
-            else if (currentPathCommand == 'm')
-            {
-                if ((previousPathCommand == 'M') || (previousPathCommand == 'm'))
-                {
-                    currentPathCommand = 'l';
-                }
-            }
-        }
-
-        aPathSegment.pathCommand = currentPathCommand;
-        
-        previousPathCommand = originalPathCommand;
-    }
-
-    // cleanup segments
-    for (PathSegment * aPathSegment in newPathSegmentsArray)
-    {
-        aPathSegment.originalPathCommand = '?';
-        
         unichar currentCommand = aPathSegment.pathCommand;
         if (currentCommand != '?')
         {
