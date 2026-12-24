@@ -15,7 +15,7 @@
 #import "MCPDocumentEditor.h"
 #import "ScriptNetworkPolicy.h"
 
-@interface JSUtilityRunner () <WebFrameLoadDelegate>
+@interface JSUtilityRunner () <WebFrameLoadDelegate, NSTextFieldDelegate>
 
 @property (strong) NSDictionary * utility;
 @property (weak) MacSVGDocumentWindowController * windowController;
@@ -31,6 +31,36 @@
 @property (copy) void (^completion)(NSDictionary * result, NSString * error);
 @property (strong) ScriptNetworkPolicy * networkPolicy;
 @property (copy) NSString * sourceAtStart;
+
+// only while the settings sheet shows a preview
+@property (strong) WebView * previewView;
+@property (strong) NSTextField * previewLabel;
+@property (strong) MacSVGDocument * previewDocument;    // has no window; holds the copy that a preview changes
+@property (strong) NSXMLDocument * previewSource;
+@property (copy) void (^readControls)(void);            // sets parameterValues and selectedIds from the sheet
+@property (strong) NSMapTable<NSSlider *, NSTextField *> * sliderFields;
+@property (strong) NSMapTable<NSSlider *, NSNumber *> * sliderSteps;
+@property (assign) BOOL previewIsReady;
+@property (assign) BOOL previewIsScheduled;
+@property (assign) NSTimeInterval previewDuration;
+
+@end
+
+// a picture only: clicks do not reach links or text in the drawing
+@interface JSUtilityPreviewView : WebView
+@end
+
+@implementation JSUtilityPreviewView
+
+- (NSView *)hitTest:(NSPoint)point
+{
+    return nil;
+}
+
+- (BOOL)acceptsFirstResponder
+{
+    return NO;
+}
 
 @end
 
@@ -79,6 +109,35 @@ static NSMutableSet * activeRunners = nil;
 
 #pragma mark - parameters
 
+static const CGFloat kPreviewX = 400;
+static const CGFloat kPreviewWidth = 360;
+static const CGFloat kPreviewHeight = 270;
+static const CGFloat kPreviewSwitchHeight = 32;
+static const CGFloat kPreviewLabelHeight = 34;
+
+// the user's choice of what the preview shows is kept for the next time
+static NSString * const kPreviewChangesOnlyKey = @"JSUtilityPreviewChangesOnly";
+
+// slider: [from, to] or [from, to, step] of a number parameter, as from, to and step; nil if it is not usable
+static NSArray<NSNumber *> * sliderRange(id slider)
+{
+    if ([slider isKindOfClass:[NSArray class]] == NO || [slider count] < 2 || [slider count] > 3)
+    {
+        return nil;
+    }
+    for (id number in slider)
+    {
+        if ([number isKindOfClass:[NSNumber class]] == NO)
+        {
+            return nil;
+        }
+    }
+    double from = [slider[0] doubleValue];
+    double to = [slider[1] doubleValue];
+    double step = ([slider count] == 3) ? [slider[2] doubleValue] : (to - from) / 100.0;
+    return (to > from && step > 0) ? @[@(from), @(to), @(step)] : nil;
+}
+
 - (NSArray<NSString *> *)selectedMacsvgids
 {
     NSMutableArray * ids = [NSMutableArray array];
@@ -107,9 +166,18 @@ static NSMutableSet * activeRunners = nil;
     [alert addButtonWithTitle:@"Run"];
     [alert addButtonWithTitle:@"Cancel"];
 
+    BOOL showsPreview = [self.utility[@"preview"] boolValue];
     CGFloat rowHeight = 28;
     NSUInteger rowCount = parameters.count + (usesSelection ? 1 : 0);
-    NSView * accessory = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 380, MAX(1, rowCount) * rowHeight)];
+    CGFloat height = MAX(1, rowCount) * rowHeight;
+    if (showsPreview)
+    {
+        height = MAX(height, kPreviewHeight + kPreviewSwitchHeight + kPreviewLabelHeight);
+    }
+    NSView * accessory = [[NSView alloc] initWithFrame:NSMakeRect(0, 0,
+            showsPreview ? kPreviewX + kPreviewWidth : 380, height)];
+    self.sliderFields = [NSMapTable strongToStrongObjectsMapTable];
+    self.sliderSteps = [NSMapTable strongToStrongObjectsMapTable];
     NSMutableArray<void (^)(NSMutableDictionary *)> * readers = [NSMutableArray array];
 
     CGFloat y = NSHeight(accessory.frame);
@@ -126,6 +194,8 @@ static NSMutableSet * activeRunners = nil;
             NSButton * checkbox = [NSButton checkboxWithTitle:label target:nil action:nil];
             checkbox.frame = NSMakeRect(0, y, 380, 22);
             checkbox.state = [defaultValue boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
+            checkbox.target = self;
+            checkbox.action = @selector(controlChanged:);
             [accessory addSubview:checkbox];
             [readers addObject:^(NSMutableDictionary * values) {
                 values[name] = @(checkbox.state == NSControlStateValueOn);
@@ -149,6 +219,8 @@ static NSMutableSet * activeRunners = nil;
             {
                 [popUp selectItemWithTitle:[defaultValue description]];
             }
+            popUp.target = self;
+            popUp.action = @selector(controlChanged:);
             [accessory addSubview:popUp];
             [readers addObject:^(NSMutableDictionary * values) {
                 values[name] = popUp.titleOfSelectedItem ?: @"";
@@ -158,8 +230,21 @@ static NSMutableSet * activeRunners = nil;
         {
             NSTextField * field = [[NSTextField alloc] initWithFrame:NSMakeRect(198, y, 100, 22)];
             field.stringValue = defaultValue ? [defaultValue description] : @"";
+            field.delegate = self;
             [accessory addSubview:field];
             BOOL isNumber = [type isEqualToString:@"number"];
+            NSArray<NSNumber *> * range = isNumber ? sliderRange(parameter[@"slider"]) : nil;
+            if (range != nil)
+            {
+                NSSlider * slider = [NSSlider sliderWithValue:field.doubleValue minValue:range[0].doubleValue
+                        maxValue:range[1].doubleValue target:self action:@selector(sliderChanged:)];
+                slider.frame = NSMakeRect(196, y, 126, 22);
+                slider.accessibilityLabel = label;
+                field.frame = NSMakeRect(326, y, 54, 22);
+                [accessory addSubview:slider];
+                [self.sliderFields setObject:field forKey:slider];
+                [self.sliderSteps setObject:range[2] forKey:slider];
+            }
             [readers addObject:^(NSMutableDictionary * values) {
                 if (isNumber)
                 {
@@ -181,36 +266,64 @@ static NSMutableSet * activeRunners = nil;
         selectionCheckbox.frame = NSMakeRect(0, y, 380, 22);
         selectionCheckbox.enabled = (selectedIds.count > 0);
         selectionCheckbox.state = (selectedIds.count > 0) ? NSControlStateValueOn : NSControlStateValueOff;   // a selection is probably meant
+        selectionCheckbox.target = self;
+        selectionCheckbox.action = @selector(controlChanged:);
         [accessory addSubview:selectionCheckbox];
     }
 
-    if (rowCount > 0)
+    if (rowCount > 0 || showsPreview)
     {
         alert.accessoryView = accessory;
     }
 
+    __weak JSUtilityRunner * weakSelf = self;
+    self.readControls = ^{
+        NSMutableDictionary * values = [NSMutableDictionary dictionary];
+        for (void (^reader)(NSMutableDictionary *) in readers)
+        {
+            reader(values);
+        }
+        weakSelf.parameterValues = values;
+        BOOL selectedOnly = (selectionCheckbox != nil) && (selectionCheckbox.state == NSControlStateValueOn);
+        weakSelf.selectedIds = selectedOnly ? selectedIds : @[];
+    };
+    if (showsPreview)
+    {
+        [self startPreviewInView:accessory];
+    }
+
     [alert beginSheetModalForWindow:self.windowController.window completionHandler:^(NSModalResponse response) {
+        [self stopPreview];
         if (response != NSAlertFirstButtonReturn)
         {
             [self finish];
             return;
         }
 
-        NSMutableDictionary * values = [NSMutableDictionary dictionary];
-        for (void (^reader)(NSMutableDictionary *) in readers)
-        {
-            reader(values);
-        }
-        self.parameterValues = values;
-        BOOL selectedOnly = (selectionCheckbox != nil) && (selectionCheckbox.state == NSControlStateValueOn);
-        self.selectedIds = selectedOnly ? selectedIds : @[];
+        self.readControls();
         [self startHiddenWebView];
     }];
 }
 
 #pragma mark - running
 
-- (void)startHiddenWebView
+// so that nothing in a copy of the document runs
+static BOOL removeScripts(NSXMLDocument * copy)
+{
+    NSArray * scripts = [copy nodesForXPath:@"//*[local-name()='script']" error:NULL];
+    for (NSXMLNode * script in scripts)
+    {
+        [script detach];
+    }
+    for (NSXMLNode * handler in [copy nodesForXPath:@"//@*[starts-with(local-name(), 'on')]" error:NULL])
+    {
+        [handler detach];
+    }
+    return (scripts.count > 0);
+}
+
+// returns the copy of the document that the hidden web view loads
+- (NSXMLDocument *)startHiddenWebView
 {
     MacSVGDocument * document = self.windowController.document;
     WebView * liveWebView = self.windowController.svgWebKitController.svgWebView;
@@ -220,18 +333,8 @@ static NSMutableSet * activeRunners = nil;
             @"document.documentElement.getCurrentTime ? document.documentElement.getCurrentTime() : 0"];
     self.animationTime = timeString.doubleValue;
 
-    // a copy of the document without scripts, so that nothing in it runs
     NSXMLDocument * copy = [document.svgXmlDocument copy];
-    NSArray * scripts = [copy nodesForXPath:@"//*[local-name()='script']" error:NULL];
-    self.hasScripts = (scripts.count > 0);
-    for (NSXMLNode * script in scripts)
-    {
-        [script detach];
-    }
-    for (NSXMLNode * handler in [copy nodesForXPath:@"//@*[starts-with(local-name(), 'on')]" error:NULL])
-    {
-        [handler detach];
-    }
+    self.hasScripts = removeScripts(copy);
 
     NSSize size = liveWebView.bounds.size;
     NSRect frame = NSMakeRect(0, 0, MAX(size.width, 400), MAX(size.height, 300));
@@ -261,7 +364,11 @@ static NSMutableSet * activeRunners = nil;
     [self.hiddenWebView.mainFrame loadData:copy.XMLData MIMEType:@"image/svg+xml"
             textEncodingName:@"UTF-8" baseURL:nil];
 
-    [self performSelector:@selector(timedOut) withObject:nil afterDelay:20.0];
+    if (self.previewView == nil)
+    {
+        [self performSelector:@selector(timedOut) withObject:nil afterDelay:20.0];
+    }
+    return copy;
 }
 
 - (void)timedOut
@@ -276,7 +383,16 @@ static NSMutableSet * activeRunners = nil;
 
 - (void)webView:(WebView *)sender didFinishLoadForFrame:(WebFrame *)frame
 {
-    if (frame == sender.mainFrame)
+    if (sender == self.previewView)
+    {
+        return;
+    }
+    if (frame == sender.mainFrame && self.previewView != nil)
+    {
+        [self performSelector:@selector(previewBecameReady) withObject:nil afterDelay:0.2
+                inModes:@[NSRunLoopCommonModes]];
+    }
+    else if (frame == sender.mainFrame)
     {
         // let the layout settle
         [self performSelector:@selector(execute) withObject:nil afterDelay:0.2];
@@ -285,11 +401,21 @@ static NSMutableSet * activeRunners = nil;
 
 - (void)webView:(WebView *)sender didFailLoadWithError:(NSError *)error forFrame:(WebFrame *)frame
 {
+    if (self.previewView != nil)
+    {
+        self.previewLabel.stringValue = error.localizedDescription ?: @"";
+        return;
+    }
     [self showError:error.localizedDescription];
 }
 
 - (void)webView:(WebView *)sender didFailProvisionalLoadWithError:(NSError *)error forFrame:(WebFrame *)frame
 {
+    if (self.previewView != nil)
+    {
+        self.previewLabel.stringValue = error.localizedDescription ?: @"";
+        return;
+    }
     [self showError:error.localizedDescription];
 }
 
@@ -305,7 +431,19 @@ static NSString * jsonString(id object)
     {
         return;
     }
+    NSString * problem = nil;
+    NSDictionary * result = [self evaluateUtility:&problem];
+    if (result == nil)
+    {
+        [self showError:problem];
+        return;
+    }
+    [self applyResult:result];
+}
 
+// runs the utility in the hidden web view, with parameterValues and selectedIds; nil if there was a problem
+- (NSDictionary *)evaluateUtility:(NSString **)problem
+{
     NSString * script = [NSString stringWithFormat:
         @"(function() {\n"
         @"  try {\n"
@@ -336,24 +474,23 @@ static NSString * jsonString(id object)
     NSString * resultString = [self.hiddenWebView stringByEvaluatingJavaScriptFromString:script];
     if (resultString.length == 0)
     {
-        [self showError:@"The utility could not run. Check its JavaScript for errors."];
-        return;
+        *problem = @"The utility could not run. Check its JavaScript for errors.";
+        return nil;
     }
 
     NSDictionary * result = [NSJSONSerialization JSONObjectWithData:[resultString dataUsingEncoding:NSUTF8StringEncoding]
             options:0 error:NULL];
     if ([result isKindOfClass:[NSDictionary class]] == NO)
     {
-        [self showError:@"The utility returned something that is not a result."];
-        return;
+        *problem = @"The utility returned something that is not a result.";
+        return nil;
     }
     if ([result[@"error"] isKindOfClass:[NSString class]])
     {
-        [self showError:result[@"error"]];
-        return;
+        *problem = result[@"error"];
+        return nil;
     }
-
-    [self applyResult:result];
+    return result;
 }
 
 #pragma mark - applying
@@ -415,11 +552,16 @@ static NSString * idOfElement(NSXMLElement * element)
     return [element attributeForName:@"macsvgid"].stringValue ?: @"";
 }
 
-- (void)applyResult:(NSDictionary *)result
+static NSString * messageOfResult(NSDictionary * result)
 {
-    MacSVGDocument * document = self.windowController.document;
+    return [result[@"message"] isKindOfClass:[NSString class]] ? result[@"message"] : @"";
+}
+
+// The changes in the result, with the elements of the document that they are about: plan, additions,
+// replacements and deletions. Those about elements that the document does not have are left out.
+static NSDictionary<NSString *, NSArray *> * stepsFromResult(NSDictionary * result, MacSVGDocument * document)
+{
     NSXMLElement * root = document.svgXmlDocument.rootElement;
-    NSString * message = [result[@"message"] isKindOfClass:[NSString class]] ? result[@"message"] : @"";
 
     NSMutableArray * plan = [NSMutableArray array];
     for (NSDictionary * change in ([result[@"changes"] isKindOfClass:[NSArray class]] ? result[@"changes"] : @[]))
@@ -494,6 +636,89 @@ static NSString * idOfElement(NSXMLElement * element)
         }
     }
 
+    return @{@"plan": plan, @"additions": additions, @"replacements": replacements, @"deletions": deletions};
+}
+
+static BOOL hasSteps(NSDictionary<NSString *, NSArray *> * steps)
+{
+    return (steps[@"plan"].count > 0) || (steps[@"additions"].count > 0) || (steps[@"replacements"].count > 0) ||
+            (steps[@"deletions"].count > 0);
+}
+
+// Makes the changes in the document, and returns why some of them were left out, or nil. The preview uses it too,
+// on its own copy, so that it shows what Run will do.
+static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacSVGDocument * document)
+{
+    NSString * additionProblem = nil;
+    for (NSDictionary * step in steps[@"plan"])
+    {
+        NSXMLElement * element = step[@"element"];
+        NSDictionary * set = step[@"set"];
+        for (NSString * name in set)
+        {
+            NSString * value = attributeValueString(set[name]);
+            if (value == nil)
+            {
+                [element removeAttributeForName:name];
+                continue;
+            }
+            NSXMLNode * node = [element attributeForName:name];
+            if (node != nil)
+            {
+                node.stringValue = value;
+            }
+            else
+            {
+                [element addAttribute:[NSXMLNode attributeWithName:name stringValue:value]];
+            }
+        }
+        for (NSString * name in step[@"remove"])
+        {
+            if ([name isKindOfClass:[NSString class]])
+            {
+                [element removeAttributeForName:name];
+            }
+        }
+    }
+
+    for (NSDictionary * replace in steps[@"replacements"])
+    {
+        NSString * problem = [MCPDocumentEditor swapElement:replace[@"element"] withSVG:replace[@"svg"] document:document];
+        if ((problem != nil) && (additionProblem == nil))
+        {
+            additionProblem = problem;
+        }
+    }
+
+    // before the additions, so that a new element can have the id of a deleted one
+    for (NSXMLElement * element in steps[@"deletions"])
+    {
+        [element detach];
+    }
+
+    for (NSDictionary * add in steps[@"additions"])
+    {
+        if ([add[@"parent"] rootDocument] == nil)
+        {
+            additionProblem = additionProblem ?: @"Some new elements were left out, because the element they belong in was deleted.";
+            continue;
+        }
+        NSString * problem = [MCPDocumentEditor insertSVG:add[@"svg"] intoParent:add[@"parent"] document:document];
+        if ((problem != nil) && (additionProblem == nil))
+        {
+            additionProblem = problem;
+        }
+    }
+    return additionProblem;
+}
+
+- (void)applyResult:(NSDictionary *)result
+{
+    MacSVGDocument * document = self.windowController.document;
+    NSString * message = messageOfResult(result);
+    NSDictionary<NSString *, NSArray *> * steps = stepsFromResult(result, document);
+    NSArray * plan = steps[@"plan"];
+
     NSMutableSet * idsBefore = nil;
     if (self.completion != nil)
     {
@@ -511,69 +736,11 @@ static NSString * idOfElement(NSXMLElement * element)
     }
 
     __block NSString * additionProblem = nil;
-    if ((plan.count > 0) || (additions.count > 0) || (replacements.count > 0) || (deletions.count > 0))
+    if (hasSteps(steps))
     {
         [MCPDocumentEditor changeDocument:document actionName:(self.completion != nil) ?
                 [@"AI " stringByAppendingString:self.utility[@"name"]] : self.utility[@"name"] block:^{
-            for (NSDictionary * step in plan)
-            {
-                NSXMLElement * element = step[@"element"];
-                NSDictionary * set = step[@"set"];
-                for (NSString * name in set)
-                {
-                    NSString * value = attributeValueString(set[name]);
-                    if (value == nil)
-                    {
-                        [element removeAttributeForName:name];
-                        continue;
-                    }
-                    NSXMLNode * node = [element attributeForName:name];
-                    if (node != nil)
-                    {
-                        node.stringValue = value;
-                    }
-                    else
-                    {
-                        [element addAttribute:[NSXMLNode attributeWithName:name stringValue:value]];
-                    }
-                }
-                for (NSString * name in step[@"remove"])
-                {
-                    if ([name isKindOfClass:[NSString class]])
-                    {
-                        [element removeAttributeForName:name];
-                    }
-                }
-            }
-
-            for (NSDictionary * replace in replacements)
-            {
-                NSString * problem = [MCPDocumentEditor swapElement:replace[@"element"] withSVG:replace[@"svg"] document:document];
-                if ((problem != nil) && (additionProblem == nil))
-                {
-                    additionProblem = problem;
-                }
-            }
-
-            // before the additions, so that a new element can have the id of a deleted one
-            for (NSXMLElement * element in deletions)
-            {
-                [element detach];
-            }
-
-            for (NSDictionary * add in additions)
-            {
-                if ([add[@"parent"] rootDocument] == nil)
-                {
-                    additionProblem = additionProblem ?: @"Some new elements were left out, because the element they belong in was deleted.";
-                    continue;
-                }
-                NSString * problem = [MCPDocumentEditor insertSVG:add[@"svg"] intoParent:add[@"parent"] document:document];
-                if ((problem != nil) && (additionProblem == nil))
-                {
-                    additionProblem = problem;
-                }
-            }
+            additionProblem = performSteps(steps, document);
         }];
     }
 
@@ -582,7 +749,7 @@ static NSString * idOfElement(NSXMLElement * element)
         message = [message stringByAppendingFormat:@"%@%@", (message.length > 0) ? @"\n" : @"", additionProblem];
     }
 
-    if ((message.length == 0) && (plan.count == 0) && (additions.count == 0) && (replacements.count == 0) && (deletions.count == 0))
+    if ((message.length == 0) && (hasSteps(steps) == NO))
     {
         message = @"The utility made no changes.";
     }
@@ -639,6 +806,225 @@ static NSString * idOfElement(NSXMLElement * element)
     }
 }
 
+#pragma mark - preview
+
+// The preview runs the utility in the hidden web view, as Run does, makes the changes in a copy of the document, and
+// shows the copy in a web view in the sheet. The document itself is not touched.
+- (void)startPreviewInView:(NSView *)accessory
+{
+    CGFloat top = NSHeight(accessory.frame);
+    NSRect frame = NSMakeRect(kPreviewX, top - kPreviewHeight, kPreviewWidth, kPreviewHeight);
+
+    NSBox * border = [[NSBox alloc] initWithFrame:NSInsetRect(frame, -1, -1)];
+    border.boxType = NSBoxCustom;
+    border.titlePosition = NSNoTitle;
+    border.borderColor = [NSColor separatorColor];
+    border.contentViewMargins = NSZeroSize;
+    [accessory addSubview:border];
+
+    self.previewView = [[JSUtilityPreviewView alloc] initWithFrame:frame];
+    WebPreferences * preferences = [[WebPreferences alloc] initWithIdentifier:@"JSUtilityPreview"];
+    preferences.javaScriptEnabled = YES;        // for showPreview; the copy itself has no scripts
+    preferences.javaScriptCanOpenWindowsAutomatically = NO;
+    self.previewView.preferences = preferences;
+    self.previewView.frameLoadDelegate = self;
+    self.previewView.accessibilityLabel = @"Preview";
+    [accessory addSubview:self.previewView];
+    [self.previewView.mainFrame loadData:[@"<svg xmlns=\"http://www.w3.org/2000/svg\"/>" dataUsingEncoding:NSUTF8StringEncoding]
+            MIMEType:@"image/svg+xml" textEncodingName:@"UTF-8" baseURL:nil];
+
+    NSSegmentedControl * viewSwitch = [NSSegmentedControl segmentedControlWithLabels:@[@"Whole Drawing", @"Changes Only"]
+            trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(previewSwitchChanged:)];
+    viewSwitch.selectedSegment = [[NSUserDefaults standardUserDefaults] boolForKey:kPreviewChangesOnlyKey] ? 1 : 0;
+    viewSwitch.accessibilityLabel = @"Preview shows";
+    [viewSwitch setToolTip:@"The drawing with the changes" forSegment:0];
+    [viewSwitch setToolTip:@"Only the elements that the utility adds or changes, on gray" forSegment:1];
+    [viewSwitch sizeToFit];
+    [viewSwitch setFrameOrigin:NSMakePoint(NSMidX(frame) - NSWidth(viewSwitch.frame) / 2.0,
+            NSMinY(frame) - 4 - NSHeight(viewSwitch.frame))];
+    [accessory addSubview:viewSwitch];
+
+    self.previewLabel = [NSTextField wrappingLabelWithString:@"Preparing the preview…"];
+    self.previewLabel.selectable = NO;
+    self.previewLabel.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+    self.previewLabel.textColor = [NSColor secondaryLabelColor];
+    self.previewLabel.maximumNumberOfLines = 2;
+    self.previewLabel.frame = NSMakeRect(kPreviewX, top - kPreviewHeight - kPreviewSwitchHeight - kPreviewLabelHeight, kPreviewWidth,
+            kPreviewLabelHeight - 4);
+    [accessory addSubview:self.previewLabel];
+
+    self.previewDocument = [[MacSVGDocument alloc] init];
+    self.previewDocument.macSVGPluginCallbacks = nil;       // it keeps the document alive
+    self.previewSource = [self startHiddenWebView];
+}
+
+- (void)previewBecameReady
+{
+    self.previewIsReady = YES;
+    [self updatePreview];
+}
+
+- (void)previewSwitchChanged:(NSSegmentedControl *)sender
+{
+    [[NSUserDefaults standardUserDefaults] setBool:(sender.selectedSegment == 1) forKey:kPreviewChangesOnlyKey];
+    [self schedulePreview];
+}
+
+- (void)controlChanged:(id)sender
+{
+    [self schedulePreview];
+}
+
+- (void)sliderChanged:(NSSlider *)slider
+{
+    double step = [self.sliderSteps objectForKey:slider].doubleValue;
+    double value = slider.minValue + round((slider.doubleValue - slider.minValue) / step) * step;
+    value = MIN(value, slider.maxValue);
+    NSTextField * field = [self.sliderFields objectForKey:slider];
+    NSString * text = [NSString stringWithFormat:@"%.6g", value];
+    if ([field.stringValue isEqualToString:text] == NO)
+    {
+        [field abortEditing];
+        field.stringValue = text;
+        [self schedulePreview];
+    }
+}
+
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+    for (NSSlider * slider in self.sliderFields)
+    {
+        if ([self.sliderFields objectForKey:slider] == notification.object)
+        {
+            slider.doubleValue = [notification.object doubleValue];     // stops at the ends of the slider
+        }
+    }
+    [self schedulePreview];
+}
+
+// The preview follows a slider while it moves. A slow utility gets longer pauses, so that the sheet stays usable.
+- (void)schedulePreview
+{
+    if (self.previewIsReady == NO || self.previewIsScheduled)
+    {
+        return;
+    }
+    self.previewIsScheduled = YES;
+    [self performSelector:@selector(updatePreview) withObject:nil
+            afterDelay:MIN(1.0, MAX(0.04, 2.0 * self.previewDuration)) inModes:@[NSRunLoopCommonModes]];
+}
+
+- (void)updatePreview
+{
+    self.previewIsScheduled = NO;
+    if (self.previewView == nil)
+    {
+        return;
+    }
+    NSDate * start = [NSDate date];
+    self.readControls();
+
+    self.previewDocument.svgXmlDocument = [self.previewSource copy];
+    NSString * problem = nil;
+    NSDictionary * result = [self evaluateUtility:&problem];
+    NSString * message = problem;
+    NSMutableSet * changedIds = [NSMutableSet set];
+    if (result != nil)
+    {
+        NSDictionary * steps = stepsFromResult(result, self.previewDocument);
+        for (NSDictionary * step in steps[@"plan"])
+        {
+            [changedIds addObject:idOfElement(step[@"element"])];
+        }
+        problem = performSteps(steps, self.previewDocument);
+
+        // the new elements are those that the copy did not have
+        NSSet * oldIds = [NSSet setWithArray:[self.previewSource objectsForXQuery:@"//@macsvgid/string()" error:NULL] ?: @[]];
+        for (NSXMLElement * element in elementsWithIds(self.previewDocument))
+        {
+            if ([oldIds containsObject:idOfElement(element)] == NO)
+            {
+                [changedIds addObject:idOfElement(element)];
+            }
+        }
+        message = messageOfResult(result);
+        if (problem != nil)
+        {
+            message = [message stringByAppendingFormat:@"%@%@", (message.length > 0) ? @"\n" : @"", problem];
+        }
+        else if (message.length == 0 && hasSteps(steps) == NO)
+        {
+            message = @"The utility makes no changes.";
+        }
+    }
+    self.previewLabel.stringValue = message ?: @"";
+    self.previewLabel.toolTip = message;
+    [self showPreviewOfElements:changedIds];
+    self.previewDuration = -start.timeIntervalSinceNow;
+}
+
+// Puts the changed copy into the preview, scaled to fit. With Changes Only the elements that are not in the set are
+// hidden, except what is never drawn itself, such as gradients and clip paths, which the others may need.
+- (void)showPreviewOfElements:(NSSet<NSString *> *)changedIds
+{
+    BOOL changesOnly = [[NSUserDefaults standardUserDefaults] boolForKey:kPreviewChangesOnlyKey];
+    NSXMLDocument * copy = self.previewDocument.svgXmlDocument;
+    removeScripts(copy);        // a utility may have added some
+
+    NSString * script = [NSString stringWithFormat:
+        @"(function(text, time, onlyIds) {\n"
+        @"  var parsed = new DOMParser().parseFromString(text, 'image/svg+xml');\n"
+        @"  var svg = document.importNode(parsed.documentElement, true);\n"
+        @"  var width = parseFloat(svg.getAttribute('width')), height = parseFloat(svg.getAttribute('height'));\n"
+        @"  if (!svg.getAttribute('viewBox') && width > 0 && height > 0) {\n"
+        @"    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);\n"
+        @"  }\n"
+        @"  svg.setAttribute('width', '100%%');\n"
+        @"  svg.setAttribute('height', '100%%');\n"
+        @"  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');\n"
+        @"  if (onlyIds) {\n"
+        @"    var kept = {}, notDrawn = /^(defs|clipPath|mask|pattern|marker|symbol|linearGradient|radialGradient|filter|style)$/;\n"
+        @"    onlyIds.forEach(function(id) { kept[id] = true; });\n"
+        @"    var hide = function(element) {\n"
+        @"      if (kept[element.getAttribute('macsvgid')]) { return true; }\n"
+        @"      if (notDrawn.test(element.localName)) { return false; }\n"
+        @"      var holdsKept = false;\n"
+        @"      Array.prototype.slice.call(element.childNodes).forEach(function(child) {\n"
+        @"        if (child.nodeType === 1 && hide(child)) { holdsKept = true; }\n"
+        @"      });\n"
+        @"      if (!holdsKept && element !== svg && element.style) {\n"
+        @"        element.style.setProperty('visibility', 'hidden', 'important');\n"
+        @"      }\n"
+        @"      return holdsKept;\n"
+        @"    };\n"
+        @"    hide(svg);\n"
+        @"    svg.style.background = '#dcdcdc';\n"
+        @"  }\n"
+        @"  document.replaceChild(svg, document.documentElement);\n"
+        @"  svg.style.zoom = '1';\n"
+        @"  if (svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(time); }\n"
+        @"})(%@[0], %f, %@)", jsonString(@[copy.XMLString ?: @""]), self.animationTime,
+        changesOnly ? jsonString(changedIds.allObjects) : @"null"];
+    [self.previewView stringByEvaluatingJavaScriptFromString:script];
+}
+
+// before Run, which starts again with a new copy, or Cancel
+- (void)stopPreview
+{
+    if (self.previewView == nil)
+    {
+        return;
+    }
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    [self closeHiddenWebView];
+    self.previewView.frameLoadDelegate = nil;
+    [self.previewView stopLoading:self];
+    [self.previewView removeFromSuperview];
+    self.previewView = nil;
+    self.previewDocument = nil;
+    self.previewSource = nil;
+}
+
 #pragma mark - finishing
 
 - (void)showError:(NSString *)text
@@ -670,6 +1056,11 @@ static NSString * idOfElement(NSXMLElement * element)
 {
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
     self.finished = YES;
+    [self closeHiddenWebView];
+}
+
+- (void)closeHiddenWebView
+{
     [self.hiddenWebView stopLoading:self];
     self.hiddenWebView.frameLoadDelegate = nil;
     self.hiddenWebView.resourceLoadDelegate = nil;

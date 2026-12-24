@@ -7,15 +7,21 @@ macsvgUtility({
         'the pen is from the gear\u2019s center. Whole-number radii with no common factor, such as 105 and 44, ' +
         'make the most petals. The path is scaled to fit the document, centered, and added to the end of it.',
     usesSelection: false,
+    preview: true,
     parameters: [
         {name: 'kind', label: 'Gear rolls', type: 'choice', options: ['inside the ring', 'outside the ring'],
             default: 'inside the ring'},
-        {name: 'ringRadius', label: 'Ring radius (R)', type: 'number', default: 105, min: 1},
-        {name: 'gearRadius', label: 'Gear radius (r)', type: 'number', default: 44, min: 1},
-        {name: 'penOffset', label: 'Pen distance (d)', type: 'number', default: 60, min: 0},
-        {name: 'fit', label: 'Fit to document (percent)', type: 'number', default: 90, min: 1, max: 100},
+        {name: 'ringRadius', label: 'Ring radius (R)', type: 'number', default: 105, min: 1,
+            slider: [10, 200, 1]},
+        {name: 'gearRadius', label: 'Gear radius (r)', type: 'number', default: 44, min: 1,
+            slider: [1, 150, 1]},
+        {name: 'penOffset', label: 'Pen distance (d)', type: 'number', default: 60, min: 0,
+            slider: [0, 200, 1]},
+        {name: 'fit', label: 'Fit to document (percent)', type: 'number', default: 90, min: 1, max: 100,
+            slider: [10, 100, 1]},
         {name: 'stroke', label: 'Stroke color', type: 'string', default: '#8a2be2'},
-        {name: 'strokeWidth', label: 'Stroke width', type: 'number', default: 1, min: 0}
+        {name: 'strokeWidth', label: 'Stroke width', type: 'number', default: 1, min: 0,
+            slider: [0, 10, 0.25]}
     ],
 
     run: function (context) {
