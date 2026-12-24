@@ -1719,7 +1719,19 @@
     NSDictionary<NSString *, NSSet<NSString *> *> * changedAttributes = commands.changedAttributes;
     if (changedAttributes == nil)
     {
-        [self showStructureChanges];
+        NSArray<NSString *> * addedElements = commands.addedElements;
+        if (self.creatingNewElement == NO || addedElements == nil)
+        {
+            [self showStructureChanges];
+            return;
+        }
+        
+        // Loading the page again would interrupt the drawing. createElement:atPoint:gesture: updates the outline later,
+        // because until then, its selection shows where the shape belongs.
+        for (NSString * macsvgid in addedElements)
+        {
+            [self addDOMElementForXMLElement:[self.document xmlElementForMacsvgid:macsvgid]];
+        }
         return;
     }
     
@@ -1755,7 +1767,10 @@
     
     if (canvasIsCurrent)
     {
-        [self.svgWebKitController updateSelections];
+        if (self.creatingNewElement == NO)
+        {
+            [self.svgWebKitController updateSelections];    // a shape has no handles while it is being drawn
+        }
         for (NSXMLElement * element in changedElements)
         {
             [self.svgWebKitController updatePointHandlesOfXMLElement:element];

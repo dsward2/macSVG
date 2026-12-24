@@ -1619,9 +1619,14 @@
 
             [domSelectionControlsManager removeDOMSelectionRectsAndHandles];
 
-            [macSVGDocument pushUndoRedoDocumentChanges];
+            id gesture = [self drawsWithEditCommands] ? self.dragGesture : nil;
+            if (gesture == nil)
+            {
+                [macSVGDocument pushUndoRedoDocumentChanges];
+            }
 
-            NSXMLElement * newXMLElement = [macSVGDocument createElement:newElementTagName atPoint:self.transformedClickMousePagePoint];
+            NSXMLElement * newXMLElement = [macSVGDocument createElement:newElementTagName
+                    atPoint:self.transformedClickMousePagePoint gesture:gesture];
            
             if (newXMLElement != NULL)
             {
@@ -1664,6 +1669,27 @@
                 [macSVGDocumentWindowController setToolMode:toolModeArrowCursor];
             }
         }
+    }
+}
+
+//==================================================================================
+//	drawsWithEditCommands
+//==================================================================================
+
+// Polylines, polygons and paths still use pushUndoRedoDocumentChanges
+- (BOOL)drawsWithEditCommands
+{
+    switch (macSVGDocumentWindowController.currentToolMode)
+    {
+        case toolModeRect:
+        case toolModeCircle:
+        case toolModeEllipse:
+        case toolModeText:
+        case toolModeImage:
+        case toolModeLine:
+            return YES;
+        default:
+            return NO;
     }
 }
 
@@ -2610,9 +2636,6 @@
                 
                 [updateDOMElement setAttribute:@"x" value:xString];
                 [updateDOMElement setAttribute:@"y" value:yString];
-                XMLOutlineController * xmlOutlineController = macSVGDocumentWindowController.xmlOutlineController;
-                NSString * newStyleAttributeString = [xmlOutlineController addCSSStyleName:@"outline-style" styleValue:@"none" toDOMElement:updateDOMElement];
-                [updateDOMElement setAttribute:@"style" value:newStyleAttributeString];
                 break;
             }
            case toolModeImage:
@@ -2664,9 +2687,18 @@
             [webKitInterface setRect:selectionRect forElement:selectedRectElement];
         }
         
-        [self syncSelectedElementsToXMLDocument];
-        
-        [macSVGDocumentWindowController reloadAttributesTableData];
+        if ([self drawsWithEditCommands])
+        {
+            macSVGDocumentWindowController.creatingNewElement = YES;
+            [self changeDocumentByDragWithActionName:@"Draw" otherElement:nil];
+            macSVGDocumentWindowController.creatingNewElement = NO;
+        }
+        else
+        {
+            [self syncSelectedElementsToXMLDocument];
+            
+            [macSVGDocumentWindowController reloadAttributesTableData];
+        }
     }
 
 }
@@ -3413,7 +3445,9 @@
             MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
             NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
             NSXMLElement * rootXMLElement = [svgXmlDocument rootElement];
-            if (self.svgXMLDOMSelectionManager.activeXMLElement == rootXMLElement)
+            NSXMLElement * activeXMLElement = self.svgXMLDOMSelectionManager.activeXMLElement;
+            BOOL activeElementIsGone = (activeXMLElement != NULL) && (activeXMLElement.rootDocument != svgXmlDocument);    // Undo while drawing it
+            if ((activeXMLElement == rootXMLElement) || activeElementIsGone)
             {
                 // clicked in an empty area within webview, deselect all
                 XMLOutlineController * xmlOutlineController = macSVGDocumentWindowController.xmlOutlineController;

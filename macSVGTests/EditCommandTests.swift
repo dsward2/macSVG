@@ -280,6 +280,24 @@ final class EditCommandTests: XCTestCase {
         XCTAssertTrue(EditCommandList([.remove(node: .element("r"))]).changedElements(in: document).isEmpty)
     }
 
+    func testNewElement() throws {
+        let document = try Self.document()
+        let before = Self.text(document)
+        let root = try XCTUnwrap(document.rootElement())
+        let element = try XMLElement(xmlString: "<text macsvgid=\"n\" x=\"1px\" style=\"a:b;\">Text &lt;1&gt;</text>")
+        let list = try EditCommandList(newElement: element, parent: root, index: 1)
+        XCTAssertEqual(list.addedElements, ["n"])
+        XCTAssertNil(list.changedAttributes)
+        XCTAssertNil(EditCommandList(list.commands + [.remove(node: .element("r"))]).addedElements)
+        let inverse = try list.apply(to: document)
+        XCTAssertNil(element.parent)
+        XCTAssertEqual(root.child(at: 1)?.xmlString, element.xmlString)
+        _ = try inverse.apply(to: document)
+        XCTAssertEqual(Self.text(document), before)
+        // An element without a macsvgid cannot be added
+        XCTAssertThrowsError(try EditCommandList(newElement: XMLElement(name: "g"), parent: root, index: 0).apply(to: document))
+    }
+
     // MARK: - messages
 
     /// Other copies of macSVG must be able to read these, so their form must not change by accident.

@@ -60,6 +60,17 @@ final class EditUndoTests: XCTestCase {
         XCTAssertEqual(undo.count, 3)
     }
 
+    func testDrawingIsOneCommand() throws {
+        let place = EditPlace(parent: "root", index: 1)
+        let drag = (1...50).map { set("width", "\($0)", "n") }
+        let undo = try check([EditCommandList([.insert(Commands.rect("n"), at: place)])] + drag)
+        XCTAssertEqual(undo, [.remove(node: .element("n"))])
+
+        // the same identifier as an element that was there before
+        try check([EditCommandList([.remove(node: .element("r"))]), EditCommandList([.insert(Commands.rect("r"), at: place)])]
+            + [set("x", "8"), set("x", "9"), set("y", nil)])
+    }
+
     func testStepsWithManyChanges() throws {
         for seed in 1...60 {
             var random = Generator(state: UInt64(seed))
