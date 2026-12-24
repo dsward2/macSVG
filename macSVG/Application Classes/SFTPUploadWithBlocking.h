@@ -19,7 +19,7 @@
 
 @interface SFTPUploadWithBlocking : NSObject
 
-- (NSError *)execSFTPUploadData:(NSData *)fileData hostaddr:(NSString *)hostaddrString
+- (NSError *)execSFTPUploadData:(NSData *)fileData hostaddr:(NSString *)hostaddrString port:(NSString *)portString
         user:(NSString *)usernameString password:(NSString *)passwordString
         sftppath:(NSString *)sftppathString;
 

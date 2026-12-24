@@ -20,7 +20,7 @@
 
 @interface SCPDownload : NSObject
 
-- (NSData *)execSCPDownloadHostaddr:(NSString *)hostaddrString user:(NSString *)usernameString password:(NSString *)passwordString
+- (NSData *)execSCPDownloadHostaddr:(NSString *)hostaddrString port:(NSString *)portString user:(NSString *)usernameString password:(NSString *)passwordString
         scppath:(NSString *)scppathString sshError:(NSError **)sshError;
 
 @end

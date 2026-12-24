@@ -19,7 +19,7 @@
 
 @interface SFTPReadDir : NSObject
 
-- (NSString *)execSFTPReadDir:(NSString *)hostaddrString user:(NSString *)usernameString
+- (NSString *)execSFTPReadDir:(NSString *)hostaddrString port:(NSString *)portString user:(NSString *)usernameString
         password:(NSString *)passwordString sftppath:(NSString *)sftppathString sftpError:(NSError **)sftpError;
 
 @end

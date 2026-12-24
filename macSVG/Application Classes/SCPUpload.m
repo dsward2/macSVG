@@ -17,6 +17,7 @@
 
 
 #import "SCPUpload.h"
+#import "NetworkSocket.h"
 
 #import "DFSSHServer.h"
 #include "libssh2_config.h"
@@ -82,14 +83,12 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
 }
 
 
-- (NSError *)execSCPUploadData:(NSData *)fileData hostaddr:(NSString *)hostaddrString
+- (NSError *)execSCPUploadData:(NSData *)fileData hostaddr:(NSString *)hostaddrString port:(NSString *)portString
         user:(NSString *)usernameString password:(NSString *)passwordString
         scppath:(NSString *)scppathString
 {
-    unsigned long hostaddr;
     //int sock, i, auth_pw = 1;
     int sock, auth_pw = 1;
-    struct sockaddr_in sin;
     const char *fingerprint;
     LIBSSH2_SESSION *session;
     LIBSSH2_CHANNEL *channel;
@@ -108,7 +107,6 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     WSAStartup(MAKEWORD(2,0), &wsadata);
 #endif
 
-    hostaddr = inet_addr([hostaddrString cStringUsingEncoding:NSASCIIStringEncoding]);
     username = [usernameString cStringUsingEncoding:NSASCIIStringEncoding];
     password = [passwordString cStringUsingEncoding:NSASCIIStringEncoding];
     scppath = [scppathString cStringUsingEncoding:NSASCIIStringEncoding];
@@ -146,18 +144,9 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
      * Your code is responsible for creating the socket establishing the
      * connection
      */
-    sock = socket(AF_INET, SOCK_STREAM, 0);
-
-    sin.sin_family = AF_INET;
-    sin.sin_port = htons(22);
-    sin.sin_addr.s_addr = (in_addr_t)hostaddr;
-    if (connect(sock, (struct sockaddr*)(&sin),
-            sizeof(struct sockaddr_in)) != 0)
+    sock = MacSVGConnectToHost(hostaddrString, portString, &resultError);
+    if (sock < 0)
     {
-        fprintf(stderr, "failed to connect!\n");
-        //return -1;
-        NSString * errorString = [NSString stringWithFormat:@"SSH failed to connect"];
-        resultError = [NSError errorWithDomain:errorString code:2 userInfo:NULL];
         goto finalExit;
     }
 
@@ -182,11 +171,11 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     /* ... start it up. This will trade welcome banners, exchange keys,
      * and setup crypto, compression, and MAC layers
      */
-    while ((rc = libssh2_session_handshake(session, sock))
-           == LIBSSH2_ERROR_EAGAIN);
-    if(rc) {
-        NSString * errorString = [NSString stringWithFormat:@"Failure setting blocking SSH session (%d)", rc];
-        resultError = [NSError errorWithDomain:errorString code:4 userInfo:NULL];
+    rc = MacSVGStartSession(session, sock, &resultError);
+    if (rc)
+    {
+        libssh2_session_free(session);
+        close(sock);
         goto finalExit;
     }
 
