@@ -38,6 +38,7 @@
 @class DOMSVGSVGElement;
 
 @interface DOMMouseEventsController()
+@property (assign) BOOL isEndingPathDrawing;
 @property (strong) id dragGesture;      // a new object for each drag, see changeWithEditCommands:actionName:gesture:error:
 @end
 
@@ -380,6 +381,20 @@
 }
 
 //==================================================================================
+//	setMouseMode:
+//==================================================================================
+
+// Drawing can also begin without a click, with a button of the Path Element Editor
+- (void)setMouseMode:(NSInteger)newMouseMode
+{
+    if ((_mouseMode == MOUSE_DISENGAGED) && (newMouseMode != MOUSE_DISENGAGED))
+    {
+        self.dragGesture = [[NSObject alloc] init];
+    }
+    _mouseMode = newMouseMode;
+}
+
+//==================================================================================
 //	updatePathMode:
 //==================================================================================
 
@@ -714,6 +729,7 @@
     {
         if (macSVGDocumentWindowController.currentToolMode == toolModePath)
         {
+            self.isEndingPathDrawing = YES;
             self.mouseMode = MOUSE_DISENGAGED;
             
             if (self.svgPathEditor.closePathAutomatically == YES)
@@ -729,6 +745,8 @@
             }
 
             [self.svgPathEditor deleteLastSegmentInPath];
+            
+            self.isEndingPathDrawing = NO;
                         
             [self.svgXMLDOMSelectionManager selectXMLElement:self.svgXMLDOMSelectionManager.activeXMLElement];
 
@@ -1135,7 +1153,7 @@
     if (mouseEvent.button == 0) // left button mouse click
     {
         // for selecting elements or to initiate dragging for element creation
-        BOOL continuesDrawing = (self.mouseMode == MOUSE_HOVERING);     // the next point of a polyline or polygon
+        BOOL continuesDrawing = (self.mouseMode == MOUSE_HOVERING);     // the next point of a polyline, polygon or path
         self.mouseMode = MOUSE_DRAGGING;
 
         MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
@@ -1579,8 +1597,6 @@
                     if ([tagName isEqualToString:@"path"] == YES)
                     {
                         editExistingPath = YES;
-                        
-                        [macSVGDocument pushUndoRedoDocumentChanges];
                     }
                 }
                 
@@ -1631,14 +1647,8 @@
             [domSelectionControlsManager removeDOMSelectionRectsAndHandles];
 
             self.dragGesture = [[NSObject alloc] init];
-            id gesture = [self drawsWithEditCommands] ? self.dragGesture : nil;
-            if (gesture == nil)
-            {
-                [macSVGDocument pushUndoRedoDocumentChanges];
-            }
-
             NSXMLElement * newXMLElement = [macSVGDocument createElement:newElementTagName
-                    atPoint:self.transformedClickMousePagePoint gesture:gesture];
+                    atPoint:self.transformedClickMousePagePoint gesture:self.dragGesture];
            
             if (newXMLElement != NULL)
             {
@@ -1650,6 +1660,7 @@
                 DOMElement * parentDOMElement = [svgWebKitController domElementForMacsvgid:parentMacsvgid];
 
                 [self.svgXMLDOMSelectionManager selectXMLElement:newXMLElement];
+                self.svgXMLDOMSelectionManager.activeXMLElement = NULL;     // the clicked element, it keeps its points
 
                 if (currentToolMode == toolModePath)
                 {
@@ -1688,7 +1699,8 @@
 //	drawsWithEditCommands
 //==================================================================================
 
-// Paths still use pushUndoRedoDocumentChanges
+// Moving the points of a shape with the crosshair tool still uses pushUndoRedoDocumentChanges. The path tool
+// can be active without drawing: then the Path Element Editor only shows the path that is selected.
 - (BOOL)drawsWithEditCommands
 {
     switch (macSVGDocumentWindowController.currentToolMode)
@@ -1702,6 +1714,8 @@
         case toolModePolyline:
         case toolModePolygon:
             return YES;
+        case toolModePath:
+            return (self.mouseMode != MOUSE_DISENGAGED) || self.isEndingPathDrawing;
         default:
             return NO;
     }

@@ -2820,9 +2820,7 @@
             }
         }
         
-        [svgXMLDOMSelectionManager syncSelectedDOMElementsToXMLDocument];
-        
-        [macSVGDocumentWindowController reloadAttributesTableData];
+        [domMouseEventsController updateDocumentWhileDrawing];
         
         NSXMLElement * activeXMLElement = [svgXMLDOMSelectionManager activeXMLElement];
         if (activeXMLElement != NULL)
@@ -2853,9 +2851,16 @@
                 pathSegmentsArray:self.pathSegmentsArray updatePathLength:updatePathLength];
     }
     
-    [svgXMLDOMSelectionManager syncSelectedDOMElementsToXMLDocument];
-    
-    [macSVGDocumentWindowController reloadAttributesTableData];
+    if (macSVGDocumentWindowController.currentToolMode == toolModePath)
+    {
+        [domMouseEventsController updateDocumentWhileDrawing];
+    }
+    else
+    {
+        [svgXMLDOMSelectionManager syncSelectedDOMElementsToXMLDocument];
+        
+        [macSVGDocumentWindowController reloadAttributesTableData];
+    }
 }
 
 //==================================================================================
@@ -3255,20 +3260,23 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
     
     NSString * selectedPathMode = macSVGDocumentWindowController.selectedPathMode;
 
+    if (self.pathSegmentIndex < 0)
+    {
+        if ((self.pathSegmentsArray).count > 0)
+        {
+            self.pathSegmentIndex = (self.pathSegmentsArray).count - 1;
+        }
+    }
+
     if ([selectedPathMode isEqualToString:@"Freestyle Path"] == YES)
     {
-        [self extendFreestylePath];
+        if (self.pathSegmentIndex >= 0)
+        {
+            [self extendFreestylePath];
+        }
     }
     else
     {
-        if (self.pathSegmentIndex < 0)
-        {
-            if ((self.pathSegmentsArray).count > 0)
-            {
-                self.pathSegmentIndex = (self.pathSegmentsArray).count - 1;
-            }
-        }
-    
         if (self.pathSegmentIndex > 0) 
         {
             PathSegment * pathSegment = (self.pathSegmentsArray)[self.pathSegmentIndex];

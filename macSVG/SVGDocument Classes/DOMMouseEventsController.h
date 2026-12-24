@@ -57,7 +57,7 @@ enum {
 
 @property (strong) IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 
-@property (assign) NSInteger mouseMode;
+@property (nonatomic, assign) NSInteger mouseMode;
 
 - (void)handleViewToolEvent:(DOMEvent *)event;    // magnifier and hand tools
 - (void)handleFreehandEvent:(DOMEvent *)event;    // freehand drawing tool
