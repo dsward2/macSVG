@@ -446,6 +446,29 @@ static NSString * jsonString(id object)
 {
     NSString * script = [NSString stringWithFormat:
         @"(function() {\n"
+        // the preview uses the page again, so what a utility changes in it is undone
+        @"  var __observer = %@ ? new MutationObserver(function() {}) : null;\n"
+        @"  function __restore() {\n"
+        @"    if (!__observer) { return; }\n"
+        @"    var records = __observer.takeRecords().reverse();\n"
+        @"    __observer.disconnect();\n"
+        @"    records.forEach(function(record) {\n"
+        @"      var node = record.target;\n"
+        @"      if (record.type === 'characterData') {\n"
+        @"        node.data = record.oldValue;\n"
+        @"      } else if (record.type === 'attributes') {\n"
+        @"        if (record.oldValue === null) { node.removeAttributeNS(record.attributeNamespace, record.attributeName); }\n"
+        @"        else { node.setAttributeNS(record.attributeNamespace, record.attributeName, record.oldValue); }\n"
+        @"      } else {\n"
+        @"        record.addedNodes.forEach(function(added) { node.removeChild(added); });\n"
+        @"        record.removedNodes.forEach(function(removed) { node.insertBefore(removed, record.nextSibling); });\n"
+        @"      }\n"
+        @"    });\n"
+        @"  }\n"
+        @"  if (__observer) {\n"
+        @"    __observer.observe(document, {subtree: true, childList: true, attributes: true, attributeOldValue: true,\n"
+        @"        characterData: true, characterDataOldValue: true});\n"
+        @"  }\n"
         @"  try {\n"
         @"    var __definition = null;\n"
         @"    function macsvgUtility(definition) { __definition = definition; }\n"
@@ -462,8 +485,11 @@ static NSString * jsonString(id object)
         @"    return JSON.stringify(result || {});\n"
         @"  } catch (error) {\n"
         @"    return JSON.stringify({error: String((error && error.message) || error)});\n"
+        @"  } finally {\n"
+        @"    __restore();\n"
         @"  }\n"
         @"})()",
+        (self.previewView != nil) ? @"true" : @"false",
         [[JSUtilityLibrary sharedLibrary] helpersSource],
         self.utility[@"source"],
         self.animationTime,

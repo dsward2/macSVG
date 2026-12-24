@@ -6,11 +6,14 @@ macsvgUtility({
         'color. Shapes whose fill or stroke is "none" keep it. The same seed always gives the same colors, ' +
         'so change the seed to try another palette. Saturation and lightness keep the colors in a pleasant range.',
     usesSelection: true,
+    preview: true,
     parameters: [
         {name: 'apply', label: 'Change', type: 'choice', default: 'fill', options: ['fill', 'stroke', 'fill and stroke']},
-        {name: 'saturation', label: 'Saturation (percent)', type: 'number', default: 70, min: 0, max: 100},
-        {name: 'lightness', label: 'Lightness (percent)', type: 'number', default: 55, min: 0, max: 100},
-        {name: 'seed', label: 'Seed', type: 'number', default: 1}
+        {name: 'saturation', label: 'Saturation (percent)', type: 'number', default: 70, min: 0, max: 100,
+            slider: [0, 100, 1]},
+        {name: 'lightness', label: 'Lightness (percent)', type: 'number', default: 55, min: 0, max: 100,
+            slider: [0, 100, 1]},
+        {name: 'seed', label: 'Seed', type: 'number', default: 1, slider: [1, 100, 1]}
     ],
 
     run: function (context) {
