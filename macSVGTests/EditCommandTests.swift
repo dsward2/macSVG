@@ -52,11 +52,11 @@ final class EditCommandTests: XCTestCase {
         XCTAssertEqual(Self.text(document), before, "an error must not change the document", line: line)
     }
 
-    private func rect(_ id: String?) -> EditNode {
+    static func rect(_ id: String?) -> EditNode {
         EditNode(.element(name: "rect", namespaces: [], attributes: id.map { [EditAttribute(name: "macsvgid", value: $0)] } ?? [], children: []))
     }
 
-    private func group(_ id: String, _ children: [EditNode]) -> EditNode {
+    static func group(_ id: String, _ children: [EditNode]) -> EditNode {
         EditNode(.element(name: "g", namespaces: [], attributes: [EditAttribute(name: "macsvgid", value: id)], children: children))
     }
 
@@ -92,7 +92,7 @@ final class EditCommandTests: XCTestCase {
     }
 
     func testInsert() throws {
-        try check(.insert(rect("new"), at: EditPlace(parent: "g", index: 0)), #"fill="red">"#, #"fill="red"><rect macsvgid="new"></rect>"#)
+        try check(.insert(Self.rect("new"), at: EditPlace(parent: "g", index: 0)), #"fill="red">"#, #"fill="red"><rect macsvgid="new"></rect>"#)
         try check(.insert(EditNode(.text("x < y")), at: EditPlace(parent: "ts", index: 1)), "&amp;</tspan>", "&amp;x &lt; y</tspan>")
         try check(.insert(EditNode(.cdata("x < y")), at: EditPlace(parent: "g", index: 1)), "\n</g>", "<![CDATA[x < y]]>\n</g>")
         try check(.insert(EditNode(.comment("c")), at: EditPlace(parent: nil, index: 0)), "<!--before-->", "<!--c--><!--before-->")
@@ -146,14 +146,14 @@ final class EditCommandTests: XCTestCase {
         try checkError(.setAttribute(element: "r", name: "macsvgid", value: "1"), .identifierCannotChange)
         try checkError(.setText(node: .element("g"), text: "a"), .elementHasNoText)
         try checkError(.setText(node: .child(EditPlace(parent: "g", index: 1)), text: "a"), .noSuchNode)
-        try checkError(.insert(rect("new"), at: EditPlace(parent: "g", index: 2)), .noSuchPlace)
-        try checkError(.insert(rect("new"), at: EditPlace(parent: "g", index: -1)), .noSuchPlace)
-        try checkError(.insert(rect("new"), at: EditPlace(parent: "none", index: 0)), .noSuchPlace)
-        try checkError(.insert(rect("new"), at: EditPlace(parent: nil, index: 0)), .notAllowedAtTopLevel)
+        try checkError(.insert(Self.rect("new"), at: EditPlace(parent: "g", index: 2)), .noSuchPlace)
+        try checkError(.insert(Self.rect("new"), at: EditPlace(parent: "g", index: -1)), .noSuchPlace)
+        try checkError(.insert(Self.rect("new"), at: EditPlace(parent: "none", index: 0)), .noSuchPlace)
+        try checkError(.insert(Self.rect("new"), at: EditPlace(parent: nil, index: 0)), .notAllowedAtTopLevel)
         try checkError(.insert(EditNode(.text("a")), at: EditPlace(parent: nil, index: 0)), .notAllowedAtTopLevel)
-        try checkError(.insert(rect(nil), at: end), .missingIdentifier)
-        try checkError(.insert(rect("r"), at: end), .identifierInUse("r"))
-        try checkError(.insert(group("n", [rect("n")]), at: end), .identifierInUse("n"))
+        try checkError(.insert(Self.rect(nil), at: end), .missingIdentifier)
+        try checkError(.insert(Self.rect("r"), at: end), .identifierInUse("r"))
+        try checkError(.insert(Self.group("n", [Self.rect("n")]), at: end), .identifierInUse("n"))
         try checkError(.insert(EditNode(.element(name: "a<b", namespaces: [], attributes: [], children: [])), at: end), .invalidName("a<b"))
         try checkError(.remove(node: .element("root")), .notAllowedAtTopLevel)
         try checkError(.move(node: .element("g"), to: EditPlace(parent: "r", index: 0)), .cannotMoveIntoItself)
@@ -197,7 +197,7 @@ final class EditCommandTests: XCTestCase {
         let document = try Self.document()
         let before = Self.text(document)
         let commands: [EditCommand] = [
-            .insert(rect("new"), at: EditPlace(parent: "root", index: 0)),
+            .insert(Self.rect("new"), at: EditPlace(parent: "root", index: 0)),
             .setAttribute(element: "new", name: "width", value: "5"),
             .remove(node: .element("g")),
         ]
@@ -242,7 +242,7 @@ final class EditCommandTests: XCTestCase {
         XCTAssertEqual(try message(.setAttribute(element: "r", name: "x", value: nil)), #"{"setAttribute":{"element":"r","name":"x"}}"#)
         XCTAssertEqual(try message(.setText(node: .child(EditPlace(parent: "t", index: 0)), text: "a")),
             #"{"setText":{"node":{"child":{"_0":{"index":0,"parent":"t"}}},"text":"a"}}"#)
-        XCTAssertEqual(try message(.insert(rect("n"), at: EditPlace(parent: "g", index: 1))),
+        XCTAssertEqual(try message(.insert(Self.rect("n"), at: EditPlace(parent: "g", index: 1))),
             #"{"insert":{"_0":{"content":{"element":{"attributes":[{"name":"macsvgid","value":"n"}],"children":[],"name":"rect","namespaces":[]}}},"at":{"index":1,"parent":"g"}}}"#)
         XCTAssertEqual(try message(.move(node: .element("r"), to: EditPlace(parent: nil, index: 1))),
             #"{"move":{"node":{"element":{"_0":"r"}},"to":{"index":1}}}"#)
@@ -312,7 +312,7 @@ final class EditCommandTests: XCTestCase {
         var inverses: [EditCommand] = []
 
         for step in 1...count {
-            let command = try randomCommand(in: document, step: step, random: &random)
+            let command = try Self.randomCommand(in: document, step: step, random: &random)
             do {
                 inverses.append(try command.apply(to: document))
                 _ = try sent(command).apply(to: copy)
@@ -336,7 +336,7 @@ final class EditCommandTests: XCTestCase {
         XCTFail("\(message): \(text.dropFirst(start).prefix(160).debugDescription) is not \(expected.dropFirst(start).prefix(160).debugDescription)")
     }
 
-    private func randomCommand(in document: XMLDocument, step: Int, random: inout Generator) throws -> EditCommand {
+    static func randomCommand(in document: XMLDocument, step: Int, random: inout Generator) throws -> EditCommand {
         let elements = try document.nodes(forXPath: "//*").compactMap { $0 as? XMLElement }
         let element = try XCTUnwrap(elements.randomElement(using: &random))
         let id = try XCTUnwrap(element.attribute(forName: "macsvgid")?.stringValue)
@@ -354,8 +354,8 @@ final class EditCommandTests: XCTestCase {
         case 1:
             return .setAttribute(element: id, name: "new\(step)", value: text, position: Int.random(in: 0...3, using: &random))
         case 2:
-            let nodes: [EditNode] = [EditNode(.text(text)), EditNode(.cdata("a<b")), EditNode(.comment("c \(step)"), spaceBefore: "\n "), rect("new\(step)"),
-                group("new\(step)", [EditNode(.text(text)), rect("in\(step)")])]
+            let nodes: [EditNode] = [EditNode(.text(text)), EditNode(.cdata("a<b")), EditNode(.comment("c \(step)"), spaceBefore: "\n "), Self.rect("new\(step)"),
+                Self.group("new\(step)", [EditNode(.text(text)), Self.rect("in\(step)")])]
             return .insert(nodes.randomElement(using: &random)!, at: place)
         case 3 where child != nil:
             if children[child!].kind != .element { return .setText(node: .child(EditPlace(parent: id, index: child!)), text: "t\(step)") }
@@ -375,7 +375,7 @@ final class EditCommandTests: XCTestCase {
 }
 
 /// Gives the same numbers in every run.
-private struct Generator: RandomNumberGenerator {
+struct Generator: RandomNumberGenerator {
     var state: UInt64
 
     mutating func next() -> UInt64 {
