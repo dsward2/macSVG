@@ -60,6 +60,8 @@
 // Then all its changes are one Undo step. Otherwise pass nil: then the changes of one event are one step.
 - (BOOL)changeWithEditCommands:(MacSVGEditCommandList *)commands actionName:(NSString *)actionName
         gesture:(id)gesture error:(NSError **)error;
+// For a change that applyEditCommands:error: made: inverse is what it returned
+- (void)addUndoStepWithInverse:(MacSVGEditCommandList *)inverse actionName:(NSString *)actionName;
 
 - (NSString *) downloadSVGFromURL:(NSString *)svgURLString;
 

@@ -14,6 +14,8 @@
 #import "SelectedElementsManager.h"
 #import "XMLOutlineController.h"
 #import "NSOutlineView_Extensions.h"
+#import "AnimationLoopEstimator.h"
+#import "macSVG-Swift.h"
 
 static NSString * const kSVGNamespace = @"http://www.w3.org/2000/svg";
 static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
@@ -62,7 +64,82 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     return result;
 }
 
-// Runs a change that has already been checked, as one Undo step, and refreshes the window
+// Requests do not arrive as events, so the undo manager's per-event group would stay open
+// and one Undo would take back several calls. This gives each call a group of its own.
++ (void)makeUndoGroupInDocument:(MacSVGDocument *)document block:(void (^)(void))block
+{
+    NSUndoManager * undoManager = document.macSVGDocumentWindowController.window.undoManager;
+    BOOL groupsByEvent = undoManager.groupsByEvent;
+    if (groupsByEvent && undoManager.groupingLevel == 1)
+    {
+        [undoManager endUndoGrouping];
+    }
+    undoManager.groupsByEvent = NO;
+    [undoManager beginUndoGrouping];
+    block();
+    [undoManager endUndoGrouping];
+    undoManager.groupsByEvent = groupsByEvent;
+}
+
++ (NSString *)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName
+        commands:(MacSVGEditCommandList * (^)(NSError ** error))makeCommands
+{
+    // end any path or shape editing in progress, as Undo does
+    [document.macSVGDocumentWindowController beginArrowToolMode];
+
+    NSError * error = nil;
+    MacSVGEditCommandList * commands = makeCommands(&error);
+    if (commands != nil && commands.isEmpty)
+    {
+        return nil;
+    }
+
+    MacSVGEditCommandList * inverse = commands ? [document applyEditCommands:commands error:&error] : nil;
+    if (inverse == nil)
+    {
+        NSLog(@"%@ failed: %@", actionName, error);
+        return @"The change is not possible in this document.";
+    }
+    [self makeUndoGroupInDocument:document block:^{
+        [document addUndoStepWithInverse:inverse actionName:actionName];
+    }];
+    return nil;
+}
+
++ (NSString *)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName
+        inCopy:(void (^)(MacSVGDocument * copy))change
+{
+    return [self changeDocument:document actionName:actionName commands:^(NSError ** error) {
+        MacSVGDocument * copy = [[MacSVGDocument alloc] init];
+        copy.macSVGPluginCallbacks = nil;       // it keeps the document alive
+        copy.svgXmlDocument = [document.svgXmlDocument copy];
+        change(copy);
+        return [[MacSVGEditCommandList alloc] initWithElement:document.svgXmlDocument.rootElement shownAs:nil
+                changedTo:copy.svgXmlDocument.rootElement error:error];
+    }];
+}
+
+// value is nil to remove the attribute
++ (MacSVGEditCommandList *)commandsForElement:(NSXMLElement *)element attribute:(NSString *)name value:(NSString *)value
+{
+    NSString * old = [element attributeForName:name].stringValue;
+    if (old == value || [old isEqualToString:value])
+    {
+        return [[MacSVGEditCommandList alloc] initWithLists:@[]];
+    }
+    return [[MacSVGEditCommandList alloc] initWithElement:element attribute:name value:value];
+}
+
++ (NSString *)setExportSeconds:(double)seconds document:(MacSVGDocument *)document
+{
+    return [self changeDocument:document actionName:@"Set Export Length" commands:^(NSError ** error) {
+        return [self commandsForElement:document.svgXmlDocument.rootElement attribute:kExportDurationAttribute
+                value:(seconds > 0) ? [AnimationLoopEstimator stringForSeconds:seconds] : nil];
+    }];
+}
+
+// Runs a change that has already been checked, as one Undo step, and refreshes the window. For Undo, it keeps
+// a copy of the whole document: new code should use the methods above.
 + (void)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName block:(void (^)(void))change
 {
     MacSVGDocumentWindowController * windowController = document.macSVGDocumentWindowController;
@@ -101,19 +178,10 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
 
     [selectionManager setSelectedXMLElements:@[]];
 
-    // Requests do not arrive as events, so the undo manager's per-event group would stay open
-    // and one Undo would take back several calls. Give each call a group of its own.
-    BOOL groupsByEvent = undoManager.groupsByEvent;
-    if (groupsByEvent && undoManager.groupingLevel == 1)
-    {
-        [undoManager endUndoGrouping];
-    }
-    undoManager.groupsByEvent = NO;
-    [undoManager beginUndoGrouping];
-    [document pushUndoRedoDocumentChanges];
-    [undoManager setActionName:actionName];
-    [undoManager endUndoGrouping];
-    undoManager.groupsByEvent = groupsByEvent;
+    [self makeUndoGroupInDocument:document block:^{
+        [document pushUndoRedoDocumentChanges];
+        [undoManager setActionName:actionName];
+    }];
 
     change();
 
@@ -376,7 +444,66 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     }
 }
 
-// call inside a change block, after the new elements are in the document
+// Gives new elements that are not in the document yet their macsvgids, and an id if they have none
++ (void)prepareNewElements:(NSArray<NSXMLElement *> *)newElements document:(MacSVGDocument *)document
+{
+    NSMutableArray * all = [NSMutableArray array];
+    for (NSXMLElement * element in newElements)
+    {
+        [self collectElements:element into:all];
+    }
+    NSMutableArray<NSString *> * ids = [NSMutableArray array];
+    for (NSXMLElement * element in all)
+    {
+        NSString * identifier = [element attributeForName:@"id"].stringValue;
+        if (identifier != nil)
+        {
+            [ids addObject:identifier];
+        }
+    }
+    for (NSXMLElement * element in newElements)
+    {
+        [document assignNewMacsvgidsForNode:element];
+        if ([element attributeForName:@"id"] == nil)
+        {
+            NSString * identifier = [document uniqueIDForElementTagName:element.name pendingIDs:ids];
+            [element addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:identifier]];
+            [ids addObject:identifier];
+        }
+    }
+}
+
+// Declares the xlink prefix if the new XML uses it: otherwise, the document would not be well-formed
++ (MacSVGEditCommandList *)commandsForXLinkInXML:(NSString *)xml document:(MacSVGDocument *)document
+{
+    NSXMLElement * root = document.svgXmlDocument.rootElement;
+    if ([xml rangeOfString:@"xlink:"].location == NSNotFound || [root namespaceForPrefix:@"xlink"] != nil)
+    {
+        return [[MacSVGEditCommandList alloc] initWithLists:@[]];
+    }
+    return [[MacSVGEditCommandList alloc] initWithElement:root attribute:@"xmlns:xlink" value:kXLinkNamespace];
+}
+
++ (NSString *)XMLOfElements:(NSArray<NSXMLElement *> *)elements
+{
+    return [[elements valueForKey:@"XMLString"] componentsJoinedByString:@""];
+}
+
+// The document has copies of new elements after a change. This adds those to the array.
++ (void)addElementsWithSameMacsvgids:(NSArray<NSXMLElement *> *)elements ofDocument:(MacSVGDocument *)document
+        to:(NSMutableArray *)added
+{
+    for (NSXMLElement * element in elements)
+    {
+        NSXMLElement * found = [document xmlElementForMacsvgid:[element attributeForName:@"macsvgid"].stringValue];
+        if (found != nil)
+        {
+            [added addObject:found];
+        }
+    }
+}
+
+// call after the new elements are in the document
 + (void)assignIdentifiers:(NSArray *)newElements document:(MacSVGDocument *)document
 {
     NSXMLElement * root = document.svgXmlDocument.rootElement;
@@ -425,7 +552,9 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     }
     [self renameCollidingIds:elements document:document ignoring:nil notes:notes];
 
-    [self changeDocument:document actionName:@"AI Add Elements" block:^{
+    [self prepareNewElements:elements document:document];
+
+    problem = [self changeDocument:document actionName:@"AI Add Elements" commands:^MacSVGEditCommandList *(NSError ** error) {
         // position counts element children only
         NSUInteger index = parent.childCount;
         if (position != nil)
@@ -441,15 +570,14 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
                 }
             }
         }
-        for (NSXMLElement * element in elements)
-        {
-            [parent insertChild:element atIndex:index++];
-            [self assignIdentifiers:@[element] document:document];
-        }
+        MacSVGEditCommandList * insertion = [[MacSVGEditCommandList alloc] initWithNewElements:elements parent:parent
+                index:index error:error];
+        return insertion ? [[MacSVGEditCommandList alloc] initWithLists:
+                @[[self commandsForXLinkInXML:[self XMLOfElements:elements] document:document], insertion]] : nil;
     }];
 
-    [added addObjectsFromArray:elements];
-    return nil;
+    [self addElementsWithSameMacsvgids:(problem == nil) ? elements : @[] ofDocument:document to:added];
+    return problem;
 }
 
 + (NSString *)insertSVG:(NSString *)svg intoParent:(NSXMLElement *)parent document:(MacSVGDocument *)document
@@ -473,48 +601,14 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     return nil;
 }
 
-+ (NSString *)swapElement:(NSXMLElement *)element withSVG:(NSString *)svg document:(MacSVGDocument *)document
+// Parses the element that will take the place of another one, or returns why it cannot be used
++ (NSString *)parseReplacement:(NSString *)svg ofElement:(NSXMLElement *)element document:(MacSVGDocument *)document
+        into:(NSMutableArray *)elements notes:(NSMutableArray *)notes
 {
     if (element == document.svgXmlDocument.rootElement)
     {
         return @"The root element cannot be replaced.";
     }
-    NSMutableArray * elements = [NSMutableArray array];
-    NSString * problem = [self parseSVG:svg into:elements];
-    if (problem != nil)
-    {
-        return problem;
-    }
-    if (elements.count != 1)
-    {
-        return @"Give exactly one element as the replacement.";
-    }
-    NSXMLElement * replacement = elements.firstObject;
-
-    // keep the old id, so that references to the element keep working
-    NSString * oldId = [element attributeForName:@"id"].stringValue;
-    if ([replacement attributeForName:@"id"] == nil && oldId != nil)
-    {
-        [replacement addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:oldId]];
-    }
-    [self renameCollidingIds:elements document:document ignoring:element notes:[NSMutableArray array]];
-
-    NSXMLElement * parent = (NSXMLElement *)element.parent;
-    NSUInteger index = element.index;
-    [element detach];
-    [parent insertChild:replacement atIndex:index];
-    [self assignIdentifiers:@[replacement] document:document];
-    return nil;
-}
-
-+ (NSString *)replaceElement:(NSXMLElement *)element withSVG:(NSString *)svg
-        document:(MacSVGDocument *)document added:(NSMutableArray *)added notes:(NSMutableArray *)notes
-{
-    if (element == document.svgXmlDocument.rootElement)
-    {
-        return @"The root element cannot be replaced.";
-    }
-    NSMutableArray * elements = [NSMutableArray array];
     NSString * problem = [self parseSVG:svg into:elements];
     if (problem != nil)
     {
@@ -533,17 +627,45 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
         [replacement addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:oldId]];
     }
     [self renameCollidingIds:elements document:document ignoring:element notes:notes];
+    return nil;
+}
 
++ (NSString *)swapElement:(NSXMLElement *)element withSVG:(NSString *)svg document:(MacSVGDocument *)document
+{
+    NSMutableArray * elements = [NSMutableArray array];
+    NSString * problem = [self parseReplacement:svg ofElement:element document:document into:elements notes:[NSMutableArray array]];
+    if (problem != nil)
+    {
+        return problem;
+    }
     NSXMLElement * parent = (NSXMLElement *)element.parent;
-    [self changeDocument:document actionName:@"AI Replace Element" block:^{
-        NSUInteger index = element.index;
-        [element detach];
-        [parent insertChild:replacement atIndex:index];
-        [self assignIdentifiers:@[replacement] document:document];
+    NSUInteger index = element.index;
+    [element detach];
+    [parent insertChild:elements.firstObject atIndex:index];
+    [self assignIdentifiers:elements document:document];
+    return nil;
+}
+
++ (NSString *)replaceElement:(NSXMLElement *)element withSVG:(NSString *)svg
+        document:(MacSVGDocument *)document added:(NSMutableArray *)added notes:(NSMutableArray *)notes
+{
+    NSMutableArray * elements = [NSMutableArray array];
+    NSString * problem = [self parseReplacement:svg ofElement:element document:document into:elements notes:notes];
+    if (problem != nil)
+    {
+        return problem;
+    }
+    [self prepareNewElements:elements document:document];
+
+    problem = [self changeDocument:document actionName:@"AI Replace Element" commands:^MacSVGEditCommandList *(NSError ** error) {
+        MacSVGEditCommandList * replacement = [[MacSVGEditCommandList alloc] initWithElement:element
+                replacedWith:elements.firstObject error:error];
+        return replacement ? [[MacSVGEditCommandList alloc] initWithLists:
+                @[[self commandsForXLinkInXML:[self XMLOfElements:elements] document:document], replacement]] : nil;
     }];
 
-    [added addObject:replacement];
-    return nil;
+    [self addElementsWithSameMacsvgids:(problem == nil) ? elements : @[] ofDocument:document to:added];
+    return problem;
 }
 
 + (NSString *)setAttributes:(NSDictionary *)attributes text:(NSString *)text onElement:(NSXMLElement *)element
@@ -640,36 +762,33 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
         }
     }
 
-    [self changeDocument:document actionName:@"AI Change Element" block:^{
-        for (NSString * name in attributes)
+    return [self changeDocument:document actionName:@"AI Change Element" commands:^MacSVGEditCommandList *(NSError ** error) {
+        NSMutableArray<MacSVGEditCommandList *> * lists = [NSMutableArray array];
+        BOOL xlinkIsDeclared = NO;
+        for (NSString * name in [attributes.allKeys sortedArrayUsingSelector:@selector(compare:)])
         {
-            id value = attributes[name];
-            NSXMLNode * existing = [element attributeForName:name];
-            if (value == [NSNull null])
+            NSString * value = (attributes[name] == [NSNull null]) ? nil : attributes[name];
+            if (value != nil && [name hasPrefix:@"xlink:"] && xlinkIsDeclared == NO)
             {
-                [element removeAttributeForName:name];
+                [lists addObject:[self commandsForXLinkInXML:name document:document]];
+                xlinkIsDeclared = YES;
             }
-            else if (existing != nil)
-            {
-                existing.stringValue = value;
-            }
-            else
-            {
-                [element addAttribute:[NSXMLNode attributeWithName:name stringValue:value]];
-                if ([name hasPrefix:@"xlink:"]
-                        && [document.svgXmlDocument.rootElement namespaceForPrefix:@"xlink"] == nil)
-                {
-                    [document.svgXmlDocument.rootElement addNamespace:
-                            [NSXMLNode namespaceWithName:@"xlink" stringValue:kXLinkNamespace]];
-                }
-            }
+            [lists addObject:[self commandsForElement:element attribute:name value:value]];
         }
-        if (text != nil)
+        if (text != nil && [element.stringValue isEqualToString:text] == NO)
         {
-            element.stringValue = text;
+            NSXMLElement * changedElement = [element copy];
+            changedElement.stringValue = text;
+            MacSVGEditCommandList * change = [[MacSVGEditCommandList alloc] initWithElement:element shownAs:nil
+                    changedTo:changedElement error:error];
+            if (change == nil)
+            {
+                return nil;
+            }
+            [lists addObject:change];
         }
+        return [[MacSVGEditCommandList alloc] initWithLists:lists];
     }];
-    return nil;
 }
 
 // "]]>" cannot appear inside one CDATA section, so the code is split there
@@ -692,29 +811,50 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
         script:(NSXMLElement *)script document:(MacSVGDocument *)document
 {
     NSXMLElement * root = document.svgXmlDocument.rootElement;
-    BOOL isNew = (script == nil);
-    NSXMLElement * target = script ?: [NSXMLElement elementWithName:@"script"];
+    NSXMLElement * target = script ? [script copy] : [NSXMLElement elementWithName:@"script"];
+    [self setCode:code ofScript:target];
+    [ScriptNetworkPolicy markScript:target];
 
-    [self changeDocument:document actionName:isNew ? @"AI Add Script" : @"AI Change Script" block:^{
-        if (isNew)
-        {
-            [root addChild:target];
-        }
-        [self setCode:code ofScript:target];
-        [ScriptNetworkPolicy markScript:target];
+    NSMutableArray<NSXMLElement *> * newElements = [NSMutableArray array];
+    if (libraryURL != nil)
+    {
+        NSXMLElement * link = [NSXMLElement elementWithName:@"script"];
+        [link addAttribute:[NSXMLNode attributeWithName:@"xlink:href" stringValue:libraryURL]];
+        [newElements addObject:link];
+    }
+    if (script == nil)
+    {
+        [newElements addObject:target];
+    }
+    [self prepareNewElements:newElements document:document];
+
+    NSString * problem = [self changeDocument:document actionName:script ? @"AI Change Script" : @"AI Add Script"
+            commands:^MacSVGEditCommandList *(NSError ** error) {
+        NSMutableArray<MacSVGEditCommandList *> * lists = [NSMutableArray array];
         if (libraryURL != nil)
         {
-            NSXMLElement * link = [NSXMLElement elementWithName:@"script"];
-            [link addAttribute:[NSXMLNode attributeWithName:@"xlink:href" stringValue:libraryURL]];
-            [(NSXMLElement *)target.parent insertChild:link atIndex:target.index];
-            [self assignIdentifiers:@[link] document:document];
+            [lists addObject:[self commandsForXLinkInXML:@"xlink:href" document:document]];
         }
-        if (isNew)
+        if (script != nil)
         {
-            [self assignIdentifiers:@[target] document:document];
+            MacSVGEditCommandList * change = [[MacSVGEditCommandList alloc] initWithElement:script shownAs:nil
+                    changedTo:target error:error];
+            if (change == nil)
+            {
+                return nil;
+            }
+            [lists addObject:change];
         }
+        MacSVGEditCommandList * insertion = [[MacSVGEditCommandList alloc] initWithNewElements:newElements
+                parent:script ? (NSXMLElement *)script.parent : root index:script ? script.index : root.childCount error:error];
+        if (insertion == nil)
+        {
+            return nil;
+        }
+        [lists addObject:insertion];
+        return [[MacSVGEditCommandList alloc] initWithLists:lists];
     }];
-    return target;
+    return problem ? nil : [document xmlElementForMacsvgid:[target attributeForName:@"macsvgid"].stringValue];
 }
 
 + (NSString *)problemWithSettingAttribute:(NSString *)name value:(NSString *)value onElement:(NSXMLElement *)element
@@ -741,13 +881,9 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     {
         return @"The root element cannot be deleted.";
     }
-    [self changeDocument:document actionName:@"AI Delete Elements" block:^{
-        for (NSXMLElement * element in elements)
-        {
-            [element detach];
-        }
+    return [self changeDocument:document actionName:@"AI Delete Elements" commands:^(NSError ** error) {
+        return [[MacSVGEditCommandList alloc] initWithRemovedNodes:elements error:error];
     }];
-    return nil;
 }
 
 @end

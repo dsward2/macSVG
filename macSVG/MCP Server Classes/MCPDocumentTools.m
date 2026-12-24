@@ -644,9 +644,12 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         return;
     }
     double seconds = secondsNumber.doubleValue;
-    [MCPDocumentEditor changeDocument:document actionName:@"Set Export Length" block:^{
-        [AnimationLoopEstimator setStoredExportSeconds:seconds onRootElement:document.svgXmlDocument.rootElement];
-    }];
+    NSString * problem = [MCPDocumentEditor setExportSeconds:seconds document:document];
+    if (problem != nil)
+    {
+        completion([self textContent:problem], YES);
+        return;
+    }
     completion([self textContent:(seconds > 0) ?
             [NSString stringWithFormat:@"Export length set to %@ seconds.", [AnimationLoopEstimator stringForSeconds:seconds]] :
             @"Export length removed. Exports will use an estimate."], NO);
@@ -1190,8 +1193,9 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         }
     }
 
-    // before the insertion, which reloads the page
+    // before the insertion, which reloads the page if the code is new
     SVGWebKitController * controller = document.macSVGDocumentWindowController.svgWebKitController;
+    BOOL javaScriptWasDisabled = controller.javaScriptIsDisabled;
     if (run && controller.javaScriptIsDisabled)
     {
         [controller enableJavaScript];
@@ -1208,6 +1212,15 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     NSXMLElement * inserted = [MCPDocumentEditor insertApprovedCode:
             [NSString stringWithFormat:@"\n%@\n", proposal.code]
             libraryURL:proposal.libraryURL script:script document:document];
+    if (inserted == nil)
+    {
+        [states setObject:@"approved, but the script could not be inserted in this document" forKey:document];
+        return;
+    }
+    if (controller.javaScriptIsDisabled != javaScriptWasDisabled)
+    {
+        [controller reloadView];
+    }
     [states setObject:[NSString stringWithFormat:@"%@ (script element %@)",
             run ? @"inserted, with JavaScript on" : @"inserted, with JavaScript turned off by the user",
             [self handleForElement:inserted]] forKey:document];

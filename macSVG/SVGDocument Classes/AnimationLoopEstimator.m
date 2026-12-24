@@ -283,25 +283,6 @@ static void collectAnimations(NSXMLElement * element, NSMutableArray * result)
     return 0;
 }
 
-+ (void)setStoredExportSeconds:(double)seconds onRootElement:(NSXMLElement *)rootElement
-{
-    if (seconds <= 0)
-    {
-        [rootElement removeAttributeForName:kExportDurationAttribute];
-        return;
-    }
-    NSString * text = [self stringForSeconds:seconds];
-    NSXMLNode * node = [rootElement attributeForName:kExportDurationAttribute];
-    if (node != nil)
-    {
-        node.stringValue = text;
-    }
-    else
-    {
-        [rootElement addAttribute:[NSXMLNode attributeWithName:kExportDurationAttribute stringValue:text]];
-    }
-}
-
 + (NSString *)stringForSeconds:(double)seconds
 {
     double rounded = round(seconds * 100.0) / 100.0;

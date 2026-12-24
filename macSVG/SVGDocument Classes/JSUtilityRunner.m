@@ -785,8 +785,8 @@ static BOOL hasSteps(NSDictionary<NSString *, NSArray *> * steps)
             (steps[@"deletions"].count > 0);
 }
 
-// Makes the changes in the document, and returns why some of them were left out, or nil. The preview uses it too,
-// on its own copy, so that it shows what Run will do.
+// Makes the changes in a copy of the document, and returns why some of them were left out, or nil. The preview uses
+// it too, so that it shows what Run will do.
 static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacSVGDocument * document)
 {
     NSString * additionProblem = nil;
@@ -878,10 +878,16 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     __block NSString * additionProblem = nil;
     if (hasSteps(steps))
     {
-        [MCPDocumentEditor changeDocument:document actionName:(self.completion != nil) ?
-                [@"AI " stringByAppendingString:self.utility[@"name"]] : self.utility[@"name"] block:^{
-            additionProblem = performSteps(steps, document);
+        NSString * problem = [MCPDocumentEditor changeDocument:document actionName:(self.completion != nil) ?
+                [@"AI " stringByAppendingString:self.utility[@"name"]] : self.utility[@"name"]
+                inCopy:^(MacSVGDocument * copy) {
+            additionProblem = performSteps(stepsFromResult(result, copy), copy);
         }];
+        if (problem != nil)
+        {
+            [self showError:problem];
+            return;
+        }
     }
 
     if (additionProblem != nil)

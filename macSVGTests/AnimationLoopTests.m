@@ -64,11 +64,9 @@
 {
     NSXMLElement * root = [self rootWithAnimations:@[]];
     XCTAssertEqual([AnimationLoopEstimator storedExportSecondsForRootElement:root], 0);
-    [AnimationLoopEstimator setStoredExportSeconds:7.25 onRootElement:root];
-    XCTAssertEqualObjects([root attributeForName:kExportDurationAttribute].stringValue, @"7.25");
+    [root addAttribute:[NSXMLNode attributeWithName:kExportDurationAttribute
+            stringValue:[AnimationLoopEstimator stringForSeconds:7.25]]];
     XCTAssertEqual([AnimationLoopEstimator storedExportSecondsForRootElement:root], 7.25);
-    [AnimationLoopEstimator setStoredExportSeconds:0 onRootElement:root];
-    XCTAssertNil([root attributeForName:kExportDurationAttribute]);
 }
 
 - (void)testSecondsText

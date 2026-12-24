@@ -27,8 +27,6 @@ extern NSString * const kExportDurationAttribute;
 
 // the length stored in the document, or 0 if none
 + (double)storedExportSecondsForRootElement:(NSXMLElement *)rootElement;
-// stores a length; 0 or less removes it
-+ (void)setStoredExportSeconds:(double)seconds onRootElement:(NSXMLElement *)rootElement;
 
 // The length to offer in an export dialog: the stored length, else the estimate, else 5 seconds.
 // note receives a short explanation of where the number came from.
