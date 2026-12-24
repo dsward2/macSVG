@@ -41,7 +41,10 @@
 @property (strong) NSArray * knownLibraries;
 @property (assign) BOOL codeIsEdited;
 @property (assign) BOOL loadingCode;
-@property (strong) NSXMLElement * loadedElement;
+@property (strong) NSString * loadedMacsvgid;     // the script that the panel shows
+@property (strong) NSArray * loadedState;           // its link and code in the document, see stateOfScriptElement:
+@property (strong) NSArray * stateBeforeDownload;
+@property (strong) NSUndoManager * codeUndoManager;
 
 // the separate editor window (see openEditorWindowAction:)
 @property (strong) NSWindow * editorWindow;
