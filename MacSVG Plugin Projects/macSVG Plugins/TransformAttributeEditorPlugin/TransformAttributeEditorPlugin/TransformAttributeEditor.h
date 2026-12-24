@@ -53,7 +53,8 @@
     
     BOOL selectionHandleClicked;
     NSString * handle_orientation;  // static string, e.g. @"topLeft"
-    int mouseMoveCount;
+    id dragGesture;         // the same object from mouse down to mouse up, for one Undo step
+    BOOL settingAttribute;
     
     // state of a handle drag, recorded at mouse down
     BOOL transformDragActive;

@@ -14,6 +14,7 @@
 #import "SVGPathEditor.h"
 #import "DOMMouseEventsController.h"
 #import "SVGXMLDOMSelectionManager.h"
+#import "macSVG-Swift.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -307,6 +308,32 @@
 }
 */
 
+
+- (BOOL)setAttribute:(NSString *)attributeName value:(NSString *)value ofElement:(NSXMLElement *)element
+        actionName:(NSString *)actionName gesture:(id)gesture
+{
+    if (element == nil)
+    {
+        NSBeep();
+        return NO;
+    }
+    NSString * oldValue = [element attributeForName:attributeName].stringValue;
+    if (oldValue == value || [oldValue isEqualToString:value])
+    {
+        return YES;
+    }
+    
+    MacSVGDocument * macSVGDocument = self.macSVGDocument;
+    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithElement:element attribute:attributeName value:value];
+    NSError * error = nil;
+    if ([macSVGDocument changeWithEditCommands:commands actionName:actionName gesture:gesture error:&error] == NO)
+    {
+        NSLog(@"%@ failed: %@", actionName, error);
+        NSBeep();
+        return NO;
+    }
+    return YES;
+}
 
 - (void)pushUndoRedoDocumentChanges
 {

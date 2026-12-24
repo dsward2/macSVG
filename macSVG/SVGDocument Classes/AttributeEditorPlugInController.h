@@ -36,6 +36,7 @@
 #pragma clang diagnostic pop
 
 - (void)loadAttributeEditorPlugIn:(NSString *)selectedAttributeEditorPlugIn;
+- (void)attributesDidChange;
 - (NSMutableArray *) contextMenuItemsForPlugin;
 
 @end

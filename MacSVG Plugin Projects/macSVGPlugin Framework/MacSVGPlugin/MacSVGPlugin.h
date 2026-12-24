@@ -122,6 +122,10 @@
 // Plugin implementations should call this method after changes are applied to update the host application user interfaces
 - (void)updateDocumentViews;
 
+// Attribute editors can override this method to show new values, such as after Undo. It is also called for changes
+// made by the plugin itself.
+- (void)attributesDidChange;
+
 // Plugin implementations should override this method to be notified when the host application is ending the plugin's session
 - (void)endEdit;
 

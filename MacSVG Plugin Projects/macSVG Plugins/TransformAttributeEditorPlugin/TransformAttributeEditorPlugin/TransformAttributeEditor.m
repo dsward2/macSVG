@@ -74,7 +74,6 @@ enum {
         clickTarget = NULL;
         */
         
-        mouseMoveCount = 0;
         selectionHandleClicked = NO;
         handle_orientation = NULL;
         settingToolButton = NO;
@@ -314,42 +313,6 @@ enum {
 }
 
 //==================================================================================
-//	syncDOMElementToXMLDocument:
-//==================================================================================
-
--(void) syncDOMElementToXMLDocument
-{
-    NSMutableDictionary * newAttributesDictionary = [[NSMutableDictionary alloc] init];
-
-    DOMNamedNodeMap * domAttributes = (self.pluginTargetDOMElement).attributes;
-    NSInteger attCount = domAttributes.length;
-    
-    for (unsigned int a = 0; a < attCount; a++) 
-    {
-        DOMNode * attributes = [domAttributes item:a];
-        NSString * attributeName = attributes.nodeName;
-        NSString * attributeValue = attributes.nodeValue;
-        
-        NSRange xmlnsRange = [attributeName rangeOfString:@"xmlns"];
-        if (xmlnsRange.location != NSNotFound)
-        {
-            NSLog(@"syncDOMElementToXMLDocument - xmlns namespace found as attribute");
-        }
-        
-        if (attributeName.length > 0)
-        {
-            unichar firstChar = [attributeName characterAtIndex:0];
-            if (firstChar != '_')
-            {
-                newAttributesDictionary[attributeName] = attributeValue;
-            }
-        }
-    }
-    
-    [self.pluginTargetXMLElement setAttributesWithDictionary:newAttributesDictionary];
-}
-
-//==================================================================================
 //	refreshTargetDOMElement
 //==================================================================================
 
@@ -377,14 +340,11 @@ enum {
 }
 
 //==================================================================================
-//	setTransformAttribute
+//	transformString
 //==================================================================================
 
--(void) setTransformAttribute
+- (NSString *)transformString
 {
-    NSIndexSet * rowIndexSet = [NSIndexSet indexSetWithIndex:transformsTableView.selectedRow];
-    NSIndexSet * columnIndexSet = [NSIndexSet indexSetWithIndex:0];
-
     NSMutableString * newTransformString = [[NSMutableString alloc] init];
     
     NSUInteger functionCount = 0;
@@ -460,21 +420,54 @@ enum {
         functionCount++;
     }
     
-    //NSLog(@"%@", newTransformString);
-    //[self logStackSymbols:newTransformString];
+    return newTransformString;
+}
+
+//==================================================================================
+//	transformStringForAttribute:
+//==================================================================================
+
+// the attribute as this editor would write it, for example with spaces instead of commas
+- (NSString *)transformStringForAttribute:(NSString *)transformAttribute
+{
+    NSMutableArray * currentTransformsArray = self.transformsArray;
+    self.transformsArray = [NSMutableArray array];
+    [self parseTransformAttribute:transformAttribute];
+    NSString * result = [self transformString];
+    self.transformsArray = currentTransformsArray;
+    return result;
+}
+
+//==================================================================================
+//	setTransformAttribute
+//==================================================================================
+
+// Selecting a tool or an operation also calls this, so the attribute stays as it was written
+// unless the operations are different now
+-(void) setTransformAttribute
+{
+    NSString * newTransformString = [self transformString];
     
-    [self refreshTargetDOMElement];
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    NSXMLElement * targetElement = [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+    NSString * oldTransformString = [targetElement attributeForName:@"transform"].stringValue;
     
-    [self.pluginTargetDOMElement setAttribute:@"transform" value:newTransformString];
-    
-    [self syncDOMElementToXMLDocument];
+    if ((oldTransformString == NULL) ||
+            ([newTransformString isEqualToString:[self transformStringForAttribute:oldTransformString]] == NO))
+    {
+        [self refreshTargetDOMElement];
+        [self.pluginTargetDOMElement setAttribute:@"transform" value:newTransformString];
+        
+        settingAttribute = YES;
+        [self.macSVGPluginCallbacks setAttribute:@"transform" value:newTransformString
+                ofElement:targetElement actionName:@"Transform" gesture:dragGesture];
+        settingAttribute = NO;
+    }
 
     [self.macSVGPluginCallbacks updateSelections]; // update selection rectangles and handles
     
-    //NSInteger selectedRow = transformsTableView.selectedRow;
-    //[transformsTableView setNeedsDisplayInRect:[transformsTableView frameOfCellAtColumn:0 row:selectedRow]];
-    
-    [transformsTableView reloadDataForRowIndexes:rowIndexSet columnIndexes:columnIndexSet];
+    [transformsTableView reloadDataForRowIndexes:[NSIndexSet indexSetWithIndex:transformsTableView.selectedRow]
+            columnIndexes:[NSIndexSet indexSetWithIndex:0]];
 }
 
 //==================================================================================
@@ -1879,18 +1872,10 @@ enum {
     CGPoint point = CGPointApplyAffineTransform([domMouseEventsController currentMousePagePoint],
             dragPageToOperation);
 
-    if (mouseMoveCount == 1)
-    {
-        [self.macSVGPluginCallbacks pushUndoRedoDocumentChanges];
-    }
-
     NSMutableDictionary * transformDictionary = (self.transformsArray)[dragRow];
 
     if (draggingRotationCenter == YES)
     {
-        NSString * oldCenterOfRotationXString = transformDictionary[@"x"];
-        NSString * oldCenterOfRotationYString = transformDictionary[@"y"];
-
         float centerX = TransformDragValue(dragStartDictionary, @"x", 0) + point.x - dragStartPoint.x;
         float centerY = TransformDragValue(dragStartDictionary, @"y", 0) + point.y - dragStartPoint.y;
 
@@ -1904,9 +1889,6 @@ enum {
         value3TextField.stringValue = yString;
 
         [self setTransformAttribute];
-
-        [self updateAnimateTransformCenterFromX:oldCenterOfRotationXString.floatValue
-                y:oldCenterOfRotationYString.floatValue toXString:xString yString:yString];
     }
     else
     {
@@ -1942,22 +1924,13 @@ enum {
 - (void)updateAnimateTransformCenterFromX:(float)oldCenterOfRotationX y:(float)oldCenterOfRotationY
         toXString:(NSString *)xString yString:(NSString *)yString
 {
-    MacSVGDocumentWindowController * macSVGDocumentWindowController =
-            [self.macSVGDocument macSVGDocumentWindowController];
-    MacSVGDocument * macSVGDocument = [macSVGDocumentWindowController document];
-    id svgWebKitController = macSVGDocumentWindowController.svgWebKitController;
-    id domMouseEventsController = [svgWebKitController domMouseEventsController];
-    DOMElement * clickTarget = (DOMElement *)[domMouseEventsController clickTarget];
-
-    NSString * realMacsvgid = [clickTarget getAttribute:@"_macsvg_master_Macsvgid"];
-    DOMElement * realClickDOMTarget = [svgWebKitController domElementForMacsvgid:realMacsvgid];
-    NSXMLElement * realClickXMLTarget = [macSVGDocument xmlElementForMacsvgid:realMacsvgid];
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    NSXMLElement * targetElement = [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
 
         // If the selected element (rect, circle, etc.) contains a animateTransform child with type=rotate and matching center-of-rotation,
         // update the animateTransform values to use the new center-of-rotation.
 
-        NSArray * clickTargetXMLChildElements = realClickXMLTarget.children;
-        for (NSXMLNode * aChildNode in clickTargetXMLChildElements)
+        for (NSXMLNode * aChildNode in targetElement.children)
         {
             if (aChildNode.kind == NSXMLElementKind)
             {
@@ -1980,6 +1953,7 @@ enum {
                                 NSMutableArray * valueRowsArray = [[valuesAttributeString componentsSeparatedByString:@";"] mutableCopy];
                                 
                                 NSMutableString * newValuesString = [NSMutableString string];
+                                BOOL centerFound = NO;
                                 
                                 for (NSString * aValuesRowString in valueRowsArray)
                                 {
@@ -2032,6 +2006,7 @@ enum {
                                                 if (centerOfRotationY == oldCenterOfRotationY)
                                                 {
                                                     aValuesString = [NSString stringWithFormat:@"%@ %@ %@", degreesString, xString, yString];
+                                                    centerFound = YES;
                                                 }
                                             }
                                         }
@@ -2046,12 +2021,11 @@ enum {
                                     }
                                 }
                                 
-                                [realClickDOMTarget setAttribute:@"values" value:newValuesString];
-                                
-                                NSXMLNode * xmlValuesAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                                xmlValuesAttributeNode.name = @"values";
-                                xmlValuesAttributeNode.stringValue = newValuesString;
-                                [animateTransformElement addAttribute:xmlValuesAttributeNode];
+                                if (centerFound == YES)
+                                {
+                                    [self.macSVGPluginCallbacks setAttribute:@"values" value:newValuesString
+                                            ofElement:animateTransformElement actionName:@"Transform" gesture:dragGesture];
+                                }
                                 
                                 break;
                             }
@@ -2207,7 +2181,8 @@ enum {
         //NSLog(@"handleMouseDownEvent - handle_orientation=%@", handle_orientation);
     }
     
-    mouseMoveCount = 0;
+    // everything until the mouse button is released is one Undo step
+    dragGesture = [[NSObject alloc] init];
 
     switch (currentTransformToolMode) 
     {
@@ -2270,8 +2245,6 @@ enum {
     [event preventDefault];
     [event stopPropagation];
 
-    mouseMoveCount++;
-
     [self handleTransformDrag];
 }
 
@@ -2312,9 +2285,19 @@ enum {
     [event preventDefault];
     [event stopPropagation];
         
+    if ((transformDragActive == YES) && (draggingRotationCenter == YES) && (dragRow < self.transformsArray.count))
+    {
+        // Not during the drag, because a change to an animation can load the page again
+        NSDictionary * transformDictionary = (self.transformsArray)[dragRow];
+        [self updateAnimateTransformCenterFromX:TransformDragValue(dragStartDictionary, @"x", 0)
+                y:TransformDragValue(dragStartDictionary, @"y", 0)
+                toXString:transformDictionary[@"x"] yString:transformDictionary[@"y"]];
+    }
+        
     selectionHandleClicked = NO;
     handle_orientation = NULL;
     transformDragActive = NO;
+    dragGesture = NULL;
 }
 
 //==================================================================================
@@ -2675,6 +2658,20 @@ enum {
             domElement:newPluginTargetDOMElement];
             
     return result;
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// Undo, the attributes table or another editor may have changed the transform
+- (void)attributesDidChange
+{
+    if (settingAttribute == NO)
+    {
+        [self beginEditForXMLElement:self.pluginTargetXMLElement domElement:self.pluginTargetDOMElement
+                attributeName:@"transform" existingValue:@""];
+    }
 }
 
 //==================================================================================
