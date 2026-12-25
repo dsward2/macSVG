@@ -66,6 +66,8 @@
 // Adds a copy of a new element to the document in one Undo step. It needs a macsvgid, and so does everything in it.
 - (BOOL)addElement:(NSXMLElement *)newElement parent:(NSXMLElement *)parentElement index:(NSUInteger)index
         actionName:(NSString *)actionName;
+- (BOOL)addElement:(NSXMLElement *)newElement parent:(NSXMLElement *)parentElement index:(NSUInteger)index
+        actionName:(NSString *)actionName gesture:(id)gesture;
 
 @property (readonly, copy) NSMutableArray *selectedElementsArray;
 - (void)setToolMode:(NSInteger)newToolMode;

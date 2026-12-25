@@ -42,6 +42,9 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 @end
 
 @implementation FontPopoverViewController
+{
+    NSMutableArray<NSXMLElement *> * newStyleElements;     // for the font that is being chosen
+}
 
 //==================================================================================
 //	initWithNibName:bundle:
@@ -171,72 +174,25 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 }
 
 //==================================================================================
-//	defsElementForXMLDocument
+//	addStyleElementWithText:idString:
 //==================================================================================
 
-- (NSXMLElement *)defsElementForXMLDocument:(NSXMLDocument *)xmlDocument;
+// Remembers a new <style> element for setFontName:newStyleElements:, unless the document has the same one already
+- (void)addStyleElementWithText:(NSString *)styleText idString:(NSString *)idString
 {
-    NSXMLElement * resultElement = NULL;
-
-    NSXMLElement * rootElement = [xmlDocument rootElement];
-
-    NSArray * styleElementsArray = [rootElement elementsForName:@"defs"];
-    
-    if (styleElementsArray.count > 0)
+    NSXMLElement * rootElement = [[textElementEditor activeXMLDocument] rootElement];
+    for (NSXMLElement * aStyleElement in [rootElement nodesForXPath:@".//style" error:NULL])
     {
-        resultElement = styleElementsArray[0];
-    }
-    else
-    {
-        NSDictionary * drawableObjectsDictionary = @{@"rect": @"rect",
-                @"circle": @"circle",
-                @"ellipse": @"ellipse",
-                @"text": @"text",
-                @"image": @"image",
-                @"line": @"line",
-                @"polyline": @"polyline",
-                @"polygon": @"polygon",
-                @"path": @"path",
-                @"use": @"use",
-                @"g": @"g",
-                @"foreignObject": @"foreignObject"};
-
-        // determine a good insertion point for the defs element
-        NSArray * nodesArray = rootElement.children;
-        NSInteger nodeIndex = 0;
-        for (NSXMLNode * aNode in nodesArray)
+        if ([aStyleElement.stringValue isEqualToString:styleText] == YES)
         {
-            NSXMLNodeKind nodeKind = aNode.kind;
-            
-            if (nodeKind == NSXMLElementKind)
-            {
-                NSXMLElement * aElement = (NSXMLElement *)aNode;
-                NSString * elementName = aElement.name;
-                
-                if (drawableObjectsDictionary[elementName] != NULL)
-                {
-                    break;
-                }
-            }
-            nodeIndex++;
+            return;
         }
-        
-        if (nodeIndex > 0) nodeIndex--;
-        
-        resultElement = [[NSXMLElement alloc] initWithName:@"defs"];
-        
-        NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        idAttribute.name = @"id";
-        idAttribute.stringValue = @"svg_document_defs";
-        
-        [resultElement addAttribute:idAttribute];
-        
-        [textElementEditor assignMacsvgidsForNode:resultElement];
-        
-        [rootElement insertChild:resultElement atIndex:nodeIndex];
     }
-    
-    return resultElement;
+
+    NSXMLElement * styleElement = [[NSXMLElement alloc] initWithName:@"style"];
+    styleElement.stringValue = styleText;
+    [styleElement addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:idString]];
+    [newStyleElements addObject:styleElement];
 }
 
 //==================================================================================
@@ -257,44 +213,8 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     
     NSString * importStatement = [NSString stringWithFormat:@"@import url(https://fonts.googleapis.com/css?family=%@);", fontURLName];
 
-    //NSXMLElement * textElement = [textElementEditor activeXMLTextElement];
-    NSXMLDocument * xmlDocument = [textElementEditor activeXMLDocument];
-    NSXMLElement * rootElement = [xmlDocument rootElement];
-    
-    // check for existing import of font
-    BOOL existingImportFound = NO;
-    NSArray * styleElementsArray = [rootElement elementsForName:@"style"];
-    for (NSXMLElement * aStyleElement in styleElementsArray)
-    {
-        NSString * styleElementTextContent = aStyleElement.stringValue;
-        if ([styleElementTextContent isEqualToString:importStatement] == YES)
-        {
-            existingImportFound = YES;
-            break;
-        }
-    }
-    
-    if (existingImportFound == NO)
-    {
-        // add the import style elements to defs element
-        NSXMLElement * defsElement = [self defsElementForXMLDocument:xmlDocument];
-        
-        NSXMLElement * styleElement = [[NSXMLElement alloc] initWithName:@"style"];
-        
-        styleElement.stringValue = importStatement;
-        
-        NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        idAttribute.name = @"id";
-        NSString * idAttributeString = [NSString stringWithFormat:@"%@_Google_Webfont_import", fontName];
-        
-        idAttribute.stringValue = idAttributeString;
-        
-        [styleElement addAttribute:idAttribute];
-        
-        [textElementEditor assignMacsvgidsForNode:styleElement];
-        
-        [defsElement addChild:styleElement];
-    }
+    [self addStyleElementWithText:importStatement
+            idString:[NSString stringWithFormat:@"%@_Google_Webfont_import", fontName]];
 }
 
 //==================================================================================
@@ -317,10 +237,6 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     <text font-family="MyFontFamily" font-size="8">Text content</text>
     */
 
-    NSXMLDocument * xmlDocument = [textElementEditor activeXMLDocument];
-    NSXMLElement * rootElement = [xmlDocument rootElement];
-    NSXMLElement * defsElement = [self defsElementForXMLDocument:xmlDocument];
-    
     NSString * fontFamilyString = fontDictionary[@"family"];
     NSDictionary * fontFilesDictionary = fontDictionary[@"files"];
     NSArray * fontVariantKeys = fontFilesDictionary.allKeys;
@@ -329,46 +245,14 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     {
         NSString * fontURLString = fontFilesDictionary[aFontVariantKey];
     
-        BOOL existingEmbedFound = NO;
-        
         NSString * fontType = @"truetype";
 
         NSURL * fontURL = [NSURL URLWithString:fontURLString];
             
         NSString * embedStatement = [self encodeFontWithURL:fontURL fontFamily:fontFamilyString fontVariant:aFontVariantKey fontType:fontType];
         
-        // check for existing import of font
-        NSArray * styleElementsArray = [rootElement elementsForName:@"style"];
-        for (NSXMLElement * aStyleElement in styleElementsArray)
-        {
-            NSString * styleElementTextContent = aStyleElement.stringValue;
-            if ([styleElementTextContent isEqualToString:embedStatement] == YES)
-            {
-                existingEmbedFound = YES;
-                break;
-            }
-        }
-        
-        if (existingEmbedFound == NO)
-        {
-            // add the import style elements to defs element
-            
-            NSXMLElement * styleElement = [[NSXMLElement alloc] initWithName:@"style"];
-            
-            styleElement.stringValue = embedStatement;
-            
-            NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            idAttribute.name = @"id";
-            NSString * idAttributeString = [NSString stringWithFormat:@"%@_%@_Google_Webfont_embed", fontFamilyString, aFontVariantKey];
-            
-            idAttribute.stringValue = idAttributeString;
-            
-            [styleElement addAttribute:idAttribute];
-            
-            [textElementEditor assignMacsvgidsForNode:styleElement];
-            
-            [defsElement addChild:styleElement];
-        }
+        [self addStyleElementWithText:embedStatement
+                idString:[NSString stringWithFormat:@"%@_%@_Google_Webfont_embed", fontFamilyString, aFontVariantKey]];
     }
 }
 
@@ -420,7 +304,12 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     
     NSData * fontData = [NSData dataWithContentsOfURL:fontURL];
 
-    CTFontDescriptorRef cfFontDescriptor = CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)fontData);
+    CTFontDescriptorRef cfFontDescriptor = (fontData == NULL) ? NULL :
+            CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)fontData);
+    if (cfFontDescriptor == NULL)
+    {
+        return NULL;    // not a font, or it could not be loaded
+    }
     
     CFDictionaryRef fontDescriptorCFDictionary = CTFontDescriptorCopyAttributes(cfFontDescriptor);
     NSDictionary * fontDescriptorDictionary = CFBridgingRelease(fontDescriptorCFDictionary);
@@ -523,43 +412,8 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     
     if (fontName != NULL)
     {
-        NSXMLDocument * xmlDocument = [textElementEditor activeXMLDocument];
-        NSXMLElement * rootElement = [xmlDocument rootElement];
-        
-        // check for existing import of font
-        BOOL existingImportFound = NO;
-        NSArray * styleElementsArray = [rootElement elementsForName:@"style"];
-        for (NSXMLElement * aStyleElement in styleElementsArray)
-        {
-            NSString * styleElementTextContent = aStyleElement.stringValue;
-            if ([styleElementTextContent isEqualToString:importStatement] == YES)
-            {
-                existingImportFound = YES;
-                break;
-            }
-        }
-        
-        if (existingImportFound == NO)
-        {
-            // add the import style elements to defs element
-            NSXMLElement * defsElement = [self defsElementForXMLDocument:xmlDocument];
-            
-            NSXMLElement * styleElement = [[NSXMLElement alloc] initWithName:@"style"];
-            
-            styleElement.stringValue = importStatement;
-            
-            NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            idAttribute.name = @"id";
-            NSString * idAttributeString = [NSString stringWithFormat:@"%@_font_import", fontName];
-            
-            idAttribute.stringValue = idAttributeString;
-            
-            [styleElement addAttribute:idAttribute];
-            
-            [textElementEditor assignMacsvgidsForNode:styleElement];
-            
-            [defsElement addChild:styleElement];
-        }
+        [self addStyleElementWithText:importStatement
+                idString:[NSString stringWithFormat:@"%@_font_import", fontName]];
     }
     
     return fontName;
@@ -571,57 +425,21 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
 - (NSString * )embedWebfont:(NSString *)fontURLString;
 {
-    NSXMLDocument * xmlDocument = [textElementEditor activeXMLDocument];
-    NSXMLElement * rootElement = [xmlDocument rootElement];
-    NSXMLElement * defsElement = [self defsElementForXMLDocument:xmlDocument];
-    
-    BOOL existingEmbedFound = NO;
-    
     NSString * fontType = @"truetype";
 
     NSURL * fontURL = [NSURL URLWithString:fontURLString];
     
     NSString * fontFamilyString = [self fontNameFromTruetypeFontURL:fontURL];
+    if (fontFamilyString == NULL)
+    {
+        return NULL;
+    }
         
     NSString * embedStatement = [self encodeFontWithURL:fontURL
             fontFamily:fontFamilyString fontVariant:NULL fontType:fontType];
     
-    // check for existing import of font
-    NSArray * styleElementsArray = [rootElement elementsForName:@"style"];
-    for (NSXMLElement * aStyleElement in styleElementsArray)
-    {
-        NSString * styleElementTextContent = aStyleElement.stringValue;
-        if ([styleElementTextContent isEqualToString:embedStatement] == YES)
-        {
-            existingEmbedFound = YES;
-            break;
-        }
-    }
-    
-    if (existingEmbedFound == NO)
-    {
-        // add the import style elements to defs element
-        
-        NSXMLElement * styleElement = [[NSXMLElement alloc] initWithName:@"style"];
-        
-        styleElement.stringValue = embedStatement;
-        
-        NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        
-        idAttribute.name = @"id";
-        
-        NSString * idAttributeString =
-                [NSString stringWithFormat:@"%@_Webfont_embed",
-                fontFamilyString];
-        
-        idAttribute.stringValue = idAttributeString;
-        
-        [styleElement addAttribute:idAttribute];
-        
-        [textElementEditor assignMacsvgidsForNode:styleElement];
-        
-        [defsElement addChild:styleElement];
-    }
+    [self addStyleElementWithText:embedStatement
+            idString:[NSString stringWithFormat:@"%@_Webfont_embed", fontFamilyString]];
     
     return fontFamilyString;
 }
@@ -843,6 +661,17 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     NSTabViewItem * tabViewItem = tabView.selectedTabViewItem;
     NSInteger tabViewItemIndex = [tabView indexOfTabViewItem:tabViewItem];
     
+    NSTableView * fontsTableView = (tabViewItemIndex == 0) ? browserFontsTableView :
+            (tabViewItemIndex == 1) ? googleWebfontsTableView :
+            (tabViewItemIndex == 3) ? definedFontsTableView : NULL;
+    if ((fontsTableView != NULL) && (fontsTableView.selectedRow == -1))
+    {
+        NSBeep();
+        return;
+    }
+    
+    newStyleElements = [NSMutableArray array];
+    
     switch (tabViewItemIndex)
     {
         case 0:
@@ -850,7 +679,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             // Browser font tab
             NSInteger rowIndex = browserFontsTableView.selectedRow;
             NSString * fontName = [self stringValueForBrowserFontsRowIndex:rowIndex];
-            [textElementEditor setFontName:fontName];
+            [textElementEditor setFontName:fontName newStyleElements:newStyleElements];
             break;
         }
         case 1:
@@ -870,7 +699,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
                     fontName = googleWebfontDictionary[@"family"];
                 }
             }
-            [textElementEditor setFontName:fontName];
+            [textElementEditor setFontName:fontName newStyleElements:newStyleElements];
             break;
         }
 
@@ -879,7 +708,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             // Webfont or TrueType file tab
             NSString * fontName = [self importOrEmbedFont];
 
-            [textElementEditor setFontName:fontName];
+            [textElementEditor setFontName:fontName newStyleElements:newStyleElements];
             break;
         }
         case 3:
@@ -889,7 +718,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             
             NSString * fontName = [self stringValueForDefinedFontsRowIndex:rowIndex];
 
-            [textElementEditor setFontName:fontName];
+            [textElementEditor setFontName:fontName newStyleElements:newStyleElements];
             
             break;
         }
@@ -1194,92 +1023,6 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
         [self definedFontsTableViewSelectionDidChange];
     }
 }
-
-//==================================================================================
-//	embedTrueTypeFont:
-//==================================================================================
-
-- (void)embedTrueTypeFont:(NSString *)filepath
-{
-    NSString * filename = filepath.lastPathComponent;
-
-    if (filename != nil) 
-    {
-        NSUInteger filenameLength = filename.length;
-        
-        BOOL isTrueTypeFontFile = NO;
-        
-        NSRange suffixRange = [filename rangeOfString:@".ttf"];
-        if (suffixRange.location == filenameLength - 4)
-        {
-            isTrueTypeFontFile = YES;
-        }
-        
-        suffixRange = [filename rangeOfString:@".otf"];
-        if (suffixRange.location == filenameLength - 4)
-        {
-            isTrueTypeFontFile = YES;
-        }
-        
-        if (isTrueTypeFontFile == YES)
-        {
-            NSString * fontFamilyString = [filename substringToIndex:(filenameLength - 4)];
-                                
-            NSURL * fontURL = [NSURL fileURLWithPath:filepath];
-           
-            NSString * fontString = [self
-                    encodeFontWithURL:fontURL 
-                    fontFamily:fontFamilyString
-                    fontVariant:@"regular"
-                    fontType:@"truetype"];
-                    
-            NSString * xmlString = [NSString stringWithFormat:@"<style type='text/css'>%@</style>",
-                    fontString];
-            
-            // insert xmlString into document
-            
-            NSXMLDocument * xmlDocument = [textElementEditor activeXMLDocument];
-            NSXMLElement * rootElement = [xmlDocument rootElement];
-            NSXMLElement * defsElement = [self defsElementForXMLDocument:xmlDocument];
- 
-            BOOL existingEmbedFound = NO;
-           
-            // check for existing import of font
-            NSArray * styleElementsArray = [rootElement elementsForName:@"style"];
-            for (NSXMLElement * aStyleElement in styleElementsArray)
-            {
-                NSString * styleElementTextContent = aStyleElement.stringValue;
-                if ([styleElementTextContent isEqualToString:xmlString] == YES)
-                {
-                    existingEmbedFound = YES;
-                    break;
-                }
-            }
-            
-            if (existingEmbedFound == NO)
-            {
-                // add the import style elements to defs element
-                
-                NSXMLElement * styleElement = [[NSXMLElement alloc] initWithName:@"style"];
-                
-                styleElement.stringValue = xmlString;
-                
-                NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                idAttribute.name = @"id";
-                NSString * idAttributeString = [NSString stringWithFormat:@"%@_%@_TrueType_font_embed", fontFamilyString, @"regular"];
-                
-                idAttribute.stringValue = idAttributeString;
-                
-                [styleElement addAttribute:idAttribute];
-                
-                [textElementEditor assignMacsvgidsForNode:styleElement];
-                
-                [defsElement addChild:styleElement];
-            }
-        }
-    }            
-}
-
 
 //==================================================================================
 //	allocEncodeBase64Data:

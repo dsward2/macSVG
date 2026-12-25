@@ -13,7 +13,7 @@
 @class TextPathPopoverViewController;
 @class TspanPopoverViewController;
 
-@interface TextElementEditor : MacSVGPlugin <NSTextFieldDelegate>
+@interface TextElementEditor : MacSVGPlugin <NSTextFieldDelegate, NSTextViewDelegate>
 {
     IBOutlet NSPopUpButton * tspanPopUpButton;
     IBOutlet NSButton * addTspanButton;
@@ -39,10 +39,19 @@
     IBOutlet NSPopover * tspanPopover;
     IBOutlet TspanPopoverViewController * tspanPopoverViewController;
     
-    BOOL creatingNewTspan;
+    // what the document had when it was shown
+    NSString * shownText;
+    NSString * shownFontFamily;
+    NSString * shownFontSize;
+    NSString * shownFontSizeInFields;
+    
+    NSString * selectedTspanMacsvgid;
+    
+    id typingGesture;
+    NSUInteger typingLocation;
+    BOOL isChangingText;
 }
 
-@property (readonly, copy) NSXMLElement *activeXMLTextElement;
 @property (readonly, copy) NSXMLDocument *activeXMLDocument;
 
 - (IBAction)browseFontsButtonAction:(id)sender;
@@ -51,7 +60,8 @@
 - (IBAction)editTextPathButtonAction:(id)sender;
 
 @property (readonly, copy) NSString *textElementContent;
-- (void)setFontName:(NSString *)fontName;
+- (void)setFontName:(NSString *)fontName newStyleElements:(NSArray<NSXMLElement *> *)styleElements;
+- (NSXMLElement *)targetElement;     // the text element in the document
 @property (readonly, strong) NSButton *browseFontsButton;
 
 - (IBAction)updateTextElementAction:(id)sender;
