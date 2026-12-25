@@ -31,7 +31,6 @@
 #import "AnimationLoopEstimator.h"
 #import "MacSVGAppDelegate.h"
 #import "SelectedElementsManager.h"
-#import "MacSVGIconButton.h"
 #import "WebServerController.h"
 #import "SVGWebView.h"
 #import "SVGPathEditor.h"
@@ -1343,19 +1342,8 @@
             break;
     }
 
-    for (NSButton * aButton in toolButtonsArray)
-    {
-        if (aButton == arrowToolButton)
-        {
-            NSUInteger objectIndex = [toolButtonsArray indexOfObject:aButton];
-            self.currentToolMode = objectIndex;
-            aButton.state = NSOnState;            
-        }
-        else
-        {
-            aButton.state = NSOffState;            
-        }
-    }
+    self.currentToolMode = toolModeArrowCursor;
+    self.editorState.transformToolActive = NO;
     (self.svgWebKitController.domMouseEventsController).mouseMode = MOUSE_DISENGAGED;
 
     [self showSettingsForCurrentToolMode];
@@ -1438,27 +1426,9 @@
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(webViewDidFinishLoad:)
             name:@"SVGWebViewMainFrameDidFinishLoad" object:self.svgWebKitController];
     
-    NSRect dummyButtonRect = NSMakeRect(0, 0, 0, 0);
-    NSButton * dummyButton = [[NSButton alloc] initWithFrame:dummyButtonRect];
-    
-    // order of array items should correspond to toolMode defines in header
-    toolButtonsArray = @[dummyButton,    // dummy entry for item 0
-            arrowToolButton,
-            rectToolButton,
-            circleToolButton,
-            ellipseToolButton,
-            crosshairToolButton,
-            polylineToolButton,
-            polygonToolButton,
-            lineToolButton,
-            pluginToolButton,
-            textToolButton,
-            imageToolButton,
-            pathToolButton,
-            magnifierToolButton,
-            handToolButton,
-            freehandToolButton,
-            transformToolButton];
+    NSView * toolPalette = [MacSVGToolPalette makeViewWithState:self.editorState window:self];
+    toolPalette.frame = toolPaletteContainer.bounds;
+    [toolPaletteContainer addSubview:toolPalette];
     
     [self updateRulers];
     
@@ -2377,119 +2347,31 @@
 
 - (void)setToolMode:(NSUInteger)newToolMode
 {
-    NSButton * toolButton = arrowToolButton;
-    
-    switch (newToolMode)
+    if ((newToolMode < toolModeArrowCursor) || (newToolMode > toolModeFreehand))
     {
-        case toolModeNone:
-        {
-            toolButton = arrowToolButton;
-            break;
-        }
-        case toolModeArrowCursor:
-        {
-            toolButton = arrowToolButton;
-            break;
-        }
-        case toolModeCrosshairCursor:
-        {
-            toolButton = crosshairToolButton;
-            break;
-        }
-        case toolModeRect:
-        {
-            toolButton = rectToolButton;
-            break;
-        }
-        case toolModeCircle:
-        {
-            toolButton = circleToolButton;
-            break;
-        }
-        case toolModeEllipse:
-        {
-            toolButton = ellipseToolButton;
-            break;
-        }
-        case toolModeText:
-        {
-            toolButton = textToolButton;
-            break;
-        }
-        case toolModeImage:
-        {
-            toolButton = imageToolButton;
-            break;
-        }
-        case toolModeLine:
-        {
-            toolButton = lineToolButton;
-            break;
-        }
-        case toolModePolyline:
-        {
-            toolButton = polylineToolButton;
-            break;
-        }
-        case toolModePolygon:
-        {
-            toolButton = polygonToolButton;
-            break;
-        }
-        case toolModePath:
-        {
-            toolButton = pathToolButton;
-            break;
-        }
-        case toolModePlugin:
-        {
-            toolButton = pluginToolButton;
-            break;
-        }
-        case toolModeMagnifier:
-        {
-            toolButton = magnifierToolButton;
-            break;
-        }
-        case toolModeHand:
-        {
-            toolButton = handToolButton;
-            break;
-        }
-        case toolModeFreehand:
-        {
-            toolButton = freehandToolButton;
-            break;
-        }
+        newToolMode = toolModeArrowCursor;
     }
     
-    [self toolButtonAction:toolButton];
-}
-
-// ================================================================
-
-- (IBAction)toolButtonAction:(id)sender
-{
     NSUInteger previousToolMode = self.currentToolMode;
     
     switch (previousToolMode) 
     {
         case toolModePolyline:
-            if (sender != polylineToolButton)
+            if (newToolMode != toolModePolyline)
             {
                 [self.svgWebKitController.domMouseEventsController.svgPolylineEditor deleteLastLineInPolyline];
                 [self endPolylineDrawing];
             }
             break;
         case toolModePolygon:
-            if (sender != polygonToolButton)
+            if (newToolMode != toolModePolygon)
             {
                 [self.svgWebKitController.domMouseEventsController.svgPolylineEditor deleteLastLineInPolyline];
                 [self endPolylineDrawing];
             }
             break;
         case toolModeLine:
-            if (sender != lineToolButton)
+            if (newToolMode != toolModeLine)
             {
                 [self endLineDrawing];
             }
@@ -2500,7 +2382,7 @@
             }
             break;
         case toolModeCrosshairCursor:
-            if (sender != crosshairToolButton)
+            if (newToolMode != toolModeCrosshairCursor)
             {
                 [self endCrosshairCursorEditing];
             }
@@ -2509,19 +2391,8 @@
             break;
     }
 
-    for (NSButton * aButton in toolButtonsArray)
-    {
-        if (aButton == sender)
-        {
-            NSUInteger objectIndex = [toolButtonsArray indexOfObject:aButton];
-            self.currentToolMode = objectIndex;
-            aButton.state = NSControlStateValueOn;            
-        }
-        else
-        {
-            aButton.state = NSControlStateValueOff;            
-        }
-    }
+    self.currentToolMode = newToolMode;
+    self.editorState.transformToolActive = NO;
     (self.svgWebKitController.domMouseEventsController).mouseMode = MOUSE_DISENGAGED;
 
     if (self.currentToolMode != toolModePlugin)
@@ -2695,7 +2566,7 @@
         return;
     }
     
-    transformToolButton.state = NSControlStateValueOff;
+    self.editorState.transformToolActive = NO;
     
     SelectedElementsManager * selectedElementsManager = self.svgXMLDOMSelectionManager.selectedElementsManager;
     NSDictionary * validElements = self.svgXMLDOMSelectionManager.domSelectionControlsManager.validElementsForTransformDictionary;
@@ -2762,7 +2633,7 @@
     }
     
     // canvas mouse events go to the plugin while it has the tool
-    [self toolButtonAction:pluginToolButton];
+    [self setToolMode:toolModePlugin];
     [(id<TransformAttributeEditorControlling>)transformPlugin selectTransformToolMode:transformMode];
     [self updateTransformToolButtonForMode:transformMode];
 }
@@ -2796,16 +2667,12 @@
 {
     if ((transformMode >= 1) && (transformMode <= 5))
     {
-        MacSVGIconButton * iconButton = (MacSVGIconButton *)transformToolButton;
-        iconButton.iconIndex = 12 + transformMode;      // icons 13...17 are translate, scale, rotate, skewX, skewY
-        [iconButton setNeedsDisplay:YES];
+        self.editorState.transformToolMode = transformMode;
     }
     
     if (self.currentToolMode == toolModePlugin)
     {
-        BOOL transformEditorActive = ([self transformAttributeEditorPlugin] != NULL);
-        transformToolButton.state = (transformEditorActive == YES) ? NSControlStateValueOn : NSControlStateValueOff;
-        pluginToolButton.state = (transformEditorActive == YES) ? NSControlStateValueOff : NSControlStateValueOn;
+        self.editorState.transformToolActive = ([self transformAttributeEditorPlugin] != NULL);
     }
 }
 
@@ -2813,7 +2680,7 @@
 
 - (void)beginPluginEditorToolMode
 {
-    [self toolButtonAction:pluginToolButton];
+    [self setToolMode:toolModePlugin];
     
     if ([self transformAttributeEditorPlugin] != NULL)
     {
@@ -2825,14 +2692,14 @@
 
 - (void)beginArrowToolMode
 {
-    [self toolButtonAction:arrowToolButton];
+    [self setToolMode:toolModeArrowCursor];
 }
 
 // ================================================================
 
 - (void)beginCrosshairToolMode
 {
-    [self toolButtonAction:crosshairToolButton];
+    [self setToolMode:toolModeCrosshairCursor];
 }
 
 // ================================================================
@@ -3077,25 +2944,6 @@
 
 // ================================================================
 
-- (void)setToolButtonPosition:(NSButton *)aButton row:(NSUInteger)row
-        column:(NSUInteger)column
-{
-    NSView * parentView = aButton.superview;
-    NSRect parentFrame = parentView.frame;
-    
-    float buttonWidthFloat = parentFrame.size.width / 4.0f;
-    NSUInteger buttonWidth = (NSUInteger)buttonWidthFloat;
-    
-    NSRect buttonFrame = aButton.frame;
-    buttonFrame.origin.x = column * buttonWidth;
-    buttonFrame.size.width = buttonWidth;
-    aButton.frame = buttonFrame;
-    
-    aButton.image = NULL;   // replace bitmap icons with Core Graphics in MacSVGIconButton
-}
-
-// ================================================================
-
 - (void)setColorWellPosition:(NSColorWell *)aColorWell row:(NSUInteger)row
         column:(NSUInteger)column
 {
@@ -3117,23 +2965,6 @@
 {
     [self setElementsButtonPosition:svgToolsButton position:0];
     [self setElementsButtonPosition:svgElementsButton position:1];
-
-    [self setToolButtonPosition:arrowToolButton row:0 column:0];
-    [self setToolButtonPosition:crosshairToolButton row:1 column:0];
-    [self setToolButtonPosition:rectToolButton row:0 column:1];
-    [self setToolButtonPosition:circleToolButton row:0 column:2];
-    [self setToolButtonPosition:ellipseToolButton row:0 column:3];
-    [self setToolButtonPosition:textToolButton row:1 column:1];
-    [self setToolButtonPosition:imageToolButton row:1 column:2];
-    [self setToolButtonPosition:lineToolButton row:1 column:3];
-    [self setToolButtonPosition:pluginToolButton row:2 column:0];
-    [self setToolButtonPosition:polylineToolButton row:2 column:1];
-    [self setToolButtonPosition:polygonToolButton row:2 column:2];
-    [self setToolButtonPosition:pathToolButton row:2 column:3];
-    [self setToolButtonPosition:magnifierToolButton row:3 column:0];
-    [self setToolButtonPosition:handToolButton row:3 column:1];
-    [self setToolButtonPosition:freehandToolButton row:3 column:2];
-    [self setToolButtonPosition:transformToolButton row:3 column:3];
 }
 
 // ================================================================

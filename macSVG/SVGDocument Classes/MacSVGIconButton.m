@@ -40,6 +40,21 @@
 }
 
 
++ (NSImage *)imageOfIcon:(NSInteger)iconIndex size:(NSSize)size
+{
+    MacSVGIconButton * button = [[MacSVGIconButton alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
+    button.title = @"";
+    button.bordered = NO;
+    button.iconIndex = iconIndex;
+
+    return [NSImage imageWithSize:size flipped:button.isFlipped drawingHandler:^BOOL(NSRect rect)
+    {
+        [button drawRect:button.bounds];
+        return YES;
+    }];
+}
+
+
 - (void)drawRect:(NSRect)dirtyRect
 {
 	[super drawRect:dirtyRect];

@@ -690,6 +690,7 @@
 		0E5C7A632F0A1B2C003D4E51 /* SelectedElementsInfoPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A622F0A1B2C003D4E51 /* SelectedElementsInfoPopover.swift */; };
 		0E5C7A652F0A1B2C003D4E51 /* ToolSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A642F0A1B2C003D4E51 /* ToolSettings.swift */; };
 		0E5C7A672F0A1B2C003D4E51 /* ToolSettingsPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A662F0A1B2C003D4E51 /* ToolSettingsPopover.swift */; };
+		0E5C7A692F0A1B2C003D4E51 /* ToolPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A682F0A1B2C003D4E51 /* ToolPalette.swift */; };
 		0E5C7A142F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */; };
 		0E9C05FB1449582B0011EE06 /* XMLAttributesTableView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E9C05FA1449582B0011EE06 /* XMLAttributesTableView.m */; };
 		0E9C42051E0115D500E3A668 /* animate_stroke-dasharray_on_path.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E9C42041E01132C00E3A668 /* animate_stroke-dasharray_on_path.svg */; };
@@ -2553,6 +2554,7 @@
 		0E5C7A622F0A1B2C003D4E51 /* SelectedElementsInfoPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectedElementsInfoPopover.swift; sourceTree = "<group>"; };
 		0E5C7A642F0A1B2C003D4E51 /* ToolSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolSettings.swift; sourceTree = "<group>"; };
 		0E5C7A662F0A1B2C003D4E51 /* ToolSettingsPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolSettingsPopover.swift; sourceTree = "<group>"; };
+		0E5C7A682F0A1B2C003D4E51 /* ToolPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolPalette.swift; sourceTree = "<group>"; };
 		0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSVGEditorState.swift; sourceTree = "<group>"; };
 		0E5C7A3C2F0A1B2C003D4E51 /* EditCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommand.swift; sourceTree = "<group>"; };
 		0E5C7A412F0A1B2C003D4E51 /* EditCommandList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandList.swift; sourceTree = "<group>"; };
@@ -4725,6 +4727,7 @@
 				0E5C7A622F0A1B2C003D4E51 /* SelectedElementsInfoPopover.swift */,
 				0E5C7A642F0A1B2C003D4E51 /* ToolSettings.swift */,
 				0E5C7A662F0A1B2C003D4E51 /* ToolSettingsPopover.swift */,
+				0E5C7A682F0A1B2C003D4E51 /* ToolPalette.swift */,
 				0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */,
 				0E5C7A3C2F0A1B2C003D4E51 /* EditCommand.swift */,
 				0E5C7A412F0A1B2C003D4E51 /* EditCommandList.swift */,
@@ -6818,6 +6821,7 @@
 				0E5C7A632F0A1B2C003D4E51 /* SelectedElementsInfoPopover.swift in Sources */,
 				0E5C7A652F0A1B2C003D4E51 /* ToolSettings.swift in Sources */,
 				0E5C7A672F0A1B2C003D4E51 /* ToolSettingsPopover.swift in Sources */,
+				0E5C7A692F0A1B2C003D4E51 /* ToolPalette.swift in Sources */,
 				0E5C7A142F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */,
 				0E5C7A3D2F0A1B2C003D4E51 /* EditCommand.swift in Sources */,
 				0E5C7A422F0A1B2C003D4E51 /* EditCommandList.swift in Sources */,
