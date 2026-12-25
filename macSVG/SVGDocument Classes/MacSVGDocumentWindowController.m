@@ -1397,6 +1397,8 @@
 - (void)windowDidLoad
 {
     [super windowDidLoad];
+
+    [self setUpOutlinePane];
  
     [self loadPlugins:self];
     
@@ -1415,8 +1417,6 @@
    
     // Implement this method to handle any initialization after your window controller's window has been loaded from its nib file.
     
-    [self.xmlOutlineController setColumnHeaders];
-
     [self addMCPIndicator];
 
     [self setUpFrameSteppingControls];
@@ -1431,10 +1431,6 @@
     NSView * toolsAndElementsSwitch = [MacSVGPanelHeaderBars makeToolsAndElementsSwitchWithState:self.editorState window:self];
     toolsAndElementsSwitch.frame = toolsAndElementsSwitchContainer.bounds;
     [toolsAndElementsSwitchContainer addSubview:toolsAndElementsSwitch];
-
-    NSView * outlineBar = [MacSVGPanelHeaderBars makeOutlineBarWithState:self.editorState outline:self.xmlOutlineController];
-    outlineBar.frame = outlineHeaderContainer.bounds;
-    [outlineHeaderContainer addSubview:outlineBar];
 
     NSView * attributesBar = [MacSVGPanelHeaderBars makeAttributesBarWithState:self.editorState
             table:self.xmlAttributesTableController window:self];
@@ -1492,6 +1488,30 @@
 
     [self.window makeKeyWindow];
     [self.window makeMainWindow];
+}
+
+// ================================================================
+
+// The outline is in the window, with all its connections, before anything else uses it
+- (void)setUpOutlinePane
+{
+    outlinePane = [[MacSVGOutlinePaneController alloc] init];
+    NSView * paneView = outlinePane.view;
+    paneView.frame = outlinePaneContainer.bounds;
+    [outlinePaneContainer addSubview:paneView];
+
+    [self.xmlOutlineController connectToPane:outlinePane];
+
+    NSView * outlineBar = [MacSVGPanelHeaderBars makeOutlineBarWithState:self.editorState outline:self.xmlOutlineController];
+    outlineBar.frame = outlinePane.headerContainer.bounds;
+    [outlinePane.headerContainer addSubview:outlineBar];
+
+    outlinePane.searchField.target = self;
+    outlinePane.searchField.action = @selector(svgSearchFieldAction:);
+
+    // The window already chose its first responder while its XIB was loaded, without this pane
+    self.window.initialFirstResponder = outlinePane.outlineView;
+    [self.window makeFirstResponder:outlinePane.outlineView];
 }
 
 // ================================================================
@@ -1594,9 +1614,6 @@
 - (void)awakeFromNib 
 {
     [super awakeFromNib];
-    
-    // Register to get our custom type, strings, and filenames. Try dragging each into the view!
-    [self.xmlOutlineController registerDragTypes];
     
     NSURL * requestURL = [NSURL URLWithString:@"https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/250px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg"];
     NSString * pathExtension = requestURL.pathExtension;
@@ -4079,7 +4096,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)findElement:(id)sender
 {
-    [svgSearchField.window makeFirstResponder:svgSearchField];
+    [outlinePane.searchField.window makeFirstResponder:outlinePane.searchField];
 }
 
 //==================================================================================
@@ -4088,9 +4105,9 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)findNextElement:(id)sender
 {
-    [svgSearchField.window makeFirstResponder:svgSearchField];
+    [outlinePane.searchField.window makeFirstResponder:outlinePane.searchField];
 
-    NSString * svgSearchText = svgSearchField.stringValue;
+    NSString * svgSearchText = outlinePane.searchField.stringValue;
     
     NSXMLElement * foundElement = NULL;
     
@@ -4133,7 +4150,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)svgSearchFieldAction:(id)sender
 {
-    NSString * svgSearchText = svgSearchField.stringValue;
+    NSString * svgSearchText = outlinePane.searchField.stringValue;
     
     NSXMLElement * foundElement = NULL;
     
