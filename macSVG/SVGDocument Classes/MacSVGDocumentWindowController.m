@@ -66,6 +66,9 @@
     CGFloat timelineMinimumLeftWidth;    // narrowest left pane of the timeline that still shows the transport buttons
     id modifierKeyMonitor;      // local NSEvent monitor, switches the magnifier cursor when Option changes
 }
+
+@property (strong) MacSVGExportImagesSheet * exportImagesSheet;    // while images are exported
+
 @end
 
 @implementation MacSVGTimeField
@@ -135,7 +138,6 @@
 {
     BOOL _exportingAnimatedGIF;     // the video export sheets are also used for GIFs
     __weak SVGtoVideoConverter * _videoConverter;
-    __weak SVGtoImagesConverter * _imagesConverter;
 }
 
 // ================================================================
@@ -4695,61 +4697,44 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)exportImages:(id)sender
 {
-    NSWindow * hostWindow = self.window;
+    if (self.window.attachedSheet != nil)
+    {
+        return;
+    }
 
     DOMDocument * domDocument = (self.svgWebKitController.svgWebView).mainFrame.DOMDocument;
     DOMElement * documentElement = domDocument.documentElement;
     
-    self.exportImagesWidthTextField.stringValue = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"width"]];
-    self.exportImagesHeightTextField.stringValue = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"height"]];
-    
-    self.exportImagesStartTimeTextField.stringValue = @"0.0";
-    [self applyDefaultExportLengthToField:self.exportImagesEndTimeTextField];
-    
-    self.exportImagesFramesPerSecondTextField.stringValue = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
-    
-    [self.exportImagesFormatPopUpButton selectItemWithTitle:@"PNG"];
-    [self.exportImagesOutputOptionsPopUpButton selectItemWithTitle:@"Current Image Only"];
-    
-    [self updateExportImageUI:self];
+    MacSVGExportImagesSheet * exportSheet = [[MacSVGExportImagesSheet alloc] init];
+    self.exportImagesSheet = exportSheet;
+    MacSVGExportImagesSettings * settings = exportSheet.settings;
 
-    [hostWindow beginSheet:self.exportImagesSheet  completionHandler:^(NSModalResponse returnCode)
+    settings.width = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"width"]];
+    settings.height = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"height"]];
+    
+    NSString * note = nil;
+    double seconds = [AnimationLoopEstimator defaultExportSecondsForDocument:self.document note:&note];
+    settings.endTime = [AnimationLoopEstimator stringForSeconds:seconds];
+    settings.endTimeNote = note;
+    settings.framesPerSecond = [NSString stringWithFormat:@"%ld", (long)self.animationFramesPerSecond];
+
+    __weak MacSVGDocumentWindowController * weakSelf = self;
+    [exportSheet beginSettingsFor:self.window completionHandler:^(BOOL accepted)
     {
-        if (returnCode == NSModalResponseContinue)
+        if (accepted == NO)
         {
-            NSString * outputOptionsString = self.exportImagesOutputOptionsPopUpButton.titleOfSelectedItem;
-            
-            if ([outputOptionsString isEqualToString:@"Current Image Only"] == YES)
-            {
-                [self exportImagesLocationWithDefaultName:@"Untitled"
-                        extension:[SVGtoImagesConverter fileExtensionForFormat:self.exportImagesFormatPopUpButton.titleOfSelectedItem]];
-            }
-            else if ([outputOptionsString isEqualToString:@"Animation Images"] == YES)
-            {
-                [self exportAnimationImagesLocation];
-            }
+            weakSelf.exportImagesSheet = nil;
+        }
+        else if (settings.isAnimation)
+        {
+            [weakSelf exportAnimationImagesLocation];
+        }
+        else
+        {
+            [weakSelf exportImagesLocationWithDefaultName:@"Untitled"
+                    extension:[SVGtoImagesConverter fileExtensionForFormat:settings.formatTitle]];
         }
     }];
-}
-
-//==================================================================================
-//	exportImagesButtonAction:
-//==================================================================================
-
-- (IBAction) exportImagesButtonAction:(id)sender
-{
-    [self.window endSheet:self.exportImagesSheet returnCode:NSModalResponseContinue];
-    [self.exportImagesSheet orderOut:sender];
-}
-
-//==================================================================================
-//	cancelExportImagesButtonAction:
-//==================================================================================
-
-- (IBAction) cancelExportImagesButtonAction:(id)sender
-{
-    [self.window endSheet:self.exportImagesSheet returnCode:NSModalResponseCancel];
-    [self.exportImagesSheet orderOut:sender];
 }
 
 //==================================================================================
@@ -4758,47 +4743,17 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (void)exportImagesLocationWithDefaultName:(NSString*)name extension:(NSString *)extension
 {
-   NSString * newName = [name stringByAppendingPathExtension:extension];
- 
-   // Set the default name for the file and show the panel.
-   NSSavePanel*    panel = [NSSavePanel savePanel];
-   panel.nameFieldStringValue = newName;
-   [panel beginSheetModalForWindow:self.window completionHandler:^(NSInteger result){
-        if (result == NSFileHandlingPanelOKButton)
+    // Set the default name for the file and show the panel.
+    NSSavePanel * panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = [name stringByAppendingPathExtension:extension];
+    [panel beginSheetModalForWindow:self.window completionHandler:^(NSInteger result){
+        if (result == NSModalResponseOK)
         {
-            NSURL *  theFile = panel.URL;
- 
-            // Write the contents in the new format.
-            
-            NSString * filePath = theFile.path;
-            
-            self.exportingImagesPathTextField.stringValue = filePath;
-            self.exportingImagesWidthTextField.stringValue = self.exportImagesWidthTextField.stringValue;
-            self.exportingImagesHeightTextField.stringValue = self.exportImagesHeightTextField.stringValue;
-            self.exportingImagesFramesPerSecondTextField.stringValue = self.exportImagesFramesPerSecondTextField.stringValue;
-            self.exportingImagesStartTimeTextField.stringValue = self.exportImagesStartTimeTextField.stringValue;
-            self.exportingImagesEndTimeTextField.stringValue = self.exportImagesEndTimeTextField.stringValue;
-            self.exportingImagesCurrentTimeTextField.stringValue = self.exportImagesStartTimeTextField.stringValue;
-        
-            self.exportingImagesFormatTextField.stringValue = self.exportImagesFormatPopUpButton.titleOfSelectedItem;
-            self.exportingImagesOutputOptionsTextField.stringValue = self.exportImagesOutputOptionsPopUpButton.titleOfSelectedItem;
-            if (self.exportImagesAlphaChannelCheckBoxButton.state == YES)
-            {
-                self.exportingImagesAlphaChannelTextField.stringValue = @"Yes";
-            }
-            else
-            {
-                self.exportingImagesAlphaChannelTextField.stringValue = @"No";
-            }
-
-            [self.window beginSheet:self.exportingImagesSheet  completionHandler:^(NSModalResponse returnCode)
-            {
-                if (returnCode == NSModalResponseContinue)
-                {
-                }
-            }];
-
-            [self exportImagesWithPath:filePath];
+            [self exportImagesWithPath:panel.URL.path];
+        }
+        else
+        {
+            self.exportImagesSheet = nil;
         }
     }];
 }
@@ -4820,51 +4775,24 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     panel.prompt = @"Save Animation Images";
 
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSInteger result){
-        if (result == NSFileHandlingPanelOKButton)
+        if (result != NSModalResponseOK)
         {
-            NSURL *  directoryURL = panel.URL;
- 
-            // Write the contents in the new format.
-            
-            NSError * folderError = nil;
-            NSString * directoryPath = [self createFolderForAnimationImagesIn:directoryURL.path error:&folderError];
-            if (directoryPath == nil)
-            {
-                // after the panel has gone
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    [self showImagesExportError:folderError];
-                });
-                return;
-            }
-            
-            self.exportingImagesPathTextField.stringValue = directoryPath;
-            self.exportingImagesWidthTextField.stringValue = self.exportImagesWidthTextField.stringValue;
-            self.exportingImagesHeightTextField.stringValue = self.exportImagesHeightTextField.stringValue;
-            self.exportingImagesFramesPerSecondTextField.stringValue = self.exportImagesFramesPerSecondTextField.stringValue;
-            self.exportingImagesStartTimeTextField.stringValue = self.exportImagesStartTimeTextField.stringValue;
-            self.exportingImagesEndTimeTextField.stringValue = self.exportImagesEndTimeTextField.stringValue;
-            self.exportingImagesCurrentTimeTextField.stringValue = self.exportImagesStartTimeTextField.stringValue;
-        
-            self.exportingImagesFormatTextField.stringValue = self.exportImagesFormatPopUpButton.titleOfSelectedItem;
-            self.exportingImagesOutputOptionsTextField.stringValue = self.exportImagesOutputOptionsPopUpButton.titleOfSelectedItem;
-            if (self.exportImagesAlphaChannelCheckBoxButton.state == YES)
-            {
-                self.exportingImagesAlphaChannelTextField.stringValue = @"Yes";
-            }
-            else
-            {
-                self.exportingImagesAlphaChannelTextField.stringValue = @"No";
-            }
-
-            [self.window beginSheet:self.exportingImagesSheet  completionHandler:^(NSModalResponse returnCode)
-            {
-                if (returnCode == NSModalResponseContinue)
-                {
-                }
-            }];
-
-            [self exportImagesWithPath:directoryPath];
+            self.exportImagesSheet = nil;
+            return;
         }
+
+        NSError * folderError = nil;
+        NSString * directoryPath = [self createFolderForAnimationImagesIn:panel.URL.path error:&folderError];
+        if (directoryPath == nil)
+        {
+            self.exportImagesSheet = nil;
+            // after the panel has gone
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self showImagesExportError:folderError];
+            });
+            return;
+        }
+        [self exportImagesWithPath:directoryPath];
     }];
 }
 
@@ -4905,132 +4833,53 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 }
 
 //==================================================================================
-//	cancelExportingImagesButtonAction:
+//	exportingImagesDone
 //==================================================================================
 
-- (IBAction) cancelExportingImagesButtonAction:(id)sender
+- (void)exportingImagesDone
 {
-    _imagesConverter.cancelled = YES;
-    [self.window endSheet:self.exportingImagesSheet returnCode:NSModalResponseCancel];
-    [self.exportingImagesSheet orderOut:sender];
-}
-
-//==================================================================================
-//	exportingImagesDoneAction:
-//==================================================================================
-
-- (IBAction) exportingImagesDoneAction:(id)sender
-{
-    [self.window endSheet:self.exportingImagesSheet returnCode:NSModalResponseStop];
-    [self.exportingImagesSheet orderOut:sender];
+    [self.exportImagesSheet endProgress];
+    self.exportImagesSheet = nil;
 }
 
 //==================================================================================
 // exportImagesWithPath
 //==================================================================================
 
-- (IBAction)exportImagesWithPath:(NSString *)filePath
+- (void)exportImagesWithPath:(NSString *)filePath
 {
+    MacSVGExportImagesSheet * exportSheet = self.exportImagesSheet;
+    MacSVGExportImagesSettings * settings = exportSheet.settings;
+
     SVGtoImagesConverter * svgToImagesConverter = [[SVGtoImagesConverter alloc] init];
     svgToImagesConverter.macSVGDocumentWindowController = self;
-    _imagesConverter = svgToImagesConverter;
     
-    NSInteger imageWidth = (self.exportImagesWidthTextField.stringValue).integerValue;
-    NSInteger imageHeight = (self.exportImagesHeightTextField.stringValue).integerValue;
-    
-    float startTime = (self.exportImagesStartTimeTextField.stringValue).floatValue;
-    float endTime = (self.exportImagesEndTimeTextField.stringValue).floatValue;
-    NSInteger framesPerSecond = (self.exportImagesFramesPerSecondTextField.stringValue).integerValue;
-    
-    if (imageWidth == 0)
+    exportSheet.progress.path = filePath;
+    __weak MacSVGDocumentWindowController * weakSelf = self;
+    __weak SVGtoImagesConverter * weakConverter = svgToImagesConverter;
+    [exportSheet beginProgressFor:self.window cancelHandler:^
     {
-        imageWidth = 320;
-    }
+        weakConverter.cancelled = YES;
+        weakSelf.exportImagesSheet = nil;
+    }];
 
-    if (imageHeight == 0)
-    {
-        imageHeight = 240;
-    }
+    NSInteger imageWidth = settings.width.integerValue ?: 320;
+    NSInteger imageHeight = settings.height.integerValue ?: 240;
     
     MacSVGDocument * macSVGDocument = self.document;
     NSString * svgXmlString = [macSVGDocument.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
     
     svgXmlString = [self svgXmlString:svgXmlString sizedForExportWidth:imageWidth height:imageHeight];
 
-    NSString * outputFormatString = self.exportingImagesFormatTextField.stringValue;
-    NSString * outputOptionsString = self.exportingImagesOutputOptionsTextField.stringValue;
-    
-    BOOL includeAlpha = NO;
-    
-    if ([self.exportingImagesAlphaChannelTextField.stringValue isEqualToString:@"Yes"] == YES)
-    {
-        includeAlpha = YES;
-    }
-
     [svgToImagesConverter writeSVGAnimationAsImages:filePath
             svgXmlString:svgXmlString
             width:imageWidth height:imageHeight
-            startTime:startTime endTime:endTime
-            framesPerSecond:framesPerSecond
-            outputFormat:outputFormatString
-            outputOptions:outputOptionsString
-            includeAlpha:includeAlpha
-            currentTimeTextLabel:self.exportingImagesCurrentTimeTextField
-            exportingImagesSheet:self.exportingImagesSheet
-            hostWindow:self.window];
-}
-
-//==================================================================================
-// updateExportImageUI:
-//==================================================================================
-
-- (IBAction)updateExportImageUI:(id)sender
-{
-    NSString * outputOptionsString = self.exportImagesOutputOptionsPopUpButton.titleOfSelectedItem;
-    NSString * outputFormatString = self.exportImagesFormatPopUpButton.titleOfSelectedItem;
-
-    BOOL hideStartEndTimes = NO;
-    BOOL hideAlpha = NO;
-    
-    BOOL includeAlpha = self.exportImagesAlphaChannelCheckBoxButton.state;
-    
-    // evaluate user options first
-    if ([outputOptionsString isEqualToString:@"Current Image Only"] == YES)
-    {
-        hideStartEndTimes = YES;
-    }
-    else if ([outputOptionsString isEqualToString:@"Animation Images"] == YES)
-    {
-        hideStartEndTimes = NO;
-    }
-
-    // evaluate user output format after options
-    if ([outputFormatString isEqualToString:@"PNG"] == YES)
-    {
-        hideAlpha = NO;
-    }
-    else if ([outputFormatString isEqualToString:@"JPEG"] == YES)
-    {
-        hideAlpha = YES;
-
-        [self.exportImagesAlphaChannelCheckBoxButton setState:NO];
-    }
-    else if ([outputFormatString isEqualToString:@"TIFF"] == YES)
-    {
-        hideAlpha = NO;
-    }
-
-    (self.exportImagesStartTimeTextField).hidden = hideStartEndTimes;
-    (self.exportImagesStartTimeLabelTextField).hidden = hideStartEndTimes;
-
-    (self.exportImagesEndTimeTextField).hidden = hideStartEndTimes;
-    (self.exportImagesEndTimeLabelTextField).hidden = hideStartEndTimes;
-
-    (self.exportImagesFramesPerSecondTextField).hidden = hideStartEndTimes;
-    (self.exportImagesFramesPerSecondLabelTextField).hidden = hideStartEndTimes;
-    
-    (self.exportImagesAlphaChannelCheckBoxButton).hidden = hideAlpha;
-    self.exportImagesAlphaChannelCheckBoxButton.state = includeAlpha;
+            startTime:settings.startTime.floatValue endTime:settings.endTime.floatValue
+            framesPerSecond:settings.framesPerSecond.integerValue
+            outputFormat:settings.formatTitle
+            outputOptions:settings.outputTitle
+            includeAlpha:settings.includesAlpha
+            progress:exportSheet.progress];
 }
 
 //==================================================================================
