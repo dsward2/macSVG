@@ -27,6 +27,8 @@
     IBOutlet NSButton * doneButton;
     
     BOOL createNewAnimateElement;
+    NSString * animateMacsvgid;                                  // the element that is being edited
+    NSDictionary<NSString *, NSString *> * shownFieldValues;     // what the fields had for it
 }
 
 -(void)loadSettingsForNewAnimateElement;

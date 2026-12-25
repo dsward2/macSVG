@@ -33,4 +33,8 @@
 
 - (void)useKeyPoints:(BOOL)useKeyPoints;
 
+// The element that keyValuesArray is for, or nil. Cancel forgets the key values.
+@property(readonly) NSString * macsvgidOfKeyValues;
+- (void)forgetKeyValues;
+
 @end

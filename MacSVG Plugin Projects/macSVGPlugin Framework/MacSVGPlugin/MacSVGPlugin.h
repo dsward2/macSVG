@@ -168,3 +168,5 @@
 @end
 
 #pragma clang diagnostic pop
+
+#import "MacSVGPlugin/AnimationElementEditor.h"      // a subclass, so it comes last

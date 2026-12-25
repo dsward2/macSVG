@@ -34,10 +34,10 @@
 
     NSArray * draggedNodes;
     BOOL acceptingDrop;
-}
 
-@property(strong) NSXMLElement * originalPathElement;
-@property(strong) NSXMLElement * originalAnimateElement;
+    NSString * animateMacsvgid;                             // the element that is being edited
+    NSArray<NSString *> * shownPathStringsArray;            // its paths when the window opened
+}
 
 @property(strong) NSXMLElement * masterPathElement;
 @property(strong) NSXMLElement * masterAnimateElement;

@@ -148,9 +148,7 @@
     BOOL result = [super beginEditForXMLElement:newPluginTargetXMLElement
             domElement:newPluginTargetDOMElement];
 
-    [self loadSettingsForElement];
-
-    [self enableButtons];
+    [self attributesDidChange];     // shows the elements, and selects the same one if it is still there
     
     return result;
 }
@@ -158,21 +156,44 @@
 #pragma clang diagnostic pop
 
 //==================================================================================
-//	loadSettingsForElement
+//	attributesDidChange
 //==================================================================================
 
-- (void) loadSettingsForElement
+// Undo, the attributes table or this editor may have changed the elements. The selected row stays selected.
+- (void)attributesDidChange
 {
+    NSString * selectedMacsvgid = selectedAnimateMacsvgid;
+
     [self.animateElementsTableView reloadData];
+
+    [self selectAnimateElementWithMacsvgid:selectedMacsvgid];
 }
 
 //==================================================================================
-//	updateElement
+//	selectAnimateElementWithMacsvgid:
 //==================================================================================
 
-- (void)updateElement
+- (void)selectAnimateElementWithMacsvgid:(NSString *)macsvgid
 {
-    [self updateDocumentViews];
+    NSArray<NSXMLElement *> * animateElements = [self animateElements];
+    NSMutableIndexSet * rowIndexes = [NSMutableIndexSet indexSet];
+    for (NSInteger i = 0; i < animateElements.count; i++)
+    {
+        if ([[animateElements[i] attributeForName:@"macsvgid"].stringValue isEqualToString:macsvgid])
+        {
+            [rowIndexes addIndex:i];
+        }
+    }
+    [self.animateElementsTableView selectRowIndexes:rowIndexes byExtendingSelection:NO];
+
+    [self rememberSelectedAnimateElement];
+    [self enableButtons];
+}
+
+- (void)rememberSelectedAnimateElement
+{
+    selectedAnimateMacsvgid = [[self animateElementAtCount:self.animateElementsTableView.selectedRow]
+            attributeForName:@"macsvgid"].stringValue;
 }
 
 //==================================================================================
@@ -196,14 +217,17 @@
 - (IBAction)editAnimateElementButtonAction:(id)sender
 {
     NSButton *targetButton = (NSButton *)sender;
-    
+
+    NSXMLElement * animateElement = [self animateElementAtCount:self.animateElementsTableView.selectedRow];
+    if (animateElement == NULL)
+    {
+        NSBeep();
+        return;
+    }
+
     // configure the preferred position of the popover
     [animatePopover showRelativeToRect:targetButton.bounds ofView:sender preferredEdge:NSMaxYEdge];
-    
-    NSInteger selectedAnimateElementIndex = self.animateElementsTableView.selectedRow;
-    
-    NSXMLElement * animateElement = [self animateElementAtCount:selectedAnimateElementIndex];
-    
+
     [animatePopoverViewController loadSettingsForAnimateElement:animateElement];
 }
 
@@ -221,175 +245,75 @@
 
 - (IBAction)manageAnimationPathButtonAction:(id)sender
 {
-    //NSLog(@"PathElementShapeAnimationEditor - manageAnimationPathButtonAction");
-
-    NSInteger selectedRow = self.animateElementsTableView.selectedRow;
-    
-    if (selectedRow != -1)
+    NSXMLElement * pathElement = [self pathElement];
+    NSXMLElement * animateElement = [self animateElementAtCount:self.animateElementsTableView.selectedRow];
+    if (pathElement == NULL || animateElement == NULL)
     {
-        NSXMLElement * animateElement = [self animateElementAtCount:selectedRow];
-        
-        if (animateElement != NULL)
-        {
-            NSXMLElement * targetElement = self.pluginTargetXMLElement;
-            NSString * targetName = (self.pluginTargetXMLElement).name;
-            if ([targetName isEqualToString:@"animate"] == YES)
-            {
-                NSXMLNode * parentNode = (self.pluginTargetXMLElement).parent;
-                if (parentNode.kind == NSXMLElementKind)
-                {
-                    NSXMLElement * parentElement = (NSXMLElement *)parentNode;
-                    NSString * parentName = parentElement.name;
-                    if ([parentName isEqualToString:@"path"] == YES)
-                    {
-                        targetElement = (NSXMLElement *)(self.pluginTargetXMLElement).parent;
-                    }
-                    else
-                    {
-                        targetElement = NULL;
-                    }
-                }
-            }
-        
-            if (targetElement != NULL)
-            {
-                [animationPathsPopoverViewController loadSettingsForMasterPathElement:targetElement animateElement:animateElement];
-                
-                // configure the preferred position of the popover
-                NSButton * targetButton = (NSButton *)sender;
-                [animationPathsPopover showRelativeToRect:targetButton.bounds ofView:sender preferredEdge:NSMaxYEdge];
-            }
-            else
-            {
-                NSLog(@"PathElementShapeAnimationEditor - targetElement is NULL");
-                NSBeep();
-            }
-        }
-        else
-        {
-            NSLog(@"PathElementShapeAnimationEditor - animateElement is NULL");
-            NSBeep();
-        }
-    }
-    else
-    {
-        NSLog(@"PathElementShapeAnimationEditor - row not selected");
         NSBeep();
+        return;
     }
+
+    [animationPathsPopoverViewController loadSettingsForMasterPathElement:pathElement animateElement:animateElement];
+
+    // configure the preferred position of the popover
+    NSButton * targetButton = (NSButton *)sender;
+    [animationPathsPopover showRelativeToRect:targetButton.bounds ofView:sender preferredEdge:NSMaxYEdge];
 }
 
 //==================================================================================
-//	setAttributesWithDictionary:
+//	setAttributes:ofAnimateElementWithMacsvgid:
 //==================================================================================
 
-- (void) setAttributesWithDictionary:(NSMutableDictionary *)animateAttributesDictionary
+// An empty value removes the attribute. Other attributes stay as they are.
+- (BOOL)setAttributes:(NSDictionary<NSString *, NSString *> *)attributes ofAnimateElementWithMacsvgid:(NSString *)macsvgid
 {
-    NSInteger selectedAnimateElementIndex = self.animateElementsTableView.selectedRow;
-    
-    NSXMLElement * animateElement = [self animateElementAtCount:selectedAnimateElementIndex];
+    NSXMLElement * animateElement = (macsvgid == NULL) ? NULL :
+            [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
 
-    NSArray * allKeys = animateAttributesDictionary.allKeys;
-    
-    for (NSString * aKey in allKeys)
+    NSMutableDictionary<NSString *, NSString *> * values = [NSMutableDictionary dictionary];
+    for (NSString * attributeName in attributes)
     {
-        NSString * aValue = animateAttributesDictionary[aKey];
-        
-        if (aValue.length == 0)
+        if (attributes[attributeName].length > 0)
         {
-            // if attribute value is empty, remove attribute
-            [animateElement removeAttributeForName:aKey];
-        }
-        else
-        {
-            NSXMLNode * attributeNode = [animateElement attributeForName:aKey];
-            
-            if (attributeNode == NULL)
-            {
-                attributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                attributeNode.name = aKey;
-                attributeNode.stringValue = aValue;
-                [animateElement addAttribute:attributeNode];
-            }
-            else
-            {
-                attributeNode.stringValue = aValue;
-            }
+            values[attributeName] = attributes[attributeName];
         }
     }
-    
-    [self updateDocumentViews];
+    return [self.macSVGPluginCallbacks setAttributes:[attributes.allKeys sortedArrayUsingSelector:@selector(compare:)]
+            values:values ofElement:animateElement actionName:@"Edit Animation" gesture:nil];
 }
 
 //==================================================================================
-//	countAnimateElements
+//	pathElement
 //==================================================================================
 
-- (NSInteger)countAnimateElements
+// The path in the document now. Undo can replace the element that the editor was opened for.
+- (NSXMLElement *)pathElement
 {
-    NSInteger result = 0;
-    
-    //NSArray * childArray = [self.pluginTargetXMLElement children];
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    NSXMLElement * element = (macsvgid == NULL) ? NULL : [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
 
-    /*
-    NSXMLElement * targetElement = self.pluginTargetXMLElement;
-    NSString * targetName = [self.pluginTargetXMLElement name];
-    if ([targetName isEqualToString:@"animate"] == YES)
+    if ([element.name isEqualToString:@"animate"])
     {
-        targetElement = [self.pluginTargetXMLElement parent];
+        element = (element.parent.kind == NSXMLElementKind) ? (NSXMLElement *)element.parent : NULL;
     }
-    */
+    return [element.name isEqualToString:@"path"] ? element : NULL;
+}
 
+//==================================================================================
+//	animateElements
+//==================================================================================
 
-    NSXMLElement * targetElement = self.pluginTargetXMLElement;
-    NSString * targetName = (self.pluginTargetXMLElement).name;
-    if ([targetName isEqualToString:@"animate"] == YES)
+// The <animate> elements that change the shape of the path
+- (NSArray<NSXMLElement *> *)animateElements
+{
+    NSMutableArray<NSXMLElement *> * result = [NSMutableArray array];
+    for (NSXMLElement * animateElement in [[self pathElement] elementsForName:@"animate"])
     {
-        NSXMLNode * parentNode = (self.pluginTargetXMLElement).parent;
-        if (parentNode.kind == NSXMLElementKind)
+        if ([[animateElement attributeForName:@"attributeName"].stringValue isEqualToString:@"d"])
         {
-            NSXMLElement * parentElement = (NSXMLElement *)parentNode;
-            NSString * parentName = parentElement.name;
-            if ([parentName isEqualToString:@"path"] == YES)
-            {
-                targetElement = (NSXMLElement *)(self.pluginTargetXMLElement).parent;
-            }
-            else
-            {
-                targetElement = NULL;
-            }
+            [result addObject:animateElement];
         }
     }
-
-    if (targetElement != NULL)
-    {
-        NSArray * childArray = targetElement.children;
-        
-        for (NSXMLNode * aChildNode in childArray)
-        {
-            NSXMLNodeKind nodeKind = aChildNode.kind;
-            if (nodeKind == NSXMLElementKind)
-            {
-                NSXMLElement * aChildElement = (NSXMLElement *)aChildNode;
-                
-                NSString * tagName = aChildElement.name;
-                
-                if ([tagName isEqualToString:@"animate"] == YES)
-                {
-                    NSXMLNode * attributeNameAttributeNode = [aChildElement attributeForName:@"attributeName"];
-                    if (attributeNameAttributeNode != NULL)
-                    {
-                        NSString * attributeNameValueString = attributeNameAttributeNode.stringValue;
-                        
-                        if ([attributeNameValueString isEqualToString:@"d"])
-                        {
-                            result++;;    // path animate found, increment count
-                        }
-                    }
-                }
-            }
-        }
-    }
-    
     return result;
 }
 
@@ -403,7 +327,7 @@
     
     if (aTableView == self.animateElementsTableView)
     {
-        result = [self countAnimateElements];
+        result = [self animateElements].count;
     }
     
     return result;
@@ -415,67 +339,8 @@
 
 - (NSXMLElement *)animateElementAtCount:(NSInteger)countIndex
 {
-    NSXMLElement * result = NULL;
-    NSInteger currentCount = 0;
-
-    NSXMLElement * targetElement = self.pluginTargetXMLElement;
-    NSString * targetName = (self.pluginTargetXMLElement).name;
-    if ([targetName isEqualToString:@"animate"] == YES)
-    {
-        NSXMLNode * parentNode = (self.pluginTargetXMLElement).parent;
-        if (parentNode.kind == NSXMLElementKind)
-        {
-            NSXMLElement * parentElement = (NSXMLElement *)parentNode;
-            NSString * parentName = parentElement.name;
-            if ([parentName isEqualToString:@"path"] == YES)
-            {
-                targetElement = (NSXMLElement *)(self.pluginTargetXMLElement).parent;
-            }
-            else
-            {
-                targetElement = NULL;
-            }
-        }
-    }
-
-    if (targetElement != NULL)
-    {
-        NSArray * childArray = targetElement.children;
-        
-        for (NSXMLNode * aChildNode in childArray)
-        {
-            NSXMLNodeKind nodeKind = aChildNode.kind;
-            if (nodeKind == NSXMLElementKind)
-            {
-                NSXMLElement * aChildElement = (NSXMLElement *)aChildNode;
-                
-                NSString * tagName = aChildElement.name;
-                
-                if ([tagName isEqualToString:@"animate"] == YES)
-                {
-                    NSXMLNode * attributeNameAttributeNode = [aChildElement attributeForName:@"attributeName"];
-                    if (attributeNameAttributeNode != NULL)
-                    {
-                        NSString * attributeNameValueString = attributeNameAttributeNode.stringValue;
-                        
-                        if ([attributeNameValueString isEqualToString:@"d"])
-                        {
-                            if (countIndex == currentCount)
-                            {
-                                // requested animate element found
-                                result = aChildElement;
-                                break;
-                            }
-                        
-                            currentCount++;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    return result;
+    NSArray<NSXMLElement *> * animateElements = [self animateElements];
+    return (countIndex >= 0 && countIndex < animateElements.count) ? animateElements[countIndex] : NULL;
 }
 
 //==================================================================================
@@ -556,82 +421,48 @@
 	id aTableView = aNotification.object;
     if (aTableView == self.animateElementsTableView)
     {
+        [self rememberSelectedAnimateElement];
         [self enableButtons];
     }
 }
 
 //==================================================================================
-//	createNewAnimateElement
+//	addAnimateElementWithAttributes:
 //==================================================================================
 
-- (NSXMLElement *)createNewAnimateElement
+// Adds the element with all its attributes in one Undo step, and selects its row
+- (BOOL)addAnimateElementWithAttributes:(NSDictionary<NSString *, NSString *> *)attributes
 {
-    NSXMLElement * resultElement = NULL;
-    
-    NSXMLElement * newAnimateElement = [[NSXMLElement alloc] initWithName:@"animate"];
-    
+    NSXMLElement * pathElement = [self pathElement];
+    if (pathElement == NULL)
+    {
+        NSBeep();
+        return NO;
+    }
+
     NSString * macsvgid = (self.macSVGPluginCallbacks).newMacsvgid;
-    NSXMLNode * MacsvgidAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    MacsvgidAttributeNode.name = @"macsvgid";
-    MacsvgidAttributeNode.stringValue = macsvgid;
-    [newAnimateElement addAttribute:MacsvgidAttributeNode];
-    
-    NSXMLNode * attributeNameAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    attributeNameAttributeNode.name = @"attributeName";
-    attributeNameAttributeNode.stringValue = @"d";
-    [newAnimateElement addAttribute:attributeNameAttributeNode];
-
-    NSXMLElement * targetElement = self.pluginTargetXMLElement;
-    NSString * targetName = (self.pluginTargetXMLElement).name;
-    if ([targetName isEqualToString:@"animate"] == YES)
+    NSXMLElement * newAnimateElement = [[NSXMLElement alloc] initWithName:@"animate"];
+    [newAnimateElement addAttribute:[NSXMLNode attributeWithName:@"macsvgid" stringValue:macsvgid]];
+    [newAnimateElement addAttribute:[NSXMLNode attributeWithName:@"attributeName" stringValue:@"d"]];
+    [newAnimateElement addAttribute:[NSXMLNode attributeWithName:@"values"
+            stringValue:[pathElement attributeForName:@"d"].stringValue ?: @""]];
+    for (NSString * attributeName in [attributes.allKeys sortedArrayUsingSelector:@selector(compare:)])
     {
-        NSXMLNode * parentNode = (self.pluginTargetXMLElement).parent;
-        if (parentNode.kind == NSXMLElementKind)
+        if (attributes[attributeName].length > 0)
         {
-            NSXMLElement * parentElement = (NSXMLElement *)parentNode;
-            NSString * parentName = parentElement.name;
-            if ([parentName isEqualToString:@"path"] == YES)
-            {
-                targetElement = (NSXMLElement *)(self.pluginTargetXMLElement).parent;
-            }
-            else
-            {
-                targetElement = NULL;
-            }
+            [newAnimateElement addAttribute:[NSXMLNode attributeWithName:attributeName stringValue:attributes[attributeName]]];
         }
     }
 
-
-
-    if (targetElement != NULL)
+    if ([self.macSVGPluginCallbacks addElement:newAnimateElement parent:pathElement index:pathElement.childCount
+            actionName:@"Add Animation"] == NO)
     {
-        NSString * masterPathString = @"";
-        //NSXMLNode * masterPathAttributeNode = [self.pluginTargetXMLElement attributeForName:@"d"];
-        NSXMLNode * masterPathAttributeNode = [targetElement attributeForName:@"d"];
-        if (masterPathAttributeNode != NULL)
-        {
-            masterPathString = masterPathAttributeNode.stringValue;
-        }
-        NSXMLNode * valuesAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        valuesAttributeNode.name = @"values";
-        valuesAttributeNode.stringValue = masterPathString;
-        [newAnimateElement addAttribute:valuesAttributeNode];
-        
-        //[self.pluginTargetXMLElement addChild:newAnimateElement];  // add animate element to path element
-        [targetElement addChild:newAnimateElement];  // add animate element to path element
-        
-        [self.animateElementsTableView reloadData];
-        
-        NSInteger animateElementsCount = [self countAnimateElements];
-
-        NSIndexSet * newRowIndex = [NSIndexSet indexSetWithIndex:(animateElementsCount - 1)];
-
-        [self.animateElementsTableView selectRowIndexes:newRowIndex byExtendingSelection:NO];
-        
-        [self enableButtons];
+        return NO;
     }
-    
-    return resultElement;
+
+    [self.animateElementsTableView reloadData];
+    [self selectAnimateElementWithMacsvgid:macsvgid];
+    return YES;
 }
 
 //==================================================================================
@@ -640,30 +471,12 @@
 
 -(void)enableButtons
 {
-    NSInteger animateElementsCount = [self countAnimateElements];
-    
-    if (animateElementsCount == 0)
-    {
-        [editAnimateElementButton setEnabled:NO];
-        [deleteAnimateElementButton setEnabled:NO];
-        [managePathsForAnimateButton setEnabled:NO];
-    }
-    else
-    {
-        NSInteger selectedRow = self.animateElementsTableView.selectedRow;
-        if (selectedRow == -1)
-        {
-            [editAnimateElementButton setEnabled:NO];
-            [deleteAnimateElementButton setEnabled:NO];
-            [managePathsForAnimateButton setEnabled:NO];
-        }
-        else
-        {
-            [editAnimateElementButton setEnabled:YES];
-            [deleteAnimateElementButton setEnabled:YES];
-            [managePathsForAnimateButton setEnabled:YES];
-        }
-    }
+    BOOL isSelected = ([self animateElementAtCount:self.animateElementsTableView.selectedRow] != NULL);
+
+    [addAnimateElementButton setEnabled:([self pathElement] != NULL)];
+    [editAnimateElementButton setEnabled:isSelected];
+    [deleteAnimateElementButton setEnabled:isSelected];
+    [managePathsForAnimateButton setEnabled:isSelected];
 }
 
 @end
