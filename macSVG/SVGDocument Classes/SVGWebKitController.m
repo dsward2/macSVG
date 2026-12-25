@@ -551,6 +551,9 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     
     NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
     
+    // Undo, or an edit of the style, can bring back an older zoom
+    [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
+
     // the web view, like Undo, cannot read a namespace that is declared twice
     [macSVGDocument removeDuplicateNamespaceAttributesAtElement:[svgXmlDocument rootElement]];
 
@@ -570,8 +573,6 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
             MIMEType:mimeType
             textEncodingName:@"UTF-8"
             baseURL:baseURL];
-    
-    [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
 
     if (getXmlString == YES)
     {
@@ -653,6 +654,9 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     
     NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
     
+    // Undo, or an edit of the style, can bring back an older zoom
+    [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
+
     // the web view, like Undo, cannot read a namespace that is declared twice
     [macSVGDocument removeDuplicateNamespaceAttributesAtElement:[svgXmlDocument rootElement]];
 
@@ -678,8 +682,6 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
             textEncodingName:@"UTF-8"
             baseURL:baseURL];
 
-    [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
-    
     [self.svgWebView setEditable:NO];
 }
 
@@ -2330,6 +2332,18 @@ function deltaTransformPoint(matrix, x, y) {
     if (value != nil && [domElement hasAttribute:attributeName] && [[domElement getAttribute:attributeName] isEqualToString:value])
     {
         return YES;
+    }
+    
+    // A new image can need the xlink prefix. Loading the page again would interrupt the drawing, and its elements
+    // already have their namespaces.
+    if (self.macSVGDocumentWindowController.creatingNewElement && [attributeName hasPrefix:@"xmlns:"])
+    {
+        NSXMLNode * namespaceNode = [element namespaceForPrefix:[attributeName substringFromIndex:@"xmlns:".length]];
+        if (namespaceNode != nil)
+        {
+            [domElement setAttributeNS:@"http://www.w3.org/2000/xmlns/" qualifiedName:attributeName value:namespaceNode.stringValue];
+            return YES;
+        }
     }
     
     // The page gets its zoom from the root element. Scripts, animations and their timing start with the page.

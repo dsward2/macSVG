@@ -254,57 +254,34 @@
 //	setSVGZoomStyleWithFloat:
 //==================================================================================
 
+// The zoom is kept in the style of the root element, where the page gets it when it is loaded. It only changes how the
+// drawing is shown, so this makes no Undo step and does not mark the document as edited.
 - (void)setSVGZoomStyleWithFloat:(float)zoomFactor
 {
     self.zoomFactor = zoomFactor;
-    //NSString * zoomFactorString = [NSString stringWithFormat:@"%f", zoomFactor];
     NSString * zoomFactorString = [self allocFloatString:zoomFactor];
 
     MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
     NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
     NSXMLElement * rootElement = [svgXmlDocument rootElement];
+    if (rootElement == nil)
+    {
+        return;
+    }
 
     XMLOutlineController * xmlOutlineController = macSVGDocumentWindowController.xmlOutlineController;
-    
     NSString * newStyleAttributeString = [xmlOutlineController addCSSStyleName:@"zoom" styleValue:zoomFactorString toXMLElement:rootElement];
-    
-    NSXMLNode * styleAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    
-    styleAttributeNode.name = @"style";
-    styleAttributeNode.stringValue = newStyleAttributeString;
-    
-    [rootElement addAttribute:styleAttributeNode];
-    
-    if (self.skipLiveDOMZoomUpdate == YES)
+    if ([newStyleAttributeString isEqualToString:[rootElement attributeForName:@"style"].stringValue])
     {
-        return;     // the page is about to be reloaded from the XML document, which now has the new zoom
+        return;
     }
-    
-    NSXMLNode * MacsvgidAttributeNode = [rootElement attributeForName:@"macsvgid"];
-    if (MacsvgidAttributeNode != NULL)
+
+    NSError * error = nil;
+    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithElement:rootElement attribute:@"style"
+            value:newStyleAttributeString];
+    if ([commands applyToXMLDocument:svgXmlDocument error:&error] == nil)
     {
-        NSString * macsvgid = MacsvgidAttributeNode.stringValue;
-        
-        if (macsvgid.length > 0)
-        {
-            DOMElement * aDOMElement = [svgWebKitController domElementForMacsvgid:macsvgid];
-            
-            if (aDOMElement == NULL)
-            {
-                DOMDocument * domDocument = self.mainFrame.DOMDocument;
-                DOMNodeList * svgElementsList = [domDocument getElementsByTagNameNS:svgNamespace localName:@"svg"];
-                if (svgElementsList.length > 0)
-                {
-                    DOMNode * domSvgElementNode = [svgElementsList item:0];
-                    aDOMElement = (DOMElement *)domSvgElementNode;
-                }
-            }
-            
-            if (aDOMElement != NULL)
-            {
-                [aDOMElement setAttribute:@"style" value:newStyleAttributeString];
-            }
-        }
+        NSLog(@"setSVGZoomStyleWithFloat failed: %@", error);
     }
 }
 

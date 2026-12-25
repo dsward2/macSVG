@@ -2592,22 +2592,6 @@
         }
     }
 
-    
-    if (self.currentToolMode == toolModeImage)
-    {
-        // <svg> element requires xmlns:xlink="http://www.w3.org/1999/xlink"
-        
-        NSXMLNode * namespaceAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLNamespaceKind];
-        namespaceAttributeNode.name = @"xlink";
-        namespaceAttributeNode.stringValue = @"http://www.w3.org/1999/xlink";
-
-        MacSVGDocument * macSVGDocument = self.document;
-        NSXMLElement * rootElement = [macSVGDocument.svgXmlDocument rootElement];
-
-        [rootElement addNamespace:namespaceAttributeNode];
-    }
-    
-    
     self.svgXMLDOMSelectionManager.activeXMLElement = NULL;
     
     [self restoreSettingsForTool];
@@ -4618,17 +4602,11 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         scrollToPoint = NSMakePoint(newMidX, newMidY);
     }
     
-    // Update only the XML document; the reload below redraws the page at the new zoom.
-    SVGWebView * svgWebView = self.svgWebKitController.svgWebView;
-    svgWebView.skipLiveDOMZoomUpdate = YES;
-
-    [svgWebView setSVGZoomStyleWithFloat:zoomFactor];
+    [self.svgWebKitController.svgWebView setSVGZoomStyleWithFloat:zoomFactor];
 
     [self.svgWebKitController setScrollToPoint:scrollToPoint];
     
     [self reloadAllViews];
-    
-    svgWebView.skipLiveDOMZoomUpdate = NO;
 }
 
 //==================================================================================
@@ -4649,17 +4627,11 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     CGFloat newMidY = (documentVisibleRect.origin.y * scaleFactor) - ((documentVisibleRect.size.height * scaleFactor) / 2.0f);
     NSPoint scrollToPoint = NSMakePoint(newMidX, newMidY);
     
-    // Update only the XML document; the reload below redraws the page at the new zoom.
-    SVGWebView * svgWebView = self.svgWebKitController.svgWebView;
-    svgWebView.skipLiveDOMZoomUpdate = YES;
-
-    [svgWebView setSVGZoomStyleWithFloat:zoomFactor];
+    [self.svgWebKitController.svgWebView setSVGZoomStyleWithFloat:zoomFactor];
 
     [self.svgWebKitController setScrollToPoint:scrollToPoint];
 
     [self reloadAllViews];
-    
-    svgWebView.skipLiveDOMZoomUpdate = NO;
 }
 
 //==================================================================================
@@ -4697,17 +4669,11 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     if (scrollToPoint.x < 0) scrollToPoint.x = 0;
     if (scrollToPoint.y < 0) scrollToPoint.y = 0;
     
-    // Update only the XML document for now. Changing the live page here would redraw the old
-    // page at the new zoom with the old scroll position, and the reload below redraws it again.
-    svgWebView.skipLiveDOMZoomUpdate = YES;
-    
     [svgWebView setSVGZoomStyleWithFloat:newZoom];
 
     [self.svgWebKitController setScrollToPoint:scrollToPoint];
 
     [self reloadAllViews];
-    
-    svgWebView.skipLiveDOMZoomUpdate = NO;
 }
 
 //==================================================================================
@@ -4716,16 +4682,11 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)resetZoom:(id)sender
 {
-    SVGWebView * svgWebView = self.svgWebKitController.svgWebView;
-    svgWebView.skipLiveDOMZoomUpdate = YES;     // the reload below redraws the page at the new zoom
-
-    [svgWebView setSVGZoomStyleWithFloat:1.0f];
+    [self.svgWebKitController.svgWebView setSVGZoomStyleWithFloat:1.0f];
 
     [self.svgWebKitController setScrollToPoint:NSZeroPoint];    // back to the origin, not the old pan
 
     [self reloadAllViews];
-    
-    svgWebView.skipLiveDOMZoomUpdate = NO;
 }
 
 //==================================================================================

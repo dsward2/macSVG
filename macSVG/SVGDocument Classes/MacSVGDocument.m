@@ -1342,6 +1342,29 @@ style=\"zoom: 1;\">";
 }
 
 //==================================================================================
+//	declareXLinkPrefixWithGesture:
+//==================================================================================
+
+// The root element declares the prefix, in the same Undo step as the new element that needs it
+- (BOOL)declareXLinkPrefixWithGesture:(id)gesture
+{
+    NSXMLElement * root = self.svgXmlDocument.rootElement;
+    if ([root namespaceForPrefix:@"xlink"] != nil || [root attributeForName:@"xmlns:xlink"] != nil)
+    {
+        return YES;
+    }
+    NSError * error = nil;
+    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithElement:root attribute:@"xmlns:xlink"
+            value:@"http://www.w3.org/1999/xlink"];
+    if ([self changeWithEditCommands:commands actionName:@"Draw" gesture:gesture error:&error] == NO)
+    {
+        NSLog(@"declareXLinkPrefix failed: %@", error);
+        return NO;
+    }
+    return YES;
+}
+
+//==================================================================================
 //	useElementForImageElement:x:y:gesture:
 //==================================================================================
 
@@ -1616,6 +1639,11 @@ style=\"zoom: 1;\">";
                 attributesDictionary[@"xlink:role"] = imageURLString;
             }
         }
+    }
+    
+    if (attributesDictionary[@"xlink:href"] != nil && [self declareXLinkPrefixWithGesture:gesture] == NO)
+    {
+        return nil;
     }
     
     [newElement setAttributesWithDictionary:attributesDictionary];
