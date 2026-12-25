@@ -158,8 +158,8 @@ private struct ExportImagesSettingsView: View {
             Text(title)
                 .fixedSize()
                 .accessibilityHidden(true)
-            TextField(title, text: text)
-                .labelsHidden()
+            TextField("", text: text)
+                .accessibilityLabel(title)
                 .frame(width: 57)
         }
     }
