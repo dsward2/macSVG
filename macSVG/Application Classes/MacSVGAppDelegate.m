@@ -22,7 +22,7 @@
 #import "TextDocument.h"
 #import "WebKitInterface.h"
 #import "NetworkConnectionManager.h"
-#import "ToolSettingsPopoverViewController.h"
+#import "macSVG-Swift.h"
 #import "WebServerController.h"
 #import "ApprovedScriptsList.h"
 #import "MCPServerController.h"
@@ -1729,13 +1729,11 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 
         if (selectedExamplesArray == self.testSuiteArray)
         {
-            macSVGDocument.macSVGDocumentWindowController.toolSettingsPopoverViewController.showCheckerboardBackground = NO;
-            macSVGDocument.macSVGDocumentWindowController.toolSettingsPopoverViewController.checkerboardBackgroundCheckboxButton.state = NO;
+            macSVGDocument.macSVGDocumentWindowController.toolSettings.showCheckerboardBackground = NO;
         }
         else
         {
-            macSVGDocument.macSVGDocumentWindowController.toolSettingsPopoverViewController.showCheckerboardBackground = YES;
-            macSVGDocument.macSVGDocumentWindowController.toolSettingsPopoverViewController.checkerboardBackgroundCheckboxButton.state = YES;
+            macSVGDocument.macSVGDocumentWindowController.toolSettings.showCheckerboardBackground = YES;
         }
     }
 }

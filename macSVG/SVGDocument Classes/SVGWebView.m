@@ -14,7 +14,6 @@
 #import "NSOutlineView_Extensions.h"
 #import "MacSVGAppDelegate.h"
 #import "SVGDTDData.h"
-#import "ToolSettingsPopoverViewController.h"
 #import "HorizontalRulerView.h"
 #import "VerticalRulerView.h"
 #import "macSVG-Swift.h"

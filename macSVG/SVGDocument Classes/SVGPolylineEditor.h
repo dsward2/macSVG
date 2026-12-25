@@ -10,12 +10,12 @@
 
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
+#import "MacSVGPanelProtocols.h"
 
 @class SVGWebKitController;
 @class MacSVGDocumentWindowController;
 @class DOMMouseEventsController;
 @class SVGXMLDOMSelectionManager;
-@class ToolSettingsPopoverViewController;
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -32,7 +32,7 @@
     IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;  
     IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
     IBOutlet DOMMouseEventsController * domMouseEventsController;
-    IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;
+    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
 }
 
 @property(strong) NSMutableArray * polylinePointsArray;     // array of dictionaries of x,y points

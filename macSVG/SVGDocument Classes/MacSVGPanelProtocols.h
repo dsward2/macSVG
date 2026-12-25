@@ -69,6 +69,33 @@ NS_SWIFT_UI_ACTOR
 
 @end
 
+// How the window shows the selection and the handles of the path editors: colors as "#rrggbb", sizes with "px"
+NS_SWIFT_UI_ACTOR
+@protocol MacSVGToolSettingsReading <NSObject>
+
+@property(nonatomic, readonly) NSString * selectionStrokeColor;
+@property(nonatomic, readonly) NSString * selectionStrokeWidth;
+@property(nonatomic, readonly) NSString * selectionHandleColor;
+@property(nonatomic, readonly) NSString * selectionHandleSize;
+
+@property(nonatomic, readonly) NSString * pathEndpointStrokeColor;
+@property(nonatomic, readonly) NSString * pathEndpointStrokeWidth;
+@property(nonatomic, readonly) NSString * pathEndpointFillColor;
+@property(nonatomic, readonly) NSString * pathEndpointRadius;
+
+@property(nonatomic, readonly) NSString * pathCurvePointStrokeColor;
+@property(nonatomic, readonly) NSString * pathCurvePointStrokeWidth;
+@property(nonatomic, readonly) NSString * pathCurvePointFillColor;
+@property(nonatomic, readonly) NSString * pathCurvePointRadius;
+
+@property(nonatomic, readonly) NSString * pathLineStrokeColor;
+@property(nonatomic, readonly) NSString * pathLineStrokeWidth;
+
+@property(nonatomic, readonly) BOOL showCheckerboardBackground;
+@property(nonatomic, readonly) BOOL validateElementPlacement;   // offer only the places that the SVG DTD allows
+
+@end
+
 NS_SWIFT_UI_ACTOR
 @protocol MacSVGToolSettingsHosting <NSObject>
 

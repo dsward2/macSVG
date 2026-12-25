@@ -19,7 +19,6 @@
 //#import "WebKitInterface.h"
 #import "DOMSelectionCacheRecord.h"
 #import "SelectedElementsManager.h"
-#import "ToolSettingsPopoverViewController.h"
 #import "PathFunctions.h"
 #import "SVGPathEditor.h"
 #import "SVGPolylineEditor.h"
@@ -974,8 +973,8 @@
                 
                 if (NSIsEmptyRect(boundingBox) == NO)
                 {
-                    NSString * selectionStrokeColor = toolSettingsPopoverViewController.selectionStrokeColor;
-                    NSString * selectionStrokeWidth = toolSettingsPopoverViewController.selectionStrokeWidth;
+                    NSString * selectionStrokeColor = toolSettings.selectionStrokeColor;
+                    NSString * selectionStrokeWidth = toolSettings.selectionStrokeWidth;
                     
                     float bboxX = boundingBox.origin.x;
                     float bboxY = boundingBox.origin.y;
@@ -1047,8 +1046,8 @@
     float bboxWidth = 7;
     float bboxHeight = 7;
 
-    NSString * selectionHandleColor = toolSettingsPopoverViewController.selectionHandleColor;
-    NSString * selectionHandleSize = toolSettingsPopoverViewController.selectionHandleSize;
+    NSString * selectionHandleColor = toolSettings.selectionHandleColor;
+    NSString * selectionHandleSize = toolSettings.selectionHandleSize;
 
     NSPoint scaleForDOMElementHandles = [svgWebKitController scaleForDOMElementHandles:handleOwnerElement];
     
@@ -1159,10 +1158,10 @@
         handleName:(NSString *)handleName
         pluginName:(NSString *)pluginName
 {
-    NSString * pluginHandleStrokeWidth = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
-    NSString * pluginHandleStrokeColor = toolSettingsPopoverViewController.pathEndpointStrokeColor;
-    NSString * pluginHandleFillColor = toolSettingsPopoverViewController.pathEndpointFillColor;
-    NSString * pluginHandleSize = toolSettingsPopoverViewController.pathEndpointRadius;
+    NSString * pluginHandleStrokeWidth = toolSettings.pathEndpointStrokeWidth;
+    NSString * pluginHandleStrokeColor = toolSettings.pathEndpointStrokeColor;
+    NSString * pluginHandleFillColor = toolSettings.pathEndpointFillColor;
+    NSString * pluginHandleSize = toolSettings.pathEndpointRadius;
 
     NSPoint scaleForDOMElementHandles = [svgWebKitController scaleForDOMElementHandles:handleOwnerElement];
 
@@ -1187,7 +1186,7 @@
 
     DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;
 
-    NSString * pointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+    NSString * pointRadiusString = toolSettings.pathEndpointRadius;
     float pointRadius = pointRadiusString.floatValue;
     //pointRadius *= 2.0f;
     pointRadius *= maxHandleScale;
@@ -1546,15 +1545,15 @@
         return;
     }
     
-    float handleSize = toolSettingsPopoverViewController.selectionHandleSize.floatValue;
+    float handleSize = toolSettings.selectionHandleSize.floatValue;
     
     if (handleSize <= 0)
     {
         handleSize = 7.0f;
     }
     
-    float pointRadius = toolSettingsPopoverViewController.pathEndpointRadius.floatValue;
-    float pointStrokeWidth = toolSettingsPopoverViewController.pathEndpointStrokeWidth.floatValue;
+    float pointRadius = toolSettings.pathEndpointRadius.floatValue;
+    float pointStrokeWidth = toolSettings.pathEndpointStrokeWidth.floatValue;
     
     DOMNodeList * childNodes = handlesGroup.childNodes;
     
@@ -1758,7 +1757,7 @@
     
     if (self.segmentStrokeWidth == 0)
     {
-        NSString * selectionStrokeWidthString = toolSettingsPopoverViewController.selectionStrokeWidth;
+        NSString * selectionStrokeWidthString = toolSettings.selectionStrokeWidth;
         scaledStrokeWidthFloat = selectionStrokeWidthString.floatValue;
         scaledStrokeWidthFloat *= scaleForDOMElementHandles;
         
@@ -1932,7 +1931,7 @@
             [pointHandleCircleElement setAttributeNS:NULL qualifiedName:@"stroke" value:selectionHandleColor];
             [pointHandleCircleElement setAttributeNS:NULL qualifiedName:@"stroke-width" value:selectionStrokeWidth];
             
-            NSString * pointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+            NSString * pointRadiusString = toolSettings.pathEndpointRadius;
             float pointRadius = pointRadiusString.floatValue;
             pointRadius *= 2.0f;
             pointRadiusString = [self allocPxString:pointRadius];
@@ -2051,7 +2050,7 @@
     
     if (self.segmentStrokeWidth == 0)
     {
-        NSString * selectionStrokeWidthString = toolSettingsPopoverViewController.selectionStrokeWidth;
+        NSString * selectionStrokeWidthString = toolSettings.selectionStrokeWidth;
         scaledStrokeWidthFloat = selectionStrokeWidthString.floatValue;
         scaledStrokeWidthFloat *= scaleForDOMElementHandles;
         
@@ -2225,7 +2224,7 @@
             [pointHandleCircleElement setAttributeNS:NULL qualifiedName:@"stroke" value:selectionHandleColor];
             [pointHandleCircleElement setAttributeNS:NULL qualifiedName:@"stroke-width" value:selectionStrokeWidth];
             
-            NSString * pointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+            NSString * pointRadiusString = toolSettings.pathEndpointRadius;
             float pointRadius = pointRadiusString.floatValue;
             pointRadius *= 2.0f;
             pointRadiusString = [self allocPxString:pointRadius];
@@ -2268,7 +2267,7 @@
     
     if (self.segmentStrokeWidth == 0)
     {
-        NSString * selectionStrokeWidthString = toolSettingsPopoverViewController.selectionStrokeWidth;
+        NSString * selectionStrokeWidthString = toolSettings.selectionStrokeWidth;
         scaledStrokeWidthFloat = selectionStrokeWidthString.floatValue;
         scaledStrokeWidthFloat *= scaleForDOMElementHandles;
         

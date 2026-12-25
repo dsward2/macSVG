@@ -13,7 +13,6 @@
 #import "DOMMouseEventsController.h"
 #import "SVGXMLDOMSelectionManager.h"
 #import "SelectedElementsManager.h"
-#import "ToolSettingsPopoverViewController.h"
 #import "EditorUIFrameController.h"
 #import "MacSVGPlugin/MacSVGPlugin.h"
 #import "MacSVGDocument.h"
@@ -227,9 +226,9 @@
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cx" value:cxString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cy" value:cyString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"fill"
-            value:toolSettingsPopoverViewController.pathCurvePointFillColor];
+            value:toolSettings.pathCurvePointFillColor];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke"
-            value:toolSettingsPopoverViewController.pathCurvePointStrokeColor];
+            value:toolSettings.pathCurvePointStrokeColor];
     
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke-width"
             value:strokeWidthString];
@@ -261,17 +260,17 @@
 
     float scaleFactor = [svgWebKitController maxScaleForDOMElementHandles:polylineHandlesGroup];
     
-    NSString * polylinePointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+    NSString * polylinePointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
     float polylinePointStrokeWidthFloat = polylinePointStrokeWidthString.floatValue;
     polylinePointStrokeWidthFloat *= scaleFactor;
     polylinePointStrokeWidthString = [self allocPxString:polylinePointStrokeWidthFloat];
 
-    NSString * polylineLineStrokeWidthString = toolSettingsPopoverViewController.pathLineStrokeWidth;
+    NSString * polylineLineStrokeWidthString = toolSettings.pathLineStrokeWidth;
     float polylineLineStrokeWidthFloat = polylineLineStrokeWidthString.floatValue;
     polylineLineStrokeWidthFloat *= scaleFactor;
     polylineLineStrokeWidthString = [self allocPxString:polylineLineStrokeWidthFloat];
 
-    NSString * polylinePointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+    NSString * polylinePointRadiusString = toolSettings.pathEndpointRadius;
     float polylinePointRadiusFloat = polylinePointRadiusString.floatValue;
     polylinePointRadiusFloat *= scaleFactor;
     polylinePointRadiusString = [self allocPxString:polylinePointRadiusFloat];
@@ -283,9 +282,9 @@
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cx" value:xPxString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cy" value:yPxString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"fill"
-            value:toolSettingsPopoverViewController.pathEndpointFillColor];
+            value:toolSettings.pathEndpointFillColor];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke"
-            value:toolSettingsPopoverViewController.pathEndpointStrokeColor];
+            value:toolSettings.pathEndpointStrokeColor];
     
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke-width"
             value:polylinePointStrokeWidthString];

@@ -7,7 +7,6 @@
 //
 
 #import "CheckeredBackgroundView.h"
-#import "ToolSettingsPopoverViewController.h"
 
 @implementation CheckeredBackgroundView
 
@@ -33,7 +32,7 @@
     
     NSRect boundsRect = self.bounds;
     
-    if (toolSettingsPopoverViewController.showCheckerboardBackground == YES)
+    if (toolSettings.showCheckerboardBackground == YES)
     {
         NSInteger columnsCount = boundsRect.size.width / 10.0f;
         NSInteger rowsCount = boundsRect.size.height / 10.0f;
