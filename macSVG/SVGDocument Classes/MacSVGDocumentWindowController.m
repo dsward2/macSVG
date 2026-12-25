@@ -1374,8 +1374,7 @@
 
 - (IBAction)svgElementsButtonClicked:(id)sender
 {
-    [svgElementsButton setState:YES];
-    [svgToolsButton setState:NO];
+    self.editorState.elementsPanelShown = YES;
     [self showSVGElementsPanel];
     [self resetToolsPanel];
 }
@@ -1386,8 +1385,7 @@
 
 - (IBAction)svgToolsButtonClicked:(id)sender
 {
-    [svgToolsButton setState:YES];
-    [svgElementsButton setState:NO];
+    self.editorState.elementsPanelShown = NO;
     [self showToolsPanel];
     [self resetToolsPanel];
 }
@@ -1429,6 +1427,19 @@
     NSView * toolPalette = [MacSVGToolPalette makeViewWithState:self.editorState window:self];
     toolPalette.frame = toolPaletteContainer.bounds;
     [toolPaletteContainer addSubview:toolPalette];
+
+    NSView * toolsAndElementsSwitch = [MacSVGPanelHeaderBars makeToolsAndElementsSwitchWithState:self.editorState window:self];
+    toolsAndElementsSwitch.frame = toolsAndElementsSwitchContainer.bounds;
+    [toolsAndElementsSwitchContainer addSubview:toolsAndElementsSwitch];
+
+    NSView * outlineBar = [MacSVGPanelHeaderBars makeOutlineBarWithState:self.editorState outline:self.xmlOutlineController];
+    outlineBar.frame = outlineHeaderContainer.bounds;
+    [outlineHeaderContainer addSubview:outlineBar];
+
+    NSView * attributesBar = [MacSVGPanelHeaderBars makeAttributesBarWithState:self.editorState
+            table:self.xmlAttributesTableController window:self];
+    attributesBar.frame = attributesHeaderContainer.bounds;
+    [attributesHeaderContainer addSubview:attributesBar];
     
     [self updateRulers];
     
@@ -1444,8 +1455,6 @@
     [elementsTopBottomSplitView adjustSubviews];    // elements top/bottom
     [attributesTopBottomSplitView adjustSubviews];  // attributes top/bottom
     
-    [self resizeToolButtons];
-
     //[elementsTopBottomSplitView setPosition:252 ofDividerAtIndex:0];
     
     //[self.editorUIFrameController setValidAttributesView];
@@ -2927,23 +2936,6 @@
 
 // ================================================================
 
-- (void)setElementsButtonPosition:(NSButton *)aButton
-        position:(NSUInteger)position
-{
-    NSView * parentView = aButton.superview;
-    NSRect parentFrame = parentView.frame;
-    
-    float buttonWidthFloat = parentFrame.size.width / 2.0f;
-    NSUInteger buttonWidth = (NSUInteger)buttonWidthFloat;
-    
-    NSRect buttonFrame = aButton.frame;
-    buttonFrame.origin.x = position * buttonWidth;
-    buttonFrame.size.width = buttonWidth;
-    aButton.frame = buttonFrame;
-}
-
-// ================================================================
-
 - (void)setColorWellPosition:(NSColorWell *)aColorWell row:(NSUInteger)row
         column:(NSUInteger)column
 {
@@ -2957,14 +2949,6 @@
     newFrame.origin.x = column * width;
     newFrame.size.width = width;
     aColorWell.frame = newFrame;
-}
-
-// ================================================================
-
-- (void)resizeToolButtons
-{
-    [self setElementsButtonPosition:svgToolsButton position:0];
-    [self setElementsButtonPosition:svgElementsButton position:1];
 }
 
 // ================================================================
@@ -4312,7 +4296,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         tryOutlineFirst = YES;
     }
     
-    if (svgElementsButton.state == 1)
+    if (self.editorState.elementsPanelShown == YES)
     {
         tryOutlineFirst = NO;
     }
@@ -4375,16 +4359,22 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     {
         NSInteger selectedRow = (self.xmlAttributesTableController.xmlAttributesTableView).selectedRow;
 
-        NSDictionary * attributeDictionary = (self.xmlAttributesTableController.xmlAttributesArray)[selectedRow];
+        if (selectedRow >= 0)
+        {
+            NSDictionary * attributeDictionary = (self.xmlAttributesTableController.xmlAttributesArray)[selectedRow];
 
-        attributeName = attributeDictionary[@"name"];
+            attributeName = attributeDictionary[@"name"];
+        }
     }
     
     if (self.editorUIFrameController.validAttributesController.validAttributesTableView == firstResponder)
     {
         NSInteger selectedRow = (self.editorUIFrameController.validAttributesController.validAttributesTableView).selectedRow;
         
-        attributeName = (self.editorUIFrameController.validAttributesController.attributeKeysArray)[selectedRow];
+        if (selectedRow >= 0)
+        {
+            attributeName = (self.editorUIFrameController.validAttributesController.attributeKeysArray)[selectedRow];
+        }
     }
 
     if (attributeName != NULL)

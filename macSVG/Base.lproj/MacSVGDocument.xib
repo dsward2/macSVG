@@ -38,21 +38,21 @@
                 <outlet property="pathFunctions" destination="qTF-9d-UjN" id="nVN-UP-I4I"/>
                 <outlet property="pausePlayAnimationButton" destination="100352" id="fMV-Oz-8d6"/>
                 <outlet property="shareWebPreviewURLButton" destination="r3r-hy-qJs" id="Cmp-fU-Dxr"/>
-                <outlet property="showAttributeHelpButton" destination="50c-LB-vBs" id="SM7-8L-o5M"/>
                 <outlet property="showElementHelpButton" destination="wKG-3D-tRP" id="0BL-Ew-19B"/>
                 <outlet property="strokeCheckboxButton" destination="XVC-Qz-Pca" id="Mki-1X-egJ"/>
                 <outlet property="strokeColorWell" destination="100428" id="100501"/>
                 <outlet property="strokeWidthTextField" destination="pmP-TV-G3Z" id="AVu-ch-913"/>
                 <outlet property="strokeWidthUnitPopUpButton" destination="0xc-Sw-uwl" id="KR7-2L-LAb"/>
-                <outlet property="svgElementsButton" destination="100518" id="100610"/>
                 <outlet property="svgElementsPanel" destination="100623" id="100630"/>
                 <outlet property="svgElementsTableController" destination="100617" id="100620"/>
                 <outlet property="svgHelpManager" destination="b5z-RB-UgA" id="5dS-Yr-UUP"/>
                 <outlet property="svgSearchField" destination="cpi-um-ntw" id="ZI5-qo-jKU"/>
                 <outlet property="svgToCoreGraphicsConverter" destination="i8Q-zE-1eA" id="U8k-4f-I0J"/>
-                <outlet property="svgToolsButton" destination="100520" id="100612"/>
                 <outlet property="svgToolsPanel" destination="100279" id="100613"/>
                 <outlet property="toolPaletteContainer" destination="OYM-IT-UiM" id="tPc-7w-Rk4"/>
+                <outlet property="toolsAndElementsSwitchContainer" destination="hbS-Wt-c01" id="hbS-Wt-o01"/>
+                <outlet property="outlineHeaderContainer" destination="100522" id="hbS-Wt-o02"/>
+                <outlet property="attributesHeaderContainer" destination="100261" id="hbS-Wt-o03"/>
                 <outlet property="svgWebKitController" destination="100193" id="100507"/>
                 <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="qfB-by-hSJ"/>
                 <outlet property="timelineLeftRightSplitView" destination="100738" id="Lcp-bx-5bB"/>
@@ -116,28 +116,10 @@
                                                                                 <rect key="frame" x="1" y="0.0" width="188" height="226"/>
                                                                                 <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                                             </customView>
-                                                                            <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100520">
-                                                                                <rect key="frame" x="1" y="227" width="94" height="25"/>
-                                                                                <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                                <buttonCell key="cell" type="smallSquare" title="Tools" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100521">
-                                                                                    <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
-                                                                                    <font key="font" metaFont="label" size="11"/>
-                                                                                </buttonCell>
-                                                                                <connections>
-                                                                                    <action selector="svgToolsButtonClicked:" target="-2" id="100616"/>
-                                                                                </connections>
-                                                                            </button>
-                                                                            <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100518">
-                                                                                <rect key="frame" x="95" y="227" width="94" height="25"/>
-                                                                                <autoresizingMask key="autoresizingMask" flexibleMinX="YES" widthSizable="YES" flexibleMinY="YES"/>
-                                                                                <buttonCell key="cell" type="smallSquare" title="Elements" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100519">
-                                                                                    <behavior key="behavior" lightByBackground="YES" lightByGray="YES" changeBackground="YES" changeGray="YES"/>
-                                                                                    <font key="font" metaFont="label" size="11"/>
-                                                                                </buttonCell>
-                                                                                <connections>
-                                                                                    <action selector="svgElementsButtonClicked:" target="-2" id="100615"/>
-                                                                                </connections>
-                                                                            </button>
+                                                                            <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="hbS-Wt-c01" userLabel="Tools and Elements Switch">
+                                                                                <rect key="frame" x="0.0" y="228" width="190" height="23"/>
+                                                                                <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+                                                                            </customView>
                                                                         </subviews>
                                                                     </customView>
                                                                 </subviews>
@@ -150,83 +132,9 @@
                                                                         <rect key="frame" x="0.0" y="0.0" width="190" height="384"/>
                                                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                                         <subviews>
-                                                                            <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100522" userLabel="Custom View" customClass="GradientView">
+                                                                            <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100522" userLabel="Outline Header Bar">
                                                                                 <rect key="frame" x="0.0" y="0.0" width="190" height="26"/>
                                                                                 <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
-                                                                                <subviews>
-                                                                                    <button toolTip="Add Element" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100525">
-                                                                                        <rect key="frame" x="1" y="1" width="30" height="23"/>
-                                                                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                                        <buttonCell key="cell" type="smallSquare" title="+" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100526">
-                                                                                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                                                                            <font key="font" metaFont="label" size="11"/>
-                                                                                        </buttonCell>
-                                                                                        <accessibility description="Add Element"/>
-                                                                                        <connections>
-                                                                                            <action selector="addElementAction:" target="100214" id="100531"/>
-                                                                                        </connections>
-                                                                                    </button>
-                                                                                    <button toolTip="Delete Element" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100524">
-                                                                                        <rect key="frame" x="31" y="1" width="30" height="23"/>
-                                                                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                                        <buttonCell key="cell" type="smallSquare" title="-" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100527">
-                                                                                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                                                                            <font key="font" metaFont="label" size="11"/>
-                                                                                        </buttonCell>
-                                                                                        <accessibility description="Delete Element"/>
-                                                                                        <connections>
-                                                                                            <action selector="deleteElementAction:" target="100214" id="100530"/>
-                                                                                        </connections>
-                                                                                    </button>
-                                                                                    <button toolTip="Duplicate Element" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100523">
-                                                                                        <rect key="frame" x="61" y="1" width="30" height="23"/>
-                                                                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                                        <buttonCell key="cell" type="smallSquare" title="++" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100528">
-                                                                                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                                                                            <font key="font" metaFont="label" size="11"/>
-                                                                                        </buttonCell>
-                                                                                        <accessibility description="Duplicate Element"/>
-                                                                                        <connections>
-                                                                                            <action selector="duplicateElementAction:" target="100214" id="100529"/>
-                                                                                        </connections>
-                                                                                    </button>
-                                                                                    <button toolTip="Add Group Element" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="yK8-rR-KHb">
-                                                                                        <rect key="frame" x="91" y="1" width="30" height="23"/>
-                                                                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                                        <buttonCell key="cell" type="smallSquare" title="&lt;g&gt;" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="K8X-FG-Weq">
-                                                                                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                                                                            <font key="font" metaFont="label" size="11"/>
-                                                                                        </buttonCell>
-                                                                                        <accessibility description="Add Group Element"/>
-                                                                                        <connections>
-                                                                                            <action selector="addGroupElementAction:" target="100214" id="RlN-t9-Jxn"/>
-                                                                                        </connections>
-                                                                                    </button>
-                                                                                    <button toolTip="Edit XML Text" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="ZUF-b6-xel">
-                                                                                        <rect key="frame" x="121" y="1" width="30" height="23"/>
-                                                                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                                        <buttonCell key="cell" type="smallSquare" title="&lt;…&gt;" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="maf-J0-tzO">
-                                                                                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                                                                            <font key="font" metaFont="label" size="11"/>
-                                                                                        </buttonCell>
-                                                                                        <accessibility description="Edit XML Text"/>
-                                                                                        <connections>
-                                                                                            <action selector="editXMLTextAction:" target="100214" id="EEz-hV-Zz2"/>
-                                                                                        </connections>
-                                                                                    </button>
-                                                                                    <button toolTip="Selected Elements Info" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="sFA-Dn-aT8">
-                                                                                        <rect key="frame" x="151" y="1" width="30" height="23"/>
-                                                                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                                        <buttonCell key="cell" type="smallSquare" title="𝒾" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="l9M-yB-8Hu">
-                                                                                            <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                                                                            <font key="font" metaFont="system"/>
-                                                                                        </buttonCell>
-                                                                                        <accessibility description="Edit XML Text"/>
-                                                                                        <connections>
-                                                                                            <action selector="selectedElementsInfoAction:" target="100214" id="AzE-wN-NkS"/>
-                                                                                        </connections>
-                                                                                    </button>
-                                                                                </subviews>
                                                                             </customView>
                                                                             <searchField wantsLayer="YES" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="cpi-um-ntw">
                                                                                 <rect key="frame" x="0.0" y="340" width="190" height="19"/>
@@ -549,44 +457,9 @@
                                                                 <rect key="frame" x="0.0" y="333" width="287" height="249"/>
                                                                 <autoresizingMask key="autoresizingMask"/>
                                                                 <subviews>
-                                                                    <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100261" userLabel="Custom View" customClass="GradientView">
+                                                                    <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100261" userLabel="Attributes Header Bar">
                                                                         <rect key="frame" x="0.0" y="0.0" width="287" height="26"/>
                                                                         <autoresizingMask key="autoresizingMask" widthSizable="YES"/>
-                                                                        <subviews>
-                                                                            <button toolTip="Add Attribute" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100450">
-                                                                                <rect key="frame" x="11" y="0.0" width="32" height="23"/>
-                                                                                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                                <buttonCell key="cell" type="smallSquare" title="+" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100451">
-                                                                                    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                                                                    <font key="font" metaFont="label" size="11"/>
-                                                                                </buttonCell>
-                                                                                <connections>
-                                                                                    <action selector="addAttributeAction:" target="100256" id="100457"/>
-                                                                                </connections>
-                                                                            </button>
-                                                                            <button toolTip="Delete Attribute" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100452">
-                                                                                <rect key="frame" x="43" y="0.0" width="32" height="23"/>
-                                                                                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                                <buttonCell key="cell" type="smallSquare" title="-" bezelStyle="smallSquare" imagePosition="overlaps" alignment="center" controlSize="small" state="on" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100453">
-                                                                                    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                                                                    <font key="font" metaFont="label" size="11"/>
-                                                                                </buttonCell>
-                                                                                <connections>
-                                                                                    <action selector="deleteAttributeAction:" target="100256" id="100458"/>
-                                                                                </connections>
-                                                                            </button>
-                                                                            <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="50c-LB-vBs">
-                                                                                <rect key="frame" x="206" y="-2" width="79" height="28"/>
-                                                                                <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMaxY="YES"/>
-                                                                                <buttonCell key="cell" type="push" title="Help" bezelStyle="rounded" alignment="center" controlSize="small" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="XAU-K3-ZwK">
-                                                                                    <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                                                                                    <font key="font" metaFont="label" size="11"/>
-                                                                                </buttonCell>
-                                                                                <connections>
-                                                                                    <action selector="showAttributeDocumentation:" target="-2" id="O2s-Sv-SgK"/>
-                                                                                </connections>
-                                                                            </button>
-                                                                        </subviews>
                                                                     </customView>
                                                                     <scrollView fixedFrame="YES" borderType="none" autohidesScrollers="YES" horizontalLineScroll="24" horizontalPageScroll="10" verticalLineScroll="24" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" translatesAutoresizingMaskIntoConstraints="NO" id="100243">
                                                                         <rect key="frame" x="0.0" y="27" width="287" height="222"/>
@@ -930,11 +803,6 @@
                 <outlet property="editErrorTextField" destination="gZh-Gv-zcc" id="EOR-I6-hFa"/>
                 <outlet property="elementNameColumn" destination="p5c-Hz-nU7" id="3F7-TY-1Kk"/>
                 <outlet property="isLockedColumn" destination="z4q-Ut-fRc" id="bRr-u7-l3E"/>
-                <outlet property="deleteElementButton" destination="100524" id="Ob1-dl-001"/>
-                <outlet property="duplicateElementButton" destination="100523" id="Ob1-du-002"/>
-                <outlet property="editXMLTextButton" destination="ZUF-b6-xel" id="Ob1-ed-003"/>
-                <outlet property="addElementButton" destination="100525" id="Ob1-ad-004"/>
-                <outlet property="selectedElementsInfoButton" destination="sFA-Dn-aT8" id="Ob1-in-005"/>
                 <outlet property="isVisibleColumn" destination="YSd-aw-9fs" id="w35-Sn-ynK"/>
                 <outlet property="itemKindColumn" destination="EOp-Cg-V0z" id="Pt3-wX-O9q"/>
                 <outlet property="macSVGDocumentWindowController" destination="-2" id="564-pB-YEa"/>

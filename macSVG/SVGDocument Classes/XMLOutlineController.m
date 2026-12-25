@@ -98,7 +98,7 @@
         self.xmlOutlineView.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone;
 
         [self.xmlOutlineView reloadData];
-        [self updateOutlineButtonsEnabled];
+        [self updateOutlineHasSelection];
 
         [[NSNotificationCenter defaultCenter] addObserver:self
                 selector:@selector(outlineViewSelectionIsChanging:)
@@ -3315,22 +3315,21 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
 }
 
 //==================================================================================
-//	updateOutlineButtonsEnabled
+//	updateOutlineHasSelection
 //==================================================================================
 
 // The buttons below the outline that act on selected elements are dimmed when
 // nothing is selected.  The Group button stays enabled, because with no
 // selection it appends an empty group.
 
-- (void)updateOutlineButtonsEnabled
+- (void)updateOutlineHasSelection
 {
     BOOL hasSelection = (self.xmlOutlineView.selectedRowIndexes.count > 0);
 
-    self.addElementButton.enabled = hasSelection;
-    self.deleteElementButton.enabled = hasSelection;
-    self.duplicateElementButton.enabled = hasSelection;
-    self.editXMLTextButton.enabled = hasSelection;
-    self.selectedElementsInfoButton.enabled = hasSelection;
+    if (self.macSVGDocumentWindowController.editorState.outlineHasSelection != hasSelection)
+    {
+        self.macSVGDocumentWindowController.editorState.outlineHasSelection = hasSelection;
+    }
 }
 
 //==================================================================================
@@ -3339,7 +3338,7 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
 
 - (void)outlineViewSelectionDidChange:(NSNotification *)aNotification
 {
-    [self updateOutlineButtonsEnabled];
+    [self updateOutlineHasSelection];
 
     // a mutex lock to block overlapping calls to handleOutlineViewSelectionDidChange
     

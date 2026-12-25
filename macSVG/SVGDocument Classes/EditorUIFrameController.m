@@ -20,6 +20,7 @@
 #import "MacSVGPlugin/MacSVGPlugin.h"
 #import "SelectedElementsManager.h"
 #import "XMLAttributesTableView.h"
+#import "macSVG-Swift.h"
 
 #import <objc/message.h>
 
@@ -350,7 +351,7 @@
 
 - (void)loadEditor:(NSString *)newCurrentEditor kind:(NSString *)editorKind
 {
-    [self.macSVGDocumentWindowController.showAttributeHelpButton setEnabled:NO];
+    self.macSVGDocumentWindowController.editorState.attributeHelpEnabled = NO;
 
     NSString * currentEditor = (self.editorPanelPopUpButton).titleOfSelectedItem;
 
@@ -374,7 +375,7 @@
         {
             [self setValidAttributesView];
 
-            [self.macSVGDocumentWindowController.showAttributeHelpButton setEnabled:YES];
+            self.macSVGDocumentWindowController.editorState.attributeHelpEnabled = YES;
         }
     }
     else if ([editorKind isEqualToString:@"element"] == YES)
@@ -402,7 +403,7 @@
     NSInteger selectedRow = (self.macSVGDocumentWindowController.xmlAttributesTableController.xmlAttributesTableView).selectedRow;
     if (selectedRow >= 0)
     {
-        [self.macSVGDocumentWindowController.showAttributeHelpButton setEnabled:YES];
+        self.macSVGDocumentWindowController.editorState.attributeHelpEnabled = YES;
     }
 }
 

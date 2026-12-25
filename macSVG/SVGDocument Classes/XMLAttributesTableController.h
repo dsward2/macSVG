@@ -7,11 +7,13 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "MacSVGPanelProtocols.h"
 
 @class MacSVGDocumentWindowController;
 @class XMLAttributesTableView;
 
-@interface XMLAttributesTableController : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSTextFieldDelegate, NSControlTextEditingDelegate>
+@interface XMLAttributesTableController : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSTextFieldDelegate, NSControlTextEditingDelegate,
+        MacSVGAttributesTableEditing>
 {
     IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
@@ -26,9 +28,6 @@
 - (void)reloadData;
 
 - (IBAction)tableCellChanged:(id)sender;
-
-- (IBAction)addAttributeAction:(id)sender;
-- (IBAction)deleteAttributeAction:(id)sender;
 
 - (void)buildAttributesTableForElement;
 
