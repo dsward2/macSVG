@@ -13,7 +13,6 @@
 @class MacSVGDocumentWindowController;
 @class DOMSelectionControlsManager;
 @class ToolSettingsPopoverViewController;
-@class SelectedElementsInfoPopoverViewController;
 
 // must be a valid UTI, NSPasteboardItem rejects other type strings
 #define XML_OUTLINE_PBOARD_TYPE      @"com.arkphone.macsvg.xml-outline-node"
@@ -60,8 +59,6 @@
 @property(strong) NSXMLElement * editElement;
 @property(strong) NSArray * draggedNodes;
 
-@property(weak) IBOutlet NSPopover * selectedElementsInfoPopover;
-@property(weak) IBOutlet SelectedElementsInfoPopoverViewController * selectedElementsInfoPopoverViewController;
 
 - (void)setColumnHeaders;
 - (void)reloadData;

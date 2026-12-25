@@ -48,6 +48,10 @@
 //- (void)addNewDataToSelection:(NSXMLNode *)newChildData;
 @end
 
+@interface XMLOutlineController ()
+@property (strong) MacSVGSelectedElementsInfoPopover * selectedElementsInfoPopover;    // made when first shown
+@end
+
 
 @implementation XMLOutlineController
 
@@ -1845,10 +1849,11 @@
 
 - (IBAction)selectedElementsInfoAction:(id)sender
 {
-    NSButton *targetButton = (NSButton *)sender;
-    
-    // configure the preferred position of the popover
-    [self.selectedElementsInfoPopover showRelativeToRect:targetButton.bounds ofView:sender preferredEdge:NSMaxYEdge];
+    if (self.selectedElementsInfoPopover == nil)
+    {
+        self.selectedElementsInfoPopover = [[MacSVGSelectedElementsInfoPopover alloc] init];
+    }
+    [self.selectedElementsInfoPopover showFor:self.macSVGDocumentWindowController from:sender];
 }
 
 // ================================================================
