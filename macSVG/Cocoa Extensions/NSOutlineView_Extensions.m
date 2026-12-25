@@ -702,52 +702,19 @@
             break;
         }
         
-        case NSUpArrowFunctionKey:  // up arrow key
+        case NSUpArrowFunctionKey:
+        case NSDownArrowFunctionKey:
+        case NSLeftArrowFunctionKey:
+        case NSRightArrowFunctionKey:
         {
             if (event.modifierFlags & NSEventModifierFlagOption) // option key
             {
                 XMLOutlineController * xmlOutlineController = (XMLOutlineController *)self.delegate;
 
-                [xmlOutlineController nudgeSelectedItemsUp];
-                
-                skipSuperclassKeyDown = YES;
-            }
-            break;
-        }
-        
-        case NSDownArrowFunctionKey:  // down arrow key
-        {
-            if (event.modifierFlags & NSEventModifierFlagOption) // option key
-            {
-                XMLOutlineController * xmlOutlineController = (XMLOutlineController *)self.delegate;
-
-                [xmlOutlineController nudgeSelectedItemsDown];
-                
-                skipSuperclassKeyDown = YES;
-            }
-            break;
-        }
-        
-        case NSLeftArrowFunctionKey:  // left arrow key
-        {
-            if (event.modifierFlags & NSEventModifierFlagOption) // option key
-            {
-                XMLOutlineController * xmlOutlineController = (XMLOutlineController *)self.delegate;
-
-                [xmlOutlineController nudgeSelectedItemsLeft];
-                
-                skipSuperclassKeyDown = YES;
-            }
-            break;
-        }
-        
-        case NSRightArrowFunctionKey:  // right arrow key
-        {
-            if (event.modifierFlags & NSEventModifierFlagOption) // option key
-            {
-                XMLOutlineController * xmlOutlineController = (XMLOutlineController *)self.delegate;
-
-                [xmlOutlineController nudgeSelectedItemsRight];
+                NSPoint delta = NSMakePoint((key == NSRightArrowFunctionKey) - (key == NSLeftArrowFunctionKey),
+                        (key == NSDownArrowFunctionKey) - (key == NSUpArrowFunctionKey));
+                [xmlOutlineController.macSVGDocumentWindowController.svgWebKitController.domMouseEventsController
+                        nudgeSelectedElementsByPageDelta:delta keyIsRepeating:event.isARepeat];
                 
                 skipSuperclassKeyDown = YES;
             }

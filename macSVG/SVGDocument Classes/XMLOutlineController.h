@@ -103,11 +103,6 @@
 - (NSString *)addCSSStyleName:(NSString *)styleName styleValue:(NSString *)styleValue toXMLElement:(NSXMLElement *)targetElement;
 - (NSString *)addCSSStyleName:(NSString *)styleName styleValue:(NSString *)styleValue toDOMElement:(DOMElement *)targetElement;
 
-- (void)nudgeSelectedItemsUp;
-- (void)nudgeSelectedItemsDown;
-- (void)nudgeSelectedItemsLeft;
-- (void)nudgeSelectedItemsRight;
-
 @end
 
 

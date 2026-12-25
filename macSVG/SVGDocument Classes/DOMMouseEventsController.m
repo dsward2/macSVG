@@ -39,6 +39,7 @@
 
 @interface DOMMouseEventsController()
 @property (assign) BOOL isEndingPathDrawing;
+@property (strong) id nudgeGesture;     // the same for an arrow key that is held down
 @property (strong) id dragGesture;      // a new object for each drag, see changeWithEditCommands:actionName:gesture:error:
 @end
 
@@ -550,7 +551,8 @@
 {
     NSString * pointsString = [polylineElement getAttribute:@"points"];
             
-    NSCharacterSet * pointsCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@" ,"];
+    NSMutableCharacterSet * pointsCharacterSet = [NSMutableCharacterSet whitespaceAndNewlineCharacterSet];
+    [pointsCharacterSet addCharactersInString:@","];
     
     NSArray * pointsComponents = [pointsString componentsSeparatedByCharactersInSet:pointsCharacterSet];
     
@@ -564,6 +566,11 @@
         }
     }
     
+    if (pointsArray.count % 2 != 0)
+    {
+        [pointsArray removeLastObject];     // half a point is not drawn
+    }
+
     NSUInteger pointsArrayCount = pointsArray.count;
 
     NSMutableString * newPointsString = [[NSMutableString alloc] init];
@@ -775,29 +782,6 @@
     }
 
     [self.svgPathEditor removePathHandles];
-}
-
-//==================================================================================
-//	endTextEditing
-//==================================================================================
-
--(void) endTextEditing
-{
-    DOMElement * aElement = [self.svgXMLDOMSelectionManager.selectedElementsManager
-            firstDomElement];
-
-    if (aElement != NULL)
-    {
-        NSString * tagName = aElement.tagName;
-        if ([tagName isEqualToString:@"text"] == YES) 
-        {
-            NSString * innerText = aElement.innerText;
-            NSString * macsvgid = [aElement  getAttribute:@"macsvgid"];
-            [macSVGDocumentWindowController updateXMLTextContent:innerText macsvgid:macsvgid];
-        }
-    }
-
-    [macSVGDocumentWindowController setToolMode:toolModeArrowCursor];
 }
 
 //==================================================================================
@@ -2459,9 +2443,6 @@
 {
     //NSLog(@"handleMouseMoveEventForSelection");
 
-    SelectedElementsManager * selectedElementsManager =
-            self.svgXMLDOMSelectionManager.selectedElementsManager;
-
     // update the rectangles around the selected elements
 
     NSPoint pageDelta = NSMakePoint(self.currentMousePagePoint.x - self.previousMousePagePoint.x,
@@ -2470,6 +2451,60 @@
     {
         return;     // a click can have such events too, and must not change the document
     }
+
+    [self moveSelectedElementsByPageDelta:pageDelta];
+}
+
+//==================================================================================
+//	nudgeSelectedElementsByPageDelta:keyIsRepeating:
+//==================================================================================
+
+// Option and an arrow key. Holding the key down makes one Undo step.
+- (void)nudgeSelectedElementsByPageDelta:(NSPoint)pageDelta keyIsRepeating:(BOOL)keyIsRepeating
+{
+    if (self.mouseMode != MOUSE_DISENGAGED)
+    {
+        return;     // a shape is being drawn or dragged
+    }
+
+    if ((keyIsRepeating == NO) || (self.nudgeGesture == nil))
+    {
+        self.nudgeGesture = [[NSObject alloc] init];
+    }
+    self.dragGesture = self.nudgeGesture;
+    [self moveSelectedElementsByPageDelta:pageDelta];
+}
+
+//==================================================================================
+//	coordinates:movedBy:
+//==================================================================================
+
+// Text can have a list of positions, one for each character
+- (NSString *)coordinates:(NSString *)coordinatesString movedBy:(float)delta
+{
+    NSMutableCharacterSet * separators = [NSMutableCharacterSet whitespaceAndNewlineCharacterSet];
+    [separators addCharactersInString:@","];
+    
+    NSMutableArray<NSString *> * coordinates = [NSMutableArray array];
+    for (NSString * coordinate in [coordinatesString componentsSeparatedByCharactersInSet:separators])
+    {
+        if (coordinate.length > 0)
+        {
+            [coordinates addObject:[self allocPxString:[self floatFromString:coordinate] + delta]];
+        }
+    }
+    
+    return (coordinates.count > 0) ? [coordinates componentsJoinedByString:@" "] : [self allocPxString:delta];
+}
+
+//==================================================================================
+//	moveSelectedElementsByPageDelta:
+//==================================================================================
+
+- (void)moveSelectedElementsByPageDelta:(NSPoint)pageDelta
+{
+    SelectedElementsManager * selectedElementsManager =
+            self.svgXMLDOMSelectionManager.selectedElementsManager;
 
     // update the positions of the selected SVG elements
     NSUInteger selectedItemsCount = [selectedElementsManager selectedElementsCount];
@@ -2529,11 +2564,8 @@
                 
                 if ((xString != NULL) && (yString != NULL))
                 {
-                    float x = [self floatFromString:xString] + deltaX;
-                    float y = [self floatFromString:yString] + deltaY;
-                    
-                    NSString * newXString = [self allocPxString:x];
-                    NSString * newYString = [self allocPxString:y];
+                    NSString * newXString = [self coordinates:xString movedBy:deltaX];
+                    NSString * newYString = [self coordinates:yString movedBy:deltaY];
                     
                     [locatableElement setAttribute:@"x" value:newXString];
                     [locatableElement setAttribute:@"y" value:newYString];
