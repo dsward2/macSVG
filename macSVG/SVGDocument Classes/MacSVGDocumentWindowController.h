@@ -57,23 +57,8 @@
     IBOutlet NSView * toolsAndElementsView;
     IBOutlet NSView * svgElementsPanel;
     IBOutlet NSView * svgToolsPanel;
+    IBOutlet NSView * toolPaletteContainer;
     
-    IBOutlet NSButton * arrowToolButton;
-    IBOutlet NSButton * crosshairToolButton;
-    IBOutlet NSButton * rectToolButton;
-    IBOutlet NSButton * circleToolButton;
-    IBOutlet NSButton * ellipseToolButton;
-    IBOutlet NSButton * textToolButton;
-    IBOutlet NSButton * imageToolButton;
-    IBOutlet NSButton * lineToolButton;
-    IBOutlet NSButton * polylineToolButton;
-    IBOutlet NSButton * polygonToolButton;
-    IBOutlet NSButton * pathToolButton;
-    IBOutlet NSButton * pluginToolButton;
-    IBOutlet NSButton * magnifierToolButton;
-    IBOutlet NSButton * handToolButton;
-    IBOutlet NSButton * freehandToolButton;
-    IBOutlet NSButton * transformToolButton;
     
     IBOutlet NSSplitView * fullWindowTopBottomSplitView;    // full window top/bottom
     IBOutlet NSSplitView * leftMiddleRightSplitView;        // elements(left)/webview(middle)/attributes(right)
@@ -88,7 +73,6 @@
     
     IBOutlet NSButton * shareWebPreviewURLButton;
         
-    NSArray * toolButtonsArray;
     
     NSXMLNode * selectedNode;
 }
@@ -268,7 +252,6 @@
 - (void)setWebViewCursorNamed:(NSString *)cursorName;
 - (IBAction)transformToolButtonAction:(id)sender;
 - (void)updateTransformToolButtonForMode:(NSInteger)transformMode;
-- (IBAction)toolButtonAction:(id)sender;
 - (IBAction)svgElementsButtonClicked:(id)sender;
 - (IBAction)svgToolsButtonClicked:(id)sender;
 

@@ -26,6 +26,12 @@ final class MacSVGEditorState: NSObject {
     /// One of the `toolMode...` constants in `MacSVGToolModes.h`.
     @objc var toolMode = UInt(toolModeArrowCursor)
 
+    /// Whether the palette shows the Transform tool as chosen. Then `toolMode` is `toolModePlugin`.
+    @objc var transformToolActive = false
+
+    /// What the Transform tool does: 1 to 5 for translate, scale, rotate, skewX and skewY.
+    @objc var transformToolMode = 1
+
     /// The kind of segment the path tool adds: a title in the path editor's pop-up menu.
     @objc var pathMode = "Cubic Curve"
 

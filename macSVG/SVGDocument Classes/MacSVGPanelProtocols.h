@@ -52,6 +52,9 @@ NS_SWIFT_UI_ACTOR
 // Chooses the tool as a click in the tool palette does, with its button, cursor and handles
 - (void)setToolMode:(NSUInteger)newToolMode;
 
+// The Transform tool has no mode of its own. Starts it for the selected element, or steps to its next kind of transform.
+- (IBAction)transformToolButtonAction:(nullable id)sender;
+
 @end
 
 NS_SWIFT_UI_ACTOR
