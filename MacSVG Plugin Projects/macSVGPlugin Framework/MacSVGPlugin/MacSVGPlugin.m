@@ -17,6 +17,9 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 @implementation MacSVGPlugin
+{
+    id currentMouseGesture;
+}
 
 //==================================================================================
 //	dealloc
@@ -320,6 +323,39 @@
 
 - (void)attributesDidChange
 {
+}
+
+//==================================================================================
+//	mouseGesture
+//==================================================================================
+
+- (id)mouseGesture
+{
+    if (currentMouseGesture == NULL)
+    {
+        currentMouseGesture = [[NSObject alloc] init];
+        [self endMouseGestureLater];
+    }
+    return currentMouseGesture;
+}
+
+- (void)endMouseGestureLater
+{
+    // A control can send its last action just after the button is released
+    [self performSelector:@selector(endMouseGestureIfReleased) withObject:NULL afterDelay:0.05
+            inModes:@[NSRunLoopCommonModes]];
+}
+
+- (void)endMouseGestureIfReleased
+{
+    if ((NSEvent.pressedMouseButtons & 1) != 0)
+    {
+        [self endMouseGestureLater];
+    }
+    else
+    {
+        currentMouseGesture = NULL;
+    }
 }
 
 //==================================================================================

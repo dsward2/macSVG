@@ -14,6 +14,7 @@
 
 @interface ColorAttributeEditor : MacSVGPlugin
 {
+    NSString * loadedColorString;      // the attribute that the fields were made from
 }
 @property(strong) IBOutlet WebColorsTableViewController * webColorsTableViewController;
 @property(weak) IBOutlet NSColorWell * colorWell;
@@ -30,7 +31,7 @@
 - (IBAction)colorWellAction:(id)sender;
 - (IBAction)colorGradientButtonAction:(id)sender;
 
-- (void)setGradientElement:(NSXMLElement *)gradientElement;
+- (void)setGradientElement:(NSXMLElement *)gradientElement gesture:(id)gesture;
 
 @end
 

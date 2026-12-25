@@ -37,12 +37,6 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 
 - (void)dealloc
 {
-    if (self.delayedUpdateTimer != NULL)
-    {
-        [self.delayedUpdateTimer invalidate];
-        self.delayedUpdateTimer = NULL;
-    }
-
     self.gradientsArray = NULL;
     self.colorStopsArray = NULL;
 
@@ -81,15 +75,6 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 
 - (void)popoverWillShow:(NSNotification *)notification
 {
-}
-
-//==================================================================================
-//	popoverDidClose:
-//==================================================================================
-
-- (void)popoverDidClose:(NSNotification *)notification
-{
-    [colorAttributeEditor updateDocumentViews];
 }
 
 //==================================================================================
@@ -140,17 +125,19 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 //	defsElementForXMLDocument
 //==================================================================================
 
-- (NSXMLElement *)defsElementForXMLDocument:(NSXMLDocument *)xmlDocument;
+// Adds the gradient to the defs element, or adds a defs element with the gradient
+- (void)addGradientElement:(NSXMLElement *)gradientElement actionName:(NSString *)actionName
 {
-    NSXMLElement * resultElement = NULL;
-
+    NSXMLDocument * xmlDocument = colorAttributeEditor.svgXmlDocument;
     NSXMLElement * rootElement = [xmlDocument rootElement];
 
     NSArray * styleElementsArray = [rootElement elementsForName:@"defs"];
     
     if (styleElementsArray.count > 0)
     {
-        resultElement = styleElementsArray[0];
+        NSXMLElement * defsElement = styleElementsArray[0];
+        [colorAttributeEditor.macSVGPluginCallbacks addElement:gradientElement parent:defsElement
+                index:defsElement.childCount actionName:actionName];
     }
     else
     {
@@ -189,20 +176,20 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
         
         if (nodeIndex > 0) nodeIndex--;
         
-        resultElement = [[NSXMLElement alloc] initWithName:@"defs"];
+        NSXMLElement * defsElement = [[NSXMLElement alloc] initWithName:@"defs"];
         
         NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
         idAttribute.name = @"id";
         idAttribute.stringValue = @"svg_document_defs";
         
-        [resultElement addAttribute:idAttribute];
+        [defsElement addAttribute:idAttribute];
         
-        [colorAttributeEditor assignMacsvgidsForNode:resultElement];
+        [colorAttributeEditor assignMacsvgidsForNode:defsElement];
+        [defsElement addChild:gradientElement];
         
-        [rootElement insertChild:resultElement atIndex:nodeIndex];
+        [colorAttributeEditor.macSVGPluginCallbacks addElement:defsElement parent:rootElement
+                index:nodeIndex actionName:actionName];
     }
-    
-    return resultElement;
 }
 
 //==================================================================================
@@ -728,6 +715,8 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 
 - (void)loadGradientTextFields
 {
+    loadedGradientAttributes = [self attributesOfElement:[self selectedGradientElement]];
+
     NSInteger rowIndex = gradientElementsTableView.selectedRow;
     
     if (rowIndex != -1)
@@ -1011,8 +1000,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
         gradientRTextField.stringValue = @"100%";     // r
     }
     
-    [self updateGradientElement];
-    [self updateGradientPreview];
+    [self saveGradientFields:YES actionName:@"Edit Gradient" gesture:NULL];
     
     [presetsPopUpButton selectItemAtIndex:0];
     NSMenuItem * topMenuItem = [presetsPopUpButton itemAtIndex:0];
@@ -1025,6 +1013,8 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 
 - (void)loadColorStopTextFields
 {
+    loadedColorStopAttributes = [self attributesOfElement:[self selectedColorStopElement]];
+
     NSInteger rowIndex = colorStopElementsTableView.selectedRow;
     
     if (rowIndex != -1)
@@ -1127,269 +1117,241 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 }
 
 //==================================================================================
-//	updateGradientElement
+//	selectedGradientElement
 //==================================================================================
 
-- (void)updateGradientElement
+- (NSXMLElement *)selectedGradientElement
 {
     NSInteger rowIndex = gradientElementsTableView.selectedRow;
-    
-    if (rowIndex != -1)
-    {
-        if ((self.gradientsArray).count > 0)
-        {
-            NSXMLElement * gradientElement = (self.gradientsArray)[rowIndex];
-            
-            NSString * elementName = gradientElement.name;
-            gradientTypeTextField.stringValue = elementName;
-            
-            NSString * idString = gradientIDTextField.stringValue;
-            if (idString.length == 0)
-            {
-                NSMutableArray * pendingIDs = [NSMutableArray array];
-                idString = [colorAttributeEditor.macSVGPluginCallbacks
-                        uniqueIDForElementTagName:gradientElement.name pendingIDs:pendingIDs];
-            }
-            NSXMLNode * idNode = [gradientElement attributeForName:@"id"];
-            if (idNode == NULL)
-            {
-                idNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                idNode.name = @"id";
-                [gradientElement addAttribute:idNode];
-            }
-            idNode.stringValue = idString;
-            
-            if ([elementName isEqualToString:@"radialGradient"] == YES)
-            {
-                NSString * cxString = gradientX1TextField.stringValue;
-                NSXMLNode * cxNode = [gradientElement attributeForName:@"cx"];
-                if (cxNode == NULL)
-                {
-                    cxNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    cxNode.name = @"cx";
-                    cxString = @"";
-                    [gradientElement addAttribute:cxNode];
-                }
-                cxNode.stringValue = cxString;
-
-                NSString * cyString = gradientY1TextField.stringValue;
-                NSXMLNode * cyNode = [gradientElement attributeForName:@"cy"];
-                if (cyNode == NULL)
-                {
-                    cyNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    cyNode.name = @"cy";
-                    cyString = @"";
-                    [gradientElement addAttribute:cyNode];
-                }
-                cyNode.stringValue = cyString;
-
-                NSString * fxString = gradientX2TextField.stringValue;
-                NSXMLNode * fxNode = [gradientElement attributeForName:@"fx"];
-                if (fxNode == NULL)
-                {
-                    fxNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    fxNode.name = @"fx";
-                    fxString = @"";
-                    [gradientElement addAttribute:fxNode];
-                }
-                fxNode.stringValue = fxString;
-
-                NSString * fyString = gradientY2TextField.stringValue;
-                NSXMLNode * fyNode = [gradientElement attributeForName:@"fy"];
-                if (fyNode == NULL)
-                {
-                    fyNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    fyNode.name = @"fy";
-                    fyString = @"";
-                    [gradientElement addAttribute:fyNode];
-                }
-                fyNode.stringValue = fyString;
-
-                NSString * rString = gradientRTextField.stringValue;
-                NSXMLNode * rNode = [gradientElement attributeForName:@"r"];
-                if (rNode == NULL)
-                {
-                    rNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    rNode.name = @"r";
-                    rString = @"";
-                    [gradientElement addAttribute:rNode];
-                }
-                rNode.stringValue = rString;
-            }
-            else
-            {
-                NSString * x1String = gradientX1TextField.stringValue;
-                NSXMLNode * x1Node = [gradientElement attributeForName:@"x1"];
-                if (x1Node == NULL)
-                {
-                    x1Node = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    x1Node.name = @"x1";
-                    x1String = @"";
-                    [gradientElement addAttribute:x1Node];
-                }
-                x1Node.stringValue = x1String;
-
-                NSString * y1String = gradientY1TextField.stringValue;
-                NSXMLNode * y1Node = [gradientElement attributeForName:@"y1"];
-                if (y1Node == NULL)
-                {
-                    y1Node = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    y1Node.name = @"y1";
-                    y1String = @"";
-                    [gradientElement addAttribute:y1Node];
-                }
-                y1Node.stringValue = y1String;
-
-                NSString * x2String = gradientX2TextField.stringValue;
-                NSXMLNode * x2Node = [gradientElement attributeForName:@"x2"];
-                if (x2Node == NULL)
-                {
-                    x2Node = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    x2Node.name = @"x2";
-                    x2String = @"";
-                    [gradientElement addAttribute:x2Node];
-                }
-                x2Node.stringValue = x2String;
-
-                NSString * y2String = gradientY2TextField.stringValue;
-                NSXMLNode * y2Node = [gradientElement attributeForName:@"y2"];
-                if (y2Node == NULL)
-                {
-                    y2Node = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    y2Node.name = @"y2";
-                    y2String = @"";
-                    [gradientElement addAttribute:y2Node];
-                }
-                y2Node.stringValue = y2String;
-            }
-        }
-    }
+    return ((rowIndex >= 0) && (rowIndex < self.gradientsArray.count)) ? self.gradientsArray[rowIndex] : NULL;
 }
 
 //==================================================================================
-//	updateColorStopElement
+//	selectedColorStopElement
 //==================================================================================
 
-- (void)updateColorStopElement
+- (NSXMLElement *)selectedColorStopElement
 {
     NSInteger rowIndex = colorStopElementsTableView.selectedRow;
-    
-    if (rowIndex != -1)
-    {
-        if ((self.colorStopsArray).count > 0)
-        {
-            NSXMLElement * colorStopElement = (self.colorStopsArray)[rowIndex];
-
-            NSString * idString = colorStopIDTextField.stringValue;
-            NSXMLNode * idNode = [colorStopElement attributeForName:@"id"];
-            if (idNode == NULL)
-            {
-                idNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                idNode.name = @"x1";
-                idNode.stringValue = @"";
-                [colorStopElement addAttribute:idNode];
-            }
-            idNode.stringValue = idString;
-
-            NSString * offsetString = colorStopOffsetTextField.stringValue;
-            NSXMLNode * offsetNode = [colorStopElement attributeForName:@"offset"];
-            if (offsetNode == NULL)
-            {
-                offsetNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                offsetNode.name = @"offset";
-                offsetNode.stringValue = @"";
-                [colorStopElement addAttribute:offsetNode];
-            }
-            offsetNode.stringValue = offsetString;
-
-            NSString * colorString = colorStopColorComboBox.stringValue;
-            NSXMLNode * colorNode = [colorStopElement attributeForName:@"stop-color"];
-            if (colorNode == NULL)
-            {
-                colorNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                colorNode.name = @"stop-color";
-                colorNode.stringValue = @"";
-                [colorStopElement addAttribute:colorNode];
-            }
-            colorNode.stringValue = colorString;
-
-            NSString * opacityString = colorStopOpacityTextField.stringValue;
-            if (opacityString.length > 0)
-            {
-                NSXMLNode * opacityNode = [colorStopElement attributeForName:@"stop-opacity"];
-                if (opacityNode == NULL)
-                {
-                    opacityNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    opacityNode.name = @"stop-opacity";
-                    opacityNode.stringValue = @"";
-                    [colorStopElement addAttribute:opacityNode];
-                }
-                opacityNode.stringValue = opacityString;
-            }
-            else
-            {
-                [colorStopElement removeAttributeForName:@"stop-opacity"];
-            }
-            
-            //[self updateColorWell];
-        }
-    }
-    
-    [self sortGradientColorStops];
-    
-    [colorStopElementsTableView reloadData];
+    return ((rowIndex >= 0) && (rowIndex < self.colorStopsArray.count)) ? self.colorStopsArray[rowIndex] : NULL;
 }
 
 //==================================================================================
-//	sortGradientColorStops
+//	macsvgidOfElement:
 //==================================================================================
 
-- (void)sortGradientColorStops
+- (NSString *)macsvgidOfElement:(NSXMLElement *)element
 {
-    NSInteger rowIndex = gradientElementsTableView.selectedRow;
-    
-    if (rowIndex != -1)
+    return [element attributeForName:@"macsvgid"].stringValue;
+}
+
+//==================================================================================
+//	elementInArray:withMacsvgid:
+//==================================================================================
+
+- (NSXMLElement *)elementInArray:(NSArray *)elements withMacsvgid:(NSString *)macsvgid
+{
+    for (NSXMLElement * element in elements)
     {
-        if ((self.gradientsArray).count > 0)
+        if ((macsvgid != NULL) && ([[self macsvgidOfElement:element] isEqualToString:macsvgid] == YES))
         {
-            NSXMLElement * gradientElement = (self.gradientsArray)[rowIndex];
-            
-            NSArray * gradientChildArray = gradientElement.children;
-            
-            NSMutableArray * unsortedColorStopsArray = [NSMutableArray array];
-            
-            for (NSXMLNode * childNode in gradientChildArray)
-            {
-                if (childNode.kind == NSXMLElementKind)
-                {
-                    NSXMLElement * childElement = (NSXMLElement *)childNode;
-                    
-                    NSString * childElementName = childElement.name;
-                    
-                    if ([childElementName isEqualToString:@"stop"] == YES)
-                    {
-                        [unsortedColorStopsArray addObject:childElement];
-                    }
-                }
-            }
-            
-            if (unsortedColorStopsArray.count > 0)
-            {
-                NSArray * sortedColorStopsArray = [unsortedColorStopsArray
-                        sortedArrayUsingFunction:colorStopsSort context:NULL];
-                
-                for (NSXMLElement * aElement in sortedColorStopsArray)
-                {
-                    [aElement detach];
-                }
-                
-                for (NSXMLElement * aElement in sortedColorStopsArray)
-                {
-                    [gradientElement addChild:aElement];
-                }
-            }
+            return element;
         }
     }
+    return NULL;
+}
+
+//==================================================================================
+//	attributesOfElement:
+//==================================================================================
+
+- (NSDictionary *)attributesOfElement:(NSXMLElement *)element
+{
+    NSMutableDictionary * result = [NSMutableDictionary dictionary];
+    for (NSXMLNode * attributeNode in element.attributes)
+    {
+        result[attributeNode.name] = attributeNode.stringValue;
+    }
+    return result;
+}
+
+//==================================================================================
+//	setAttribute:value:ofElement:
+//==================================================================================
+
+// For a copy of an element of the document. An empty field means that the attribute is not there.
+- (void)setAttribute:(NSString *)attributeName value:(NSString *)value ofElement:(NSXMLElement *)element
+{
+    NSXMLNode * attributeNode = [element attributeForName:attributeName];
+    if (value.length == 0)
+    {
+        if (attributeNode.stringValue.length > 0)
+        {
+            [element removeAttributeForName:attributeName];
+        }
+    }
+    else if (attributeNode != NULL)
+    {
+        attributeNode.stringValue = value;
+    }
+    else
+    {
+        [element addAttribute:[NSXMLNode attributeWithName:attributeName stringValue:value]];
+    }
+}
+
+//==================================================================================
+//	saveGradientFields:actionName:gesture:
+//==================================================================================
+
+// Changes the document if the fields are different, those of the selected color stop, and if gradientFields is YES
+// those of the selected gradient too
+- (void)saveGradientFields:(BOOL)gradientFields actionName:(NSString *)actionName gesture:(id)gesture
+{
+    NSXMLElement * gradientElement = [[self selectedGradientElement] copy];
+    if (gradientElement == NULL)
+    {
+        return;
+    }
+    
+    if (gradientFields == YES)
+    {
+        NSString * idString = gradientIDTextField.stringValue;
+        if ((idString.length == 0) && ([gradientElement attributeForName:@"id"] != NULL))
+        {
+            idString = [colorAttributeEditor.macSVGPluginCallbacks
+                    uniqueIDForElementTagName:gradientElement.name pendingIDs:@[]];
+        }
+        [self setAttribute:@"id" value:idString ofElement:gradientElement];
+        
+        BOOL isRadial = [gradientElement.name isEqualToString:@"radialGradient"];
+        [self setAttribute:(isRadial ? @"cx" : @"x1") value:gradientX1TextField.stringValue ofElement:gradientElement];
+        [self setAttribute:(isRadial ? @"cy" : @"y1") value:gradientY1TextField.stringValue ofElement:gradientElement];
+        [self setAttribute:(isRadial ? @"fx" : @"x2") value:gradientX2TextField.stringValue ofElement:gradientElement];
+        [self setAttribute:(isRadial ? @"fy" : @"y2") value:gradientY2TextField.stringValue ofElement:gradientElement];
+        if (isRadial == YES)
+        {
+            [self setAttribute:@"r" value:gradientRTextField.stringValue ofElement:gradientElement];
+        }
+    }
+    
+    NSXMLElement * colorStopElement = [self elementInArray:[gradientElement elementsForName:@"stop"]
+            withMacsvgid:[self macsvgidOfElement:[self selectedColorStopElement]]];
+    if (colorStopElement != NULL)
+    {
+        NSString * oldOffset = [colorStopElement attributeForName:@"offset"].stringValue ?: @"";
+        [self setAttribute:@"id" value:colorStopIDTextField.stringValue ofElement:colorStopElement];
+        [self setAttribute:@"offset" value:colorStopOffsetTextField.stringValue ofElement:colorStopElement];
+        [self setAttribute:@"stop-color" value:colorStopColorComboBox.stringValue ofElement:colorStopElement];
+        [self setAttribute:@"stop-opacity" value:colorStopOpacityTextField.stringValue ofElement:colorStopElement];
+        loadedColorStopAttributes = [self attributesOfElement:colorStopElement];
+        
+        if ([oldOffset isEqualToString:colorStopOffsetTextField.stringValue] == NO)
+        {
+            [self sortColorStopsOfElement:gradientElement];
+        }
+    }
+    
+    [self changeGradientElementToCopy:gradientElement actionName:actionName gesture:gesture];
+}
+
+//==================================================================================
+//	changeGradientElementToCopy:actionName:gesture:
+//==================================================================================
+
+- (void)changeGradientElementToCopy:(NSXMLElement *)gradientElement actionName:(NSString *)actionName gesture:(id)gesture
+{
+    [colorAttributeEditor.macSVGPluginCallbacks changeElementsToCopies:@[gradientElement] actionName:actionName
+            gesture:gesture];
+    [self documentDidChange];
+}
+
+//==================================================================================
+//	documentDidChange
+//==================================================================================
+
+// The document can have other elements now, so look for the selected ones again. Keeps the fields if their
+// attributes are the same, because someone may be typing there.
+- (void)documentDidChange
+{
+    NSString * gradientMacsvgid = [self macsvgidOfElement:[self selectedGradientElement]];
+    NSString * colorStopMacsvgid = [self macsvgidOfElement:[self selectedColorStopElement]];
+    
+    isReloadingTables = YES;
+    [self.gradientsArray setArray:[self findAllGradientElements]];
+    [gradientElementsTableView reloadData];
+    [self selectElement:[self elementInArray:self.gradientsArray withMacsvgid:gradientMacsvgid]
+            ofArray:self.gradientsArray inTableView:gradientElementsTableView];
+
+    [self loadColorStopsData];
+    [self selectElement:[self elementInArray:self.colorStopsArray withMacsvgid:colorStopMacsvgid]
+            ofArray:self.colorStopsArray inTableView:colorStopElementsTableView];
+    isReloadingTables = NO;
+    
+    [deleteColorStopButton setEnabled:([self selectedColorStopElement] != NULL)];
+
+    if ([[self attributesOfElement:[self selectedGradientElement]] isEqual:loadedGradientAttributes] == NO)
+    {
+        [self loadGradientTextFields];
+    }
+    if ([[self attributesOfElement:[self selectedColorStopElement]] isEqual:loadedColorStopAttributes] == NO)
+    {
+        [self loadColorStopTextFields];
+    }
+    [self updateGradientPreview];
+}
+
+//==================================================================================
+//	selectElement:ofArray:inTableView:
+//==================================================================================
+
+- (void)selectElement:(NSXMLElement *)element ofArray:(NSArray *)elements inTableView:(NSTableView *)tableView
+{
+    NSUInteger rowIndex = (element != NULL) ? [elements indexOfObjectIdenticalTo:element] : NSNotFound;
+    if (rowIndex == NSNotFound)
+    {
+        [tableView deselectAll:self];
+    }
+    else if (tableView.selectedRow != rowIndex)
+    {
+        [tableView selectRowIndexes:[NSIndexSet indexSetWithIndex:rowIndex] byExtendingSelection:NO];
+    }
+}
+
+//==================================================================================
+//	sortColorStopsOfElement:
+//==================================================================================
+
+// For a copy of a gradient of the document. The nodes between the stops stay where they are.
+- (void)sortColorStopsOfElement:(NSXMLElement *)gradientElement
+{
+    NSArray * colorStops = [gradientElement elementsForName:@"stop"];
+    NSArray * sortedColorStops = [self sortedColorStops:colorStops];
+    if ([sortedColorStops isEqualToArray:colorStops] == YES)
+    {
+        return;
+    }
+    
+    NSMutableArray * copies = [NSMutableArray array];
+    for (NSXMLElement * colorStop in sortedColorStops)
+    {
+        [copies addObject:[colorStop copy]];
+    }
+    for (NSUInteger i = 0; i < colorStops.count; i++)
+    {
+        [gradientElement replaceChildAtIndex:((NSXMLElement *)colorStops[i]).index withNode:copies[i]];
+    }
+}
+
+//==================================================================================
+//	sortedColorStops:
+//==================================================================================
+
+- (NSArray *)sortedColorStops:(NSArray *)colorStops
+{
+    return [colorStops sortedArrayWithOptions:NSSortStable usingComparator:^(id element1, id element2) {
+        return colorStopsSort(element1, element2, NULL);
+    }];
 }
 
 //==================================================================================
@@ -1398,21 +1360,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 
 - (BOOL)selectionShouldChangeInTableView:(NSTableView *)aTableView
 {
-    if (aTableView == gradientElementsTableView)
-    {
-        if (self.gradientsArray.count > 0)
-        {
-            [self updateGradientElement];
-            [self updateColorStopElement];
-        }
-    }
-    else if (aTableView == colorStopElementsTableView)
-    {
-        if (self.gradientsArray.count > 0)
-        {
-            [self updateColorStopElement];
-        }
-    }
+    [self saveGradientFields:(aTableView == gradientElementsTableView) actionName:@"Edit Gradient" gesture:NULL];
     return YES;
 }
 
@@ -1422,6 +1370,11 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 
 - (void)tableViewSelectionDidChange:(NSNotification *)aNotification
 {
+    if (isReloadingTables == YES)
+    {
+        return;
+    }
+
 	id aTableView = aNotification.object;
     if (aTableView == gradientElementsTableView)
     {
@@ -1511,6 +1464,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
     
     NSArray * gradientElementsArray = [self findAllGradientElements];
     [self.gradientsArray addObjectsFromArray:gradientElementsArray];
+    [gradientElementsTableView reloadData];
 
     NSXMLElement * targetElement = colorAttributeEditor.pluginTargetXMLElement;
     NSString * activeAttributeName = colorAttributeEditor.activeAttributeName;      // typically fill or stroke
@@ -1572,9 +1526,6 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
             
             if (validGradientIDFound == YES)
             {
-                //[self loadColorStopsData];
-
-                [gradientElementsTableView reloadData];
                 NSIndexSet * indexSet = [NSIndexSet indexSetWithIndex:foundGradientIndex];
                 [gradientElementsTableView selectRowIndexes:indexSet byExtendingSelection:NO];
             }
@@ -1589,40 +1540,9 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 
  -(void)loadColorStopsData
 {
-    [self.colorStopsArray removeAllObjects];
-
-    NSInteger rowIndex = gradientElementsTableView.selectedRow;
-
-    NSMutableArray * buildColorStopsArray = [NSMutableArray array];
-
-    if (rowIndex != -1)
-    {
-        if ((self.gradientsArray).count > 0)
-        {
-            NSXMLElement * gradientElement = (self.gradientsArray)[rowIndex];
-            
-            [self sortGradientColorStops];
-            
-            NSArray * childElements = gradientElement.children;
-            
-            for (NSXMLNode * childNode in childElements)
-            {
-                if (childNode.kind == NSXMLElementKind)
-                {
-                    NSXMLElement * childElement = (NSXMLElement *)childNode;
-                    NSString * elementName = childElement.name;
-                    
-                    if ([elementName isEqualToString:@"stop"] == YES)
-                    {
-                        [buildColorStopsArray addObject:childElement];
-                    }
-                }
-            }
-        }
-    }
-
-    [self.colorStopsArray addObjectsFromArray:buildColorStopsArray];
-
+    NSArray * colorStops = [[self selectedGradientElement] elementsForName:@"stop"];
+    [self.colorStopsArray setArray:((colorStops != NULL) ? [self sortedColorStops:colorStops] : @[])];
+    
     [colorStopElementsTableView reloadData];
 }
 
@@ -1680,110 +1600,8 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
 
 - (IBAction)newLinearGradientButtonAction:(id)sender
 {
-    NSMutableArray * pendingIDs = [NSMutableArray array];
-
-    NSXMLDocument * svgXmlDocument = colorAttributeEditor.svgXmlDocument;
-    NSXMLElement * defsElement = [self defsElementForXMLDocument:svgXmlDocument];
-
-    NSXMLElement * newLinearGradientElement = [[NSXMLElement alloc] init];
-    newLinearGradientElement.name = @"linearGradient";
-
-    NSString * linearGradientID =
-            [colorAttributeEditor.macSVGPluginCallbacks
-            uniqueIDForElementTagName:@"linearGradient" pendingIDs:pendingIDs];
-    [pendingIDs addObject:linearGradientID];
-    
-    NSXMLNode * linearGradientIDAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    linearGradientIDAttributeNode.name = @"id";
-    linearGradientIDAttributeNode.stringValue = linearGradientID;
-    [newLinearGradientElement addAttribute:linearGradientIDAttributeNode];
-
-    NSXMLNode * x1AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    x1AttributeNode.name = @"x1";
-    x1AttributeNode.stringValue = @"0%";
-    [newLinearGradientElement addAttribute:x1AttributeNode];
-
-    NSXMLNode * y1AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    y1AttributeNode.name = @"y1";
-    y1AttributeNode.stringValue = @"0%";
-    [newLinearGradientElement addAttribute:y1AttributeNode];
-
-    NSXMLNode * x2AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    x2AttributeNode.name = @"x2";
-    x2AttributeNode.stringValue = @"0%";
-    [newLinearGradientElement addAttribute:x2AttributeNode];
-
-    NSXMLNode * y2AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    y2AttributeNode.name = @"y2";
-    y2AttributeNode.stringValue = @"100%";
-    [newLinearGradientElement addAttribute:y2AttributeNode];
-
-    [colorAttributeEditor assignMacsvgidsForNode:newLinearGradientElement];
-
-    NSXMLElement * newStop1Element = [[NSXMLElement alloc] init];
-    newStop1Element.name = @"stop";
-
-    NSString * stop1ID =
-            [colorAttributeEditor.macSVGPluginCallbacks
-            uniqueIDForElementTagName:@"stop" pendingIDs:pendingIDs];
-    [pendingIDs addObject:stop1ID];
-
-    NSXMLNode * stop1IDAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    stop1IDAttributeNode.name = @"id";
-    stop1IDAttributeNode.stringValue = stop1ID;
-    [newStop1Element addAttribute:stop1IDAttributeNode];
-
-    NSXMLNode * offset1AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    offset1AttributeNode.name = @"offset";
-    offset1AttributeNode.stringValue = @"0%";
-    [newStop1Element addAttribute:offset1AttributeNode];
-
-    NSXMLNode * stopColor1AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    stopColor1AttributeNode.name = @"stop-color";
-    stopColor1AttributeNode.stringValue = @"white";
-    [newStop1Element addAttribute:stopColor1AttributeNode];
-
-    [colorAttributeEditor assignMacsvgidsForNode:newStop1Element];
-
-    [newLinearGradientElement addChild:newStop1Element];
-
-    NSXMLElement * newStop2Element = [[NSXMLElement alloc] init];
-    newStop2Element.name = @"stop";
-
-    NSString * stop2ID =
-            [colorAttributeEditor.macSVGPluginCallbacks
-            uniqueIDForElementTagName:@"stop" pendingIDs:pendingIDs];
-    [pendingIDs addObject:stop2ID];
-
-    NSXMLNode * stop2IDAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    stop2IDAttributeNode.name = @"id";
-    stop2IDAttributeNode.stringValue = stop2ID;
-    [newStop2Element addAttribute:stop2IDAttributeNode];
-
-    NSXMLNode * offset2AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    offset2AttributeNode.name = @"offset";
-    offset2AttributeNode.stringValue = @"100%";
-    [newStop2Element addAttribute:offset2AttributeNode];
-
-    NSXMLNode * stopColor2AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    stopColor2AttributeNode.name = @"stop-color";
-    stopColor2AttributeNode.stringValue = @"black";
-    [newStop2Element addAttribute:stopColor2AttributeNode];
-
-    [colorAttributeEditor assignMacsvgidsForNode:newStop2Element];
-
-    [newLinearGradientElement addChild:newStop2Element];
-
-    [defsElement addChild:newLinearGradientElement];
-
-    [self loadGradientsData];
-
-    [gradientElementsTableView reloadData];
-    [colorStopElementsTableView reloadData];
-
-    NSInteger linearGradientIndex = [self.gradientsArray indexOfObject:newLinearGradientElement];
-    NSIndexSet * rowIndexSet = [NSIndexSet indexSetWithIndex:linearGradientIndex];
-    [gradientElementsTableView selectRowIndexes:rowIndexSet byExtendingSelection:NO];
+    [self addNewGradientWithTagName:@"linearGradient" attributeNames:@[@"x1", @"y1", @"x2", @"y2"]
+            values:@[@"0%", @"0%", @"0%", @"100%"] actionName:@"New Linear Gradient"];
 }
 
 //==================================================================================
@@ -1792,115 +1610,53 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
 
 - (IBAction)newRadialGradientButtonAction:(id)sender
 {
+    [self addNewGradientWithTagName:@"radialGradient" attributeNames:@[@"cx", @"cy", @"fx", @"fy", @"r"]
+            values:@[@"50%", @"50%", @"50%", @"50%", @"50%"] actionName:@"New Radial Gradient"];
+}
+
+//==================================================================================
+//	addNewGradientWithTagName:attributeNames:values:actionName:
+//==================================================================================
+
+- (void)addNewGradientWithTagName:(NSString *)tagName attributeNames:(NSArray *)attributeNames values:(NSArray *)values
+        actionName:(NSString *)actionName
+{
     NSMutableArray * pendingIDs = [NSMutableArray array];
-
-    NSXMLDocument * svgXmlDocument = colorAttributeEditor.svgXmlDocument;
-    NSXMLElement * defsElement = [self defsElementForXMLDocument:svgXmlDocument];
-
-    NSXMLElement * newRadialGradientElement = [[NSXMLElement alloc] init];
-    newRadialGradientElement.name = @"radialGradient";
-
-    NSString * radialGradientID =
-            [colorAttributeEditor.macSVGPluginCallbacks
-            uniqueIDForElementTagName:@"radialGradient" pendingIDs:pendingIDs];
-    [pendingIDs addObject:radialGradientID];
-
-    NSXMLNode * radialGradientIDAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    radialGradientIDAttributeNode.name = @"id";
-    radialGradientIDAttributeNode.stringValue = radialGradientID;
-    [newRadialGradientElement addAttribute:radialGradientIDAttributeNode];
-
-    NSXMLNode * cxAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    cxAttributeNode.name = @"cx";
-    cxAttributeNode.stringValue = @"50%";
-    [newRadialGradientElement addAttribute:cxAttributeNode];
-
-    NSXMLNode * cyAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    cyAttributeNode.name = @"cy";
-    cyAttributeNode.stringValue = @"50%";
-    [newRadialGradientElement addAttribute:cyAttributeNode];
-
-    NSXMLNode * fxAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    fxAttributeNode.name = @"fx";
-    fxAttributeNode.stringValue = @"50%";
-    [newRadialGradientElement addAttribute:fxAttributeNode];
-
-    NSXMLNode * fyAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    fyAttributeNode.name = @"fy";
-    fyAttributeNode.stringValue = @"50%";
-    [newRadialGradientElement addAttribute:fyAttributeNode];
-
-    NSXMLNode * rAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    rAttributeNode.name = @"r";
-    rAttributeNode.stringValue = @"50%";
-    [newRadialGradientElement addAttribute:rAttributeNode];
-
-    [colorAttributeEditor assignMacsvgidsForNode:newRadialGradientElement];
-
-    NSXMLElement * newStop1Element = [[NSXMLElement alloc] init];
-    newStop1Element.name = @"stop";
     
-    NSString * stop1ID =
-            [colorAttributeEditor.macSVGPluginCallbacks
-            uniqueIDForElementTagName:@"stop" pendingIDs:pendingIDs];
-    [pendingIDs addObject:stop1ID];
-
-    NSXMLNode * stop1IDAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    stop1IDAttributeNode.name = @"id";
-    stop1IDAttributeNode.stringValue = stop1ID;
-    [newStop1Element addAttribute:stop1IDAttributeNode];
-
-    NSXMLNode * offset1AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    offset1AttributeNode.name = @"offset";
-    offset1AttributeNode.stringValue = @"0%";
-    [newStop1Element addAttribute:offset1AttributeNode];
-
-    NSXMLNode * stopColor1AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    stopColor1AttributeNode.name = @"stop-color";
-    stopColor1AttributeNode.stringValue = @"white";
-    [newStop1Element addAttribute:stopColor1AttributeNode];
-
-    [colorAttributeEditor assignMacsvgidsForNode:newStop1Element];
-
-    [newRadialGradientElement addChild:newStop1Element];
-
-    NSXMLElement * newStop2Element = [[NSXMLElement alloc] init];
-    newStop2Element.name = @"stop";
-
-    NSString * stop2ID =
-            [colorAttributeEditor.macSVGPluginCallbacks
-            uniqueIDForElementTagName:@"stop" pendingIDs:pendingIDs];
-    [pendingIDs addObject:stop2ID];
-
-    NSXMLNode * stop2IDAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    stop2IDAttributeNode.name = @"id";
-    stop2IDAttributeNode.stringValue = stop2ID;
-    [newStop2Element addAttribute:stop2IDAttributeNode];
-
-    NSXMLNode * offset2AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    offset2AttributeNode.name = @"offset";
-    offset2AttributeNode.stringValue = @"100%";
-    [newStop2Element addAttribute:offset2AttributeNode];
+    NSXMLElement * gradientElement = [self newElementWithTagName:tagName attributeNames:attributeNames values:values
+            pendingIDs:pendingIDs];
+    [gradientElement addChild:[self newElementWithTagName:@"stop" attributeNames:@[@"offset", @"stop-color"]
+            values:@[@"0%", @"white"] pendingIDs:pendingIDs]];
+    [gradientElement addChild:[self newElementWithTagName:@"stop" attributeNames:@[@"offset", @"stop-color"]
+            values:@[@"100%", @"black"] pendingIDs:pendingIDs]];
+    [colorAttributeEditor assignMacsvgidsForNode:gradientElement];
     
-    NSXMLNode * stopColor2AttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    stopColor2AttributeNode.name = @"stop-color";
-    stopColor2AttributeNode.stringValue = @"black";
-    [newStop2Element addAttribute:stopColor2AttributeNode];
+    [self addGradientElement:gradientElement actionName:actionName];
+    [self documentDidChange];
+    
+    [self selectElement:[self elementInArray:self.gradientsArray withMacsvgid:[self macsvgidOfElement:gradientElement]]
+            ofArray:self.gradientsArray inTableView:gradientElementsTableView];
+}
 
-    [colorAttributeEditor assignMacsvgidsForNode:newStop2Element];
+//==================================================================================
+//	newElementWithTagName:attributeNames:values:pendingIDs:
+//==================================================================================
+
+- (NSXMLElement *)newElementWithTagName:(NSString *)tagName attributeNames:(NSArray *)attributeNames values:(NSArray *)values
+        pendingIDs:(NSMutableArray *)pendingIDs
+{
+    NSXMLElement * element = [[NSXMLElement alloc] initWithName:tagName];
     
-    [newRadialGradientElement addChild:newStop2Element];
+    NSString * idString = [colorAttributeEditor.macSVGPluginCallbacks
+            uniqueIDForElementTagName:tagName pendingIDs:pendingIDs];
+    [pendingIDs addObject:idString];
+    [self setAttribute:@"id" value:idString ofElement:element];
     
-    [defsElement addChild:newRadialGradientElement];
-    
-    [self loadGradientsData];
-    
-    [gradientElementsTableView reloadData];
-    [colorStopElementsTableView reloadData];
-    
-    NSInteger radialGradientIndex = [self.gradientsArray indexOfObject:newRadialGradientElement];
-    NSIndexSet * rowIndexSet = [NSIndexSet indexSetWithIndex:radialGradientIndex];
-    [gradientElementsTableView selectRowIndexes:rowIndexSet byExtendingSelection:NO];
+    for (NSUInteger i = 0; i < attributeNames.count; i++)
+    {
+        [self setAttribute:attributeNames[i] value:values[i] ofElement:element];
+    }
+    return element;
 }
 
 //==================================================================================
@@ -1909,28 +1665,12 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
 
 - (IBAction)newColorStopButtonAction:(id)sender
 {
-    [self sortGradientColorStops];
-    
-    NSXMLElement * gradientElement = NULL;
-    NSXMLElement * colorStopElement = NULL;
-    NSInteger gradientRowIndex = gradientElementsTableView.selectedRow;
-    if (gradientRowIndex != -1)
+    NSXMLElement * gradientElement = [[self selectedGradientElement] copy];
+    if (gradientElement == NULL)
     {
-        if ((self.gradientsArray).count > 0)
-        {
-            gradientElement = (self.gradientsArray)[gradientRowIndex];
-        }
+        return;
     }
     
-    NSInteger colorStopRowIndex = colorStopElementsTableView.selectedRow;
-    if (colorStopRowIndex != -1)
-    {
-        if ((self.colorStopsArray).count > 0)
-        {
-            colorStopElement = (self.colorStopsArray)[colorStopRowIndex];
-        }
-    }
-
     NSXMLElement * newColorStopElement = [[NSXMLElement alloc] init];
     newColorStopElement.name = @"stop";
     
@@ -2041,20 +1781,11 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
     [newColorStopElement addAttribute:colorStopOffsetNode];
 
     [gradientElement addChild:newColorStopElement];
+    [self sortColorStopsOfElement:gradientElement];
+    [self changeGradientElementToCopy:gradientElement actionName:@"Add Color Stop" gesture:NULL];
     
-    [self loadColorStopsData];
-    
-    [self sortGradientColorStops];
-    
-    [colorStopElementsTableView reloadData];
-    
-    NSInteger newColorStopIndex = [self.colorStopsArray indexOfObject:newColorStopElement];
-    NSIndexSet * indexSet = [NSIndexSet indexSetWithIndex:newColorStopIndex];
-    [colorStopElementsTableView selectRowIndexes:indexSet byExtendingSelection:NO];
-    
-    [self updateGradientPreview];
-
-    [colorAttributeEditor updateDocumentViews];
+    [self selectElement:[self elementInArray:self.colorStopsArray withMacsvgid:[self macsvgidOfElement:newColorStopElement]]
+            ofArray:self.colorStopsArray inTableView:colorStopElementsTableView];
 }
 
 //==================================================================================
@@ -2063,40 +1794,14 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
 
 - (IBAction)deleteColorStopButtonAction:(id)sender
 {
-    NSXMLElement * gradientElement = NULL;
-    NSXMLElement * colorStopElement = NULL;
-    NSInteger gradientRowIndex = gradientElementsTableView.selectedRow;
-    if (gradientRowIndex != -1)
+    NSXMLElement * gradientElement = [[self selectedGradientElement] copy];
+    NSXMLElement * colorStopElement = [self elementInArray:[gradientElement elementsForName:@"stop"]
+            withMacsvgid:[self macsvgidOfElement:[self selectedColorStopElement]]];
+    if (colorStopElement != NULL)
     {
-        if ((self.gradientsArray).count > 0)
-        {
-            gradientElement = (self.gradientsArray)[gradientRowIndex];
-        }
+        [colorStopElement detach];
+        [self changeGradientElementToCopy:gradientElement actionName:@"Delete Color Stop" gesture:NULL];
     }
-    
-    NSInteger colorStopRowIndex = colorStopElementsTableView.selectedRow;
-    if (colorStopRowIndex != -1)
-    {
-        if ((self.colorStopsArray).count > 0)
-        {
-            colorStopElement = (self.colorStopsArray)[colorStopRowIndex];
-        }
-    }
-    
-    if (gradientElement != NULL)
-    {
-        if (colorStopElement != NULL)
-        {
-            NSInteger colorStopElementIndex = colorStopElement.index;
-            [gradientElement removeChildAtIndex:colorStopElementIndex];
-        }
-    }
-
-    [self loadColorStopsData];
-    [colorStopElementsTableView reloadData];
-    [self loadColorStopTextFields];
-    [self updateGradientPreview];
-    [colorAttributeEditor updateDocumentViews];
 }
 
 //==================================================================================
@@ -2105,9 +1810,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
 
 - (IBAction)gradientTextFieldAction:(id)sender
 {
-    [self updateGradientElement];
-    [self updateColorStopElement];
-    [self updateGradientPreview];
+    [self saveGradientFields:YES actionName:@"Edit Gradient" gesture:NULL];
 }
 
 //==================================================================================
@@ -2116,46 +1819,8 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
 
 - (IBAction)colorStopTextFieldAction:(id)sender
 {
-    NSXMLElement * gradientElement = NULL;
-    NSXMLElement * colorStopElement = NULL;
-    NSInteger gradientRowIndex = gradientElementsTableView.selectedRow;
-    if (gradientRowIndex != -1)
-    {
-        if ((self.gradientsArray).count > 0)
-        {
-            gradientElement = (self.gradientsArray)[gradientRowIndex];
-        }
-    }
-    
-    NSInteger colorStopRowIndex = colorStopElementsTableView.selectedRow;
-    if (colorStopRowIndex != -1)
-    {
-        if ((self.colorStopsArray).count > 0)
-        {
-            colorStopElement = (self.colorStopsArray)[colorStopRowIndex];
-        }
-    }
-
-    [self updateColorStopElement];
-    
+    [self saveGradientFields:NO actionName:@"Edit Color Stop" gesture:NULL];
     [self updateColorWell];
-
-    [self sortGradientColorStops];
-    [self loadColorStopsData];
-    [colorAttributeEditor updateDocumentViews];
-
-    if (colorStopElement != NULL)
-    {
-        NSInteger newColorStopRow = [self.colorStopsArray indexOfObject:colorStopElement];
-        NSIndexSet * indexSet = [NSIndexSet indexSetWithIndex:newColorStopRow];
-        [colorStopElementsTableView selectRowIndexes:indexSet byExtendingSelection:NO];
-    }
-    else
-    {
-        [colorStopElementsTableView deselectAll:self];
-    }
-    
-    [self updateGradientPreview];
 }
 
 //==================================================================================
@@ -2332,64 +1997,9 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
             redInt, greenInt, blueInt];
     
     colorStopColorComboBox.stringValue = colorString;
-
-    NSXMLElement * gradientElement = NULL;
-    NSXMLElement * colorStopElement = NULL;
-    NSInteger gradientRowIndex = gradientElementsTableView.selectedRow;
-    if (gradientRowIndex != -1)
-    {
-        if ((self.gradientsArray).count > 0)
-        {
-            gradientElement = (self.gradientsArray)[gradientRowIndex];
-        }
-    }
     
-    NSInteger colorStopRowIndex = colorStopElementsTableView.selectedRow;
-    if (colorStopRowIndex != -1)
-    {
-        if ((self.colorStopsArray).count > 0)
-        {
-            colorStopElement = (self.colorStopsArray)[colorStopRowIndex];
-        }
-    }
-
-    [self updateColorStopElement];
-    
-    [self updateColorWell];
-
-    [self sortGradientColorStops];
-    [self loadColorStopsData];
-    
-    // delay to avoid WebKit multiple-update during continuous color picking mode
-    if (self.delayedUpdateTimer != NULL)
-    {
-        [self.delayedUpdateTimer invalidate];
-        self.delayedUpdateTimer = NULL;
-    }
-    self.delayedUpdateTimer = [NSTimer scheduledTimerWithTimeInterval:0.1 target:self
-            selector:@selector(delayedDocumentUpdateViews:) userInfo:NULL repeats:NO];
-
-    if (colorStopElement != NULL)
-    {
-        NSInteger newColorStopRow = [self.colorStopsArray indexOfObject:colorStopElement];
-        NSIndexSet * indexSet = [NSIndexSet indexSetWithIndex:newColorStopRow];
-        [colorStopElementsTableView selectRowIndexes:indexSet byExtendingSelection:NO];
-    }
-    else
-    {
-        [colorStopElementsTableView deselectAll:self];
-    }
-    
-    [self updateGradientPreview];
-}
-
-//==================================================================================
-//	delayedDocumentUpdateViews
-//==================================================================================
-
-- (void)delayedDocumentUpdateViews:(id)sender
-{
-    [colorAttributeEditor updateDocumentViews];
+    // setting the color well again would disturb the color panel
+    [self saveGradientFields:NO actionName:@"Edit Color Stop" gesture:colorAttributeEditor.mouseGesture];
 }
 
 //==================================================================================
@@ -2398,21 +2008,21 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
 
 - (IBAction)applyButtonAction:(id)sender
 {
-    [self updateGradientElement];
-    [self updateColorStopElement];
-    [self updateGradientPreview];
-
-    NSInteger rowIndex = gradientElementsTableView.selectedRow;
-    
-    if (rowIndex != -1)
+    NSXMLElement * gradientElement = [self selectedGradientElement];
+    if (gradientElement == NULL)
     {
-        if ((self.gradientsArray).count > 0)
-        {
-            NSXMLElement * gradientElement = (self.gradientsArray)[rowIndex];
-
-            [colorAttributeEditor setGradientElement:gradientElement];
-        }
+        return;
     }
+    if ((gradientIDTextField.stringValue.length == 0) && ([gradientElement attributeForName:@"id"] == NULL))
+    {
+        gradientIDTextField.stringValue = [colorAttributeEditor.macSVGPluginCallbacks
+                uniqueIDForElementTagName:gradientElement.name pendingIDs:@[]];
+    }
+
+    // one Undo step for both
+    id gesture = [[NSObject alloc] init];
+    [self saveGradientFields:YES actionName:@"Apply Gradient" gesture:gesture];
+    [colorAttributeEditor setGradientElement:[self selectedGradientElement] gesture:gesture];
 }
 
 //==================================================================================

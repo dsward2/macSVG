@@ -201,6 +201,7 @@
 - (void)updateXMLAttributes
 {
     NSString * elementName = (self.pluginTargetXMLElement).name;
+    changedAttributes = [NSMutableDictionary dictionary];
 
     if ([elementName isEqualToString:@"rect"] == YES)
     {
@@ -247,8 +248,69 @@
     }
     
     [self retainPreviousValues];
-    
-    [self updateDocumentViews];
+
+    // An empty value removes the attribute. attributesDidChange shows the new values.
+    NSArray * attributeNames = changedAttributes.allKeys;
+    [changedAttributes removeObjectsForKeys:[changedAttributes allKeysForObject:@""]];
+    [self.macSVGPluginCallbacks setAttributes:attributeNames values:changedAttributes
+            ofElement:[self targetElement] actionName:@"Set Coordinates" gesture:self.mouseGesture];
+}
+
+//==================================================================================
+//	changeAttribute:to:unit:field:
+//==================================================================================
+
+// Only for a field that was edited. The others can show a value less exactly than it is written, such as a list
+// of numbers or an unknown unit, or a default value for an attribute that the element does not have.
+- (void)changeAttribute:(NSString *)attributeName to:(float)number unit:(NSString *)unitString field:(NSInteger)field
+{
+    NSString * previousValue = [self valueForKey:[NSString stringWithFormat:@"previousValue%ld", (long)field]];
+    if (((number == previousValue.floatValue) && [unitString isEqualToString:previousUnits[field - 1]]) || (isfinite(number) == NO))
+    {
+        return;
+    }
+    changedAttributes[attributeName] = [[self numericStringWithFloat:number] stringByAppendingString:unitString];
+}
+
+//==================================================================================
+//	targetElement
+//==================================================================================
+
+- (NSXMLElement *)targetElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    return [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+}
+
+//==================================================================================
+//	coordinatesOfElement:
+//==================================================================================
+
+- (NSDictionary *)coordinatesOfElement:(NSXMLElement *)element
+{
+    NSMutableDictionary * result = [NSMutableDictionary dictionary];
+    for (NSString * attributeName in @[@"x", @"y", @"width", @"height", @"r", @"rx", @"ry", @"cx", @"cy",
+            @"x1", @"y1", @"x2", @"y2"])
+    {
+        result[attributeName] = [element attributeForName:attributeName].stringValue;
+    }
+    return result;
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// Undo, the attributes table or a drag in the drawing may have changed the values. If not, keep the fields,
+// because someone may be typing there.
+- (void)attributesDidChange
+{
+    NSXMLElement * targetElement = [self targetElement];
+    if ((targetElement != NULL) && ([[self coordinatesOfElement:targetElement] isEqual:loadedCoordinates] == NO))
+    {
+        self.pluginTargetXMLElement = targetElement;
+        [self loadFieldsForElement:targetElement];
+    }
 }
 
 //==================================================================================
@@ -351,42 +413,18 @@
         unit6String = @"";
     }
     
-    NSString * xString = [self numericStringWithFloat:x];
-    NSString * xValue = [NSString stringWithFormat:@"%@%@", xString, unit1String];
-    NSXMLNode * xAttributeNode = [self.pluginTargetXMLElement attributeForName:@"x"];
-    xAttributeNode.stringValue = xValue;
-
-    NSString * yString = [self numericStringWithFloat:y];
-    NSString * yValue = [NSString stringWithFormat:@"%@%@", yString, unit2String];
-    NSXMLNode * yAttributeNode = [self.pluginTargetXMLElement attributeForName:@"y"];
-    yAttributeNode.stringValue = yValue;
-
-    NSString * widthString = [self numericStringWithFloat:width];
-    NSString * widthValue = [NSString stringWithFormat:@"%@%@", widthString, unit3String];
-    NSXMLNode * widthAttributeNode = [self.pluginTargetXMLElement attributeForName:@"width"];
-    widthAttributeNode.stringValue = widthValue;
-
-    NSString * heightString = [self numericStringWithFloat:height];
-    NSString * heightValue = [NSString stringWithFormat:@"%@%@", heightString, unit4String];
-    NSXMLNode * heightAttributeNode = [self.pluginTargetXMLElement attributeForName:@"height"];
-    heightAttributeNode.stringValue = heightValue;
+    [self changeAttribute:@"x" to:x unit:unit1String field:1];
+    [self changeAttribute:@"y" to:y unit:unit2String field:2];
+    [self changeAttribute:@"width" to:width unit:unit3String field:3];
+    [self changeAttribute:@"height" to:height unit:unit4String field:4];
     
-    if ((rx == 0) && (ry == 0))
+    [self changeAttribute:@"rx" to:rx unit:unit5String field:5];
+    [self changeAttribute:@"ry" to:ry unit:unit6String field:6];
+    if ((rx == 0) && (ry == 0) && ((changedAttributes[@"rx"] != NULL) || (changedAttributes[@"ry"] != NULL)))
     {
-        [self.pluginTargetXMLElement removeAttributeForName:@"rx"];
-        [self.pluginTargetXMLElement removeAttributeForName:@"ry"];
-    }
-    else
-    {
-        NSString * rxString = [self numericStringWithFloat:rx];
-        NSString * rxValue = [NSString stringWithFormat:@"%@%@", rxString, unit5String];
-        NSXMLNode * rxAttributeNode = [self.pluginTargetXMLElement attributeForName:@"rx"];
-        rxAttributeNode.stringValue = rxValue;
-
-        NSString * ryString = [self numericStringWithFloat:ry];
-        NSString * ryValue = [NSString stringWithFormat:@"%@%@", ryString, unit6String];
-        NSXMLNode * ryAttributeNode = [self.pluginTargetXMLElement attributeForName:@"ry"];
-        ryAttributeNode.stringValue = ryValue;
+        // no rounded corners, so remove both
+        changedAttributes[@"rx"] = @"";
+        changedAttributes[@"ry"] = @"";
     }
 }
 
@@ -417,20 +455,9 @@
         unit3String = @"";
     }
     
-    NSString * cxString = [self numericStringWithFloat:cx];
-    NSString * cxValue = [NSString stringWithFormat:@"%@%@", cxString, unit1String];
-    NSXMLNode * cxAttributeNode = [self.pluginTargetXMLElement attributeForName:@"cx"];
-    cxAttributeNode.stringValue = cxValue;
-
-    NSString * cyString = [self numericStringWithFloat:cy];
-    NSString * cyValue = [NSString stringWithFormat:@"%@%@", cyString, unit2String];
-    NSXMLNode * cyAttributeNode = [self.pluginTargetXMLElement attributeForName:@"cy"];
-    cyAttributeNode.stringValue = cyValue;
-
-    NSString * rString = [self numericStringWithFloat:r];
-    NSString * rValue = [NSString stringWithFormat:@"%@%@", rString, unit3String];
-    NSXMLNode * rAttributeNode = [self.pluginTargetXMLElement attributeForName:@"r"];
-    rAttributeNode.stringValue = rValue;
+    [self changeAttribute:@"cx" to:cx unit:unit1String field:1];
+    [self changeAttribute:@"cy" to:cy unit:unit2String field:2];
+    [self changeAttribute:@"r" to:r unit:unit3String field:3];
 
 }
 
@@ -497,25 +524,10 @@
         }
     }
 
-    NSString * cxString = [self numericStringWithFloat:cx];
-    NSString * cxValue = [NSString stringWithFormat:@"%@%@", cxString, unit1String];
-    NSXMLNode * cxAttributeNode = [self.pluginTargetXMLElement attributeForName:@"cx"];
-    cxAttributeNode.stringValue = cxValue;
-
-    NSString * cyString = [self numericStringWithFloat:cy];
-    NSString * cyValue = [NSString stringWithFormat:@"%@%@", cyString, unit2String];
-    NSXMLNode * cyAttributeNode = [self.pluginTargetXMLElement attributeForName:@"cy"];
-    cyAttributeNode.stringValue = cyValue;
-
-    NSString * rxString = [self numericStringWithFloat:rx];
-    NSString * rxValue = [NSString stringWithFormat:@"%@%@", rxString, unit3String];
-    NSXMLNode * rxAttributeNode = [self.pluginTargetXMLElement attributeForName:@"rx"];
-    rxAttributeNode.stringValue = rxValue;
-
-    NSString * ryString = [self numericStringWithFloat:ry];
-    NSString * ryValue = [NSString stringWithFormat:@"%@%@", ryString, unit4String];
-    NSXMLNode * ryAttributeNode = [self.pluginTargetXMLElement attributeForName:@"ry"];
-    ryAttributeNode.stringValue = ryValue;
+    [self changeAttribute:@"cx" to:cx unit:unit1String field:1];
+    [self changeAttribute:@"cy" to:cy unit:unit2String field:2];
+    [self changeAttribute:@"rx" to:rx unit:unit3String field:3];
+    [self changeAttribute:@"ry" to:ry unit:unit4String field:4];
 }
 
 //==================================================================================
@@ -551,21 +563,10 @@
         unit4String = @"";
     }
 
-    NSString * x1Value = [NSString stringWithFormat:@"%f%@", x1, unit1String];
-    NSXMLNode * x1AttributeNode = [self.pluginTargetXMLElement attributeForName:@"x1"];
-    x1AttributeNode.stringValue = x1Value;
-
-    NSString * y1Value = [NSString stringWithFormat:@"%f%@", y1, unit2String];
-    NSXMLNode * y1AttributeNode = [self.pluginTargetXMLElement attributeForName:@"y1"];
-    y1AttributeNode.stringValue = y1Value;
-
-    NSString * x2Value = [NSString stringWithFormat:@"%f%@", x2, unit3String];
-    NSXMLNode * x2AttributeNode = [self.pluginTargetXMLElement attributeForName:@"x2"];
-    x2AttributeNode.stringValue = x2Value;
-
-    NSString * y2Value = [NSString stringWithFormat:@"%f%@", y2, unit4String];
-    NSXMLNode * y2AttributeNode = [self.pluginTargetXMLElement attributeForName:@"y2"];
-    y2AttributeNode.stringValue = y2Value;
+    [self changeAttribute:@"x1" to:x1 unit:unit1String field:1];
+    [self changeAttribute:@"y1" to:y1 unit:unit2String field:2];
+    [self changeAttribute:@"x2" to:x2 unit:unit3String field:3];
+    [self changeAttribute:@"y2" to:y2 unit:unit4String field:4];
 }
 
 //==================================================================================
@@ -589,15 +590,8 @@
         unit2String = @"";
     }
 
-    NSString * xString = [self numericStringWithFloat:x];
-    NSString * xValue = [NSString stringWithFormat:@"%@%@", xString, unit1String];
-    NSXMLNode * xAttributeNode = [self.pluginTargetXMLElement attributeForName:@"x"];
-    xAttributeNode.stringValue = xValue;
-
-    NSString * yString = [self numericStringWithFloat:y];
-    NSString * yValue = [NSString stringWithFormat:@"%@%@", yString, unit2String];
-    NSXMLNode * yAttributeNode = [self.pluginTargetXMLElement attributeForName:@"y"];
-    yAttributeNode.stringValue = yValue;
+    [self changeAttribute:@"x" to:x unit:unit1String field:1];
+    [self changeAttribute:@"y" to:y unit:unit2String field:2];
 }
 
 //==================================================================================
@@ -663,25 +657,10 @@
         }
     }
     
-    NSString * xString = [self numericStringWithFloat:x];
-    NSString * xValue = [NSString stringWithFormat:@"%@%@", xString, unit1String];
-    NSXMLNode * xAttributeNode = [self.pluginTargetXMLElement attributeForName:@"x"];
-    xAttributeNode.stringValue = xValue;
-
-    NSString * yString = [self numericStringWithFloat:y];
-    NSString * yValue = [NSString stringWithFormat:@"%@%@", yString, unit2String];
-    NSXMLNode * yAttributeNode = [self.pluginTargetXMLElement attributeForName:@"y"];
-    yAttributeNode.stringValue = yValue;
-
-    NSString * widthString = [self numericStringWithFloat:width];
-    NSString * widthValue = [NSString stringWithFormat:@"%@%@", widthString, unit3String];
-    NSXMLNode * widthAttributeNode = [self.pluginTargetXMLElement attributeForName:@"width"];
-    widthAttributeNode.stringValue = widthValue;
-
-    NSString * heightString = [self numericStringWithFloat:height];
-    NSString * heightValue = [NSString stringWithFormat:@"%@%@", heightString, unit4String];
-    NSXMLNode * heightAttributeNode = [self.pluginTargetXMLElement attributeForName:@"height"];
-    heightAttributeNode.stringValue = heightValue;
+    [self changeAttribute:@"x" to:x unit:unit1String field:1];
+    [self changeAttribute:@"y" to:y unit:unit2String field:2];
+    [self changeAttribute:@"width" to:width unit:unit3String field:3];
+    [self changeAttribute:@"height" to:height unit:unit4String field:4];
 
 }
 
@@ -748,25 +727,10 @@
         }
     }
     
-    NSString * xString = [self numericStringWithFloat:x];
-    NSString * xValue = [NSString stringWithFormat:@"%@%@", xString, unit1String];
-    NSXMLNode * xAttributeNode = [self.pluginTargetXMLElement attributeForName:@"x"];
-    xAttributeNode.stringValue = xValue;
-
-    NSString * yString = [self numericStringWithFloat:y];
-    NSString * yValue = [NSString stringWithFormat:@"%@%@", yString, unit2String];
-    NSXMLNode * yAttributeNode = [self.pluginTargetXMLElement attributeForName:@"y"];
-    yAttributeNode.stringValue = yValue;
-
-    NSString * widthString = [self numericStringWithFloat:width];
-    NSString * widthValue = [NSString stringWithFormat:@"%@%@", widthString, unit3String];
-    NSXMLNode * widthAttributeNode = [self.pluginTargetXMLElement attributeForName:@"width"];
-    widthAttributeNode.stringValue = widthValue;
-
-    NSString * heightString = [self numericStringWithFloat:height];
-    NSString * heightValue = [NSString stringWithFormat:@"%@%@", heightString, unit4String];
-    NSXMLNode * heightAttributeNode = [self.pluginTargetXMLElement attributeForName:@"height"];
-    heightAttributeNode.stringValue = heightValue;
+    [self changeAttribute:@"x" to:x unit:unit1String field:1];
+    [self changeAttribute:@"y" to:y unit:unit2String field:2];
+    [self changeAttribute:@"width" to:width unit:unit3String field:3];
+    [self changeAttribute:@"height" to:height unit:unit4String field:4];
 }
 
 //==================================================================================
@@ -832,25 +796,10 @@
         }
     }
     
-    NSString * xString = [self numericStringWithFloat:x];
-    NSString * xValue = [NSString stringWithFormat:@"%@%@", xString, unit1String];
-    NSXMLNode * xAttributeNode = [self.pluginTargetXMLElement attributeForName:@"x"];
-    xAttributeNode.stringValue = xValue;
-
-    NSString * yString = [self numericStringWithFloat:y];
-    NSString * yValue = [NSString stringWithFormat:@"%@%@", yString, unit2String];
-    NSXMLNode * yAttributeNode = [self.pluginTargetXMLElement attributeForName:@"y"];
-    yAttributeNode.stringValue = yValue;
-
-    NSString * widthString = [self numericStringWithFloat:width];
-    NSString * widthValue = [NSString stringWithFormat:@"%@%@", widthString, unit3String];
-    NSXMLNode * widthAttributeNode = [self.pluginTargetXMLElement attributeForName:@"width"];
-    widthAttributeNode.stringValue = widthValue;
-
-    NSString * heightString = [self numericStringWithFloat:height];
-    NSString * heightValue = [NSString stringWithFormat:@"%@%@", heightString, unit4String];
-    NSXMLNode * heightAttributeNode = [self.pluginTargetXMLElement attributeForName:@"height"];
-    heightAttributeNode.stringValue = heightValue;
+    [self changeAttribute:@"x" to:x unit:unit1String field:1];
+    [self changeAttribute:@"y" to:y unit:unit2String field:2];
+    [self changeAttribute:@"width" to:width unit:unit3String field:3];
+    [self changeAttribute:@"height" to:height unit:unit4String field:4];
 
 }
 
@@ -1107,7 +1056,21 @@
         }
     }
     
-    NSString * elementName = newPluginTargetXMLElement.name;
+    [self loadFieldsForElement:newPluginTargetXMLElement];
+    
+    return result;
+}
+
+#pragma clang diagnostic pop
+
+//==================================================================================
+//	loadFieldsForElement:
+//==================================================================================
+
+- (void)loadFieldsForElement:(NSXMLElement *)targetXMLElement
+{
+    NSString * elementName = targetXMLElement.name;
+    loadedCoordinates = [self coordinatesOfElement:targetXMLElement];
     
     NSArray * steppers = @[stepper1, stepper2, stepper3, stepper4, stepper5, stepper6];
     for (NSStepper * aStepper in steppers)
@@ -1117,46 +1080,46 @@
     
     if ([elementName isEqualToString:@"rect"] == YES)
     {
-        [self setRectAttributes:newPluginTargetXMLElement];
+        [self setRectAttributes:targetXMLElement];
     }
     
     if ([elementName isEqualToString:@"circle"] == YES)
     {
-        [self setCircleAttributes:newPluginTargetXMLElement];
+        [self setCircleAttributes:targetXMLElement];
     }
     
     if ([elementName isEqualToString:@"ellipse"] == YES)
     {
-        [self setEllipseAttributes:newPluginTargetXMLElement];
+        [self setEllipseAttributes:targetXMLElement];
     }
     
     if ([elementName isEqualToString:@"line"] == YES)
     {
-        [self setLineAttributes:newPluginTargetXMLElement];
+        [self setLineAttributes:targetXMLElement];
     }
     
     if ([elementName isEqualToString:@"text"] == YES)
     {
-        [self setTextAttributes:newPluginTargetXMLElement];
+        [self setTextAttributes:targetXMLElement];
     }
     
     if ([elementName isEqualToString:@"image"] == YES)
     {
-        [self setImageAttributes:newPluginTargetXMLElement];
+        [self setImageAttributes:targetXMLElement];
     }
     
     if ([elementName isEqualToString:@"svg"] == YES)
     {
-        [self setSVGAttributes:newPluginTargetXMLElement];
+        [self setSVGAttributes:targetXMLElement];
     }
     
     if ([elementName isEqualToString:@"use"] == YES)
     {
-        [self setUseAttributes:newPluginTargetXMLElement];
+        [self setUseAttributes:targetXMLElement];
     }
     if ([elementName isEqualToString:@"foreignObject"] == YES)
     {
-        [self setUseAttributes:newPluginTargetXMLElement];
+        [self setUseAttributes:targetXMLElement];
     }
     
     NSArray * labels = @[label1, label2, label3, label4, label5, label6];
@@ -1170,11 +1133,7 @@
     }
     
     [self retainPreviousValues];
-    
-    return result;
 }
-
-#pragma clang diagnostic pop
 
 //==================================================================================
 //	numericStringWithFloat
@@ -1991,6 +1950,13 @@
     self.previousValue4 = [NSString stringWithString:attribute4.stringValue];
     self.previousValue5 = [NSString stringWithString:attribute5.stringValue];
     self.previousValue6 = [NSString stringWithString:attribute6.stringValue];
+
+    NSMutableArray * units = [NSMutableArray array];
+    for (NSPopUpButton * unit in @[unit1, unit2, unit3, unit4, unit5, unit6])
+    {
+        [units addObject:unit.titleOfSelectedItem ?: @""];
+    }
+    previousUnits = units;
 }
 
 

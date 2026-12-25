@@ -51,11 +51,16 @@
     IBOutlet NSButton * newColorStopButton;
     IBOutlet NSButton * deleteColorStopButton;
     IBOutlet NSButton * applyGradientButton;
+
+    // the attributes that the fields were made from
+    NSDictionary * loadedGradientAttributes;
+    NSDictionary * loadedColorStopAttributes;
+
+    BOOL isReloadingTables;
 }
 
 @property(strong) NSMutableArray * gradientsArray;
 @property(strong) NSMutableArray * colorStopsArray;
-@property(strong) NSTimer * delayedUpdateTimer;
 
 - (IBAction)newLinearGradientButtonAction:(id)sender;
 - (IBAction)newRadialGradientButtonAction:(id)sender;
@@ -72,5 +77,8 @@
 - (IBAction)doneButtonAction:(id)sender;
 
  -(void)loadGradientsData;
+
+// Shows the changes of the document, such as after Undo
+- (void)documentDidChange;
 
 @end
