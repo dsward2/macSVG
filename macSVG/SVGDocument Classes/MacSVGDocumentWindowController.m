@@ -1775,6 +1775,7 @@
     {
         [self.xmlAttributesTableController reloadView];
         [self.editorUIFrameController.attributeEditorPlugInController attributesDidChange];
+        [self.editorUIFrameController.attributeEditorController attributesDidChange];
     }
     // For a <use> element, the image editor shows the image, which is not in the table
     [self.editorUIFrameController.elementEditorPlugInController attributesDidChange];
@@ -1879,6 +1880,7 @@
 
     // The table keeps its selection if it shows the same element, so the editors would not notice
     [self.editorUIFrameController.attributeEditorPlugInController attributesDidChange];
+    [self.editorUIFrameController.attributeEditorController attributesDidChange];
     [self.editorUIFrameController.elementEditorPlugInController attributesDidChange];
 }
 

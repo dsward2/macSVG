@@ -245,6 +245,28 @@
 }
 
 //==================================================================================
+//	removeTypingFromUndoInTextView:
+//==================================================================================
+
+// Undo of typing raises an exception if the text view has another text by then
+- (void)removeTypingFromUndoInTextView:(NSTextView *)textView
+{
+    [textView breakUndoCoalescing];
+
+    // The text view has no undo manager while it is not in the window
+    NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
+    if (undoManager.isUndoing || undoManager.isRedoing)
+    {
+        // canUndo would stay YES with nothing to undo
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [undoManager removeAllActionsWithTarget:textView.textStorage];
+        });
+        return;
+    }
+    [undoManager removeAllActionsWithTarget:textView.textStorage];
+}
+
+//==================================================================================
 //	setEditorFrameContent
 //==================================================================================
 

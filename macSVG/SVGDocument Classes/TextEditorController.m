@@ -11,6 +11,7 @@
 #import "XMLAttributesTableController.h"
 #import "MacSVGDocumentWindowController.h"
 #import "MacSVGDocument.h"
+#import "macSVG-Swift.h"
 
 
 
@@ -81,8 +82,11 @@
 
                         case NSXMLCommentKind:
                         {
-                            NSString * nodeString = childNode.stringValue;
-                            [textString appendString:nodeString];
+                            // Save leaves the comments of other elements in place
+                            if ([self isCodeElement:xmlElementForAttributes])
+                            {
+                                [textString appendString:childNode.stringValue];
+                            }
                             break;
                         }
                         case NSXMLTextKind:
@@ -115,6 +119,7 @@
                 
                 NSAttributedString * attributedTextString = [[NSAttributedString alloc] initWithString:textString];
                 
+                [editorUIFrameController removeTypingFromUndoInTextView:textEditorTextView];
                 NSTextStorage *storage = textEditorTextView.textStorage;
                 [storage beginEditing];
                 [storage setAttributedString:attributedTextString];
@@ -127,6 +132,7 @@
     
     if (textContentFound == NO)
     {
+        [editorUIFrameController removeTypingFromUndoInTextView:textEditorTextView];
         textEditorTextView.string = @"";
     }
 }
@@ -160,106 +166,63 @@
 
 - (IBAction)saveChangesButtonAction:(id)sender
 {
-    // remove existing text nodes
     MacSVGDocumentWindowController * macSVGDocumentWindowController =
             editorUIFrameController.macSVGDocumentWindowController;
+    NSXMLElement * element = macSVGDocumentWindowController.xmlAttributesTableController.xmlElementForAttributesTable;
 
-    if (macSVGDocumentWindowController != NULL)
+    if (element == nil)
     {
-        XMLAttributesTableController * xmlAttributesTableController =
-                macSVGDocumentWindowController.xmlAttributesTableController;
-        if (xmlAttributesTableController != NULL)
+        return;
+    }
+
+    // The text view uses the same string again when it is edited
+    NSXMLElement * changedElement = [self copyOfElement:element withText:[textEditorTextView.string copy]];
+    NSError * error = nil;
+    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc]
+            initWithElement:element shownAs:nil changedTo:changedElement error:&error];
+
+    if (commands == nil)
+    {
+        NSLog(@"Change Text is not possible: %@", error);
+        NSBeep();
+    }
+    else if (commands.isEmpty == NO &&
+            [macSVGDocumentWindowController changeWithEditCommands:commands actionName:@"Change Text"] == NO)
+    {
+        NSBeep();       // the text stays in the editor
+    }
+}
+
+
+- (BOOL)isCodeElement:(NSXMLElement *)element
+{
+    return [@[@"script", @"style"] containsObject:element.name];
+}
+
+
+// A script or style element gets the text as its only content. In other elements, the text replaces the present
+// texts, behind the child elements and comments.
+- (NSXMLElement *)copyOfElement:(NSXMLElement *)element withText:(NSString *)text
+{
+    NSXMLElement * changedElement = [element copy];
+    BOOL isCode = [self isCodeElement:element];
+
+    for (NSXMLNode * childNode in changedElement.children)
+    {
+        if (isCode || childNode.kind == NSXMLTextKind)
         {
-            NSXMLElement * xmlElementForAttributes =
-                xmlAttributesTableController.xmlElementForAttributesTable;
-
-            if (xmlElementForAttributes != NULL)
-            {
-                NSArray * childrenArray = xmlElementForAttributes.children;
-                for (NSXMLNode * childNode in childrenArray)
-                {
-                    NSXMLNodeKind nodeKind = childNode.kind;
-                    
-                    switch (nodeKind) 
-                    {
-                        case NSXMLInvalidKind:
-                            break;
-
-                        case NSXMLDocumentKind:
-                            break;
-
-                        case NSXMLElementKind:
-                            break;
-
-                        case NSXMLAttributeKind:
-                            break;
-
-                        case NSXMLNamespaceKind:
-                            break;
-
-                        case NSXMLProcessingInstructionKind:
-                            break;
-
-                        case NSXMLCommentKind:
-                            break;
-
-                        case NSXMLTextKind:
-                        {
-                            [childNode detach];
-                            break;
-                        }
-                        case NSXMLDTDKind:
-                            break;
-
-                        case NSXMLEntityDeclarationKind:
-                            break;
-
-                        case NSXMLAttributeDeclarationKind:
-                            break;
-
-                        case NSXMLElementDeclarationKind:
-                            break;
-
-                        case NSXMLNotationDeclarationKind:
-                            break;
-
-                        default:
-                            break;
-                    }
-                }
-                
-                NSString * elementName = xmlElementForAttributes.name;
-                
-                if (([elementName isEqualToString:@"script"]) || ([elementName isEqualToString:@"style"]))
-                {
-                    NSString * newStringValue = textEditorTextView.string;
-                    
-                    NSXMLNode * cdataNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind  options:NSXMLNodeIsCDATA];
-                    
-                    cdataNode.stringValue = newStringValue;
-                    
-                    xmlElementForAttributes.stringValue = @"";
-                    
-                    [xmlElementForAttributes addChild:cdataNode];
-                }
-                else
-                {
-                    NSString * newStringValue = textEditorTextView.string;
-                    
-                    NSXMLNode * newTextNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind];
-                    
-                    newTextNode.stringValue = newStringValue;
-                    
-                    [xmlElementForAttributes addChild:newTextNode];
-
-                    [xmlElementForAttributes normalizeAdjacentTextNodesPreservingCDATA:YES];
-                }
-
-                
-                [macSVGDocumentWindowController reloadAllViews];
-            }
+            [childNode detach];
         }
     }
+
+    if (text.length > 0)
+    {
+        NSXMLNode * textNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind
+                options:(isCode ? NSXMLNodeIsCDATA : NSXMLNodeOptionsNone)];
+        textNode.stringValue = text;
+        [changedElement addChild:textNode];
+    }
+    return changedElement;
 }
 
 

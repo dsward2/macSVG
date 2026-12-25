@@ -19,6 +19,7 @@
 
 -(void)setEnabled:(BOOL)enabled;
 -(void)reloadData;
+-(void)attributesDidChange;     // shows the new value, for example after Undo
 
 - (IBAction)saveChangesButtonAction:(id)sender;
 - (IBAction)revertButtonAction:(id)sender;
