@@ -24,6 +24,8 @@
 
     IBOutlet NSPopover * animationPathsPopover;
     IBOutlet AnimationPathsPopoverViewController * animationPathsPopoverViewController;
+
+    NSString * selectedAnimateMacsvgid;
 }
 
 @property (weak) IBOutlet NSTableView * animateElementsTableView;
@@ -35,8 +37,8 @@
 
 - (IBAction)manageAnimationPathButtonAction:(id)sender;
 
-- (void) setAttributesWithDictionary:(NSMutableDictionary *)animateAttributesDictionary;
-
-@property (readonly, copy) NSXMLElement *createNewAnimateElement;
+// Each changes the document in one Undo step
+- (BOOL)setAttributes:(NSDictionary<NSString *, NSString *> *)attributes ofAnimateElementWithMacsvgid:(NSString *)macsvgid;
+- (BOOL)addAnimateElementWithAttributes:(NSDictionary<NSString *, NSString *> *)attributes;
 
 @end

@@ -27,96 +27,6 @@
 }
 
 //==================================================================================
-//	numericStringWithFloat
-//==================================================================================
-
-- (NSString *)numericStringWithFloat:(float)attributeFloat
-{
-    NSString * numericString = @"0";
-
-    numericString = [NSString stringWithFormat:@"%f", attributeFloat];
-    
-    NSRange decimalPointRange = [numericString rangeOfString:@"."];
-    if (decimalPointRange.location != NSNotFound)
-    {
-        NSInteger index = numericString.length - 1;
-        BOOL continueTrim = YES;
-        while (continueTrim == YES)
-        {
-            if ([numericString characterAtIndex:index] == '0')
-            {
-                index--;
-            }
-            else if ([numericString characterAtIndex:index] == '.')
-            {
-                index--;
-                continueTrim = NO;
-            }
-            else
-            {
-                continueTrim = NO;
-            }
-            
-            if (index < decimalPointRange.location)
-            {
-                continueTrim = NO;
-            }
-        }
-        
-        numericString = [numericString substringToIndex:index + 1];
-    }
-    
-
-    return numericString;
-}
-
-//==================================================================================
-//	numericStringWithAttributeString
-//==================================================================================
-
-- (NSString *)numericStringWithAttributeNode:(NSXMLNode *)attributeNode
-{
-    NSString * attributeString = attributeNode.stringValue;
-    float attributeFloat = attributeString.floatValue;
-    NSString * numericString = @"0";
-
-    numericString = [NSString stringWithFormat:@"%f", attributeFloat];
-    
-    NSRange decimalPointRange = [numericString rangeOfString:@"."];
-    if (decimalPointRange.location != NSNotFound)
-    {
-        NSInteger index = numericString.length - 1;
-        BOOL continueTrim = YES;
-        while (continueTrim == YES)
-        {
-            if ([numericString characterAtIndex:index] == '0')
-            {
-                index--;
-            }
-            else if ([numericString characterAtIndex:index] == '.')
-            {
-                index--;
-                continueTrim = NO;
-            }
-            else
-            {
-                continueTrim = NO;
-            }
-            
-            if (index < decimalPointRange.location)
-            {
-                continueTrim = NO;
-            }
-        }
-        
-        numericString = [numericString substringToIndex:index + 1];
-    }
-    
-
-    return numericString;
-}
-
-//==================================================================================
 //	cancelButtonAction
 //==================================================================================
 
@@ -147,106 +57,35 @@
 //	formatBeginString:
 //==================================================================================
 
+// Times separated by semicolons. A number gets a unit, other times such as "an1.end + 2s" stay as they are.
 - (NSString *)formatBeginString:(NSString *)beginString
 {
-    NSMutableString * formattedBeginString = [NSMutableString string];
-    
-    NSCharacterSet * separatorCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@" ;"];
-
-    NSArray * beginStringArray = [beginString componentsSeparatedByCharactersInSet:separatorCharacterSet];
-    NSInteger beginStringArrayCount = beginStringArray.count;
-    
-    for (NSString * aTimeString in beginStringArray)
+    NSMutableArray<NSString *> * times = [NSMutableArray array];
+    for (NSString * aTimeString in [beginString componentsSeparatedByString:@";"])
     {
-        BOOL digitsFound = NO;
-        BOOL nonDigitFound = NO;
-        BOOL sFound = NO;
-        NSInteger stringLength = aTimeString.length;
-        for (NSInteger i = 0; i < stringLength; i++)
+        NSString * trimmedTimeString = [aTimeString stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (trimmedTimeString.length > 0)
         {
-            unichar aChar = [aTimeString characterAtIndex:i];
-            
-            BOOL matchFound = NO;
-            
-            if (aChar >= '0')
-            {
-                if (aChar <= '9')
-                {
-                    digitsFound = YES;
-                    matchFound = YES;
-                }
-            }
-            
-            if (aChar == '.')
-            {
-                matchFound = YES;
-            }
-            
-            if (matchFound == NO)
-            {
-                if (i == (stringLength - 1))
-                {
-                    if (aChar == 's')
-                    {
-                        if (nonDigitFound == NO)
-                        {
-                            sFound = YES;
-                        }
-                        else
-                        {
-                            nonDigitFound = YES;
-                        }
-                    }
-                    else
-                    {
-                        nonDigitFound = YES;
-                    }
-                }
-                else
-                {
-                    nonDigitFound = YES;
-                }
-            }
-        }
-        
-        if (nonDigitFound == YES)
-        {
-            [formattedBeginString appendString:aTimeString];
-            if (beginStringArrayCount > 1)
-            {
-                [formattedBeginString appendString:@"; "];
-            }
-        }
-        else
-        {
-            [formattedBeginString appendString:aTimeString];
-            if (sFound == NO)
-            {
-                [formattedBeginString appendString:@"s"];
-            }
-            if (beginStringArrayCount > 1)
-            {
-                [formattedBeginString appendString:@"; "];
-            }
+            [times addObject:[self formatDurationString:trimmedTimeString]];
         }
     }
-    
-    return formattedBeginString;
+    return [times componentsJoinedByString:@"; "];
 }
 
 //==================================================================================
-//	formatBeginString:
+//	formatDurationString:
 //==================================================================================
 
+// Only a number gets the unit, not values such as "2min" or "indefinite"
 - (NSString *)formatDurationString:(NSString *)durationString
 {
-    float durationFloat = durationString.floatValue;
-    
-    NSString * newDurationString = [self numericStringWithFloat:durationFloat];
-
-    NSString * formattedDurationString = [NSString stringWithFormat:@"%@s", newDurationString];
-
-    return formattedDurationString;
+    NSScanner * scanner = [NSScanner scannerWithString:durationString];
+    double duration = 0;
+    if ([scanner scanDouble:&duration] && scanner.isAtEnd)
+    {
+        return [durationString stringByAppendingString:@"s"];
+    }
+    return durationString;
 }
 
 //==================================================================================
@@ -255,63 +94,53 @@
 
 - (IBAction)doneButtonAction:(id)sender
 {
-    NSMutableDictionary * animateAttributesDictionary = [NSMutableDictionary dictionary];
-    
-    NSString * idString = [self trimmedStringForTextField:animateElementIDTextField];
-    animateAttributesDictionary[@"id"] = idString;
+    NSDictionary<NSString *, NSString *> * fieldValues = [self fieldValues];
+    NSMutableDictionary<NSString *, NSString *> * attributes = [NSMutableDictionary dictionary];
 
-    NSString * beginString = [self trimmedStringForTextField:beginAtTimesTextField];
-    beginString = [self formatBeginString:beginString];
-    animateAttributesDictionary[@"begin"] = beginString;
-
-    NSString * durString = [self trimmedStringForTextField:durationTextField];
-    durString = [self formatDurationString:durString];
-    animateAttributesDictionary[@"dur"] = durString;
-
-    NSString * repeatCountString = [self trimmedStringForTextField:repeatCountTextField];
-    animateAttributesDictionary[@"repeatCount"] = repeatCountString;
-
-    NSInteger repeatCountColumn = repeatCountMatrix.selectedColumn;
-    if (repeatCountColumn == 1)
+    // For an existing element, only what was edited
+    for (NSString * attributeName in fieldValues)
     {
-        NSString * repeatCountString = [self trimmedStringForTextField:repeatCountTextField];
-        animateAttributesDictionary[@"repeatCount"] = repeatCountString;
-    }
-    else
-    {
-        animateAttributesDictionary[@"repeatCount"] = @"indefinite";
-    }
-    
-    NSString * fillString = fillPopUpButton.titleOfSelectedItem;
-    if (fillString == NULL) fillString = @"";
-    animateAttributesDictionary[@"fill"] = fillString;
-    
-    NSXMLElement * originalPluginTargetXMLElement = pathElementShapeAnimationEditor.pluginTargetXMLElement;
-    
-    if (createNewAnimateElement == YES)
-    {
-        [pathElementShapeAnimationEditor createNewAnimateElement];
-    
-        createNewAnimateElement = NO;
-    }
-    
-    NSIndexSet * selectedRowsIndexSet = [pathElementShapeAnimationEditor.animateElementsTableView selectedRowIndexes];
-    
-    [pathElementShapeAnimationEditor setAttributesWithDictionary:animateAttributesDictionary];
-
-    [animatePopover performClose:self];
-    
-    if (originalPluginTargetXMLElement != NULL)
-    {
-        NSString * elementName = originalPluginTargetXMLElement.name;
-        
-        if ([elementName isEqualToString:@"path"])
+        if (createNewAnimateElement || ([fieldValues[attributeName] isEqualToString:shownFieldValues[attributeName]] == NO))
         {
-            [pathElementShapeAnimationEditor.macSVGPluginCallbacks selectXMLElement:originalPluginTargetXMLElement];
-            
-            [pathElementShapeAnimationEditor.animateElementsTableView selectRowIndexes:selectedRowsIndexSet byExtendingSelection:NO];
+            attributes[attributeName] = fieldValues[attributeName];
         }
     }
+
+    if (attributes[@"begin"].length > 0)
+    {
+        attributes[@"begin"] = [self formatBeginString:attributes[@"begin"]];
+    }
+    if (attributes[@"dur"].length > 0)
+    {
+        attributes[@"dur"] = [self formatDurationString:attributes[@"dur"]];
+    }
+
+    BOOL isDone = createNewAnimateElement ?
+            [pathElementShapeAnimationEditor addAnimateElementWithAttributes:attributes] :
+            [pathElementShapeAnimationEditor setAttributes:attributes ofAnimateElementWithMacsvgid:animateMacsvgid];
+
+    if (isDone)
+    {
+        createNewAnimateElement = NO;
+        [animatePopover performClose:self];
+    }
+}
+
+//==================================================================================
+//	fieldValues
+//==================================================================================
+
+- (NSDictionary<NSString *, NSString *> *)fieldValues
+{
+    // The first button is "Indefinite", the second is for the value in the field
+    NSString * repeatCountString = (repeatCountMatrix.selectedColumn == 1) ?
+            [self trimmedStringForTextField:repeatCountTextField] : @"indefinite";
+
+    return @{@"id": [self trimmedStringForTextField:animateElementIDTextField],
+            @"begin": [self trimmedStringForTextField:beginAtTimesTextField],
+            @"dur": [self trimmedStringForTextField:durationTextField],
+            @"repeatCount": repeatCountString,
+            @"fill": fillPopUpButton.titleOfSelectedItem ?: @""};
 }
 
 //==================================================================================
@@ -350,55 +179,21 @@
 -(void)loadSettingsForAnimateElement:(NSXMLElement *)animateElement
 {
     createNewAnimateElement = NO;
+    animateMacsvgid = [animateElement attributeForName:@"macsvgid"].stringValue;
 
-    NSString * idString = @"UnknownID";
-    NSXMLNode * idAttributeNode = [animateElement attributeForName:@"id"];
-    if (idAttributeNode != NULL)
-    {
-        idString = idAttributeNode.stringValue;
-    }
-    animateElementIDTextField.stringValue = idString;
-    
-    NSString * beginString = @"";
-    NSXMLNode * beginAttributeNode = [animateElement attributeForName:@"begin"];
-    if (beginAttributeNode != NULL)
-    {
-        beginString = beginAttributeNode.stringValue;
-    }
-    beginAtTimesTextField.stringValue = beginString;
-    
-    NSString * durString = @"";
-    NSXMLNode * durAttributeNode = [animateElement attributeForName:@"dur"];
-    if (durAttributeNode != NULL)
-    {
-        durString = [self numericStringWithAttributeNode:durAttributeNode];
-    }
-    durationTextField.stringValue = durString;
-    
-    NSString * repeatCountString = @"";
-    NSXMLNode * repeatCountAttributeNode = [animateElement attributeForName:@"repeatCount"];
-    if (repeatCountAttributeNode != NULL)
-    {
-        repeatCountString = repeatCountAttributeNode.stringValue;
-    }
-    if ([repeatCountString isEqualToString:@"indefinite"] == YES)
-    {
-        [repeatCountMatrix selectCellAtRow:1 column:0];
-        repeatCountTextField.stringValue = @"";
-    }
-    else
-    {
-        [repeatCountMatrix selectCellAtRow:0 column:0];
-        repeatCountTextField.stringValue = repeatCountString;
-    }
-    
-    NSString * fillString = @"";
-    NSXMLNode * fillAttributeNode = [animateElement attributeForName:@"fill"];
-    if (fillAttributeNode != NULL)
-    {
-        fillString = fillAttributeNode.stringValue;
-    }
-    [fillPopUpButton selectItemWithTitle:fillString];    
+    animateElementIDTextField.stringValue = [animateElement attributeForName:@"id"].stringValue ?: @"";
+    beginAtTimesTextField.stringValue = [animateElement attributeForName:@"begin"].stringValue ?: @"";
+    durationTextField.stringValue = [animateElement attributeForName:@"dur"].stringValue ?: @"";
+
+    NSString * repeatCountString = [animateElement attributeForName:@"repeatCount"].stringValue ?: @"";
+    BOOL isIndefinite = [repeatCountString isEqualToString:@"indefinite"];
+    [repeatCountMatrix selectCellAtRow:0 column:(isIndefinite ? 0 : 1)];
+    repeatCountTextField.stringValue = isIndefinite ? @"" : repeatCountString;
+
+    NSString * fillString = [animateElement attributeForName:@"fill"].stringValue ?: @"";
+    [fillPopUpButton selectItem:[fillPopUpButton itemWithTitle:fillString]];
+
+    shownFieldValues = [self fieldValues];
 }
 
 @end

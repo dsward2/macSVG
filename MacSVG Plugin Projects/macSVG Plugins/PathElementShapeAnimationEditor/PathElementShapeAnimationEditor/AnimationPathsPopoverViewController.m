@@ -53,8 +53,7 @@
     self.animatePathXMLDocument = NULL;
     self.animationPreviewXMLDocument = NULL;
     
-    self.originalPathElement = NULL;
-    self.originalAnimateElement = NULL;
+    animateMacsvgid = NULL;
     
     self.masterPathElement = NULL;
     self.masterAnimateElement = NULL;
@@ -355,6 +354,24 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 
 //==================================================================================
+//	previewCopyOfElement:
+//==================================================================================
+
+- (NSXMLElement *)previewCopyOfElement:(NSXMLElement *)element
+{
+    NSXMLElement * result = [element copy];
+    [result setChildren:NULL];
+    for (NSXMLNode * attributeNode in [result.attributes copy])
+    {
+        if ([attributeNode.name containsString:@":"])
+        {
+            [result removeAttributeForName:attributeNode.name];
+        }
+    }
+    return result;
+}
+
+//==================================================================================
 //	loadSettingsForMasterPathElement:
 //==================================================================================
 
@@ -362,31 +379,10 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
 {
     //NSLog(@"PathElementShapeAnimationEditor - loadSettingsForMasterPathElement");
 
-    self.originalPathElement = masterPathElement;
-    self.originalAnimateElement = animateElement;
-    
-    // temporarily remove attributes containing namespaces to avoid failure with NSXMLElement initWithXMLString
-    NSArray * originalPathElementAttributes = self.originalPathElement.attributes;
-    NSMutableArray * removedAttributes = [NSMutableArray array];
-    for (NSXMLNode * attributeNode in originalPathElementAttributes)
-    {
-        NSString * attributeName = attributeNode.name;
-        NSArray * attributeNameArray = [attributeName componentsSeparatedByString:@":"];
-        if (attributeNameArray.count == 2)
-        {
-            [removedAttributes addObject:attributeNode];
-            [self.originalPathElement removeAttributeForName:attributeName];
-        }
-    }
-
-    NSString * originalPathElementXMLString = (self.originalPathElement).XMLString;
-    
-    NSString * originalAnimateElementXMLString = (self.originalAnimateElement).XMLString;
-
-    NSError * pathError;
-    self.masterPathElement = [[NSXMLElement alloc] initWithXMLString:originalPathElementXMLString error:&pathError];
-    NSError * animateError;
-    self.masterAnimateElement = [[NSXMLElement alloc] initWithXMLString:originalAnimateElementXMLString error:&animateError];;
+    // Copies, without the attributes and children that initWithXMLString: could not read in the previews
+    self.masterPathElement = [self previewCopyOfElement:masterPathElement];
+    self.masterAnimateElement = [self previewCopyOfElement:animateElement];
+    animateMacsvgid = [animateElement attributeForName:@"macsvgid"].stringValue;
 
     self.eligiblePathElementsArray = [self findEligiblePathElements];
     
@@ -412,12 +408,6 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [self makeAnimationPreviewSVG];
     NSString * animationPreviewXmlString = (self.animationPreviewXMLDocument).XMLString;
     [animationPreviewWebView.mainFrame loadHTMLString:animationPreviewXmlString baseURL:NULL];
-    
-    // restore the removed attributes that contained namespaces
-    for (NSXMLNode * removedAttribute in removedAttributes)
-    {
-        [self.originalPathElement addAttribute:removedAttribute];
-    }
 }
 
 //==================================================================================
@@ -781,8 +771,7 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     self.animatePathXMLDocument = NULL;
     self.animationPreviewXMLDocument = NULL;
 
-    self.originalPathElement = NULL;
-    self.originalAnimateElement = NULL;
+    animateMacsvgid = NULL;
     self.masterPathElement = NULL;
     self.masterAnimateElement = NULL;
 
@@ -795,7 +784,10 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (IBAction)doneButtonAction:(id)sender
 {
-    [self updateOriginalPathElement];
+    if ([self applyAnimationPaths] == NO)
+    {
+        return;
+    }
 
     [self.eligiblePathElementsArray removeAllObjects];
     [self.animationPathStringsArray removeAllObjects];
@@ -811,54 +803,47 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     self.animatePathXMLDocument = NULL;
     self.animationPreviewXMLDocument = NULL;
     
-    // update original animate element here
-
-    self.originalPathElement = NULL;
-    self.originalAnimateElement = NULL;
+    animateMacsvgid = NULL;
     self.masterPathElement = NULL;
     self.masterAnimateElement = NULL;
 
     [animationPathsPopover performClose:self];
-    
-    [pathElementShapeAnimationEditor updateDocumentViews];
 }
 
 
 //==================================================================================
-//	updateOriginalPathElement
+//	applyAnimationPaths
 //==================================================================================
 
-- (void)updateOriginalPathElement
+// Leaves the element alone if the list of paths was not edited
+- (BOOL)applyAnimationPaths
 {
-    NSMutableString * animationPathsString = [NSMutableString string];
-    
-    for (NSString * aPathString in self.animationPathStringsArray)
+    if ([self.animationPathStringsArray isEqualToArray:shownPathStringsArray])
     {
-        [animationPathsString appendString:aPathString];
-        [animationPathsString appendString:@";"];
+        return YES;
     }
-    
-    [self.originalAnimateElement removeAttributeForName:@"from"];
-    [self.originalAnimateElement removeAttributeForName:@"to"];
-    
-    BOOL attributeFound = NO;
-    NSXMLNode * valuesAttributeNode = [self.originalAnimateElement attributeForName:@"values"];
-    if (valuesAttributeNode == NULL)
+
+    NSString * valuesString = (self.animationPathStringsArray.count == 0) ? @"" :
+            [[self.animationPathStringsArray componentsJoinedByString:@";"] stringByAppendingString:@";"];
+
+    NSMutableDictionary<NSString *, NSString *> * attributes = [@{@"values": valuesString, @"from": @"", @"to": @""} mutableCopy];
+
+    // The animation does not run if it has another number of key times than paths
+    NSInteger keyTimesCount = 0;
+    for (NSString * keyTime in [[self.masterAnimateElement attributeForName:@"keyTimes"].stringValue componentsSeparatedByString:@";"])
     {
-        valuesAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        valuesAttributeNode.name = @"values";
+        if ([keyTime stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length > 0)
+        {
+            keyTimesCount++;
+        }
     }
-    else
+    if (keyTimesCount > 0 && keyTimesCount != self.animationPathStringsArray.count)
     {
-        attributeFound = YES;
+        attributes[@"keyTimes"] = @"";
+        attributes[@"keySplines"] = @"";
     }
-    
-    valuesAttributeNode.stringValue = animationPathsString;
-    
-    if (attributeFound == NO)
-    {
-        [self.originalAnimateElement addAttribute:valuesAttributeNode];
-    }
+
+    return [pathElementShapeAnimationEditor setAttributes:attributes ofAnimateElementWithMacsvgid:animateMacsvgid];
 }
 
 //==================================================================================
@@ -982,6 +967,7 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
             [self.animationPathStringsArray addObject:trimmedPathString];
         }
     }
+    shownPathStringsArray = [self.animationPathStringsArray copy];
     
     [animationPathsTableView reloadData];
 }

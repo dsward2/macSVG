@@ -357,7 +357,7 @@ Notes from the SVG spec -
 
     NSInteger rowIndex = [self.keyValuesTableView rowForView:sender];
 
-    if (rowIndex >= 0)
+    if (rowIndex >= 0 && rowIndex < self.keyValuesArray.count)
     {
         NSString * columnIdentifier = aTableColumn.identifier;
         NSMutableDictionary * keyValuesDictionary = (self.keyValuesArray)[rowIndex];
@@ -455,6 +455,7 @@ Notes from the SVG spec -
 
 - (IBAction)cancelButtonAction:(id)sender
 {
+    [self forgetKeyValues];
     [self.macSVGPlugin.keyValuesPopover performClose:self];
 }
 
@@ -464,7 +465,19 @@ Notes from the SVG spec -
 
 - (IBAction)doneButtonAction:(id)sender
 {
+    [self.view.window makeFirstResponder:NULL];     // takes over a value that is still being typed
     [self.macSVGPlugin.keyValuesPopover performClose:self];
+}
+
+//==================================================================================
+//    forgetKeyValues
+//==================================================================================
+
+- (void)forgetKeyValues
+{
+    _macsvgidOfKeyValues = NULL;
+    [self.keyValuesArray removeAllObjects];
+    [self.keyValuesTableView reloadData];
 }
 
 //==================================================================================
@@ -672,6 +685,9 @@ Notes from the SVG spec -
     keyPointsString = [self removeTrailingSemicolons:keyPointsString];
 
     [self loadValuesForKeyTimes:keyTimesString keySplines:keySplinesString keyPoints:keyPointsString validRowsCount:validRowsCount];
+
+    // With less than two values there are no key values to edit
+    _macsvgidOfKeyValues = (self.keyValuesArray.count > 0) ? [targetElement attributeForName:@"macsvgid"].stringValue : NULL;
 }
 
 //==================================================================================
