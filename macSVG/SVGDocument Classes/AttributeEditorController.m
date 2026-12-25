@@ -12,6 +12,16 @@
 #import "XMLAttributesTableView.h"
 #import "MacSVGDocumentWindowController.h"
 #import "MacSVGDocument.h"
+#import "macSVG-Swift.h"
+
+@interface AttributeEditorController ()
+
+// What the editor shows. After a change, the table has no selected row although the editor is still open.
+@property (weak) NSXMLElement * shownElement;
+@property (copy) NSString * shownAttributeName;
+@property (copy) NSString * shownValue;
+
+@end
 
 @implementation AttributeEditorController
 
@@ -33,6 +43,15 @@
     [attributeEditorTextView setContinuousSpellCheckingEnabled:NO];
     [attributeEditorTextView setGrammarCheckingEnabled:NO];
     
+    // such as curly quotation marks, which would change what an attribute means
+    [attributeEditorTextView setSmartInsertDeleteEnabled:NO];
+    [attributeEditorTextView setAutomaticQuoteSubstitutionEnabled:NO];
+    [attributeEditorTextView setAutomaticLinkDetectionEnabled:NO];
+    [attributeEditorTextView setAutomaticDashSubstitutionEnabled:NO];
+    [attributeEditorTextView setAutomaticDataDetectionEnabled:NO];
+    [attributeEditorTextView setAutomaticSpellingCorrectionEnabled:NO];
+    [attributeEditorTextView setAutomaticTextReplacementEnabled:NO];
+
     [attributeEditorTextView setUsesFindPanel:YES];
 
     XMLAttributesTableController * xmlAttributesTableController =
@@ -43,25 +62,41 @@
     [xmlAttributesTableView abortEditing];
     
     NSInteger selectedRow = xmlAttributesTableView.selectedRow;
+    NSDictionary * attributeDictionary = (selectedRow != -1) ? xmlAttributesTableController.xmlAttributesArray[selectedRow] : nil;
     
-    if (selectedRow != -1)
+    self.shownElement = (attributeDictionary != nil) ? [xmlAttributesTableController xmlElementForAttributesTable] : nil;
+    self.shownAttributeName = attributeDictionary[@"name"];
+    [self showValue:attributeDictionary[@"value"]];
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+-(void)attributesDidChange
+{
+    if (self.shownAttributeName == nil)
     {
-        NSArray * xmlAttributesArray = xmlAttributesTableController.xmlAttributesArray;
-    
-        NSMutableDictionary * attributeDictionary = xmlAttributesArray[selectedRow];
-        
-        NSString * attributeName = attributeDictionary[@"name"];
-        NSString * attributeValue = attributeDictionary[@"value"];
-        #pragma unused(attributeName)
-
-        NSString * attributeKind = attributeDictionary[@"kind"];
-        #pragma unused(attributeKind)
-
-        attributeEditorTextView.string = attributeValue;
+        return;
     }
-    else
+    NSString * value = [self.shownElement attributeForName:self.shownAttributeName].stringValue ?: @"";
+    if ([value isEqualToString:self.shownValue] == NO)      // otherwise leave alone what someone is typing
     {
-        attributeEditorTextView.string = @"";
+        [self showValue:value];
+    }
+}
+
+//==================================================================================
+//	showValue:
+//==================================================================================
+
+-(void)showValue:(NSString *)value
+{
+    self.shownValue = value ?: @"";
+    if ([attributeEditorTextView.string isEqualToString:self.shownValue] == NO)
+    {
+        [editorUIFrameController removeTypingFromUndoInTextView:attributeEditorTextView];
+        attributeEditorTextView.string = self.shownValue;
     }
 }
 
@@ -97,47 +132,28 @@
 
 - (IBAction)saveChangesButtonAction:(id)sender
 {
+    if (self.shownAttributeName == nil)
+    {
+        return;
+    }
+
     MacSVGDocumentWindowController * macSVGDocumentWindowController =
             editorUIFrameController.macSVGDocumentWindowController;
+    NSXMLElement * element = self.shownElement;
+    BOOL changed = NO;
 
-    if (macSVGDocumentWindowController != NULL)
+    if (element == [macSVGDocumentWindowController.xmlAttributesTableController xmlElementForAttributesTable] &&
+            [element attributeForName:self.shownAttributeName] != nil)
     {
-        XMLAttributesTableController * xmlAttributesTableController =
-                macSVGDocumentWindowController.xmlAttributesTableController;
-                
-        if (xmlAttributesTableController != NULL)
-        {
-            XMLAttributesTableView * xmlAttributesTableView = xmlAttributesTableController.xmlAttributesTableView;
-            
-            NSInteger selectedRow = xmlAttributesTableView.selectedRow;
-            
-            if (selectedRow != -1)
-            {
-                NSArray * xmlAttributesArray = xmlAttributesTableController.xmlAttributesArray;
-            
-                NSMutableDictionary * attributeDictionary = xmlAttributesArray[selectedRow];
-                
-                NSString * attributeName = attributeDictionary[@"name"];
-                NSString * attributeValue = attributeDictionary[@"value"];
-                #pragma unused(attributeValue)
-                NSString * attributeKind = attributeDictionary[@"kind"];
-                #pragma unused(attributeKind)
+        // The text view uses the same string again when it is edited
+        NSString * newValue = [attributeEditorTextView.string copy];
+        changed = [macSVGDocumentWindowController changeWithEditCommands:[[MacSVGEditCommandList alloc]
+                initWithElement:element attribute:self.shownAttributeName value:newValue] actionName:@"Change Attribute"];
+    }
 
-                NSXMLElement * xmlElementForAttributes = 
-                        [xmlAttributesTableController xmlElementForAttributesTable];
-                
-                if (xmlElementForAttributes != NULL)
-                {
-                    NSString * newAttributeValue = attributeEditorTextView.string;
-                    
-                    NSXMLNode * attributeNode = [xmlElementForAttributes attributeForName:attributeName];
-                    
-                    attributeNode.stringValue = newAttributeValue;
-                    
-                    [macSVGDocumentWindowController reloadAllViews];
-                }
-            }
-        }
+    if (changed == NO)
+    {
+        NSBeep();       // the text stays in the editor
     }
 }
 
@@ -147,7 +163,12 @@
 
 - (IBAction)revertButtonAction:(id)sender
 {
-    [self reloadData];
+    if (self.shownAttributeName == nil)
+    {
+        [self reloadData];
+        return;
+    }
+    [self showValue:[self.shownElement attributeForName:self.shownAttributeName].stringValue];
 }
 
 

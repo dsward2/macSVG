@@ -72,5 +72,6 @@
         attributeName:(NSString *)aAttributeName context:(NSString *)aContext;
 
 - (NSMutableArray *) contextMenuItemsForPlugin;
+- (void)removeTypingFromUndoInTextView:(NSTextView *)textView;     // before it gets another text
 
 @end
