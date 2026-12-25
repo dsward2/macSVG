@@ -17,6 +17,8 @@
     IBOutlet NSButton * setAttributeValueButton;
     IBOutlet NSButton * selectIRIReferenceElementButton;
     IBOutlet NSComboBox * attributeValueComboBox;
+
+    NSString * loadedValueString;      // the attribute that the fields were made from
 }
 
 @property (strong) NSMutableArray * iriReferencesArray;

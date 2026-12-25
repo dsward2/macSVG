@@ -209,7 +209,8 @@
 {
     NSString * attributeValueString = attributeValueComboBox.stringValue;
 
-    NSXMLNode * attributeNode = [self.pluginTargetXMLElement attributeForName:self.activeAttributeName];
+    NSXMLElement * targetElement = [self targetElement];
+    NSXMLNode * attributeNode = [targetElement attributeForName:self.activeAttributeName];
     if (attributeNode != NULL)
     {
         NSString * attributeUnitString = attributeUnitPopUpButton.titleOfSelectedItem;
@@ -218,7 +219,9 @@
         
         NSString * valueAndUnitString = [NSString stringWithFormat:@"%@%@",
                 attributeValueString, attributeUnitString];
-        attributeNode.stringValue = valueAndUnitString;
+        // attributesDidChange shows the new value
+        [self.macSVGPluginCallbacks setAttribute:self.activeAttributeName value:valueAndUnitString
+                ofElement:targetElement actionName:@"Set Attribute" gesture:self.mouseGesture];
     }
     
     NSNumberFormatter * numberFormatter = [[NSNumberFormatter alloc] init];
@@ -229,9 +232,37 @@
         float attributeValueFloat = attributeValueString.floatValue;
         attributeStepper.floatValue = attributeValueFloat;
     }
-
-    [self updateDocumentViews];
 }
+
+//==================================================================================
+//	targetElement
+//==================================================================================
+
+- (NSXMLElement *)targetElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    return [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// Undo, the attributes table or another editor may have changed the value. If not, keep the fields,
+// because they can have a value that is not set yet.
+- (void)attributesDidChange
+{
+    NSXMLElement * targetElement = [self targetElement];
+    NSString * valueString = [targetElement attributeForName:self.activeAttributeName].stringValue;
+    if ((valueString != NULL) && ([valueString isEqualToString:loadedValueString] == NO))
+    {
+        self.pluginTargetXMLElement = targetElement;
+        loadedValueString = [valueString copy];
+        [self setComboBoxAndUnit:valueString attributeName:self.activeAttributeName];
+        [self itemTextFieldUpdated:self];
+    }
+}
+
 
 //==================================================================================
 //	setComboBoxAndUnit:
@@ -335,6 +366,8 @@
             domElement:newPluginTargetDOMElement attributeName:newAttributeName
             existingValue:existingValue];
 
+    loadedValueString = [existingValue copy];
+
     self.comboBoxValuesArray = [NSMutableArray array];
     self.iriReferencesArray = [NSMutableArray array];
 
@@ -371,7 +404,6 @@
     
     [self.comboBoxValuesArray removeAllObjects];
     
-    BOOL definedItemsFound = NO;
     
     NSDictionary * aElementDictionary = (self.elementsDictionary)[tagName];
     if (aElementDictionary != NULL)
@@ -432,7 +464,6 @@
 
                                 if (existingComboBoxIndex < 0)
                                 {
-                                    definedItemsFound = YES;
 
                                     unichar firstChar = [valueString characterAtIndex:0];
                                     if (firstChar == '#')
@@ -487,19 +518,7 @@
         }
     }
     
-    if (definedItemsFound == YES)
-    {
-        //attributeValueComboBox.stringValue = existingValue;
-        
-        [self setComboBoxAndUnit:existingValue attributeName:newAttributeName];
-    }
-    else
-    {
-        //[self addComboBoxItem:@"(No values defined)" enable:@"0"];
-        //attributeValueComboBox.stringValue = @"";
-
-        [self setComboBoxAndUnit:@"" attributeName:@""];
-    }
+    [self setComboBoxAndUnit:existingValue attributeName:newAttributeName];
     
     [self itemTextFieldUpdated:self];
     

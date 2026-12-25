@@ -126,6 +126,10 @@
 // made by the plugin itself.
 - (void)attributesDidChange;
 
+// For a control that sends its action many times, such as a stepper or a color well. Pass the result in "gesture"
+// of the edit commands, so that all changes until the mouse button is released are one Undo step.
+@property (readonly) id mouseGesture;
+
 // Plugin implementations should override this method to be notified when the host application is ending the plugin's session
 - (void)endEdit;
 

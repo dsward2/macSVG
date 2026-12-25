@@ -321,6 +321,12 @@
 
 - (BOOL)changeElementsToCopies:(NSArray<NSXMLElement *> *)changedCopies actionName:(NSString *)actionName
 {
+    return [self changeElementsToCopies:changedCopies actionName:actionName gesture:nil];
+}
+
+- (BOOL)changeElementsToCopies:(NSArray<NSXMLElement *> *)changedCopies actionName:(NSString *)actionName
+        gesture:(id)gesture
+{
     NSMutableArray<MacSVGEditCommandList *> * changes = [NSMutableArray array];
     for (NSXMLElement * changedCopy in changedCopies)
     {
@@ -335,7 +341,7 @@
         [changes addObject:change];
     }
     return [self changeWithEditCommands:[[MacSVGEditCommandList alloc] initWithLists:changes]
-            actionName:actionName gesture:nil error:nil];
+            actionName:actionName gesture:gesture error:nil];
 }
 
 - (BOOL)addElement:(NSXMLElement *)newElement parent:(NSXMLElement *)parentElement index:(NSUInteger)index

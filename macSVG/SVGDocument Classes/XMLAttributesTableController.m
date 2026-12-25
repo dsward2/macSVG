@@ -23,6 +23,7 @@
 
 @interface XMLAttributesTableController()
 @property (strong) NSXMLElement * currentXmlElementForAttributesTable;
+@property (assign) BOOL restoringSelection;
 @end
 
 @implementation XMLAttributesTableController
@@ -336,10 +337,20 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 
 - (void)reloadView
 {
+    NSString * selectedAttributeName = [self selectedAttributeName];
+
     [self abortEditing];
 
     [self buildAttributesTableForElement];
     [self reloadData];
+    
+    // Reloading the table view deselects the row without a notification, so the editors still show the attribute
+    if (selectedAttributeName != nil)
+    {
+        self.restoringSelection = YES;
+        [self selectAttributeWithName:selectedAttributeName];
+        self.restoringSelection = NO;
+    }
 }
 
 //==================================================================================
@@ -596,6 +607,10 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 - (void)tableViewSelectionDidChange:(NSNotification *)aNotification
 {
     //NSLog(@"XMLAttributesTableController tableViewSelectionDidChange");
+    if (self.restoringSelection)
+    {
+        return;
+    }
     
 	id notificationObject = aNotification.object;
 	if (notificationObject == self.xmlAttributesTableView)

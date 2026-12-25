@@ -45,6 +45,10 @@
     float viewBoxMinY;
     float viewBoxWidth;
     float viewBoxHeight;
+
+    NSDictionary * loadedCoordinates;           // the attributes that the fields were made from
+    NSArray * previousUnits;                    // like previousValue1 to previousValue6
+    NSMutableDictionary * changedAttributes;    // for updateXMLAttributes
 }
 
 @property(strong) NSString * previousValue1;

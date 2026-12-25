@@ -10,7 +10,6 @@
 //#import <WebKit/WebKit.h>
 #import "GradientEditorPopoverViewController.h"
 #import "MacSVGDocumentWindowController.h"
-#import "XMLAttributesTableController.h"
 #import "WebColorsTableViewController.h"
 
 @implementation ColorAttributeEditor
@@ -161,6 +160,8 @@
     {
         [self.setGradientButton setEnabled:YES];
     }
+
+    loadedColorString = [existingValue copy];
 
     NSString * colorTextString = existingValue;
 
@@ -324,19 +325,48 @@
 
 
 //==================================================================================
-//	updateAttributeValue
+//	setAttributeValue:actionName:gesture:
 //==================================================================================
 
-- (void)updateAttributeValue
+- (void)setAttributeValue:(NSString *)colorString actionName:(NSString *)actionName gesture:(id)gesture
 {
-    NSXMLNode * attributeNode = [self.pluginTargetXMLElement attributeForName:self.activeAttributeName];
-    
-    if (attributeNode != NULL)
+    NSXMLElement * targetElement = [self targetElement];
+    if ([targetElement attributeForName:self.activeAttributeName] != NULL)
     {
-        NSString * colorTextString = self.colorTextField.stringValue;
-        attributeNode.stringValue = colorTextString;
-        
-        [self updateDocumentViews];
+        [self.macSVGPluginCallbacks setAttribute:self.activeAttributeName value:colorString
+                ofElement:targetElement actionName:actionName gesture:gesture];
+    }
+}
+
+//==================================================================================
+//	targetElement
+//==================================================================================
+
+- (NSXMLElement *)targetElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    return [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// Undo, the attributes table or another editor may have changed the color. If not, keep the fields,
+// because they can have a color that is not set yet.
+- (void)attributesDidChange
+{
+    NSXMLElement * targetElement = [self targetElement];
+    NSString * colorString = [targetElement attributeForName:self.activeAttributeName].stringValue;
+    if ((colorString != NULL) && ([colorString isEqualToString:loadedColorString] == NO))
+    {
+        [self beginEditForXMLElement:targetElement domElement:self.pluginTargetDOMElement
+                attributeName:self.activeAttributeName existingValue:colorString];
+    }
+
+    if (self.gradientEditorPopover.shown == YES)
+    {
+        [self.gradientEditorPopoverViewController documentDidChange];
     }
 }
 
@@ -427,7 +457,6 @@
                 
                 if (validColorChars == YES)
                 {
-                    //[self updateAttributeValue];
                     result = YES;
                 }
             }
@@ -490,7 +519,6 @@
             
             if (validHTMLColor == YES)
             {
-                //[self updateAttributeValue];
                 result = YES;
             }
         }
@@ -557,77 +585,32 @@
 
 - (IBAction)setColorButtonAction:(id)sender
 {
-    XMLAttributesTableController * xmlAttributesTableController =
-            [self.macSVGPluginCallbacks.macSVGDocumentWindowController xmlAttributesTableController];
-    NSString * selectedAttributeName = [xmlAttributesTableController selectedAttributeName];
-
-    NSXMLNode * attributeNode = [self.pluginTargetXMLElement attributeForName:self.activeAttributeName];
-    if (attributeNode != NULL)
+    if ([self validateColorTextField] == YES)
     {
-        BOOL colorTextIsValid = [self validateColorTextField];
-        
-        if (colorTextIsValid == YES)
-        {
-            NSString * colorStringValue = self.colorTextField.stringValue;
-            attributeNode.stringValue = colorStringValue;
-        }
-    }
-    
-    [self updateDocumentViews];
-
-    if (self.macSVGPluginCallbacks.currentToolMode == toolModeCrosshairCursor)
-    {
-        [self.macSVGPluginCallbacks.macSVGDocumentWindowController performSelector:@selector(beginCrosshairToolMode) withObject:NULL afterDelay:0.05f];  // workaround for a problem that incorrectly added both selection rect/handles and path/polyline/polygon/line handles
-
-        [xmlAttributesTableController performSelector:@selector(selectAttributeWithName:) withObject:selectedAttributeName afterDelay:0.1f];
+        // The fields show this color already. Setting the color well again would disturb the color panel.
+        loadedColorString = [self.colorTextField.stringValue copy];
+        [self setAttributeValue:loadedColorString actionName:@"Set Color" gesture:self.mouseGesture];
     }
 }
 
 //==================================================================================
-//	setGradientElement:
+//	setGradientElement:gesture:
 //==================================================================================
 
-- (void)setGradientElement:(NSXMLElement *)gradientElement;
+- (void)setGradientElement:(NSXMLElement *)gradientElement gesture:(id)gesture
 {
-    XMLAttributesTableController * xmlAttributesTableController =
-            [self.macSVGPluginCallbacks.macSVGDocumentWindowController xmlAttributesTableController];
-    NSString * selectedAttributeName = [xmlAttributesTableController selectedAttributeName];
-
-    NSXMLNode * gradientElementIDNode = [gradientElement attributeForName:@"id"];
-    NSString * gradientElementIDString = gradientElementIDNode.stringValue;
-    
-    NSString * gradientURLString = [NSString stringWithFormat:@"url(#%@)", gradientElementIDString];
-    
-    self.colorTextField.stringValue = gradientURLString;
-    
-    NSXMLNode * attributeNode = [self.pluginTargetXMLElement attributeForName:self.activeAttributeName];
-    attributeNode.stringValue = gradientURLString;
-    
-    [self updateDocumentViews];
-
-    if (self.macSVGPluginCallbacks.currentToolMode == toolModeCrosshairCursor)
-    {
-        [self.macSVGPluginCallbacks.macSVGDocumentWindowController performSelector:@selector(beginCrosshairToolMode) withObject:NULL afterDelay:0.05f];  // workaround for a problem that incorrectly added both selection rect/handles and path/polyline/polygon/line handles
-
-        [xmlAttributesTableController performSelector:@selector(selectAttributeWithName:) withObject:selectedAttributeName afterDelay:0.1f];
-    }
+    NSString * gradientID = [gradientElement attributeForName:@"id"].stringValue;
+    [self setAttributeValue:[NSString stringWithFormat:@"url(#%@)", gradientID] actionName:@"Apply Gradient"
+            gesture:gesture];
 }
 
 //==================================================================================
 //	setNoneButtonAction:
 //==================================================================================
 
-- (IBAction)setNoneButtonAction:(id)sender;
+- (IBAction)setNoneButtonAction:(id)sender
 {
-    NSXMLNode * attributeNode = [self.pluginTargetXMLElement attributeForName:self.activeAttributeName];
-    if (attributeNode != NULL)
-    {
-        NSString * colorStringValue = @"none";
-        attributeNode.stringValue = colorStringValue;
-    }
-    
-    [self updateDocumentViews];
-
+    [self setAttributeValue:@"none" actionName:@"Set Color" gesture:NULL];
 }
 
 //==================================================================================
