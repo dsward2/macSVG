@@ -7,11 +7,11 @@
 //
 
 #import <Cocoa/Cocoa.h>
+#import "MacSVGPanelProtocols.h"
 
-@class ToolSettingsPopoverViewController;
 
 @interface CheckeredBackgroundView : NSView
 {
-    IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;
+    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
 }
 @end

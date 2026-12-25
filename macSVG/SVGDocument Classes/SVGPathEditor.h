@@ -8,12 +8,12 @@
 
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
+#import "MacSVGPanelProtocols.h"
 
 @class SVGWebKitController;
 @class MacSVGDocumentWindowController;
 @class DOMMouseEventsController;
 @class SVGXMLDOMSelectionManager;
-@class ToolSettingsPopoverViewController;
 
 #define kPathEditingModeNotActive 0
 #define kPathEditingModeCurrentSegment 1
@@ -30,7 +30,7 @@
     IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;  
     IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
     IBOutlet DOMMouseEventsController * domMouseEventsController;
-    IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;
+    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
 }
 
 @property(assign) NSInteger editingMode;

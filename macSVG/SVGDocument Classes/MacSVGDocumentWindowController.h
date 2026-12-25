@@ -24,7 +24,7 @@
 @class EditorUIFrameController;
 @class EmbeddedFontEncoder;
 @class DOMEvent;
-@class ToolSettingsPopoverViewController;
+@class MacSVGToolSettings;
 @class SVGHelpManager;
 @class DOMElement;
 @class SVGtoCoreGraphicsConverter;
@@ -165,12 +165,10 @@
 @property(weak) IBOutlet NSButton * showElementHelpButton;
 @property(weak) IBOutlet NSButton * showAttributeHelpButton;
 
-@property(weak) IBOutlet NSPopover * toolSettingsPopover;
-@property(weak) IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;
+@property(weak) IBOutlet MacSVGToolSettings * toolSettings;
 
 @property(weak) IBOutlet SVGHelpManager * svgHelpManager;
 
-@property(weak) NSView * currentToolSettingsView;
 
 @property(weak) IBOutlet NSButton * strokeCheckboxButton;
 @property(weak) IBOutlet NSButton * fillCheckboxButton;

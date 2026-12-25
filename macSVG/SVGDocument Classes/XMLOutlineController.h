@@ -8,11 +8,11 @@
 
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
+#import "MacSVGPanelProtocols.h"
 
 @class XMLOutlineView;
 @class MacSVGDocumentWindowController;
 @class DOMSelectionControlsManager;
-@class ToolSettingsPopoverViewController;
 
 // must be a valid UTI, NSPasteboardItem rejects other type strings
 #define XML_OUTLINE_PBOARD_TYPE      @"com.arkphone.macsvg.xml-outline-node"
@@ -24,7 +24,7 @@
 @interface XMLOutlineController : NSObject <NSOutlineViewDelegate, NSOutlineViewDataSource, NSMenuDelegate, NSMenuItemValidation, NSTextViewDelegate>
 {
     IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
-    IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;
+    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
 @private
     NSMutableDictionary * iconImagesDictionary;
     BOOL draggingOutlineItems;

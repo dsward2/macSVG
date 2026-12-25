@@ -44,7 +44,6 @@
 #import "SVGtoCoreGraphicsConverter.h"
 #import "SVGtoVideoConverter.h"
 #import "SVGtoImagesConverter.h"
-#import "ToolSettingsPopoverViewController.h"
 #import "macSVG-Swift.h"
 
 #import <stdio.h>
@@ -67,6 +66,7 @@
     id modifierKeyMonitor;      // local NSEvent monitor, switches the magnifier cursor when Option changes
 }
 
+@property (strong) MacSVGToolSettingsPopover * toolSettingsPopover;    // made when first shown
 @property (strong) MacSVGExportImagesSheet * exportImagesSheet;    // while images are exported
 
 @end
@@ -169,7 +169,6 @@
         _editorState = [[MacSVGEditorState alloc] init];
         self.pluginsArray = [[NSMutableArray alloc] init];
         self.menuPlugInsArray = [[NSMutableArray alloc] init];
-        self.currentToolSettingsView = NULL;
     }
     
     return self;
@@ -190,7 +189,6 @@
         self.pluginsArray = [[NSMutableArray alloc] init];
         self.menuPlugInsArray = [[NSMutableArray alloc] init];
         self.creatingNewElement = NO;
-        self.currentToolSettingsView = NULL;
     }
     return self;
 }
@@ -1041,7 +1039,7 @@
 {
     BOOL result = YES;
 
-    BOOL checkDTDRules = self.toolSettingsPopoverViewController.validateElementPlacement;
+    BOOL checkDTDRules = self.toolSettings.validateElementPlacement;
 
     CGEventRef event = CGEventCreate(NULL);
     CGEventFlags modifiers = CGEventGetFlags(event);
@@ -1898,7 +1896,7 @@
 
 - (void)toolSettingsDidFinish:(id)sender
 {
-    [self.toolSettingsPopover performClose:sender];
+    [self.toolSettingsPopover close];
     [self reloadWebView];
 }
 
@@ -3692,10 +3690,11 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 // -------------------------------------------------------------------------------
 - (IBAction)showPopoverAction:(id)sender
 {
-    NSButton *targetButton = (NSButton *)sender;
-    
-    // configure the preferred position of the popover
-    [self.toolSettingsPopover showRelativeToRect:targetButton.bounds ofView:sender preferredEdge:NSMaxXEdge];
+    if (self.toolSettingsPopover == nil)
+    {
+        self.toolSettingsPopover = [[MacSVGToolSettingsPopover alloc] initWithSettings:self.toolSettings window:self];
+    }
+    [self.toolSettingsPopover showFrom:sender];
 }
 
 // -------------------------------------------------------------------------------

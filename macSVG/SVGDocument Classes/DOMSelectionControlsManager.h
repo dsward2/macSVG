@@ -8,6 +8,7 @@
 
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
+#import "MacSVGPanelProtocols.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -19,7 +20,6 @@
 @class SVGWebView;
 @class SVGXMLDOMSelectionManager;
 @class SVGWebKitController;
-@class ToolSettingsPopoverViewController;
 @class MacSVGDocumentWindowController;
 
 @interface DOMSelectionControlsManager : NSObject
@@ -28,7 +28,7 @@
     IBOutlet SVGWebView * svgWebView;
     IBOutlet SVGWebKitController * svgWebKitController;
     IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-    IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;
+    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
 }
 @property (strong) NSDictionary * validElementsForTransformDictionary;
 @property (strong) DOMElement * domElementForHandles;

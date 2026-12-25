@@ -72,8 +72,7 @@
                 <outlet property="textToolButton" destination="100391" id="100470"/>
                 <outlet property="timelineLeftRightSplitView" destination="100738" id="Lcp-bx-5bB"/>
                 <outlet property="toolSettingsButton" destination="r2z-Ss-rln" id="9ZV-Lq-nZr"/>
-                <outlet property="toolSettingsPopover" destination="d8C-0Z-YvN" id="6iL-QK-cFi"/>
-                <outlet property="toolSettingsPopoverViewController" destination="hC3-fr-n9V" id="gBH-96-PYT"/>
+                <outlet property="toolSettings" destination="hC3-fr-n9V" id="gBH-96-PYT"/>
                 <outlet property="toolsAndElementsView" destination="100609" id="100614"/>
                 <outlet property="verticalRulerView" destination="100403" id="100405"/>
                 <outlet property="videoCancelButton" destination="Mx3-k5-ZId" id="7h3-ut-15s"/>
@@ -452,7 +451,7 @@
                                                                 <rect key="frame" x="20" y="0.0" width="734" height="561"/>
                                                                 <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                                 <connections>
-                                                                    <outlet property="toolSettingsPopoverViewController" destination="hC3-fr-n9V" id="UfJ-Sc-XE0"/>
+                                                                    <outlet property="toolSettings" destination="hC3-fr-n9V" id="UfJ-Sc-XE0"/>
                                                                 </connections>
                                                             </customView>
                                                             <webView identifier="SVGWebView" focusRingType="none" fixedFrame="YES" maintainsBackForwardList="NO" translatesAutoresizingMaskIntoConstraints="NO" id="100022" userLabel="SVGWebView" customClass="SVGWebView">
@@ -954,7 +953,7 @@
                 <outlet property="isVisibleColumn" destination="YSd-aw-9fs" id="w35-Sn-ynK"/>
                 <outlet property="itemKindColumn" destination="EOp-Cg-V0z" id="Pt3-wX-O9q"/>
                 <outlet property="macSVGDocumentWindowController" destination="-2" id="564-pB-YEa"/>
-                <outlet property="toolSettingsPopoverViewController" destination="hC3-fr-n9V" id="nyJ-lJ-mcy"/>
+                <outlet property="toolSettings" destination="hC3-fr-n9V" id="nyJ-lJ-mcy"/>
                 <outlet property="xmlOutlineView" destination="ALW-tk-H3A" id="lHH-2y-F4a"/>
                 <outlet property="xmlTextEditSheet" destination="Iyg-E5-z3f" id="sVs-Vs-l0q"/>
                 <outlet property="xmlTextEditView" destination="NmF-6Q-pjy" id="bWB-AI-f0O"/>
@@ -1001,7 +1000,7 @@
                 <outlet property="svgWebKitController" destination="100193" id="Taj-lQ-VPN"/>
                 <outlet property="svgWebView" destination="100022" id="2wA-bX-CtK"/>
                 <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="xyH-gn-U3d"/>
-                <outlet property="toolSettingsPopoverViewController" destination="hC3-fr-n9V" id="Rgh-5W-HEG"/>
+                <outlet property="toolSettings" destination="hC3-fr-n9V" id="Rgh-5W-HEG"/>
             </connections>
         </customObject>
         <customObject id="100604" userLabel="SVGPathEditor" customClass="SVGPathEditor">
@@ -1010,7 +1009,7 @@
                 <outlet property="macSVGDocumentWindowController" destination="-2" id="f43-mr-62B"/>
                 <outlet property="svgWebKitController" destination="100193" id="100605"/>
                 <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="wr8-Hp-WLJ"/>
-                <outlet property="toolSettingsPopoverViewController" destination="hC3-fr-n9V" id="RdS-mg-muQ"/>
+                <outlet property="toolSettings" destination="hC3-fr-n9V" id="RdS-mg-muQ"/>
             </connections>
         </customObject>
         <customObject id="sk1-vW-kxu" userLabel="SVGPolylineEditor" customClass="SVGPolylineEditor">
@@ -1019,7 +1018,7 @@
                 <outlet property="macSVGDocumentWindowController" destination="-2" id="uvJ-Ho-NGp"/>
                 <outlet property="svgWebKitController" destination="100193" id="G0M-nK-HvQ"/>
                 <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="qVO-pJ-wTg"/>
-                <outlet property="toolSettingsPopoverViewController" destination="hC3-fr-n9V" id="Ddl-L4-Xg1"/>
+                <outlet property="toolSettings" destination="hC3-fr-n9V" id="Ddl-L4-Xg1"/>
             </connections>
         </customObject>
         <customObject id="5Cb-if-XFA" userLabel="SVGLineEditor" customClass="SVGLineEditor">
@@ -1028,7 +1027,7 @@
                 <outlet property="macSVGDocumentWindowController" destination="-2" id="NLF-1L-51h"/>
                 <outlet property="svgWebKitController" destination="100193" id="dDk-9t-xAY"/>
                 <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="bqm-ww-EL6"/>
-                <outlet property="toolSettingsPopoverViewController" destination="hC3-fr-n9V" id="x6S-69-BvN"/>
+                <outlet property="toolSettings" destination="hC3-fr-n9V" id="x6S-69-BvN"/>
             </connections>
         </customObject>
         <customObject id="100777" customClass="TimelineLabelsTableViewDelegate">
@@ -1825,529 +1824,11 @@
             </subviews>
             <point key="canvasLocation" x="117" y="-32"/>
         </customView>
-        <viewController title="Tool Settings" id="hC3-fr-n9V" userLabel="Tool Settings Popover View Controller" customClass="ToolSettingsPopoverViewController">
+        <customObject id="hC3-fr-n9V" userLabel="Tool Settings" customClass="MacSVGToolSettings">
             <connections>
-                <outlet property="checkerboardBackgroundCheckboxButton" destination="nEi-yh-Uu2" id="Ehb-cM-02s"/>
-                <outlet property="checkeredBackgroundView" destination="WrK-Pm-w3x" id="m0u-Th-ph4"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="w6n-m0-E8q"/>
-                <outlet property="pathCurvePointFillColorWell" destination="uN8-15-v0F" id="Se3-8n-u88"/>
-                <outlet property="pathCurvePointRadiusStepper" destination="Tfp-td-f7A" id="a4V-07-GTV"/>
-                <outlet property="pathCurvePointRadiusTextField" destination="9vI-Wg-hkA" id="DvN-AR-KN9"/>
-                <outlet property="pathCurvePointStrokeColorWell" destination="GhS-ul-vJd" id="hXM-bC-raQ"/>
-                <outlet property="pathCurvePointStrokeWidthStepper" destination="Jip-QT-bBF" id="I8h-6a-Dx1"/>
-                <outlet property="pathCurvePointStrokeWidthTextField" destination="DOW-wz-AOf" id="lDP-h1-CIe"/>
-                <outlet property="pathEndpointFillColorWell" destination="AtY-oq-pj1" id="Fx2-xZ-42c"/>
-                <outlet property="pathEndpointRadiusStepper" destination="7Bq-RP-DsW" id="xIN-qR-gBw"/>
-                <outlet property="pathEndpointRadiusTextField" destination="zec-sG-q0y" id="gw7-sJ-1or"/>
-                <outlet property="pathEndpointStrokeColorWell" destination="ozQ-XP-mf1" id="uFS-Nf-xOc"/>
-                <outlet property="pathEndpointStrokeWidthStepper" destination="mkc-Ua-X67" id="xZg-Ey-JNc"/>
-                <outlet property="pathEndpointStrokeWidthTextField" destination="Wge-Hr-Hbx" id="xcR-VG-G2V"/>
-                <outlet property="pathLineStrokeColorWell" destination="cIh-Xw-iqV" id="p2m-hC-VJg"/>
-                <outlet property="pathLineStrokeWidthStepper" destination="KCV-sB-2S4" id="vwu-3G-nsh"/>
-                <outlet property="pathLineStrokeWidthTextField" destination="ewl-gV-oqW" id="Men-IG-4UR"/>
-                <outlet property="selectionHandleColorWell" destination="n2V-zE-nCv" id="Zyl-yK-mQo"/>
-                <outlet property="selectionHandleSizeStepper" destination="h4s-iT-Fk7" id="s5h-7U-nCa"/>
-                <outlet property="selectionHandleSizeTextField" destination="VFS-lJ-WuQ" id="UFJ-MU-Jig"/>
-                <outlet property="selectionStrokeColorWell" destination="HZ7-uf-0LA" id="Qg5-pH-QFk"/>
-                <outlet property="selectionStrokeWidthStepper" destination="5Os-Iw-J64" id="56f-3k-Ifq"/>
-                <outlet property="selectionStrokeWidthTextField" destination="tk8-sv-aUL" id="52X-Oe-EXS"/>
-                <outlet property="validateElementPlacementCheckboxButton" destination="KAC-T8-kjZ" id="NXn-5Q-vm3"/>
-                <outlet property="view" destination="MrN-El-E3z" id="Eer-T0-NNI"/>
+                <outlet property="checkeredBackgroundView" destination="WrK-Pm-w3x" id="kTs-5v-Qe2"/>
             </connections>
-        </viewController>
-        <popover behavior="t" id="d8C-0Z-YvN" userLabel="Tool Settings Popover">
-            <connections>
-                <outlet property="contentViewController" destination="hC3-fr-n9V" id="CRb-r1-kbI"/>
-                <outlet property="delegate" destination="hC3-fr-n9V" id="Dtz-LX-7bf"/>
-            </connections>
-        </popover>
-        <customView id="MrN-El-E3z" userLabel="Tool Settings Popover View">
-            <rect key="frame" x="0.0" y="0.0" width="400" height="305"/>
-            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-            <subviews>
-                <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="wdh-nV-pvv">
-                    <rect key="frame" x="156" y="276" width="80" height="14"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Tool Settings" id="iMz-XP-ykO">
-                        <font key="font" metaFont="smallSystemBold"/>
-                        <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                        <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                    </textFieldCell>
-                </textField>
-                <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="BMZ-HH-AyP">
-                    <rect key="frame" x="8" y="10" width="91" height="28"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <buttonCell key="cell" type="push" title="Set Defaults" bezelStyle="rounded" alignment="center" controlSize="small" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="0gh-YT-qeK">
-                        <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="label" size="11"/>
-                    </buttonCell>
-                    <connections>
-                        <action selector="setDefaultsButtonAction:" target="hC3-fr-n9V" id="lFS-IK-H3a"/>
-                    </connections>
-                </button>
-                <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="KoB-lg-8Hm">
-                    <rect key="frame" x="307" y="13" width="71" height="28"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <buttonCell key="cell" type="push" title="Done" bezelStyle="rounded" alignment="center" controlSize="small" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="ryv-oB-Cfj">
-                        <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="label" size="11"/>
-                    </buttonCell>
-                    <connections>
-                        <action selector="performClose:" target="hC3-fr-n9V" id="IgM-w3-E1X"/>
-                    </connections>
-                </button>
-                <tabView fixedFrame="YES" controlSize="small" translatesAutoresizingMaskIntoConstraints="NO" id="IQX-Ek-m1f">
-                    <rect key="frame" x="6" y="36" width="381" height="235"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <tabViewItems>
-                        <tabViewItem label="Selection" identifier="2" id="jcf-Wo-jq6">
-                            <view key="view" id="QF8-Ft-nhl">
-                                <rect key="frame" x="10" y="29" width="361" height="193"/>
-                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                <subviews>
-                                    <colorWell fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="HZ7-uf-0LA">
-                                        <rect key="frame" x="18" y="147" width="44" height="23"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <color key="color" red="0.05813049898" green="0.055541899059999997" blue="1" alpha="1" colorSpace="calibratedRGB"/>
-                                        <connections>
-                                            <action selector="toolSettingsAction:" target="hC3-fr-n9V" id="TSM-2g-NYd"/>
-                                        </connections>
-                                    </colorWell>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="W6J-C6-SQs">
-                                        <rect key="frame" x="15" y="173" width="114" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Selection Rectangle" id="Ues-LS-kny">
-                                            <font key="font" metaFont="smallSystemBold"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="t6R-7H-HJI">
-                                        <rect key="frame" x="67" y="153" width="83" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Stroke Color" id="FRl-pY-vXJ">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="m3p-3u-QYf">
-                                        <rect key="frame" x="255" y="153" width="85" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Stroke Width" id="NCX-6E-dOH">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="5Os-Iw-J64">
-                                        <rect key="frame" x="235" y="148" width="15" height="22"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="Erm-8t-CR2"/>
-                                        <connections>
-                                            <action selector="updateTextFieldValuesWithSteppers:" target="hC3-fr-n9V" id="fSz-l6-MFD"/>
-                                        </connections>
-                                    </stepper>
-                                    <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="tk8-sv-aUL">
-                                        <rect key="frame" x="178" y="150" width="51" height="19"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" alignment="right" title="1" drawsBackground="YES" id="gt5-E2-GcO">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                        <connections>
-                                            <action selector="updateStepperValuesWithTextFields:" target="hC3-fr-n9V" id="ocG-cx-gD9"/>
-                                            <outlet property="delegate" destination="hC3-fr-n9V" id="tq3-CR-4Dq"/>
-                                        </connections>
-                                    </textField>
-                                    <colorWell fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="n2V-zE-nCv">
-                                        <rect key="frame" x="17" y="99" width="44" height="23"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <color key="color" red="0.05813049898" green="0.055541899059999997" blue="1" alpha="1" colorSpace="calibratedRGB"/>
-                                        <connections>
-                                            <action selector="toolSettingsAction:" target="hC3-fr-n9V" id="gV7-gg-I9Q"/>
-                                        </connections>
-                                    </colorWell>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="r10-ny-kRp">
-                                        <rect key="frame" x="14" y="125" width="110" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Selection Handles" id="ZGg-Vo-xB2">
-                                            <font key="font" metaFont="smallSystemBold"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="O2Q-FJ-Ezo">
-                                        <rect key="frame" x="66" y="105" width="87" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Handle Color" id="9hx-Ey-mdx">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="pnK-qT-j4p">
-                                        <rect key="frame" x="254" y="105" width="78" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Handle Size" id="LKV-7Q-gb4">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="h4s-iT-Fk7">
-                                        <rect key="frame" x="234" y="100" width="15" height="22"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="vhE-Gz-IW8"/>
-                                        <connections>
-                                            <action selector="updateTextFieldValuesWithSteppers:" target="hC3-fr-n9V" id="dnv-pP-el2"/>
-                                        </connections>
-                                    </stepper>
-                                    <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="VFS-lJ-WuQ">
-                                        <rect key="frame" x="177" y="102" width="51" height="19"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" alignment="right" title="1" drawsBackground="YES" id="PKk-j0-1Jw">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                        <connections>
-                                            <action selector="updateStepperValuesWithTextFields:" target="hC3-fr-n9V" id="YWt-or-JY3"/>
-                                            <outlet property="delegate" destination="hC3-fr-n9V" id="U7D-dK-Ad0"/>
-                                        </connections>
-                                    </textField>
-                                    <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="nEi-yh-Uu2">
-                                        <rect key="frame" x="15" y="57" width="163" height="20"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <buttonCell key="cell" type="check" title="Checkerboard Background" bezelStyle="regularSquare" imagePosition="left" controlSize="small" state="on" inset="2" id="WXh-FB-iTH">
-                                            <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
-                                            <font key="font" metaFont="label" size="11"/>
-                                        </buttonCell>
-                                        <connections>
-                                            <action selector="toolSettingsAction:" target="hC3-fr-n9V" id="R4l-f5-sRB"/>
-                                        </connections>
-                                    </button>
-                                    <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="KAC-T8-kjZ">
-                                        <rect key="frame" x="15" y="32" width="279" height="20"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <buttonCell key="cell" type="check" title="Validate Element Placement with SVG DTD Rules" bezelStyle="regularSquare" imagePosition="left" controlSize="small" state="on" inset="2" id="3Fy-0s-dw8">
-                                            <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
-                                            <font key="font" metaFont="label" size="11"/>
-                                        </buttonCell>
-                                        <connections>
-                                            <action selector="toolSettingsAction:" target="hC3-fr-n9V" id="KnM-aE-96G"/>
-                                        </connections>
-                                    </button>
-                                </subviews>
-                            </view>
-                        </tabViewItem>
-                        <tabViewItem label="Path" identifier="1" id="by6-Rm-8b0">
-                            <view key="view" id="h3U-Av-arU">
-                                <rect key="frame" x="10" y="25" width="361" height="197"/>
-                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                <subviews>
-                                    <colorWell fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="ozQ-XP-mf1">
-                                        <rect key="frame" x="18" y="152" width="44" height="23"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <color key="color" red="0.05813049898" green="0.055541899059999997" blue="1" alpha="1" colorSpace="calibratedRGB"/>
-                                        <connections>
-                                            <action selector="toolSettingsAction:" target="hC3-fr-n9V" id="oHN-wQ-45W"/>
-                                        </connections>
-                                    </colorWell>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="YcQ-tn-EE0">
-                                        <rect key="frame" x="67" y="158" width="83" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Stroke Color" id="rdj-ZG-8dy">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <colorWell fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="AtY-oq-pj1">
-                                        <rect key="frame" x="18" y="127" width="44" height="23"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <color key="color" red="0.05813049898" green="0.055541899059999997" blue="1" alpha="1" colorSpace="calibratedRGB"/>
-                                        <connections>
-                                            <action selector="toolSettingsAction:" target="hC3-fr-n9V" id="1bp-25-nkv"/>
-                                        </connections>
-                                    </colorWell>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Zkd-Cm-goA">
-                                        <rect key="frame" x="67" y="133" width="61" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Fill Color" id="PGs-ap-CEM">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="aDp-cK-xGU">
-                                        <rect key="frame" x="255" y="158" width="85" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Stroke Width" id="R1g-hJ-8ch">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mkc-Ua-X67">
-                                        <rect key="frame" x="235" y="153" width="15" height="22"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="hs3-II-Fko"/>
-                                        <connections>
-                                            <action selector="updateTextFieldValuesWithSteppers:" target="hC3-fr-n9V" id="LAN-Tc-iLR"/>
-                                        </connections>
-                                    </stepper>
-                                    <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Wge-Hr-Hbx">
-                                        <rect key="frame" x="178" y="155" width="51" height="19"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" alignment="right" title="1" drawsBackground="YES" id="HgH-hD-GXO">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                        <connections>
-                                            <action selector="updateStepperValuesWithTextFields:" target="hC3-fr-n9V" id="3Xh-Kv-C65"/>
-                                            <outlet property="delegate" destination="hC3-fr-n9V" id="PGe-UR-2iw"/>
-                                        </connections>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Cqt-D9-exb">
-                                        <rect key="frame" x="255" y="133" width="69" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Fill Radius" id="fcn-b9-jyc">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="7Bq-RP-DsW">
-                                        <rect key="frame" x="235" y="128" width="15" height="22"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="Dfv-N4-x0O"/>
-                                        <connections>
-                                            <action selector="updateTextFieldValuesWithSteppers:" target="hC3-fr-n9V" id="Vpc-t3-beD"/>
-                                        </connections>
-                                    </stepper>
-                                    <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="zec-sG-q0y">
-                                        <rect key="frame" x="178" y="130" width="51" height="19"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" alignment="right" title="1" drawsBackground="YES" id="C61-XF-vn4">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                        <connections>
-                                            <action selector="updateStepperValuesWithTextFields:" target="hC3-fr-n9V" id="2nR-qb-DoU"/>
-                                            <outlet property="delegate" destination="hC3-fr-n9V" id="YR6-3N-RSh"/>
-                                        </connections>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="9f3-Vx-Hvu">
-                                        <rect key="frame" x="255" y="58" width="69" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Fill Radius" id="SpS-Lc-zT4">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Tfp-td-f7A">
-                                        <rect key="frame" x="236" y="54" width="15" height="22"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="WUX-yl-qEQ"/>
-                                        <connections>
-                                            <action selector="updateTextFieldValuesWithSteppers:" target="hC3-fr-n9V" id="A8p-LX-jOj"/>
-                                        </connections>
-                                    </stepper>
-                                    <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="9vI-Wg-hkA">
-                                        <rect key="frame" x="178" y="56" width="51" height="19"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" alignment="right" title="1" drawsBackground="YES" id="jKx-9o-ihf">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                        <connections>
-                                            <action selector="updateStepperValuesWithTextFields:" target="hC3-fr-n9V" id="GsZ-Us-19Q"/>
-                                            <outlet property="delegate" destination="hC3-fr-n9V" id="99h-T7-lrx"/>
-                                        </connections>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="G4A-eW-GYs">
-                                        <rect key="frame" x="15" y="177" width="136" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Path Endpoint Markers" id="KAB-4s-wGt">
-                                            <font key="font" metaFont="smallSystemBold"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <colorWell fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="GhS-ul-vJd">
-                                        <rect key="frame" x="19" y="80" width="44" height="23"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <color key="color" red="0.05813049898" green="0.055541899059999997" blue="1" alpha="1" colorSpace="calibratedRGB"/>
-                                        <connections>
-                                            <action selector="toolSettingsAction:" target="hC3-fr-n9V" id="jc9-Ia-2qV"/>
-                                        </connections>
-                                    </colorWell>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="VhJ-K7-gJx">
-                                        <rect key="frame" x="68" y="86" width="83" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Stroke Color" id="vL8-eD-aeQ">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <colorWell fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="uN8-15-v0F">
-                                        <rect key="frame" x="18" y="54" width="44" height="23"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <color key="color" red="0.05813049898" green="0.055541899059999997" blue="1" alpha="1" colorSpace="calibratedRGB"/>
-                                        <connections>
-                                            <action selector="toolSettingsAction:" target="hC3-fr-n9V" id="1sk-bt-Hlo"/>
-                                        </connections>
-                                    </colorWell>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="bYj-S8-2iE">
-                                        <rect key="frame" x="67" y="58" width="61" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Fill Color" id="cuX-QB-M6s">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="SUf-cj-pvQ">
-                                        <rect key="frame" x="254" y="85" width="85" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Stroke Width" id="pXd-F0-eRJ">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Jip-QT-bBF">
-                                        <rect key="frame" x="236" y="81" width="15" height="22"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="WZO-sK-THk"/>
-                                        <connections>
-                                            <action selector="updateTextFieldValuesWithSteppers:" target="hC3-fr-n9V" id="amk-MF-vje"/>
-                                        </connections>
-                                    </stepper>
-                                    <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="DOW-wz-AOf">
-                                        <rect key="frame" x="179" y="83" width="51" height="19"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" alignment="right" title="1" drawsBackground="YES" id="HND-ev-qdY">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                        <connections>
-                                            <action selector="updateStepperValuesWithTextFields:" target="hC3-fr-n9V" id="YVA-HC-ObH"/>
-                                            <outlet property="delegate" destination="hC3-fr-n9V" id="xwy-Z5-Exe"/>
-                                        </connections>
-                                    </textField>
-                                    <colorWell fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="cIh-Xw-iqV">
-                                        <rect key="frame" x="19" y="6" width="44" height="23"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <color key="color" red="0.05813049898" green="0.055541899059999997" blue="1" alpha="1" colorSpace="calibratedRGB"/>
-                                        <connections>
-                                            <action selector="toolSettingsAction:" target="hC3-fr-n9V" id="WfX-5r-UxE"/>
-                                        </connections>
-                                    </colorWell>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="szI-RN-xti">
-                                        <rect key="frame" x="68" y="12" width="83" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Stroke Color" id="eiI-qL-9kV">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="3Rp-gM-14P">
-                                        <rect key="frame" x="256" y="12" width="85" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Stroke Width" id="e7w-Cw-y4A">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <stepper horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="KCV-sB-2S4">
-                                        <rect key="frame" x="236" y="7" width="15" height="22"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="kzO-iE-tHl"/>
-                                        <connections>
-                                            <action selector="updateTextFieldValuesWithSteppers:" target="hC3-fr-n9V" id="1cE-tm-WsV"/>
-                                        </connections>
-                                    </stepper>
-                                    <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="ewl-gV-oqW">
-                                        <rect key="frame" x="179" y="9" width="51" height="19"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" alignment="right" title="1" drawsBackground="YES" id="jKr-DZ-CSA">
-                                            <font key="font" metaFont="label" size="11"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                        <connections>
-                                            <action selector="updateStepperValuesWithTextFields:" target="hC3-fr-n9V" id="Cvu-fP-nkK"/>
-                                            <outlet property="delegate" destination="hC3-fr-n9V" id="cpy-JH-eZ1"/>
-                                        </connections>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="L8f-Ii-SbZ">
-                                        <rect key="frame" x="16" y="105" width="153" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Path Curve Point Markers" id="6Bi-24-6eL">
-                                            <font key="font" metaFont="smallSystemBold"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                    <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="981-Ij-ZoT">
-                                        <rect key="frame" x="14" y="32" width="137" height="14"/>
-                                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                        <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Path Curve Angle Lines" id="6L5-A0-ceK">
-                                            <font key="font" metaFont="smallSystemBold"/>
-                                            <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                                            <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                                        </textFieldCell>
-                                    </textField>
-                                </subviews>
-                            </view>
-                        </tabViewItem>
-                    </tabViewItems>
-                </tabView>
-                <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Gcy-yn-MRO">
-                    <rect key="frame" x="157" y="18" width="36" height="14"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Scale" id="TbQ-h8-QwT">
-                        <font key="font" metaFont="label" size="11"/>
-                        <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
-                        <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
-                    </textFieldCell>
-                </textField>
-                <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="7ix-Di-SEC">
-                    <rect key="frame" x="199" y="15" width="18" height="21"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <buttonCell key="cell" type="square" title="+" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" controlSize="small" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="lCx-ee-cfJ">
-                        <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="label" size="11"/>
-                    </buttonCell>
-                    <connections>
-                        <action selector="increaseScaleButtonAction:" target="hC3-fr-n9V" id="NyB-L0-7il"/>
-                    </connections>
-                </button>
-                <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="8JG-PV-32i">
-                    <rect key="frame" x="216" y="15" width="18" height="21"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                    <buttonCell key="cell" type="square" title="-" bezelStyle="shadowlessSquare" imagePosition="overlaps" alignment="center" controlSize="small" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="gin-d0-lSk">
-                        <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="label" size="11"/>
-                    </buttonCell>
-                    <connections>
-                        <action selector="decreaseScaleButtonAction:" target="hC3-fr-n9V" id="cRg-eb-6gY"/>
-                    </connections>
-                </button>
-            </subviews>
-            <point key="canvasLocation" x="-681" y="304.5"/>
-        </customView>
+        </customObject>
         <window title="Window" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="Iyg-E5-z3f">
             <windowStyleMask key="styleMask" titled="YES" resizable="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>

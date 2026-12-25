@@ -12,7 +12,6 @@
 #import "DOMMouseEventsController.h"
 #import "SVGXMLDOMSelectionManager.h"
 #import "SelectedElementsManager.h"
-#import "ToolSettingsPopoverViewController.h"
 #import "EditorUIFrameController.h"
 #import "MacSVGPlugin/MacSVGPlugin.h"
 #import "MacSVGDocument.h"
@@ -155,9 +154,9 @@
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cx" value:cxString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cy" value:cyString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"fill"
-            value:toolSettingsPopoverViewController.pathCurvePointFillColor];
+            value:toolSettings.pathCurvePointFillColor];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke"
-            value:toolSettingsPopoverViewController.pathCurvePointStrokeColor];
+            value:toolSettings.pathCurvePointStrokeColor];
     
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke-width"
             value:strokeWidthString];
@@ -192,17 +191,17 @@
     
     float scaleFactor = [svgWebKitController maxScaleForDOMElementHandles:lineHandlesGroup];
     
-    NSString * linePointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+    NSString * linePointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
     float linePointStrokeWidthFloat = linePointStrokeWidthString.floatValue;
     linePointStrokeWidthFloat *= scaleFactor;
     linePointStrokeWidthString = [self allocPxString:linePointStrokeWidthFloat];
 
-    NSString * lineLineStrokeWidthString = toolSettingsPopoverViewController.pathLineStrokeWidth;
+    NSString * lineLineStrokeWidthString = toolSettings.pathLineStrokeWidth;
     float lineLineStrokeWidthFloat = lineLineStrokeWidthString.floatValue;
     lineLineStrokeWidthFloat *= scaleFactor;
     lineLineStrokeWidthString = [self allocPxString:lineLineStrokeWidthFloat];
 
-    NSString * linePointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+    NSString * linePointRadiusString = toolSettings.pathEndpointRadius;
     float linePointRadiusFloat = linePointRadiusString.floatValue;
     linePointRadiusFloat *= scaleFactor;
     linePointRadiusString = [self allocPxString:linePointRadiusFloat];
@@ -223,9 +222,9 @@
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cx" value:cxString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cy" value:cyString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"fill"
-            value:toolSettingsPopoverViewController.pathEndpointFillColor];
+            value:toolSettings.pathEndpointFillColor];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke"
-            value:toolSettingsPopoverViewController.pathEndpointStrokeColor];
+            value:toolSettings.pathEndpointStrokeColor];
     
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke-width"
             value:linePointStrokeWidthString];

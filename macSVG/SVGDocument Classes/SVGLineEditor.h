@@ -16,7 +16,6 @@
 @class SVGWebKitController;
 @class DOMMouseEventsController;
 @class SVGXMLDOMSelectionManager;
-@class ToolSettingsPopoverViewController;
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -30,7 +29,7 @@
     IBOutlet id<MacSVGToolModeChoosing, MacSVGAttributeEditing> macSVGDocumentWindowController;
     IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
     IBOutlet DOMMouseEventsController * domMouseEventsController;
-    IBOutlet ToolSettingsPopoverViewController * toolSettingsPopoverViewController;
+    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
 }
 
 @property(strong) NSXMLElement * selectedLineElement;

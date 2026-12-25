@@ -17,7 +17,6 @@
 #import "SVGXMLDOMSelectionManager.h"
 #import "XMLOutlineRowView.h"
 #import "DOMSelectionControlsManager.h"
-#import "ToolSettingsPopoverViewController.h"
 #import "SVGWebKitController.h"
 #import "SVGWebView.h"
 #import "SVGPathEditor.h"
@@ -3042,7 +3041,7 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
     
     
     //BOOL checkDTDRules = YES;
-    BOOL checkDTDRules = toolSettingsPopoverViewController.validateElementPlacement;
+    BOOL checkDTDRules = toolSettings.validateElementPlacement;
 
     CGEventRef event = CGEventCreate(NULL);
     CGEventFlags modifiers = CGEventGetFlags(event);

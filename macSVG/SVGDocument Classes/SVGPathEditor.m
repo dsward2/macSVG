@@ -14,7 +14,6 @@
 #import "SVGXMLDOMSelectionManager.h"
 #import "MacSVGAppDelegate.h"
 #import "SelectedElementsManager.h"
-#import "ToolSettingsPopoverViewController.h"
 #import "EditorUIFrameController.h"
 #import "ElementEditorPlugInController.h"
 #import <MacSVGPlugin/MacSVGPlugin.h>
@@ -1468,7 +1467,7 @@
     [handleLineElement setAttributeNS:NULL qualifiedName:@"y2" value:y2String];
     [handleLineElement setAttributeNS:NULL qualifiedName:@"fill" value:@"none"];
     [handleLineElement setAttributeNS:NULL qualifiedName:@"stroke"
-            value:toolSettingsPopoverViewController.pathLineStrokeColor];
+            value:toolSettings.pathLineStrokeColor];
     [handleLineElement setAttributeNS:NULL qualifiedName:@"stroke-linecap" value:@"butt"];
     [handleLineElement setAttributeNS:NULL qualifiedName:@"stroke-linejoin" value:@"miter"];
 
@@ -1498,9 +1497,9 @@
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cx" value:cxString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"cy" value:cyString];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"fill"
-            value:toolSettingsPopoverViewController.pathCurvePointFillColor];
+            value:toolSettings.pathCurvePointFillColor];
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke"
-            value:toolSettingsPopoverViewController.pathCurvePointStrokeColor];
+            value:toolSettings.pathCurvePointStrokeColor];
     
     [handleCircleElement setAttributeNS:NULL qualifiedName:@"stroke-width"
             value:strokeWidthString];
@@ -1536,27 +1535,27 @@
 
     float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:pathHandlesGroup];
     
-    NSString * pathEndpointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+    NSString * pathEndpointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
     float pathEndpointStrokeWidthFloat = pathEndpointStrokeWidthString.floatValue;
     pathEndpointStrokeWidthFloat *= scaleForDOMElementHandles;
     pathEndpointStrokeWidthString = [self allocPxString:pathEndpointStrokeWidthFloat];
 
-    NSString * pathLineStrokeWidthString = toolSettingsPopoverViewController.pathLineStrokeWidth;
+    NSString * pathLineStrokeWidthString = toolSettings.pathLineStrokeWidth;
     float pathLineStrokeWidthFloat = pathLineStrokeWidthString.floatValue;
     pathLineStrokeWidthFloat *= scaleForDOMElementHandles;
     pathLineStrokeWidthString = [self allocPxString:pathLineStrokeWidthFloat];
 
-    NSString * pathEndpointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+    NSString * pathEndpointRadiusString = toolSettings.pathEndpointRadius;
     float pathEndpointRadiusFloat = pathEndpointRadiusString.floatValue;
     pathEndpointRadiusFloat *= scaleForDOMElementHandles;
     pathEndpointRadiusString = [self allocPxString:pathEndpointRadiusFloat];
 
-    NSString * pathCurvePointStrokeWidthString = toolSettingsPopoverViewController.pathCurvePointStrokeWidth;
+    NSString * pathCurvePointStrokeWidthString = toolSettings.pathCurvePointStrokeWidth;
     float pathCurvePointStrokeWidthFloat = pathCurvePointStrokeWidthString.floatValue;
     pathCurvePointStrokeWidthFloat *= scaleForDOMElementHandles;
     pathCurvePointStrokeWidthString = [self allocPxString:pathCurvePointStrokeWidthFloat];
 
-    NSString * pathCurvePointRadiusString = toolSettingsPopoverViewController.pathCurvePointRadius;
+    NSString * pathCurvePointRadiusString = toolSettings.pathCurvePointRadius;
     float pathCurvePointRadiusFloat = pathCurvePointRadiusString.floatValue;
     pathCurvePointRadiusFloat *= scaleForDOMElementHandles;
     pathCurvePointRadiusString = [self allocPxString:pathCurvePointRadiusFloat];
@@ -1684,17 +1683,17 @@
 
     float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:pathHandlesGroup];
     
-    NSString * pathEndpointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+    NSString * pathEndpointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
     float pathEndpointStrokeWidthFloat = pathEndpointStrokeWidthString.floatValue;
     pathEndpointStrokeWidthFloat *= scaleForDOMElementHandles;
     pathEndpointStrokeWidthString = [self allocPxString:pathEndpointStrokeWidthFloat];
 
-    NSString * pathLineStrokeWidthString = toolSettingsPopoverViewController.pathLineStrokeWidth;
+    NSString * pathLineStrokeWidthString = toolSettings.pathLineStrokeWidth;
     float pathLineStrokeWidthFloat = pathLineStrokeWidthString.floatValue;
     pathLineStrokeWidthFloat *= scaleForDOMElementHandles;
     pathLineStrokeWidthString = [self allocPxString:pathLineStrokeWidthFloat];
 
-    NSString * pathEndpointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+    NSString * pathEndpointRadiusString = toolSettings.pathEndpointRadius;
     float pathEndpointRadiusFloat = pathEndpointRadiusString.floatValue;
     pathEndpointRadiusFloat *= scaleForDOMElementHandles;
     pathEndpointRadiusString = [self allocPxString:pathEndpointRadiusFloat];
@@ -1730,12 +1729,12 @@
 
     float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:pathHandlesGroup];
 
-    NSString * pathEndpointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+    NSString * pathEndpointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
     float pathEndpointStrokeWidthFloat = pathEndpointStrokeWidthString.floatValue;
     pathEndpointStrokeWidthFloat *= scaleForDOMElementHandles;
     pathEndpointStrokeWidthString = [self allocPxString:pathEndpointStrokeWidthFloat];
 
-    NSString * pathEndpointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+    NSString * pathEndpointRadiusString = toolSettings.pathEndpointRadius;
     float pathEndpointRadiusFloat = pathEndpointRadiusString.floatValue;
     pathEndpointRadiusFloat *= scaleForDOMElementHandles;
     pathEndpointRadiusString = [self allocPxString:pathEndpointRadiusFloat];
@@ -1776,12 +1775,12 @@
 
     float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:pathHandlesGroup];
     
-    NSString * pathEndpointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+    NSString * pathEndpointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
     float pathEndpointStrokeWidthFloat = pathEndpointStrokeWidthString.floatValue;
     pathEndpointStrokeWidthFloat *= scaleForDOMElementHandles;
     pathEndpointStrokeWidthString = [self allocPxString:pathEndpointStrokeWidthFloat];
 
-    NSString * pathEndpointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+    NSString * pathEndpointRadiusString = toolSettings.pathEndpointRadius;
     float pathEndpointRadiusFloat = pathEndpointRadiusString.floatValue;
     pathEndpointRadiusFloat *= scaleForDOMElementHandles;
     pathEndpointRadiusString = [self allocPxString:pathEndpointRadiusFloat];
@@ -1817,27 +1816,27 @@
     {
         float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:pathHandlesGroup];
 
-        NSString * pathEndpointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+        NSString * pathEndpointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
         float pathEndpointStrokeWidthFloat = pathEndpointStrokeWidthString.floatValue;
         pathEndpointStrokeWidthFloat *= scaleForDOMElementHandles;
         pathEndpointStrokeWidthString = [self allocPxString:pathEndpointStrokeWidthFloat];
 
-        NSString * pathLineStrokeWidthString = toolSettingsPopoverViewController.pathLineStrokeWidth;
+        NSString * pathLineStrokeWidthString = toolSettings.pathLineStrokeWidth;
         float pathLineStrokeWidthFloat = pathLineStrokeWidthString.floatValue;
         pathLineStrokeWidthFloat *= scaleForDOMElementHandles;
         pathLineStrokeWidthString = [self allocPxString:pathLineStrokeWidthFloat];
 
-        NSString * pathEndpointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+        NSString * pathEndpointRadiusString = toolSettings.pathEndpointRadius;
         float pathEndpointRadiusFloat = pathEndpointRadiusString.floatValue;
         pathEndpointRadiusFloat *= scaleForDOMElementHandles;
         pathEndpointRadiusString = [self allocPxString:pathEndpointRadiusFloat];
 
-        NSString * pathCurvePointStrokeWidthString = toolSettingsPopoverViewController.pathCurvePointStrokeWidth;
+        NSString * pathCurvePointStrokeWidthString = toolSettings.pathCurvePointStrokeWidth;
         float pathCurvePointStrokeWidthFloat = pathCurvePointStrokeWidthString.floatValue;
         pathCurvePointStrokeWidthFloat *= scaleForDOMElementHandles;
         pathCurvePointStrokeWidthString = [self allocPxString:pathCurvePointStrokeWidthFloat];
 
-        NSString * pathCurvePointRadiusString = toolSettingsPopoverViewController.pathCurvePointRadius;
+        NSString * pathCurvePointRadiusString = toolSettings.pathCurvePointRadius;
         float pathCurvePointRadiusFloat = pathCurvePointRadiusString.floatValue;
         pathCurvePointRadiusFloat *= scaleForDOMElementHandles;
         pathCurvePointRadiusString = [self allocPxString:pathCurvePointRadiusFloat];
@@ -2026,17 +2025,17 @@
 
         float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:pathHandlesGroup];
         
-        NSString * pathEndpointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+        NSString * pathEndpointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
         float pathEndpointStrokeWidthFloat = pathEndpointStrokeWidthString.floatValue;
         pathEndpointStrokeWidthFloat *= scaleForDOMElementHandles;
         pathEndpointStrokeWidthString = [self allocPxString:pathEndpointStrokeWidthFloat];
 
-        NSString * pathEndpointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+        NSString * pathEndpointRadiusString = toolSettings.pathEndpointRadius;
         float pathEndpointRadiusFloat = pathEndpointRadiusString.floatValue;
         pathEndpointRadiusFloat *= scaleForDOMElementHandles;
         pathEndpointRadiusString = [self allocPxString:pathEndpointRadiusFloat];
 
-        NSString * pathLineStrokeWidthString = toolSettingsPopoverViewController.pathLineStrokeWidth;
+        NSString * pathLineStrokeWidthString = toolSettings.pathLineStrokeWidth;
         float pathLineStrokeWidthFloat = pathLineStrokeWidthString.floatValue;
         pathLineStrokeWidthFloat *= scaleForDOMElementHandles;
         pathLineStrokeWidthString = [self allocPxString:pathLineStrokeWidthFloat];
@@ -2109,17 +2108,17 @@
 
         float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:pathHandlesGroup];
         
-        NSString * pathEndpointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+        NSString * pathEndpointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
         float pathEndpointStrokeWidthFloat = pathEndpointStrokeWidthString.floatValue;
         pathEndpointStrokeWidthFloat *= scaleForDOMElementHandles;
         pathEndpointStrokeWidthString = [self allocPxString:pathEndpointStrokeWidthFloat];
 
-        NSString * pathLineStrokeWidthString = toolSettingsPopoverViewController.pathLineStrokeWidth;
+        NSString * pathLineStrokeWidthString = toolSettings.pathLineStrokeWidth;
         float pathLineStrokeWidthFloat = pathLineStrokeWidthString.floatValue;
         pathLineStrokeWidthFloat *= scaleForDOMElementHandles;
         pathLineStrokeWidthString = [self allocPxString:pathLineStrokeWidthFloat];
 
-        NSString * pathEndpointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+        NSString * pathEndpointRadiusString = toolSettings.pathEndpointRadius;
         float pathEndpointRadiusFloat = pathEndpointRadiusString.floatValue;
         pathEndpointRadiusFloat *= scaleForDOMElementHandles;
         pathEndpointRadiusString = [self allocPxString:pathEndpointRadiusFloat];
@@ -2182,17 +2181,17 @@
 
         float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:pathHandlesGroup];
         
-        NSString * pathEndpointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+        NSString * pathEndpointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
         float pathEndpointStrokeWidthFloat = pathEndpointStrokeWidthString.floatValue;
         pathEndpointStrokeWidthFloat *= scaleForDOMElementHandles;
         pathEndpointStrokeWidthString = [self allocPxString:pathEndpointStrokeWidthFloat];
 
-        NSString * pathLineStrokeWidthString = toolSettingsPopoverViewController.pathLineStrokeWidth;
+        NSString * pathLineStrokeWidthString = toolSettings.pathLineStrokeWidth;
         float pathLineStrokeWidthFloat = pathLineStrokeWidthString.floatValue;
         pathLineStrokeWidthFloat *= scaleForDOMElementHandles;
         pathLineStrokeWidthString = [self allocPxString:pathLineStrokeWidthFloat];
 
-        NSString * pathEndpointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+        NSString * pathEndpointRadiusString = toolSettings.pathEndpointRadius;
         float pathEndpointRadiusFloat = pathEndpointRadiusString.floatValue;
         pathEndpointRadiusFloat *= scaleForDOMElementHandles;
         pathEndpointRadiusString = [self allocPxString:pathEndpointRadiusFloat];
@@ -2240,17 +2239,17 @@
 
         float scaleForDOMElementHandles = [svgWebKitController maxScaleForDOMElementHandles:pathHandlesGroup];
         
-        NSString * pathEndpointStrokeWidthString = toolSettingsPopoverViewController.pathEndpointStrokeWidth;
+        NSString * pathEndpointStrokeWidthString = toolSettings.pathEndpointStrokeWidth;
         float pathEndpointStrokeWidthFloat = pathEndpointStrokeWidthString.floatValue;
         pathEndpointStrokeWidthFloat *= scaleForDOMElementHandles;
         pathEndpointStrokeWidthString = [self allocPxString:pathEndpointStrokeWidthFloat];
 
-        NSString * pathLineStrokeWidthString = toolSettingsPopoverViewController.pathLineStrokeWidth;
+        NSString * pathLineStrokeWidthString = toolSettings.pathLineStrokeWidth;
         float pathLineStrokeWidthFloat = pathLineStrokeWidthString.floatValue;
         pathLineStrokeWidthFloat *= scaleForDOMElementHandles;
         pathLineStrokeWidthString = [self allocPxString:pathLineStrokeWidthFloat];
 
-        NSString * pathEndpointRadiusString = toolSettingsPopoverViewController.pathEndpointRadius;
+        NSString * pathEndpointRadiusString = toolSettings.pathEndpointRadius;
         float pathEndpointRadiusFloat = pathEndpointRadiusString.floatValue;
         pathEndpointRadiusFloat *= scaleForDOMElementHandles;
         pathEndpointRadiusString = [self allocPxString:pathEndpointRadiusFloat];
