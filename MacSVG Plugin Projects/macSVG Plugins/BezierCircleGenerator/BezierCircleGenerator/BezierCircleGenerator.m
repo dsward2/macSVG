@@ -65,6 +65,12 @@
 
 -(void) makeBezierCircleAtCenterX:(float)x centerY:(float)y radius:(float)radius segments:(NSInteger)segments
 {
+    if (segments < 1)
+    {
+        NSBeep();
+        return;
+    }
+
     NSMutableString * svgString = [NSMutableString string];
 
     float kappa = 0.5522847498;
@@ -207,12 +213,9 @@
     fillAttribute.stringValue = @"none";
     [pathElement addAttribute:fillAttribute];
 
-    //NSString * idString = [NSString stringWithFormat:@"bezierCirclePath%d", 1];
-    NSString * idString = [self.macSVGPluginCallbacks uniqueIDForElementTagName:@"bezierCirclePath" pendingIDs:NULL];
-
     NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
     idAttribute.name = @"id";
-    idAttribute.stringValue = idString;
+    idAttribute.stringValue = @"bezierCirclePath";     // gets a number when it is added
     [pathElement addAttribute:idAttribute];
     
     NSXMLNode * dAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
@@ -220,74 +223,7 @@
     dAttribute.stringValue = pathString;
     [pathElement addAttribute:dAttribute];
 
-    [self assignMacsvgidsForNode:pathElement];
-
-    NSInteger selectedRow = (self.svgXmlOutlineView).selectedRow;
-    NSXMLElement * parentElement = NULL;
-    NSInteger childIndex = -1;
-    
-    if (selectedRow != -1)
-    {
-        NSXMLNode * selectedNode = [self.svgXmlOutlineView itemAtRow:selectedRow];
-        NSXMLNode * parentNode = selectedNode;
-        childIndex = parentNode.index + 1;
-        
-        BOOL continueSearch = YES;
-        while (continueSearch == YES)
-        {
-            if (parentNode.kind == NSXMLElementKind)
-            {
-                NSString * selectedNodeName = parentNode.name;
-                
-                if ([selectedNodeName isEqualToString:@"g"] == YES)
-                {
-                    parentElement = (NSXMLElement *)parentNode;
-                    continueSearch = NO;
-                }
-                else if ([selectedNodeName isEqualToString:@"svg"] == YES)
-                {
-                    parentElement = (NSXMLElement *)parentNode;
-                    continueSearch = NO;
-                }
-            }
-            
-            if (continueSearch == YES)
-            {
-                childIndex = parentNode.index + 1;
-                parentNode = parentNode.parent;
-                if (parentNode == NULL)
-                {
-                    parentElement = [self.svgXmlOutlineView itemAtRow:0];
-                    childIndex = -1;
-                    continueSearch = NO;
-                }
-            }
-        }
-    }
-    else
-    {
-        parentElement = [self.svgXmlOutlineView itemAtRow:0];
-        childIndex = -1;
-    }
-
-    if (childIndex != -1)
-    {
-        //[parentElement insertChild:pathElement atIndex:childIndex];
-        if (childIndex < parentElement.childCount)
-        {
-            [parentElement insertChild:pathElement atIndex:childIndex];
-        }
-        else
-        {
-            [parentElement addChild:pathElement];
-        }
-    }
-    else
-    {
-        [parentElement addChild:pathElement];
-    }
-    
-    [self updateDocumentViews];
+    [self addGeneratedElement:pathElement actionName:@"Generate Bezier Circle"];
 }
 
 

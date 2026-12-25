@@ -380,39 +380,12 @@
 - (void)addElement:(NSXMLElement *)element fill:(NSString *)fill
         stroke:(NSString *)stroke strokeWidth:(NSString *)strokeWidth
 {
-    NSString * idString = [self.macSVGPluginCallbacks uniqueIDForElementTagName:element.name pendingIDs:NULL];
-    [element addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:idString]];
+    [element addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:element.name]];
     [element addAttribute:[NSXMLNode attributeWithName:@"fill" stringValue:fill]];
     [element addAttribute:[NSXMLNode attributeWithName:@"stroke" stringValue:stroke]];
     [element addAttribute:[NSXMLNode attributeWithName:@"stroke-width" stringValue:strokeWidth]];
 
-    [self assignMacsvgidsForNode:element];
-
-    // Append to a selected <g> or <svg>; otherwise insert after the selected element,
-    // within its nearest <g> or <svg> ancestor.
-    NSXMLElement * parentElement = self.svgXmlDocument.rootElement;
-    NSInteger childIndex = parentElement.childCount;
-
-    NSInteger selectedRow = self.svgXmlOutlineView.selectedRow;
-    if (selectedRow != -1)
-    {
-        NSXMLNode * node = [self.svgXmlOutlineView itemAtRow:selectedRow];
-        NSXMLNode * childNode = NULL;
-        while (node != NULL)
-        {
-            if (node.kind == NSXMLElementKind &&
-                    ([node.name isEqualToString:@"g"] || [node.name isEqualToString:@"svg"]))
-            {
-                parentElement = (NSXMLElement *)node;
-                childIndex = (childNode != NULL) ? childNode.index + 1 : parentElement.childCount;
-                break;
-            }
-            childNode = node;
-            node = node.parent;
-        }
-    }
-
-    [self.macSVGPluginCallbacks addElement:element parent:parentElement index:childIndex actionName:@"Generate Shape"];
+    [self addGeneratedElement:element actionName:@"Generate Shape"];
 }
 
 - (void)createPolygonWithPoints:(NSString *)pointsString fill:(NSString *)fill

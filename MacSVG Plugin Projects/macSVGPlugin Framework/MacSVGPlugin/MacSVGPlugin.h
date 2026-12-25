@@ -122,6 +122,10 @@
 // Plugin implementations should call this method after changes are applied to update the host application user interfaces
 - (void)updateDocumentViews;
 
+// For plug-ins that generate new elements. Adds the element, with its children, to the selected <g> or <svg>, or after
+// the selected element, in one Undo step. Ids get the first free number, for example "pieChart" becomes "pieChart1".
+- (BOOL)addGeneratedElement:(NSXMLElement *)element actionName:(NSString *)actionName;
+
 // Attribute editors can override this method to show new values, such as after Undo. It is also called for changes
 // made by the plugin itself.
 - (void)attributesDidChange;

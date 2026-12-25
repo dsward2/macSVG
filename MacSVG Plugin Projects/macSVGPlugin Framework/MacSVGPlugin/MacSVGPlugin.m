@@ -318,6 +318,58 @@
 }
 
 //==================================================================================
+//	addGeneratedElement:actionName:
+//==================================================================================
+
+- (BOOL)addGeneratedElement:(NSXMLElement *)element actionName:(NSString *)actionName
+{
+    NSXMLElement * parentElement = self.svgXmlDocument.rootElement;
+    NSInteger childIndex = parentElement.childCount;
+
+    NSInteger selectedRow = self.svgXmlOutlineView.selectedRow;
+    NSXMLNode * node = (selectedRow != -1) ? [self.svgXmlOutlineView itemAtRow:selectedRow] : NULL;
+    NSXMLNode * childNode = NULL;
+    while (node != NULL)
+    {
+        if (node.kind == NSXMLElementKind &&
+                ([node.name isEqualToString:@"g"] || [node.name isEqualToString:@"svg"]))
+        {
+            parentElement = (NSXMLElement *)node;
+            childIndex = (childNode != NULL) ? childNode.index + 1 : parentElement.childCount;
+            break;
+        }
+        childNode = node;
+        node = node.parent;
+    }
+
+    NSMutableSet<NSString *> * usedIDs = [NSMutableSet set];
+    for (NSXMLNode * idAttribute in [self.svgXmlDocument.rootElement nodesForXPath:@"//@id" error:NULL])
+    {
+        [usedIDs addObject:idAttribute.stringValue];
+    }
+    NSMutableDictionary<NSString *, NSNumber *> * lastNumbers = [NSMutableDictionary dictionary];
+    for (NSXMLNode * idAttribute in [element nodesForXPath:@"descendant-or-self::*/@id" error:NULL])
+    {
+        NSString * prefix = idAttribute.stringValue;
+        NSInteger number = lastNumbers[prefix].integerValue;
+        NSString * newID = NULL;
+        do
+        {
+            number++;
+            newID = [NSString stringWithFormat:@"%@%ld", prefix, (long)number];
+        }
+        while ([usedIDs containsObject:newID]);
+        idAttribute.stringValue = newID;
+        [usedIDs addObject:newID];
+        lastNumbers[prefix] = @(number);
+    }
+
+    [self assignMacsvgidsForNode:element];
+
+    return [self.macSVGPluginCallbacks addElement:element parent:parentElement index:childIndex actionName:actionName];
+}
+
+//==================================================================================
 //	attributesDidChange
 //==================================================================================
 

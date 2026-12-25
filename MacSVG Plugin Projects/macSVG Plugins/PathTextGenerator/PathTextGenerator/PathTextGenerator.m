@@ -65,338 +65,110 @@
 }
 
 //==================================================================================
-//	createPathWithString:font:fontSize:originX:originY:
+//	pathDataForBezierPath:
 //==================================================================================
 
-- (NSXMLElement *)createPathWithString:(NSString *)pathTextString
-        font:(NSFont *)font fontSize:(CGFloat)fontSize
-        originX:(float)originX originY:(float)originY
+- (NSString *)pathDataForBezierPath:(NSBezierPath *)bezierPath
 {
-    NSXMLElement * resultElement = NULL;
-
-    //NSLayoutManager *aLayoutManager = [[NSLayoutManager alloc] init];
-    //NSFont * screenFont = [aLayoutManager substituteFontForFont:font];
-    NSFont * screenFont = font;
-    
-    NSBezierPath *bezierPath = [NSBezierPath bezierPath];
-    [bezierPath moveToPoint:(NSPoint){originX, -originY}];
-    [bezierPath appendBezierPathWithString:pathTextString font:screenFont];
-    [bezierPath transformIntoSVGCoordinateSpaceWithOffset:NSMakePoint(0, 0)];
-
     NSMutableString * outStr = [NSMutableString string];
     NSInteger elements = [bezierPath elementCount];
-    for (int i = 0; i < elements; i++) {
+    for (NSInteger i = 0; i < elements; i++)
+    {
         NSPoint points[3];
-        
-        if (i != 0) {
+
+        if (i != 0)
+        {
             [outStr appendString:@" "];
         }
-        switch ([bezierPath elementAtIndex:i associatedPoints:points]) {
+        switch ([bezierPath elementAtIndex:i associatedPoints:points])
+        {
             case NSBezierPathElementMoveTo:
-                // MoveTo
-                if (i < elements-1) {
+                if (i < elements-1)
+                {
                     [outStr appendFormat:@"M %.1f %.1f", points[0].x, points[0].y];
                 }
                 break;
             case NSBezierPathElementLineTo:
-                // LineTo
                 [outStr appendFormat:@"L %.1f %.1f", points[0].x, points[0].y];
                 break;
             case NSBezierPathElementCubicCurveTo:
-                // CurveTo
                 [outStr appendFormat:@"C %.1f %.1f %.1f %.1f %.1f %.1f",
                     points[0].x, points[0].y,
                     points[1].x, points[1].y,
                     points[2].x, points[2].y];
                 break;
             case NSBezierPathElementQuadraticCurveTo:
-                // Quadratic CurveTo
                 [outStr appendFormat:@"Q %.1f %.1f %.1f %.1f",
                     points[0].x, points[0].y,
                     points[1].x, points[1].y];
                 break;
             case NSBezierPathElementClosePath:
-                // ClosePath
                 [outStr appendString:@"Z"];
                 break;
         }
     }
-    
-    resultElement = [self xmlPathElementWithPathData:outStr];
-
-    [self assignMacsvgidsForNode:resultElement];
-    
-    NSInteger selectedRow = (self.svgXmlOutlineView).selectedRow;
-    NSXMLElement * parentElement = NULL;
-    NSInteger childIndex = -1;
-    
-    if (selectedRow != -1)
-    {
-        NSXMLNode * selectedNode = [self.svgXmlOutlineView itemAtRow:selectedRow];
-        NSXMLNode * parentNode = selectedNode;
-        childIndex = parentNode.index + 1;
-        
-        BOOL continueSearch = YES;
-        while (continueSearch == YES)
-        {
-            if (parentNode.kind == NSXMLElementKind)
-            {
-                NSString * selectedNodeName = parentNode.name;
-                
-                if ([selectedNodeName isEqualToString:@"g"] == YES)
-                {
-                    parentElement = (NSXMLElement *)parentNode;
-                    continueSearch = NO;
-                }
-                else if ([selectedNodeName isEqualToString:@"svg"] == YES)
-                {
-                    parentElement = (NSXMLElement *)parentNode;
-                    continueSearch = NO;
-                }
-            }
-            
-            if (continueSearch == YES)
-            {
-                childIndex = parentNode.index + 1;
-                parentNode = parentNode.parent;
-                if (parentNode == NULL)
-                {
-                    parentElement = [self.svgXmlOutlineView itemAtRow:0];
-                    childIndex = -1;
-                    continueSearch = NO;
-                }
-            }
-        }
-    }
-    else
-    {
-        parentElement = [self.svgXmlOutlineView itemAtRow:0];
-        childIndex = -1;
-    }
-
-    if (childIndex != -1)
-    {
-        if (childIndex < parentElement.childCount)
-        {
-            [parentElement insertChild:resultElement atIndex:childIndex];
-        }
-        else
-        {
-            [parentElement addChild:resultElement];
-        }
-    }
-    else
-    {
-        [parentElement addChild:resultElement];
-    }
-    
-    [self updateDocumentViews];
-    
-    return resultElement;
+    return outStr;
 }
 
-
 //==================================================================================
-//	createMultiplePathsWithString:font:fontSize:originX:originY:
+//	createPathWithString:font:originX:originY:
 //==================================================================================
 
-- (NSXMLElement *)createMultiplePathsWithString:(NSString *)pathTextString
-        font:(NSFont *)font fontSize:(CGFloat)fontSize
+- (void)createPathWithString:(NSString *)pathTextString font:(NSFont *)font
         originX:(float)originX originY:(float)originY
 {
-    NSInteger pathTextStringLength = pathTextString.length;
-    
-    
-    NSXMLElement * textPathGroupElement = [[NSXMLElement alloc] init];
-    textPathGroupElement.name = @"g";
-    NSXMLNode * groupIdAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    groupIdAttribute.name = @"id";
-    groupIdAttribute.stringValue = @"textToPathGroup";
-    [textPathGroupElement addAttribute:groupIdAttribute];
+    NSBezierPath * bezierPath = [NSBezierPath bezierPath];
+    [bezierPath moveToPoint:(NSPoint){originX, -originY}];
+    [bezierPath appendBezierPathWithString:pathTextString font:font];
+    [bezierPath transformIntoSVGCoordinateSpaceWithOffset:NSMakePoint(0, 0)];
 
-    //NSLayoutManager *aLayoutManager = [[NSLayoutManager alloc] init];
-    //NSFont * screenFont = [aLayoutManager substituteFontForFont:font];
-    NSFont * screenFont = font;
+    [self addGroupWithPathData:@[[self pathDataForBezierPath:bezierPath]]];
+}
 
-    NSPoint currentPoint = (NSPoint){originX, -originY};
-    
-    for (NSInteger charIndex = 0; charIndex < pathTextStringLength; charIndex++)
+//==================================================================================
+//	createMultiplePathsWithString:font:originX:originY:
+//==================================================================================
+
+- (void)createMultiplePathsWithString:(NSString *)pathTextString font:(NSFont *)font
+        originX:(float)originX originY:(float)originY
+{
+    NSMutableArray<NSString *> * pathDataArray = [NSMutableArray array];
+    __block NSPoint currentPoint = (NSPoint){originX, -originY};
+
+    // a character such as an emoji can have more than one unichar
+    [pathTextString enumerateSubstringsInRange:NSMakeRange(0, pathTextString.length)
+            options:NSStringEnumerationByComposedCharacterSequences
+            usingBlock:^(NSString * aCharString, NSRange range, NSRange enclosingRange, BOOL * stop)
     {
-        unichar aChar = [pathTextString characterAtIndex:charIndex];
-        
-        NSString * aCharString = [NSString stringWithFormat:@"%C", aChar];
-    
         NSBezierPath * bezierPath = [NSBezierPath bezierPath];
-        
-        //[bezierPath moveToPoint:currentPoint];
         [bezierPath moveToPoint:NSMakePoint(currentPoint.x, 0)];
-        
-        //CGFloat xAdvancement = [bezierPath appendBezierPathWithString:aCharString font:font];
-        CGFloat xAdvancement = [bezierPath appendBezierPathWithString:aCharString font:screenFont];
-        
-        currentPoint.x += xAdvancement;
-        
+        currentPoint.x += [bezierPath appendBezierPathWithString:aCharString font:font];
         [bezierPath transformIntoSVGCoordinateSpaceWithOffset:currentPoint];
 
-        NSMutableString * outStr = [NSMutableString string];
-        NSInteger elements = [bezierPath elementCount];
-        for (int i = 0; i < elements; i++) {
-            NSPoint points[3];
-            
-            if (i != 0) {
-                [outStr appendString:@" "];
-            }
-            switch ([bezierPath elementAtIndex:i associatedPoints:points]) {
-                case NSBezierPathElementMoveTo:
-                    // MoveTo
-                    if (i < elements-1) {
-                        [outStr appendFormat:@"M %.1f %.1f", points[0].x, points[0].y];
-                    }
-                    break;
-                case NSBezierPathElementLineTo:
-                    // LineTo
-                    [outStr appendFormat:@"L %.1f %.1f", points[0].x, points[0].y];
-                    break;
-                case NSBezierPathElementCubicCurveTo:
-                    // CurveTo
-                    [outStr appendFormat:@"C %.1f %.1f %.1f %.1f %.1f %.1f",
-                        points[0].x, points[0].y,
-                        points[1].x, points[1].y,
-                        points[2].x, points[2].y];
-                    break;
-                case NSBezierPathElementQuadraticCurveTo:
-                    // Quadratic CurveTo
-                    [outStr appendFormat:@"Q %.1f %.1f %.1f %.1f",
-                        points[0].x, points[0].y,
-                        points[1].x, points[1].y];
-                    break;
-                case NSBezierPathElementClosePath:
-                    // ClosePath
-                    [outStr appendString:@"Z"];
-                    break;
-            }
-        }
-        
-        //NSXMLElement * aPathElement = [self xmlPathElementWithPathData:outStr];
+        [pathDataArray addObject:[self pathDataForBezierPath:bezierPath]];
+    }];
 
+    [self addGroupWithPathData:pathDataArray];
+}
+
+//==================================================================================
+//	addGroupWithPathData:
+//==================================================================================
+
+- (void)addGroupWithPathData:(NSArray<NSString *> *)pathDataArray
+{
+    NSXMLElement * textPathGroupElement = [[NSXMLElement alloc] initWithName:@"g"];
+    [textPathGroupElement addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:@"textToPathGroup"]];
+
+    for (NSString * pathData in pathDataArray)
+    {
         NSXMLElement * pathElement = [self newPathElement];
-        
-        NSXMLNode * pathDataAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        pathDataAttribute.name = @"d";
-        pathDataAttribute.stringValue = outStr;
-        [pathElement addAttribute:pathDataAttribute];
-
-        NSString * idString = [NSString stringWithFormat:@"textToPath-%d", 0];
-
-        NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        idAttribute.name = @"id";
-        idAttribute.stringValue = idString;
-        [pathElement addAttribute:idAttribute];
-        
+        [pathElement addAttribute:[NSXMLNode attributeWithName:@"d" stringValue:pathData]];
+        [pathElement addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:@"textToPath-"]];
         [textPathGroupElement addChild:pathElement];
     }
 
-    [self assignMacsvgidsForNode:textPathGroupElement];
-    
-    NSInteger selectedRow = (self.svgXmlOutlineView).selectedRow;
-    NSXMLElement * parentElement = NULL;
-    NSInteger childIndex = -1;
-    
-    if (selectedRow != -1)
-    {
-        NSXMLNode * selectedNode = [self.svgXmlOutlineView itemAtRow:selectedRow];
-        NSXMLNode * parentNode = selectedNode;
-        childIndex = parentNode.index + 1;
-        
-        BOOL continueSearch = YES;
-        while (continueSearch == YES)
-        {
-            if (parentNode.kind == NSXMLElementKind)
-            {
-                NSString * selectedNodeName = parentNode.name;
-                
-                if ([selectedNodeName isEqualToString:@"g"] == YES)
-                {
-                    parentElement = (NSXMLElement *)parentNode;
-                    continueSearch = NO;
-                }
-                else if ([selectedNodeName isEqualToString:@"svg"] == YES)
-                {
-                    parentElement = (NSXMLElement *)parentNode;
-                    continueSearch = NO;
-                }
-            }
-            
-            if (continueSearch == YES)
-            {
-                childIndex = parentNode.index + 1;
-                parentNode = parentNode.parent;
-                if (parentNode == NULL)
-                {
-                    parentElement = [self.svgXmlOutlineView itemAtRow:0];
-                    childIndex = -1;
-                    continueSearch = NO;
-                }
-            }
-        }
-    }
-    else
-    {
-        parentElement = [self.svgXmlOutlineView itemAtRow:0];
-        childIndex = -1;
-    }
-
-    if (childIndex != -1)
-    {
-        if (childIndex < parentElement.childCount)
-        {
-            [parentElement insertChild:textPathGroupElement atIndex:childIndex];
-        }
-        else
-        {
-            [parentElement addChild:textPathGroupElement];
-        }
-    }
-    else
-    {
-        [parentElement addChild:textPathGroupElement];
-    }
-    
-    [self updateDocumentViews];
-    
-    return textPathGroupElement;
-}
-
-//==================================================================================
-//	xmlPathElementWithPathData:
-//==================================================================================
-
-- (NSXMLElement *)xmlPathElementWithPathData:(NSString *)pathData
-{
-    NSXMLElement * textPathGroupElement = [[NSXMLElement alloc] init];
-    textPathGroupElement.name = @"g";
-    NSXMLNode * groupIdAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    groupIdAttribute.name = @"id";
-    groupIdAttribute.stringValue = @"textToPathGroup";
-    [textPathGroupElement addAttribute:groupIdAttribute];
-
-    NSXMLElement * pathElement = [self newPathElement];
-    
-    NSXMLNode * pathDataAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    pathDataAttribute.name = @"d";
-    pathDataAttribute.stringValue = pathData;
-    [pathElement addAttribute:pathDataAttribute];
-
-    NSString * idString = [NSString stringWithFormat:@"textToPath-%d", 0];
-
-    NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    idAttribute.name = @"id";
-    idAttribute.stringValue = idString;
-    [pathElement addAttribute:idAttribute];
-    
-    [textPathGroupElement addChild:pathElement];
-
-    return textPathGroupElement;
+    [self addGeneratedElement:textPathGroupElement actionName:@"Generate Path Text"];
 }
 
 //==================================================================================

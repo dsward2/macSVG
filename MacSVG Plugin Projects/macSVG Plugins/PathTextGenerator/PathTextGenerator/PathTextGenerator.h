@@ -18,12 +18,10 @@
     IBOutlet PathTextGeneratorWindowController * pathTextGeneratorWindowController;
 }
 
-- (NSXMLElement *)createPathWithString:(NSString *)pathTextString
-        font:(NSFont *)font fontSize:(CGFloat)fontSize
+- (void)createPathWithString:(NSString *)pathTextString font:(NSFont *)font
         originX:(float)originX originY:(float)originY;
 
-- (NSXMLElement *)createMultiplePathsWithString:(NSString *)pathTextString
-        font:(NSFont *)font fontSize:(CGFloat)fontSize
+- (void)createMultiplePathsWithString:(NSString *)pathTextString font:(NSFont *)font
         originX:(float)originX originY:(float)originY;
 
 @end

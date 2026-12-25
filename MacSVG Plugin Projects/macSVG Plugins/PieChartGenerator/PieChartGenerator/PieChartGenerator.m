@@ -75,182 +75,65 @@
         }
     }
 
-    float valuesTotal = 0;
-    
+    double valuesTotal = 0;
     for (NSString * aValue in valuesArray)
     {
         valuesTotal += aValue.floatValue;
     }
-    
-    NSMutableArray * anglesArray = [NSMutableArray array];
-
-    NSInteger valuesArrayCount = valuesArray.count;
-    for (NSInteger i = 0; i < valuesArrayCount; i++)
+    if (valuesArray.count == 0)
     {
-        NSString * aValue = valuesArray[i];
-        float aValueFloat = aValue.floatValue;
-        float angle = ceilf(360 * aValueFloat / valuesTotal);
-        NSNumber * angleNumber = @(angle);
-        [anglesArray addObject:angleNumber];
+        NSBeep();
+        return;
     }
-    
-    NSInteger anglesArrayCount = anglesArray.count;
-    
-    
-    float startAngle = 0;
-    float endAngle = 0;
+
     float centerX = centerXString.floatValue;
     float centerY = centerYString.floatValue;
     float radius = radiusString.floatValue;
-    
-    NSXMLElement * pieChartGroupElement = [[NSXMLElement alloc] init];
-    pieChartGroupElement.name = @"g";
-    NSXMLNode * groupIdAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    groupIdAttribute.name = @"id";
-    groupIdAttribute.stringValue = @"pieChart";
-    [pieChartGroupElement addAttribute:groupIdAttribute];
-    
-    for (NSInteger i = 0; i < anglesArrayCount; i++)
+
+    NSXMLElement * pieChartGroupElement = [[NSXMLElement alloc] initWithName:@"g"];
+    [pieChartGroupElement addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:@"pieChart"]];
+
+    NSArray * colors = @[@"red", @"green", @"blue"];
+    double endValue = 0;
+
+    for (NSInteger i = 0; i < valuesArray.count; i++)
     {
-        startAngle = endAngle;
-        
-        NSNumber * angleNumber = anglesArray[i];
-        float angleValue = angleNumber.floatValue;
-        
-        endAngle = startAngle + angleValue;
-        
-        float x1 = centerX + radius * cosf(M_PI * startAngle / 180);
-        float y1 = centerY + radius * sinf(M_PI * startAngle / 180);
-        
-        float x2 = centerX + radius * cosf(M_PI * endAngle / 180);
-        float y2 = centerY + radius * sinf(M_PI * endAngle / 180);
-        
-        NSXMLElement * pathElement = [[NSXMLElement alloc] init];
-        pathElement.name = @"path";
-        
-        NSXMLNode * strokeAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        strokeAttribute.name = @"stroke";
-        strokeAttribute.stringValue = @"black";
-        [pathElement addAttribute:strokeAttribute];
+        double startValue = endValue;
+        endValue += [valuesArray[i] floatValue];
 
-        NSXMLNode * strokeWidthAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        strokeWidthAttribute.name = @"stroke-width";
-        strokeWidthAttribute.stringValue = @"1";
-        [pathElement addAttribute:strokeWidthAttribute];
+        double startAngle = 2 * M_PI * startValue / valuesTotal;
+        double endAngle = 2 * M_PI * endValue / valuesTotal;
 
-        NSXMLNode * fillAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        fillAttribute.name = @"fill";
-        
-        NSInteger colorIndex = i % 3;
-        switch (colorIndex)
+        double x1 = centerX + radius * cos(startAngle);
+        double y1 = centerY + radius * sin(startAngle);
+        double x2 = centerX + radius * cos(endAngle);
+        double y2 = centerY + radius * sin(endAngle);
+
+        NSString * segmentString = NULL;
+        if (valuesArray.count == 1)
         {
-            case 0:
-                fillAttribute.stringValue = @"red";
-                break;
-            case 1:
-                fillAttribute.stringValue = @"green";
-                break;
-            case 2:
-                fillAttribute.stringValue = @"blue";
-                break;
-        }
-
-        [pathElement addAttribute:fillAttribute];
-
-        NSString * idString = [NSString stringWithFormat:@"chartSegment%ld", i];
-
-        NSXMLNode * idAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        idAttribute.name = @"id";
-        idAttribute.stringValue = idString;
-        [pathElement addAttribute:idAttribute];
-        
-        NSString * segmentString = [NSString stringWithFormat:@"M%f,%f L%f,%f A%f,%f 0 0,1 %f,%f z",
-                centerX, centerY, x1, y1, radius, radius, x2, y2];
-
-        NSXMLNode * dAttribute = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        dAttribute.name = @"d";
-        dAttribute.stringValue = segmentString;
-        [pathElement addAttribute:dAttribute];
-        
-        [pieChartGroupElement addChild:pathElement];
-    }
-
-    [self assignMacsvgidsForNode:pieChartGroupElement];
-    
-    NSInteger selectedRow = (self.svgXmlOutlineView).selectedRow;
-    NSXMLElement * parentElement = NULL;
-    NSInteger childIndex = -1;
-    
-    if (selectedRow != -1)
-    {
-        NSXMLNode * selectedNode = [self.svgXmlOutlineView itemAtRow:selectedRow];
-        NSXMLNode * parentNode = selectedNode;
-        childIndex = parentNode.index + 1;
-        
-        BOOL continueSearch = YES;
-        while (continueSearch == YES)
-        {
-            if (parentNode.kind == NSXMLElementKind)
-            {
-                NSString * selectedNodeName = parentNode.name;
-                
-                if ([selectedNodeName isEqualToString:@"g"] == YES)
-                {
-                    parentElement = (NSXMLElement *)parentNode;
-                    if (parentNode == selectedNode)
-                    {
-                        childIndex = -1;    // the container itself is selected, so append to it
-                    }
-                    continueSearch = NO;
-                }
-                else if ([selectedNodeName isEqualToString:@"svg"] == YES)
-                {
-                    parentElement = (NSXMLElement *)parentNode;
-                    if (parentNode == selectedNode)
-                    {
-                        childIndex = -1;
-                    }
-                    continueSearch = NO;
-                }
-            }
-            
-            if (continueSearch == YES)
-            {
-                childIndex = parentNode.index + 1;
-                parentNode = parentNode.parent;
-                if (parentNode == NULL)
-                {
-                    parentElement = [self.svgXmlOutlineView itemAtRow:0];
-                    childIndex = -1;
-                    continueSearch = NO;
-                }
-            }
-        }
-    }
-    else
-    {
-        parentElement = [self.svgXmlOutlineView itemAtRow:0];
-        childIndex = -1;
-    }
-
-    if (childIndex != -1)
-    {
-        //[parentElement insertChild:pieChartGroupElement atIndex:childIndex];
-        if (childIndex < parentElement.childCount)
-        {
-            [parentElement insertChild:pieChartGroupElement atIndex:childIndex];
+            // An arc with the same start and end draws nothing, so a full circle needs two
+            segmentString = [NSString stringWithFormat:@"M%f,%f A%f,%f 0 0,1 %f,%f A%f,%f 0 0,1 %f,%f z",
+                    x1, y1, radius, radius, centerX - radius, centerY, radius, radius, x1, y1];
         }
         else
         {
-            [parentElement addChild:pieChartGroupElement];
+            int largeArc = (endAngle - startAngle > M_PI) ? 1 : 0;
+            segmentString = [NSString stringWithFormat:@"M%f,%f L%f,%f A%f,%f 0 %d,1 %f,%f z",
+                    centerX, centerY, x1, y1, radius, radius, largeArc, x2, y2];
         }
+
+        NSArray * attributes = @[@"stroke", @"black", @"stroke-width", @"1", @"fill", colors[i % colors.count],
+                @"id", @"chartSegment", @"d", segmentString];
+        NSXMLElement * pathElement = [[NSXMLElement alloc] initWithName:@"path"];
+        for (NSInteger j = 0; j < attributes.count; j += 2)
+        {
+            [pathElement addAttribute:[NSXMLNode attributeWithName:attributes[j] stringValue:attributes[j + 1]]];
+        }
+        [pieChartGroupElement addChild:pathElement];
     }
-    else
-    {
-        [parentElement addChild:pieChartGroupElement];
-    }
-    
-    [self updateDocumentViews];
+
+    [self addGeneratedElement:pieChartGroupElement actionName:@"Generate Pie Chart"];
 }
 
 @end
