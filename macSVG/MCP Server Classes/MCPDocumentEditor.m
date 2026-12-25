@@ -79,7 +79,10 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
         NSLog(@"%@ failed: %@", actionName, error);
         return @"The change is not possible in this document.";
     }
-    [self addUndoStepToDocument:document inverse:inverse actionName:actionName];
+    if ([commands changeNothingWithInverse:inverse] == NO)
+    {
+        [self addUndoStepToDocument:document inverse:inverse actionName:actionName];
+    }
     return nil;
 }
 

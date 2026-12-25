@@ -1709,89 +1709,6 @@ style=\"zoom: 1;\">";
 }
 
 //==================================================================================
-//	snapshotForUndo
-//==================================================================================
-
-- (MacSVGUndoSnapshot *)snapshotForUndo
-{
-    // Undo parses the text of the document again, which fails if a namespace is declared twice
-    [self removeDuplicateNamespaceAttributesAtElement:[self.svgXmlDocument rootElement]];
-
-    return [[MacSVGUndoSnapshot alloc] initWithDocument:self.svgXmlDocument];
-}
-
-//==================================================================================
-//	undoRedoDocumentChanges:
-//==================================================================================
-
-- (void)undoRedoDocumentChanges:(MacSVGUndoSnapshot *)snapshot
-{
-    [self.macSVGDocumentWindowController beginArrowToolMode];
-
-    self.gestureOfLastUndoStep = nil;
-
-    NSMutableArray * expandedItemsArray = [NSMutableArray array];
-
-    XMLOutlineController * xmlOutlineController = self.macSVGDocumentWindowController.xmlOutlineController;
-    XMLOutlineView * xmlOutlineView = xmlOutlineController.xmlOutlineView;
-    
-    NSInteger numberOfRows = xmlOutlineView.numberOfRows;
-    for (NSInteger i = 0; i < numberOfRows; i++)
-    {
-        NSXMLNode * xmlNode = [xmlOutlineView itemAtRow:i];
-        
-        if (xmlNode.kind == NSXMLElementKind && [xmlOutlineView isItemExpanded:xmlNode])
-        {
-            NSString * macsvgid = [(NSXMLElement *)xmlNode attributeForName:@"macsvgid"].stringValue;
-            
-            if (macsvgid != nil)
-            {
-                [expandedItemsArray addObject:macsvgid];
-            }
-        }
-    }
-
-    MacSVGUndoSnapshot * existingSnapshot = [self snapshotForUndo];
-    NS_VALID_UNTIL_END_OF_SCOPE NSXMLElement * existingRootElement = self.svgXmlDocument.rootElement;   // the outline still shows it
-    
-    if ([snapshot restoreDocument:self.svgXmlDocument error:NULL] == NO)
-    {
-        NSBeep();
-        return;
-    }
-    
-    [[(self.macSVGDocumentWindowController).window.undoManager prepareWithInvocationTarget:self]
-            undoRedoDocumentChanges:existingSnapshot];
-
-    // The attributes table still has the element from before. Changes made to that one would be lost.
-    XMLAttributesTableController * attributesTableController = self.macSVGDocumentWindowController.xmlAttributesTableController;
-    NSString * attributeName = [attributesTableController selectedAttributeName];
-    NSString * macsvgidInTable = [attributesTableController.xmlElementForAttributesTable attributeForName:@"macsvgid"].stringValue;
-    NSXMLElement * elementForTable = (macsvgidInTable != nil) ? [self xmlElementForMacsvgid:macsvgidInTable] : nil;
-    if (elementForTable != nil)
-    {
-        [attributesTableController setXmlElementForAttributesTable:elementForTable];
-        [attributesTableController selectAttributeWithName:attributeName];
-    }
-    else
-    {
-        [attributesTableController unsetXmlElementForAttributesTable];
-    }
-
-    [self.macSVGDocumentWindowController reloadAllViews];
-    
-    for (NSString * macsvgid in expandedItemsArray)
-    {
-        NSXMLElement * xmlElement = [self xmlElementForMacsvgid:macsvgid];
-        
-        if (xmlElement != NULL)
-        {
-            [xmlOutlineView expandItem:xmlElement];
-        }
-    }
-}
-
-//==================================================================================
 //	applyEditCommands:error:
 //==================================================================================
 
@@ -1816,6 +1733,10 @@ style=\"zoom: 1;\">";
     if (inverse == nil)
     {
         return NO;
+    }
+    if ([commands changeNothingWithInverse:inverse])
+    {
+        return YES;     // Undo would do nothing
     }
     
     if (gesture != nil && gesture == self.gestureOfLastUndoStep)
@@ -1887,20 +1808,6 @@ style=\"zoom: 1;\">";
     }
     MacSVGEditUndoStep * oppositeStep = [[MacSVGEditUndoStep alloc] initWithInverse:inverse];
     [[self.macSVGDocumentWindowController.window.undoManager prepareWithInvocationTarget:self] undoEditStep:oppositeStep];
-}
-
-//==================================================================================
-//	pushUndoRedoDocumentChanges
-//==================================================================================
-
-- (void)pushUndoRedoDocumentChanges
-{
-    self.gestureOfLastUndoStep = nil;
-
-    [[(self.macSVGDocumentWindowController).window.undoManager prepareWithInvocationTarget:self]
-            undoRedoDocumentChanges:[self snapshotForUndo]];
-    
-    [self updateChangeCount:NSChangeDone];
 }
 
 //==================================================================================

@@ -48,7 +48,6 @@
 
 - (NSXMLElement *) createElement:(NSString *)tagName atPoint:(NSPoint)aPoint gesture:(id)gesture;    // with Undo, see changeWithEditCommands:actionName:gesture:error:
 
-- (void) pushUndoRedoDocumentChanges;
 
 // Applies the commands completely or not at all, and updates the canvas, the outline and the other parts of
 // the window. Returns the commands that change the document back, or nil and the reason.

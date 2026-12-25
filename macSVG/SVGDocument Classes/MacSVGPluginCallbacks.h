@@ -47,7 +47,6 @@
 - (void)assignElementIDIfUnassigned:(NSXMLNode *)aNode;
 - (NSString *)uniqueIDForElementTagName:(NSString *)elementTagName pendingIDs:(NSArray *)pendingIDs;
 @property (readonly, copy) NSString *newMacsvgid;
-- (void)pushUndoRedoDocumentChanges;     // older way, keeps a copy of the whole document
 
 // Sets an attribute, or removes it if value is nil, as an Undo step, and updates the window. For a drag, pass the
 // same object in "gesture" with each change, and a new one for the next drag.

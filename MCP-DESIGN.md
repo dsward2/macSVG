@@ -86,8 +86,8 @@ New folder `macSVG/MCP Server Classes/`:
 
 Existing code to use:
 
-- **Undo:** `pushUndoRedoDocumentChanges` snapshots the whole document. Call it
-  once before each editing tool, giving one Undo step per call.
+- **Undo:** `MCPDocumentEditor` applies each change with edit commands
+  (`MacSVGEditCommandList`), giving one Undo step per call.
 - **IDs:** `assignNewMacsvgidsForNode:` is recursive.
   `assignElementIDIfUnassigned:` is not, so walk the fragment.
 - **Refresh:** `reloadAllViews`, then restore the outline's expansion and
