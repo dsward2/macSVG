@@ -13,6 +13,7 @@
 @class XMLOutlineView;
 @class MacSVGDocumentWindowController;
 @class DOMSelectionControlsManager;
+@class MacSVGOutlinePaneController;
 
 // must be a valid UTI, NSPasteboardItem rejects other type strings
 #define XML_OUTLINE_PBOARD_TYPE      @"com.arkphone.macsvg.xml-outline-node"
@@ -34,30 +35,25 @@
 }
 
 @property(weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
-@property(weak) IBOutlet XMLOutlineView * xmlOutlineView;
+@property(weak, readonly) XMLOutlineView * xmlOutlineView;
 @property(weak) IBOutlet NSWindow * xmlTextEditSheet;
 @property(strong) IBOutlet NSTextField * editErrorTextField;
 @property(strong) IBOutlet NSTextView * xmlTextEditView;
-
-@property (weak) IBOutlet NSTableColumn * isVisibleColumn;
-@property (weak) IBOutlet NSTableColumn * isLockedColumn;
-@property (weak) IBOutlet NSTableColumn * itemKindColumn;
-@property (weak) IBOutlet NSTableColumn * elementNameColumn;
 
 @property (strong) NSArray * holdSelectedItems;
 
 @property(assign) BOOL draggingActive;
 @property(assign) BOOL keepCurrentEditorDisplayed;
-@property(assign) BOOL isAwake;
 
 @property(strong) NSXMLElement * editElement;
 @property(strong) NSArray * draggedNodes;
 
 
-- (void)setColumnHeaders;
+// Makes the outline of the pane show the document. The window controller calls this once, before the other methods here.
+- (void)connectToPane:(MacSVGOutlinePaneController *)pane;
+
 - (void)reloadData;
 - (void)reloadView;
-- (void)registerDragTypes;
 
 - (IBAction)outlineViewAction:(id)sender;
 
@@ -71,7 +67,6 @@
 - (void)setSelectedXMLElements:(NSArray *)selectedXMLElements;
 - (void)setSelectedXMLDOMElements:(NSArray *)selectedXMLDOMElements;
 
-- (void)updateOutlineHasSelection;
 - (void)deleteSelectedNodesWithActionName:(NSString *)actionName;
 
 - (IBAction)visibilityCheckboxAction:(id)sender;

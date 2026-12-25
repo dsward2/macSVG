@@ -10,6 +10,7 @@
 #import "MacSVGToolModes.h"
 #import "MacSVGPanelProtocols.h"
 
+@class MacSVGOutlinePaneController;
 @class MacSVGEditCommandList;
 @class FilterGeneratorWindowController;
 @class AnimationHelperWindowController;
@@ -52,7 +53,7 @@
 	IBOutlet NSTextView * infoTextView;
     
     IBOutlet NSView * toolsAndElementsSwitchContainer;
-    IBOutlet NSView * outlineHeaderContainer;
+    IBOutlet NSView * outlinePaneContainer;
     IBOutlet NSView * attributesHeaderContainer;
     
     IBOutlet NSView * toolsAndElementsView;
@@ -68,7 +69,7 @@
     IBOutlet NSSplitView * timelineLeftRightSplitView;      // left/right
     
     IBOutlet NSButton * webBrowserPreviewButton;
-    IBOutlet NSSearchField * svgSearchField;
+    MacSVGOutlinePaneController * outlinePane;
     
     IBOutlet SVGtoCoreGraphicsConverter * svgToCoreGraphicsConverter;
     

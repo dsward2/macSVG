@@ -48,6 +48,7 @@
 @end
 
 @interface XMLOutlineController ()
+@property (weak, readwrite) XMLOutlineView * xmlOutlineView;
 @property (strong) MacSVGSelectedElementsInfoPopover * selectedElementsInfoPopover;    // made when first shown
 @end
 
@@ -88,24 +89,21 @@
 
 // ================================================================
 
-- (void)awakeFromNib
+- (void)connectToPane:(MacSVGOutlinePaneController *)pane
 {
-    if (self.isAwake == NO)
-    {
-        [super awakeFromNib];
+    self.xmlOutlineView = (XMLOutlineView *)pane.outlineView;
 
-        self.xmlOutlineView.indentationPerLevel = 8.0;
-        self.xmlOutlineView.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone;
+    self.xmlOutlineView.indentationPerLevel = 8.0;
+    self.xmlOutlineView.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone;
+    [self setIconsForVisibleColumn:pane.visibleColumn lockedColumn:pane.lockedColumn];
+    [self registerDragTypes];
 
-        [self.xmlOutlineView reloadData];
-        [self updateOutlineHasSelection];
+    self.xmlOutlineView.dataSource = self;
+    self.xmlOutlineView.delegate = self;
 
-        [[NSNotificationCenter defaultCenter] addObserver:self
-                selector:@selector(outlineViewSelectionIsChanging:)
-                name:NSOutlineViewSelectionIsChangingNotification object:nil];
-        
-        self.isAwake = YES;
-    }
+    [[NSNotificationCenter defaultCenter] addObserver:self
+            selector:@selector(outlineViewSelectionIsChanging:)
+            name:NSOutlineViewSelectionIsChangingNotification object:nil];
 }
 
 
@@ -118,18 +116,15 @@
 
 // ================================================================
 
-- (void)setColumnHeaders 
-{ 
-    NSTableColumn * visibleColumn = [self.xmlOutlineView tableColumnWithIdentifier:COLUMNID_IS_VISIBLE];
-    NSTableColumn * lockColumn = [self.xmlOutlineView tableColumnWithIdentifier:COLUMNID_IS_LOCKED];
-    
+- (void)setIconsForVisibleColumn:(NSTableColumn *)visibleColumn lockedColumn:(NSTableColumn *)lockedColumn
+{
     SVGIconTableHeaderCell * visibleEyeCell = [[SVGIconTableHeaderCell alloc] init];
     visibleEyeCell.iconIndex = 0;
     visibleColumn.headerCell = visibleEyeCell;
 
     SVGIconTableHeaderCell * padlockCell = [[SVGIconTableHeaderCell alloc] init];
     padlockCell.iconIndex = 1;
-    lockColumn.headerCell = padlockCell;
+    lockedColumn.headerCell = padlockCell;
 }
 
 // ================================================================
