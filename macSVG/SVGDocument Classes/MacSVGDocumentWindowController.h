@@ -39,7 +39,7 @@
 
 @interface MacSVGDocumentWindowController : NSWindowController <NSSplitViewDelegate, NSMenuDelegate, NSSharingServiceDelegate, NSSharingServicePickerDelegate, NSMenuItemValidation,
         MacSVGViewReloading, MacSVGAttributeEditing, MacSVGDocumentChanging, MacSVGToolModeChoosing, MacSVGSelectionReading, MacSVGCanvasProviding,
-        MacSVGToolSettingsHosting>
+        MacSVGToolSettingsHosting, MacSVGElementsPanelShowing, MacSVGAttributeHelpShowing>
 {
     IBOutlet NSView * infoView;
     IBOutlet NSTextField * selectedElementID;
@@ -51,8 +51,9 @@
     IBOutlet NSFormCell * selectionOutput;
 	IBOutlet NSTextView * infoTextView;
     
-    IBOutlet NSButton * svgElementsButton;
-    IBOutlet NSButton * svgToolsButton;
+    IBOutlet NSView * toolsAndElementsSwitchContainer;
+    IBOutlet NSView * outlineHeaderContainer;
+    IBOutlet NSView * attributesHeaderContainer;
     
     IBOutlet NSView * toolsAndElementsView;
     IBOutlet NSView * svgElementsPanel;
@@ -147,7 +148,6 @@
 @property(weak) IBOutlet NSButton * pausePlayAnimationButton;
 
 @property(weak) IBOutlet NSButton * showElementHelpButton;
-@property(weak) IBOutlet NSButton * showAttributeHelpButton;
 
 @property(weak) IBOutlet MacSVGToolSettings * toolSettings;
 
@@ -252,8 +252,6 @@
 - (void)setWebViewCursorNamed:(NSString *)cursorName;
 - (IBAction)transformToolButtonAction:(id)sender;
 - (void)updateTransformToolButtonForMode:(NSInteger)transformMode;
-- (IBAction)svgElementsButtonClicked:(id)sender;
-- (IBAction)svgToolsButtonClicked:(id)sender;
 
 - (IBAction)launchWebBrowserPreview:(id)sender;
 - (IBAction)showPopoverAction:(id)sender;
@@ -308,7 +306,6 @@
 - (NSArray<NSMenuItem *> *)referenceMenuItemsForAttributes:(NSArray<NSXMLNode *> *)attributeNodes;
 
 - (IBAction)showElementDocumentation:(id)sender;
-- (IBAction)showAttributeDocumentation:(id)sender;
 
 - (NSString *)addCSSStyleName:(NSString *)styleName styleValue:(NSString *)styleValue toXMLElement:(NSXMLElement *)targetElement;
 

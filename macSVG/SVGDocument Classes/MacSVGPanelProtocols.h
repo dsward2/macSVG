@@ -58,6 +58,44 @@ NS_SWIFT_UI_ACTOR
 @end
 
 NS_SWIFT_UI_ACTOR
+@protocol MacSVGElementsPanelShowing <NSObject>
+
+// The panel above the outline shows either the tools or the list of SVG elements
+- (IBAction)svgToolsButtonClicked:(nullable id)sender;
+- (IBAction)svgElementsButtonClicked:(nullable id)sender;
+
+@end
+
+// Edits of the elements that are selected in the outline
+NS_SWIFT_UI_ACTOR
+@protocol MacSVGOutlineEditing <NSObject>
+
+- (IBAction)addElementAction:(nullable id)sender;       // the one that is selected in the list of SVG elements
+- (IBAction)deleteElementAction:(nullable id)sender;
+- (IBAction)duplicateElementAction:(nullable id)sender;
+- (IBAction)addGroupElementAction:(nullable id)sender;
+- (IBAction)editXMLTextAction:(nullable id)sender;
+- (IBAction)selectedElementsInfoAction:(NSView *)sender;    // the popover points at the sender
+
+@end
+
+NS_SWIFT_UI_ACTOR
+@protocol MacSVGAttributesTableEditing <NSObject>
+
+- (IBAction)addAttributeAction:(nullable id)sender;
+- (IBAction)deleteAttributeAction:(nullable id)sender;
+
+@end
+
+NS_SWIFT_UI_ACTOR
+@protocol MacSVGAttributeHelpShowing <NSObject>
+
+// for the attribute that is selected in the table or list with the keyboard focus
+- (IBAction)showAttributeDocumentation:(nullable id)sender;
+
+@end
+
+NS_SWIFT_UI_ACTOR
 @protocol MacSVGSelectionReading <NSObject>
 
 // a dictionary with an xmlElement and a domElement for each selected element

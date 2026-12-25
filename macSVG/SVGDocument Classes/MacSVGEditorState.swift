@@ -32,6 +32,15 @@ final class MacSVGEditorState: NSObject {
     /// What the Transform tool does: 1 to 5 for translate, scale, rotate, skewX and skewY.
     @objc var transformToolMode = 1
 
+    /// Whether the panel above the outline shows the list of SVG elements instead of the tools
+    @objc var elementsPanelShown = false
+
+    /// Whether a row is selected in the outline. That can also be a comment or a text, which has no `macsvgid`.
+    @objc var outlineHasSelection = false
+
+    /// Whether the Help button of the attributes table is on
+    @objc var attributeHelpEnabled = true
+
     /// The kind of segment the path tool adds: a title in the path editor's pop-up menu.
     @objc var pathMode = "Cubic Curve"
 

@@ -21,7 +21,8 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 
-@interface XMLOutlineController : NSObject <NSOutlineViewDelegate, NSOutlineViewDataSource, NSMenuDelegate, NSMenuItemValidation, NSTextViewDelegate>
+@interface XMLOutlineController : NSObject <NSOutlineViewDelegate, NSOutlineViewDataSource, NSMenuDelegate, NSMenuItemValidation, NSTextViewDelegate,
+        MacSVGOutlineEditing>
 {
     IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
     IBOutlet id<MacSVGToolSettingsReading> toolSettings;
@@ -37,13 +38,6 @@
 @property(weak) IBOutlet NSWindow * xmlTextEditSheet;
 @property(strong) IBOutlet NSTextField * editErrorTextField;
 @property(strong) IBOutlet NSTextView * xmlTextEditView;
-
-// buttons below the outline that act on the selected elements
-@property (weak) IBOutlet NSButton * addElementButton;
-@property (weak) IBOutlet NSButton * deleteElementButton;
-@property (weak) IBOutlet NSButton * duplicateElementButton;
-@property (weak) IBOutlet NSButton * editXMLTextButton;
-@property (weak) IBOutlet NSButton * selectedElementsInfoButton;
 
 @property (weak) IBOutlet NSTableColumn * isVisibleColumn;
 @property (weak) IBOutlet NSTableColumn * isLockedColumn;
@@ -77,14 +71,8 @@
 - (void)setSelectedXMLElements:(NSArray *)selectedXMLElements;
 - (void)setSelectedXMLDOMElements:(NSArray *)selectedXMLDOMElements;
 
-- (void)updateOutlineButtonsEnabled;
-- (IBAction)addElementAction:(id)sender;
-- (IBAction)deleteElementAction:(id)sender;
+- (void)updateOutlineHasSelection;
 - (void)deleteSelectedNodesWithActionName:(NSString *)actionName;
-- (IBAction)duplicateElementAction:(id)sender;
-- (IBAction)addGroupElementAction:(id)sender;
-- (IBAction)editXMLTextAction:(id)sender;
-- (IBAction)selectedElementsInfoAction:(id)sender;
 
 - (IBAction)visibilityCheckboxAction:(id)sender;
 
