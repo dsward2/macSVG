@@ -15,6 +15,9 @@
 @end
 
 @implementation TextStylesPopoverViewController
+{
+    NSDictionary<NSString *, NSString *> * loadedTextStyles;
+}
 
 //==================================================================================
 //	initWithNibName:bundle:
@@ -142,7 +145,7 @@
             {
                 unichar valueChar = [attributeString characterAtIndex:i];
                 
-                if ((valueChar < '0') || (valueChar > '9'))
+                if (((valueChar < '0') || (valueChar > '9')) && (valueChar != '.') && (valueChar != '-'))
                 {
                     allNumericValue = NO;
                     break;
@@ -234,8 +237,6 @@
 - (IBAction)doneButtonAction:(id)sender
 {
     [self applyTextStyles];
-    
-    [textElementEditor updateDocumentViews];
 
     [textStylesPopover performClose:self];
 }
@@ -340,9 +341,9 @@
 
 - (void)loadTextStyles
 {
-    NSXMLElement * textElement = textElementEditor.pluginTargetXMLElement;
+    NSXMLElement * textElement = [textElementEditor targetElement];
     
-    NSXMLNode * textStyleAttributeNode = [textElement attributeForName:@"text-style"];
+    NSXMLNode * textStyleAttributeNode = [textElement attributeForName:@"font-style"];
     if (textStyleAttributeNode != NULL)
     {
         NSString * textStyleAttributeString = textStyleAttributeNode.stringValue;
@@ -490,221 +491,79 @@
         verticalOffsetTextField.stringValue = @"3";
         [verticalOffsetUnitPopUpButton selectItemWithTitle:@"px"];
     }
+
+    loadedTextStyles = [self textStyles];
 }
 
 //==================================================================================
 //	applyTextStyles
 //==================================================================================
 
+// Changes only the attributes that were edited, in one Undo step
 - (void)applyTextStyles
 {
-    NSXMLElement * textElement = [textElementEditor activeXMLTextElement];
-
-    NSString * fontStyleAttributeString = fontStylePopUpButton.titleOfSelectedItem;
-    if (fontStyleAttributeString.length == 0)
+    NSDictionary * textStyles = [self textStyles];
+    NSMutableArray * changedNames = [NSMutableArray array];
+    for (NSString * attributeName in @[@"font-style", @"font-variant", @"font-weight", @"font-stretch",
+            @"text-decoration", @"letter-spacing", @"word-spacing", @"style"])
     {
-        [textElement removeAttributeForName:@"font-style"];
-    }
-    else
-    {
-        NSXMLNode * fontStyleAttributeNode = [textElement attributeForName:@"font-style"];
-        if (fontStyleAttributeNode == NULL)
+        NSString * newValue = textStyles[attributeName] ?: @"";
+        if ([newValue isEqualToString:loadedTextStyles[attributeName] ?: @""] == NO)
         {
-            fontStyleAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            fontStyleAttributeNode.name = @"font-style";
-            [textElement addAttribute:fontStyleAttributeNode];
-        }
-        fontStyleAttributeNode.stringValue = fontStyleAttributeString;
-    }
-
-    NSString * fontVariantAttributeString = fontVariantPopUpButton.titleOfSelectedItem;
-    if (fontVariantAttributeString.length == 0)
-    {
-        [textElement removeAttributeForName:@"font-variant"];
-    }
-    else
-    {
-        NSXMLNode * fontVariantAttributeNode = [textElement attributeForName:@"font-variant"];
-        if (fontVariantAttributeNode == NULL)
-        {
-            fontVariantAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            fontVariantAttributeNode.name = @"font-variant";
-            [textElement addAttribute:fontVariantAttributeNode];
-        }
-        fontVariantAttributeNode.stringValue = fontVariantAttributeString;
-    }
-
-    NSString * fontWeightAttributeString = fontWeightPopUpButton.titleOfSelectedItem;
-    if (fontWeightAttributeString.length == 0)
-    {
-        [textElement removeAttributeForName:@"font-weight"];
-    }
-    else
-    {
-        NSXMLNode * fontWeightAttributeNode = [textElement attributeForName:@"font-weight"];
-        if (fontWeightAttributeNode == NULL)
-        {
-            fontWeightAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            fontWeightAttributeNode.name = @"font-weight";
-            [textElement addAttribute:fontWeightAttributeNode];
-        }
-        fontWeightAttributeNode.stringValue = fontWeightAttributeString;
-    }
-    
-    NSString * fontStretchAttributeString = fontStretchPopUpButton.titleOfSelectedItem;
-    if (fontStretchAttributeString.length == 0)
-    {
-        [textElement removeAttributeForName:@"font-stretch"];
-    }
-    else
-    {
-        NSXMLNode * fontStretchAttributeNode = [textElement attributeForName:@"font-stretch"];
-        if (fontStretchAttributeNode == NULL)
-        {
-            fontStretchAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            fontStretchAttributeNode.name = @"font-stretch";
-            [textElement addAttribute:fontStretchAttributeNode];
-        }
-        fontStretchAttributeNode.stringValue = fontStretchAttributeString;
-    }
-    
-    NSInteger underlineCheckboxValue = underlineCheckboxButton.integerValue;
-    NSInteger overlineCheckboxValue = overlineCheckboxButton.integerValue;
-    NSInteger lineThroughCheckboxValue = lineThroughCheckboxButton.integerValue;
-    NSInteger blinkCheckboxValue = blinkCheckboxButton.integerValue;
-    NSInteger inheritCheckboxValue = inheritDecorationCheckboxButton.integerValue;
-
-    NSInteger valuesSum = underlineCheckboxValue + overlineCheckboxValue +
-            lineThroughCheckboxValue + blinkCheckboxValue + inheritCheckboxValue;
-    if (valuesSum == 0)
-    {
-        [textElement removeAttributeForName:@"text-decoration"];
-    }
-    else
-    {
-        if (inheritCheckboxValue != 0)
-        {
-            NSXMLNode * textDecorationAttributeNode = [textElement attributeForName:@"text-decoration"];
-            if (textDecorationAttributeNode == NULL)
-            {
-                textDecorationAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                textDecorationAttributeNode.name = @"text-decoration";
-                [textElement addAttribute:textDecorationAttributeNode];
-            }
-            textDecorationAttributeNode.stringValue = @"inherit";
-        }
-        else
-        {
-            NSMutableString * decorationString = [NSMutableString string];
-            
-            if (underlineCheckboxValue != 0)
-            {
-                [decorationString appendString:@"underline"];
-            }
-            
-            if (overlineCheckboxValue != 0)
-            {
-                if (decorationString.length > 0)
-                {
-                    [decorationString appendString:@" "];
-                }
-                [decorationString appendString:@"overline"];
-            }
-            
-            if (lineThroughCheckboxValue != 0)
-            {
-                if (decorationString.length > 0)
-                {
-                    [decorationString appendString:@" "];
-                }
-                [decorationString appendString:@"line-through"];
-            }
-            
-            if (blinkCheckboxValue != 0)
-            {
-                if (decorationString.length > 0)
-                {
-                    [decorationString appendString:@" "];
-                }
-                [decorationString appendString:@"blink"];
-            }
-
-            NSXMLNode * textDecorationAttributeNode = [textElement attributeForName:@"text-decoration"];
-            if (textDecorationAttributeNode == NULL)
-            {
-                textDecorationAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                textDecorationAttributeNode.name = @"text-decoration";
-                [textElement addAttribute:textDecorationAttributeNode];
-            }
-            textDecorationAttributeNode.stringValue = decorationString;
+            [changedNames addObject:attributeName];
         }
     }
 
-    NSString * letterSpacingAttributeString = letterSpacingTextfield.stringValue;
-    if (letterSpacingAttributeString.length == 0)
-    {
-        [textElement removeAttributeForName:@"letter-spacing"];
-    }
-    else
-    {
-        float letterSpacingFloat = letterSpacingTextfield.floatValue;
-        NSString * numericLetterSpacingString = [self numericStringWithFloat:letterSpacingFloat];
-        NSString * letterSpacingUnitString = letterSpacingUnitPopUpButton.titleOfSelectedItem;
-        NSString * letterSpacingString = [NSString stringWithFormat:@"%@%@", numericLetterSpacingString, letterSpacingUnitString];
-        NSXMLNode * letterSpacingAttributeNode = [textElement attributeForName:@"letter-spacing"];
-        if (letterSpacingAttributeNode == NULL)
-        {
-            letterSpacingAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            letterSpacingAttributeNode.name = @"letter-spacing";
-            [textElement addAttribute:letterSpacingAttributeNode];
-        }
-        letterSpacingAttributeNode.stringValue = letterSpacingString;
-    }
-    
-    NSString * wordSpacingAttributeString = wordSpacingTextfield.stringValue;
-    if (wordSpacingAttributeString.length == 0)
-    {
-        [textElement removeAttributeForName:@"word-spacing"];
-    }
-    else
-    {
-        float wordSpacingFloat = wordSpacingTextfield.floatValue;
-        NSString * numericWordSpacingString = [self numericStringWithFloat:wordSpacingFloat];
-        NSString * wordSpacingUnitString = wordSpacingUnitPopUpButton.titleOfSelectedItem;
-        NSString * wordSpacingString = [NSString stringWithFormat:@"%@%@", numericWordSpacingString, wordSpacingUnitString];
-        NSXMLNode * wordSpacingAttributeNode = [textElement attributeForName:@"word-spacing"];
-        if (wordSpacingAttributeNode == NULL)
-        {
-            wordSpacingAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            wordSpacingAttributeNode.name = @"word-spacing";
-            [textElement addAttribute:wordSpacingAttributeNode];
-        }
-        wordSpacingAttributeNode.stringValue = wordSpacingString;
-    }
-    
-    
-    NSString * cssStyleAttributeString = cssStyleTextView.string;
-
-    NSCharacterSet * whitespaceSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-    cssStyleAttributeString = [cssStyleAttributeString stringByTrimmingCharactersInSet:whitespaceSet];
-
-    if (cssStyleAttributeString.length == 0)
-    {
-        [textElement removeAttributeForName:@"style"];
-    }
-    else
-    {
-        NSXMLNode * cssStyleAttributeNode = [textElement attributeForName:@"style"];
-        if (cssStyleAttributeNode == NULL)
-        {
-            cssStyleAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            cssStyleAttributeNode.name = @"style";
-            [textElement addAttribute:cssStyleAttributeNode];
-        }
-        cssStyleAttributeNode.stringValue = cssStyleAttributeString;
-    }
+    [textElementEditor.macSVGPluginCallbacks setAttributes:changedNames values:textStyles
+            ofElement:[textElementEditor targetElement] actionName:@"Set Text Styles" gesture:NULL];
 }
 
+//==================================================================================
+//	textStyles
+//==================================================================================
 
+// The attributes as the controls show them, without the empty ones
+- (NSDictionary<NSString *, NSString *> *)textStyles
+{
+    NSMutableDictionary * textStyles = [NSMutableDictionary dictionary];
+
+    textStyles[@"font-style"] = fontStylePopUpButton.titleOfSelectedItem;
+    textStyles[@"font-variant"] = fontVariantPopUpButton.titleOfSelectedItem;
+    textStyles[@"font-weight"] = fontWeightPopUpButton.titleOfSelectedItem;
+    textStyles[@"font-stretch"] = fontStretchPopUpButton.titleOfSelectedItem;
+
+    NSMutableArray * decorations = [NSMutableArray array];
+    if (inheritDecorationCheckboxButton.integerValue != 0)
+    {
+        [decorations addObject:@"inherit"];
+    }
+    else
+    {
+        if (underlineCheckboxButton.integerValue != 0) [decorations addObject:@"underline"];
+        if (overlineCheckboxButton.integerValue != 0) [decorations addObject:@"overline"];
+        if (lineThroughCheckboxButton.integerValue != 0) [decorations addObject:@"line-through"];
+        if (blinkCheckboxButton.integerValue != 0) [decorations addObject:@"blink"];
+    }
+    textStyles[@"text-decoration"] = [decorations componentsJoinedByString:@" "];
+
+    textStyles[@"letter-spacing"] = [self spacingWithTextField:letterSpacingTextfield unitPopUpButton:letterSpacingUnitPopUpButton];
+    textStyles[@"word-spacing"] = [self spacingWithTextField:wordSpacingTextfield unitPopUpButton:wordSpacingUnitPopUpButton];
+
+    textStyles[@"style"] = [cssStyleTextView.string
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+
+    [textStyles removeObjectsForKeys:[textStyles allKeysForObject:@""]];
+    return textStyles;
+}
+
+- (NSString *)spacingWithTextField:(NSTextField *)textField unitPopUpButton:(NSPopUpButton *)unitPopUpButton
+{
+    if (textField.stringValue.length == 0)
+    {
+        return @"";
+    }
+    return [[self numericStringWithFloat:textField.floatValue]
+            stringByAppendingString:unitPopUpButton.titleOfSelectedItem ?: @""];
+}
 
 @end

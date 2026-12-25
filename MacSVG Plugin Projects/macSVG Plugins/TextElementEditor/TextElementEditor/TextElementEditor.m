@@ -34,7 +34,8 @@
 {
     [super awakeFromNib];
 
-    creatingNewTspan = NO;
+    // Typing is undone in the document, so the text view must not add Undo steps of its own
+    textContentTextView.allowsUndo = NO;
 }
 
 //==================================================================================
@@ -46,7 +47,6 @@
     self = [super init];
     if (self) {
         // Initialization code here.
-        creatingNewTspan = NO;
     }
     
     return self;
@@ -161,19 +161,10 @@
             domElement:newPluginTargetDOMElement attributeName:newAttributeName
             existingValue:existingValue];
 
+    [self showElementAgain:YES];
+
     return result;
 }
-
-//==================================================================================
-//	activeXMLTextElement
-//==================================================================================
-
-
-- (NSXMLElement *)activeXMLTextElement
-{
-    return self.pluginTargetXMLElement;
-}
-
 
 //==================================================================================
 //	activeXMLDocument
@@ -295,21 +286,75 @@
 }
 
 //==================================================================================
-//	setFontName:
+//	setFontName:newStyleElements:
 //==================================================================================
 
-- (void)setFontName:(NSString *)fontName
+// Sets the font, and adds the <style> elements that it needs to the first <defs> of the document, in one Undo step
+- (void)setFontName:(NSString *)fontName newStyleElements:(NSArray<NSXMLElement *> *)styleElements
 {
-    if (fontName != NULL)
-    {
-        fontFamilyTextField.stringValue = fontName;
-        
-        [self updateTextElementAction:self];
-    }
-    else
+    if (fontName.length == 0)
     {
         NSBeep();
+        return;
     }
+
+    id gesture = [[NSObject alloc] init];
+    if ((styleElements.count > 0) && ([self addStyleElements:styleElements gesture:gesture] == NO))
+    {
+        return;
+    }
+    [self.macSVGPluginCallbacks setAttribute:@"font-family" value:fontName ofElement:[self targetElement]
+            actionName:@"Set Font" gesture:gesture];
+}
+
+//==================================================================================
+//	addStyleElements:gesture:
+//==================================================================================
+
+- (BOOL)addStyleElements:(NSArray<NSXMLElement *> *)styleElements gesture:(id)gesture
+{
+    NSXMLElement * rootElement = [self.svgXmlDocument rootElement];
+    NSXMLElement * oldDefsElement = [rootElement elementsForName:@"defs"].firstObject;
+    NSXMLElement * defsElement = [oldDefsElement copy];
+    if (defsElement == NULL)
+    {
+        defsElement = [[NSXMLElement alloc] initWithName:@"defs"];
+        [defsElement addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:@"svg_document_defs"]];
+    }
+    for (NSXMLElement * styleElement in styleElements)
+    {
+        [defsElement addChild:styleElement];
+    }
+    [self assignMacsvgidsForNode:defsElement];
+
+    if (oldDefsElement != NULL)
+    {
+        return [self.macSVGPluginCallbacks changeElementsToCopies:@[defsElement] actionName:@"Set Font" gesture:gesture];
+    }
+    return [self.macSVGPluginCallbacks addElement:defsElement parent:rootElement
+            index:[self indexForDefsElementInRootElement:rootElement] actionName:@"Set Font" gesture:gesture];
+}
+
+//==================================================================================
+//	indexForDefsElementInRootElement:
+//==================================================================================
+
+// A good place for a new <defs>, before the first element that can be seen
+- (NSInteger)indexForDefsElementInRootElement:(NSXMLElement *)rootElement
+{
+    NSArray * drawableElementNames = @[@"rect", @"circle", @"ellipse", @"text", @"image", @"line", @"polyline",
+            @"polygon", @"path", @"use", @"g", @"foreignObject"];
+
+    NSInteger nodeIndex = 0;
+    for (NSXMLNode * aNode in rootElement.children)
+    {
+        if ((aNode.kind == NSXMLElementKind) && [drawableElementNames containsObject:aNode.name])
+        {
+            break;
+        }
+        nodeIndex++;
+    }
+    return MAX(nodeIndex - 1, 0);
 }
 
 //==================================================================================
@@ -335,7 +380,7 @@
             {
                 unichar valueChar = [attributeString characterAtIndex:i];
                 
-                if ((valueChar < '0') || (valueChar > '9'))
+                if (((valueChar < '0') || (valueChar > '9')) && (valueChar != '.') && (valueChar != '-'))
                 {
                     allNumericValue = NO;
                     break;
@@ -431,9 +476,37 @@
     NSString * xpathQuery = @".//tspan";
     
     NSError * error = NULL;
-    resultArray = [self.pluginTargetXMLElement nodesForXPath:xpathQuery error:&error];
+    resultArray = [[self targetElement] nodesForXPath:xpathQuery error:&error];
     
     return resultArray;
+}
+
+//==================================================================================
+//	targetElement
+//==================================================================================
+
+// Undo can put a copy of the element into the document, so look it up each time
+- (NSXMLElement *)targetElement
+{
+    NSString * macsvgid = [self.pluginTargetXMLElement attributeForName:@"macsvgid"].stringValue;
+    return (macsvgid == NULL) ? NULL : [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+}
+
+//==================================================================================
+//	selectedTspanElement
+//==================================================================================
+
+- (NSXMLElement *)selectedTspanElement
+{
+    NSArray * tspanElementsArray = [self findAllTspanElements];
+    for (NSXMLElement * aTspanElement in tspanElementsArray)
+    {
+        if ([[aTspanElement attributeForName:@"macsvgid"].stringValue isEqualToString:selectedTspanMacsvgid])
+        {
+            return aTspanElement;
+        }
+    }
+    return tspanElementsArray.firstObject;
 }
 
 //==================================================================================
@@ -443,111 +516,69 @@
 - (IBAction)tspanPopUpButtonAction:(id)sender
 {
     NSArray * tspanElementsArray = [self findAllTspanElements];
-
-    if (tspanElementsArray.count == 0)
+    NSInteger tspanIndex = tspanPopUpButton.indexOfSelectedItem;
+    if ((tspanIndex >= 0) && (tspanIndex < tspanElementsArray.count))
     {
-        [tspanPopUpButton removeAllItems];
-        NSString * itemTitle = @"No tspan elements defined";
-        [tspanPopUpButton addItemWithTitle:itemTitle];
-        [tspanPopUpButton setEnabled:NO];
-        
-        NSString * textContentString = (self.pluginTargetXMLElement).stringValue;
-        textContentTextView.string = textContentString;
+        selectedTspanMacsvgid = [tspanElementsArray[tspanIndex] attributeForName:@"macsvgid"].stringValue;
     }
-    else
-    {
-        NSInteger tspanIndex = tspanPopUpButton.indexOfSelectedItem;
-        
-        NSXMLElement * firstTspanElement = tspanElementsArray[tspanIndex];
-        NSString * textContentString = firstTspanElement.stringValue;
-        textContentTextView.string = textContentString;
-    }
+    typingGesture = NULL;
+    [self showElementAgain:YES];
 }
 
 //==================================================================================
 //	newTspanButtonAction:
 //==================================================================================
 
+// Puts the text into a new tspan element. If there is only text that is in a tspan already, adds a tspan with
+// a new text.
 - (IBAction)newTspanButtonAction:(id)sender
 {
+    NSXMLElement * changedCopy = [[self targetElement] copy];
+    if (changedCopy == NULL)
+    {
+        NSBeep();
+        return;
+    }
+    NSXMLElement * parentElement = [changedCopy elementsForName:@"textPath"].firstObject ?: changedCopy;
+    [parentElement normalizeAdjacentTextNodesPreservingCDATA:YES];
+
+    NSXMLNode * textNode = NULL;
+    for (NSXMLNode * aChildNode in parentElement.children)
+    {
+        if ((aChildNode.kind == NSXMLTextKind) && ([aChildNode.stringValue stringByTrimmingCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]].length > 0))
+        {
+            textNode = aChildNode;
+            break;
+        }
+    }
+
     NSString * idString = [self.macSVGPluginCallbacks uniqueIDForElementTagName:@"tspan" pendingIDs:NULL];
-
-    NSXMLElement * newTspanElement = [[NSXMLElement alloc] init];
-    newTspanElement.name = @"tspan";
-    
-    NSXMLNode * idAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    idAttributeNode.name = @"id";
-    idAttributeNode.stringValue = idString;
-    [newTspanElement addAttribute:idAttributeNode];
-    
+    NSXMLElement * newTspanElement = [[NSXMLElement alloc] initWithName:@"tspan"];
+    [newTspanElement addAttribute:[NSXMLNode attributeWithName:@"id" stringValue:idString]];
     [self assignMacsvgidsForNode:newTspanElement];
-    
-    NSXMLNode * dxAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    dxAttributeNode.name = @"dx";
-    dxAttributeNode.stringValue = @"0";
-    [newTspanElement addAttribute:dxAttributeNode];
-    
-    NSXMLNode * dyAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    dyAttributeNode.name = @"dy";
-    dyAttributeNode.stringValue = @"0";
-    [newTspanElement addAttribute:dyAttributeNode];
-    
-    NSXMLNode * rotateAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-    rotateAttributeNode.name = @"rotate";
-    rotateAttributeNode.stringValue = @"0";
-    [newTspanElement addAttribute:rotateAttributeNode];
-    
-    NSXMLNode * newTextContentNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind];
-    NSString * newTextContentString = [NSString stringWithFormat:@"%@ tspan text", idString];
-    [self.pluginTargetXMLElement normalizeAdjacentTextNodesPreservingCDATA:YES];
-    NSArray * textElementChildArray = (self.pluginTargetXMLElement).children;
-    for (NSXMLNode * aChildNode in textElementChildArray)
+    for (NSString * attributeName in @[@"dx", @"dy", @"rotate"])
     {
-        if (aChildNode.kind == NSXMLTextKind)
-        {
-            newTextContentString = aChildNode.stringValue;
-            //[aChildNode detach];
-            NSInteger textContentIndex = aChildNode.index;
-            [self.pluginTargetXMLElement removeChildAtIndex:textContentIndex];
-        }
-    }
-    newTextContentNode.stringValue = newTextContentString;
-    [newTspanElement addChild:newTextContentNode];
-    
-    [self.pluginTargetXMLElement addChild:newTspanElement];
-
-    NSArray * tspanElementsArray = [self findAllTspanElements];
-    
-    NSMutableArray * tspanTitlesArray = [NSMutableArray array];
-    
-    for (NSXMLElement * aTspanElement in tspanElementsArray)
-    {
-        NSXMLNode * tspanIDNode = [aTspanElement attributeForName:@"id"];
-        NSString * tspanIDString = @"tspan ID Missing";
-        if (tspanIDNode != NULL)
-        {
-            tspanIDString = tspanIDNode.stringValue;
-        }
-        
-        [tspanTitlesArray addObject:tspanIDString];
+        [newTspanElement addAttribute:[NSXMLNode attributeWithName:attributeName stringValue:@"0"]];
     }
 
-    [tspanPopUpButton removeAllItems];
-    [tspanPopUpButton addItemsWithTitles:tspanTitlesArray];
-    [tspanPopUpButton setEnabled:YES];
-    NSInteger newTspanIndex = tspanTitlesArray.count - 1;
-    [tspanPopUpButton selectItemAtIndex:newTspanIndex];
+    if (textNode != NULL)
+    {
+        [parentElement replaceChildAtIndex:textNode.index withNode:newTspanElement];
+        [newTspanElement addChild:textNode];
+    }
+    else
+    {
+        [newTspanElement addChild:[NSXMLNode textWithStringValue:[NSString stringWithFormat:@"%@ tspan text", idString]]];
+        [parentElement addChild:newTspanElement];
+    }
 
-    [editTspanButton setEnabled:YES];
-    
-    NSString * textContentString = newTspanElement.stringValue;
-    textContentTextView.string = textContentString;
-    
-    creatingNewTspan = YES;
-    
-    [self updateDocumentViews];
-
-    creatingNewTspan = NO;
+    NSString * oldTspanMacsvgid = selectedTspanMacsvgid;
+    selectedTspanMacsvgid = [newTspanElement attributeForName:@"macsvgid"].stringValue;
+    if ([self.macSVGPluginCallbacks changeElementsToCopies:@[changedCopy] actionName:@"New tspan"] == NO)
+    {
+        selectedTspanMacsvgid = oldTspanMacsvgid;
+    }
 }
 
 //==================================================================================
@@ -558,12 +589,14 @@
 {
     NSButton *targetButton = (NSButton *)sender;
     
-    NSInteger tspanIndex = tspanPopUpButton.indexOfSelectedItem;
-
-    NSArray * tspanElementsArray = [self findAllTspanElements];
-    NSXMLElement * tspanElement = tspanElementsArray[tspanIndex];
+    NSXMLElement * tspanElement = [self selectedTspanElement];
+    if (tspanElement == NULL)
+    {
+        NSBeep();
+        return;
+    }
     
-    [tspanPopoverViewController loadSettingsForTspan:tspanElement textElement:self.pluginTargetXMLElement];
+    [tspanPopoverViewController loadSettingsForTspan:tspanElement textElement:[self targetElement]];
     
     // configure the preferred position of the popover
     [tspanPopover showRelativeToRect:targetButton.bounds
@@ -598,108 +631,117 @@
     BOOL result = [super beginEditForXMLElement:newPluginTargetXMLElement
             domElement:newPluginTargetDOMElement];
     
-    NSArray * textPathElementsArray = [newPluginTargetXMLElement elementsForName:@"textPath"];
-    if (textPathElementsArray.count > 0)
-    {
-        editTextpathButton.title = @"Edit textPath";
-    }
-    else
-    {
-        editTextpathButton.title = @"New textPath";
-    }
-    
-    NSArray * pathElementsArray = [self findAllPathElements];
-    if (pathElementsArray.count > 0)
-    {
-        [editTextpathButton setEnabled:YES];
-    }
-    else
-    {
-        [editTextpathButton setEnabled:NO];
-    }
-    
-    if (creatingNewTspan == NO)
-    {
-        NSArray * tspanElementsArray = [self findAllTspanElements];
+    [self showElementAgain:YES];
 
-        if (tspanElementsArray.count == 0)
-        {
-            [tspanPopUpButton removeAllItems];
-            NSString * itemTitle = @"No tspan elements defined";
-            [tspanPopUpButton addItemWithTitle:itemTitle];
-            [tspanPopUpButton setEnabled:NO];
-            
-            [editTspanButton setEnabled:NO];
-            
-            NSString * textContentString = @"";
-            if (newPluginTargetXMLElement != NULL)
-            {
-                textContentString = newPluginTargetXMLElement.stringValue;
-            }
-            textContentTextView.string = textContentString;
-        }
-        else
-        {
-            NSMutableArray * tspanTitlesArray = [NSMutableArray array];
-            
-            for (NSXMLElement * aTspanElement in tspanElementsArray)
-            {
-                NSXMLNode * tspanIDNode = [aTspanElement attributeForName:@"id"];
-                NSString * tspanIDString = @"tspan ID Missing";
-                if (tspanIDNode != NULL)
-                {
-                    tspanIDString = tspanIDNode.stringValue;
-                }
-                
-                [tspanTitlesArray addObject:tspanIDString];
-            }
-        
-            [tspanPopUpButton removeAllItems];
-            [tspanPopUpButton addItemsWithTitles:tspanTitlesArray];
-            [tspanPopUpButton setEnabled:YES];
-            [tspanPopUpButton selectItemAtIndex:0];
-
-            [editTspanButton setEnabled:YES];
-            
-            NSXMLElement * firstTspanElement = tspanElementsArray[0];
-            NSString * textContentString = firstTspanElement.stringValue;
-            textContentTextView.string = textContentString;
-        }
-        
-        NSXMLNode * fontFamilyAttributeNode = [newPluginTargetXMLElement attributeForName:@"font-family"];
-        if (fontFamilyAttributeNode != NULL)
-        {
-            NSString * fontFamilyAttributeString = fontFamilyAttributeNode.stringValue;
-            fontFamilyTextField.stringValue = fontFamilyAttributeString;
-        }
-        
-        NSXMLNode * fontSizeAttributeNode = [newPluginTargetXMLElement attributeForName:@"font-size"];
-        if (fontSizeAttributeNode != NULL)
-        {
-            NSString * fontSizeAttributeString = [self numericStringWithAttributeNode:fontSizeAttributeNode];
-            
-            NSString * fontSizeUnitString = [self unitForAttributeNode:fontSizeAttributeNode];
-            
-            fontSizeTextField.stringValue = fontSizeAttributeString;
-            [fontSizeUnitsPopUpButton selectItemWithTitle:fontSizeUnitString];
-            
-            float fontSizeFloat = fontSizeAttributeString.floatValue;
-            fontSizeStepper.floatValue = fontSizeFloat;
-        }
-
-        NSXMLNode * textAnchorAttributeNode = [newPluginTargetXMLElement attributeForName:@"text-anchor"];
-        if (textAnchorAttributeNode != NULL)
-        {
-            NSString * textAnchorAttributeString = textAnchorAttributeNode.stringValue;
-            textAnchorPopUpButton.stringValue = textAnchorAttributeString;
-        }
-        else
-        {
-            textAnchorPopUpButton.stringValue = @"";
-        }
-    }
-    
     return result;
+}
+
+//==================================================================================
+//	attributesDidChange
+//==================================================================================
+
+// Undo, the attributes table or this editor may have changed the element
+- (void)attributesDidChange
+{
+    if ([self targetElement] != NULL)
+    {
+        [self showElementAgain:NO];
+    }
+}
+
+//==================================================================================
+//	showElementAgain:
+//==================================================================================
+
+// Shows what is different in the document now, or everything. The rest stays, because someone may be typing there.
+- (void)showElementAgain:(BOOL)showAll
+{
+    NSXMLElement * targetElement = [self targetElement];
+    if (isChangingText)
+    {
+        showAll = NO;
+    }
+    if (targetElement != NULL)
+    {
+        self.pluginTargetXMLElement = targetElement;
+    }
+
+    BOOL hasTextPath = ([targetElement elementsForName:@"textPath"].count > 0);
+    editTextpathButton.title = hasTextPath ? @"Edit textPath" : @"New textPath";
+    [editTextpathButton setEnabled:([self findAllPathElements].count > 0)];
+
+    [self showTspanElements];
+
+    NSString * textString = [self editedTextOfElement:[self textContainerElement]];
+    if (showAll || ([textString isEqualToString:shownText] == NO))
+    {
+        shownText = textString;
+        typingGesture = NULL;
+        if ([textContentTextView.string isEqualToString:textString] == NO)
+        {
+            textContentTextView.string = textString;
+        }
+    }
+
+    NSString * fontFamilyString = [targetElement attributeForName:@"font-family"].stringValue ?: @"";
+    if (showAll || ([fontFamilyString isEqualToString:shownFontFamily] == NO))
+    {
+        shownFontFamily = fontFamilyString;
+        fontFamilyTextField.stringValue = fontFamilyString;
+    }
+
+    NSXMLNode * fontSizeAttributeNode = [targetElement attributeForName:@"font-size"];
+    NSString * fontSizeString = fontSizeAttributeNode.stringValue ?: @"";
+    if (showAll || ([fontSizeString isEqualToString:shownFontSize] == NO))
+    {
+        shownFontSize = fontSizeString;
+        if (fontSizeString.length > 0)
+        {
+            fontSizeTextField.stringValue = [self numericStringWithAttributeNode:fontSizeAttributeNode];
+            [fontSizeUnitsPopUpButton selectItemWithTitle:[self unitForAttributeNode:fontSizeAttributeNode]];
+            fontSizeStepper.floatValue = fontSizeTextField.floatValue;
+        }
+        else
+        {
+            fontSizeTextField.stringValue = @"";
+            [fontSizeUnitsPopUpButton selectItemWithTitle:@"px"];
+            fontSizeStepper.floatValue = 16;    // the size of text without the attribute
+        }
+        shownFontSizeInFields = [self fontSizeInFields];
+    }
+
+    NSString * textAnchorString = [targetElement attributeForName:@"text-anchor"].stringValue ?: @"";
+    [textAnchorPopUpButton selectItemWithTitle:textAnchorString.capitalizedString];
+}
+
+//==================================================================================
+//	showTspanElements
+//==================================================================================
+
+- (void)showTspanElements
+{
+    NSArray * tspanElementsArray = [self findAllTspanElements];
+    BOOL hasTspan = (tspanElementsArray.count > 0);
+
+    [tspanPopUpButton removeAllItems];
+    if (hasTspan == NO)
+    {
+        [tspanPopUpButton addItemWithTitle:@"No tspan elements defined"];
+    }
+    for (NSXMLElement * aTspanElement in tspanElementsArray)
+    {
+        // addItemWithTitle: of the button would remove another item with the same title
+        NSString * tspanIDString = [aTspanElement attributeForName:@"id"].stringValue ?: @"tspan ID Missing";
+        [tspanPopUpButton.menu addItemWithTitle:tspanIDString action:NULL keyEquivalent:@""];
+    }
+    NSXMLElement * selectedTspanElement = [self selectedTspanElement];
+    if (selectedTspanElement != NULL)
+    {
+        [tspanPopUpButton selectItemAtIndex:[tspanElementsArray indexOfObjectIdenticalTo:selectedTspanElement]];
+    }
+
+    [tspanPopUpButton setEnabled:hasTspan];
+    [editTspanButton setEnabled:hasTspan];
 }
 
 // -------------------------------------------------------------------------------
@@ -725,7 +767,7 @@
     
     fontSizeTextField.stringValue = fontSizeAttributeString;
 
-    [self updateTextElementAction:self];
+    [self applyFontSize];
 }
 
 // -------------------------------------------------------------------------------
@@ -750,7 +792,7 @@
 {
     NSButton *targetButton = (NSButton *)sender;
     
-    [textPathPopoverViewController loadSettingsForTextElement:self.pluginTargetXMLElement];
+    [textPathPopoverViewController loadSettingsForTextElement:[self targetElement]];
     
     // configure the preferred position of the popover
     [textPathPopover showRelativeToRect:targetButton.bounds ofView:sender preferredEdge:NSMaxYEdge];
@@ -760,156 +802,175 @@
 //  updateTextElementAction:
 // -------------------------------------------------------------------------------
 
+// The units of the shadows in the other windows use this action too, but there is nothing to change until Done
 - (IBAction)updateTextElementAction:(id)sender
 {
-    NSString * fontFamilyAttributeString = fontFamilyTextField.stringValue;
-    if (fontFamilyAttributeString.length > 0)
+    if (sender == fontSizeUnitsPopUpButton)
     {
-        NSXMLNode * fontFamilyAttributeNode = [self.pluginTargetXMLElement attributeForName:@"font-family"];
-        
-        if (fontFamilyAttributeNode == NULL)
-        {
-            fontFamilyAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            fontFamilyAttributeNode.name = @"font-family";
-            [self.pluginTargetXMLElement addAttribute:fontFamilyAttributeNode];
-        }
+        [self applyFontSize];
+    }
+    else if (sender == textAnchorPopUpButton)
+    {
+        NSString * textAnchorString = textAnchorPopUpButton.titleOfSelectedItem.lowercaseString;
+        [self.macSVGPluginCallbacks setAttribute:@"text-anchor"
+                value:(textAnchorString.length > 0) ? textAnchorString : NULL
+                ofElement:[self targetElement] actionName:@"Set Text Anchor" gesture:NULL];
+    }
+}
 
-        fontFamilyAttributeNode.stringValue = fontFamilyAttributeString;
+// -------------------------------------------------------------------------------
+//  applyFontFamily
+// -------------------------------------------------------------------------------
+
+- (void)applyFontFamily
+{
+    NSString * fontFamilyString = fontFamilyTextField.stringValue;
+    if ([fontFamilyString isEqualToString:shownFontFamily] == NO)
+    {
+        [self.macSVGPluginCallbacks setAttribute:@"font-family"
+                value:(fontFamilyString.length > 0) ? fontFamilyString : NULL
+                ofElement:[self targetElement] actionName:@"Set Font" gesture:NULL];
+    }
+}
+
+// -------------------------------------------------------------------------------
+//  fontSizeInFields
+// -------------------------------------------------------------------------------
+
+- (NSString *)fontSizeInFields
+{
+    NSString * numberString = fontSizeTextField.stringValue;
+    if (numberString.length == 0)
+    {
+        return @"";
+    }
+    return [numberString stringByAppendingString:fontSizeUnitsPopUpButton.titleOfSelectedItem ?: @""];
+}
+
+// -------------------------------------------------------------------------------
+//  applyFontSize
+// -------------------------------------------------------------------------------
+
+- (void)applyFontSize
+{
+    // The fields can show the size in another way than the document, so look if they were changed
+    NSString * fontSizeString = [self fontSizeInFields];
+    if ([fontSizeString isEqualToString:shownFontSizeInFields] == NO)
+    {
+        [self.macSVGPluginCallbacks setAttribute:@"font-size"
+                value:(fontSizeString.length > 0) ? fontSizeString : NULL
+                ofElement:[self targetElement] actionName:@"Set Font Size" gesture:self.mouseGesture];
+    }
+}
+
+// -------------------------------------------------------------------------------
+//  applyText
+// -------------------------------------------------------------------------------
+
+// Changes only the text that the text view shows
+- (void)applyText
+{
+    NSString * textString = [textContentTextView.string copy];
+    NSXMLElement * textContainerElement = [self textContainerElement];
+    if ((textContainerElement == NULL) || [textString isEqualToString:shownText])
+    {
+        return;
     }
 
-    NSString * fontNumericSizeAttributeString = fontSizeTextField.stringValue;
-    NSString * fontSizeUnitsString = fontSizeUnitsPopUpButton.titleOfSelectedItem;
-    NSString * fontSizeString = [NSString stringWithFormat:@"%@%@",
-            fontNumericSizeAttributeString, fontSizeUnitsString];
-    if (fontFamilyAttributeString.length > 0)
+    NSXMLElement * changedCopy = [textContainerElement copy];
+    NSXMLNode * textNode = [self editedTextNodeOfElement:changedCopy];
+    if (textString.length == 0)
     {
-        NSXMLNode * fontSizeAttributeNode = [self.pluginTargetXMLElement attributeForName:@"font-size"];
-        
-        if (fontSizeAttributeNode == NULL)
-        {
-            fontSizeAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            fontSizeAttributeNode.name = @"font-size";
-            [self.pluginTargetXMLElement addAttribute:fontSizeAttributeNode];
-        }
-
-        fontSizeAttributeNode.stringValue = fontSizeString;
-        
-        float fontSizeFloat = fontNumericSizeAttributeString.floatValue;
-        fontSizeStepper.floatValue = fontSizeFloat;
+        [textNode detach];
     }
-    
-    NSString * textAnchorString = textAnchorPopUpButton.titleOfSelectedItem;
-    textAnchorString = textAnchorString.lowercaseString;
-    NSXMLNode * textAnchorAttributeNode = [self.pluginTargetXMLElement attributeForName:@"text-anchor"];
-    if (textAnchorString.length > 0)
+    else if (textNode != NULL)
     {
-        if (textAnchorAttributeNode == NULL)
-        {
-            textAnchorAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            textAnchorAttributeNode.name = @"text-anchor";
-            [self.pluginTargetXMLElement addAttribute:textAnchorAttributeNode];
-        }
-
-        textAnchorAttributeNode.stringValue = textAnchorString;
+        textNode.stringValue = textString;
     }
     else
     {
-        if (textAnchorAttributeNode != NULL)
-        {
-            NSXMLElement * parentElement = (NSXMLElement *)textAnchorAttributeNode.parent;
-            [parentElement removeAttributeForName:@"text-anchor"];
-        }
+        [changedCopy insertChild:[NSXMLNode textWithStringValue:textString] atIndex:0];
     }
-    
-    // update the main text, in text or textPath or tSpan
-    NSXMLElement * textContainerElement = [self textContainerElement:self.pluginTargetXMLElement];
-    
-    if (tspanPopUpButton.enabled == YES)
+
+    if (typingGesture == NULL)
     {
-        // override previous element search result
-        NSInteger tspanIndex = tspanPopUpButton.indexOfSelectedItem;
-        
-        NSArray * tspanArray = [self findAllTspanElements];
-        textContainerElement = tspanArray[tspanIndex];
+        typingGesture = [[NSObject alloc] init];
     }
-    
-    NSString * textContentString = textContentTextView.string;
-    
-    NSXMLNode * textNode = NULL;
-    NSArray * textContainerChildArray = textContainerElement.children;
-    for (NSXMLNode * aChildNode in textContainerChildArray)
+
+    // The window shows the document again, which can take this panel away for a moment
+    NSWindow * window = textContentTextView.window;
+    BOOL isTyping = (window.firstResponder == textContentTextView);
+    NSString * oldText = shownText;
+    shownText = textString;
+    isChangingText = YES;
+    if ([self.macSVGPluginCallbacks changeElementsToCopies:@[changedCopy] actionName:@"Edit Text"
+            gesture:typingGesture] == NO)
+    {
+        shownText = oldText;
+    }
+    isChangingText = NO;
+
+    if (isTyping && (textContentTextView.window == window) && (window.firstResponder != textContentTextView))
+    {
+        NSArray<NSValue *> * selectedRanges = textContentTextView.selectedRanges;
+        [window makeFirstResponder:textContentTextView];
+        textContentTextView.selectedRanges = selectedRanges;
+    }
+}
+
+// -------------------------------------------------------------------------------
+//  editedTextNodeOfElement:
+// -------------------------------------------------------------------------------
+
+- (NSXMLNode *)editedTextNodeOfElement:(NSXMLElement *)element
+{
+    for (NSXMLNode * aChildNode in element.children)
     {
         if (aChildNode.kind == NSXMLTextKind)
         {
-            textNode = aChildNode;
-            break;
+            return aChildNode;
         }
     }
-    if (textNode == NULL)
-    {
-        textNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind];
-        [textContainerElement addChild:textNode];
-    }
-    
-    textNode.stringValue = textContentString;
-    
-    [textContainerElement normalizeAdjacentTextNodesPreservingCDATA:YES];
+    return NULL;
+}
 
-    [self updateDocumentViews];
-    
-    NSWindow * keyWindow = NSApp.keyWindow;
-    id firstResponder = keyWindow.firstResponder;
-    if (firstResponder != textContentTextView)
-    {
-        [keyWindow makeFirstResponder:textContentTextView];
-    }
+- (NSString *)editedTextOfElement:(NSXMLElement *)element
+{
+    return [self editedTextNodeOfElement:element].stringValue ?: @"";
 }
 
 // -------------------------------------------------------------------------------
-//  textContainerElement:
+//  textContainerElement
 // -------------------------------------------------------------------------------
 
-- (NSXMLElement *)textContainerElement:(NSXMLElement *)withinElement
+// The element whose text is edited: the selected tspan, or the first element that has a text
+- (NSXMLElement *)textContainerElement
 {
-    NSXMLElement * resultElement = withinElement;
-    BOOL textContainerFound = NO;
-    
-    NSArray * childNodesArray = withinElement.children;
-    for (NSXMLNode * aChildNode in childNodesArray)
+    NSXMLElement * targetElement = [self targetElement];
+    return [self selectedTspanElement] ?: [self elementWithTextInElement:targetElement]
+            ?: [targetElement elementsForName:@"textPath"].firstObject ?: targetElement;
+}
+
+- (NSXMLElement *)elementWithTextInElement:(NSXMLElement *)element
+{
+    if ([self editedTextNodeOfElement:element] != NULL)
     {
-        NSXMLNodeKind nodeKind = aChildNode.kind;
-        if (nodeKind == NSXMLTextKind)
-        {
-            // an existing text node is found, resuse it
-            resultElement = withinElement;
-            textContainerFound = YES;
-            break;
-        }
+        return element;
     }
-    
-    if (textContainerFound == NO)
+    for (NSXMLNode * aChildNode in element.children)
     {
-        // check again, recursively
-        for (NSXMLNode * aChildNode in childNodesArray)
+        // not <title> or <animate>
+        if ((aChildNode.kind == NSXMLElementKind) && [@[@"textPath", @"tspan", @"a"] containsObject:aChildNode.name])
         {
-            NSXMLNodeKind nodeKind = aChildNode.kind;
-            if (nodeKind == NSXMLElementKind)
+            NSXMLElement * resultElement = [self elementWithTextInElement:(NSXMLElement *)aChildNode];
+            if (resultElement != NULL)
             {
-                // an existing text node is found, resuse it
-                NSXMLElement * childElement = (NSXMLElement *)aChildNode;
-                NSXMLElement * recursiveResultElement = [self textContainerElement:childElement];
-                if (recursiveResultElement != resultElement)
-                {
-                    resultElement = recursiveResultElement;
-                    break;
-                }
+                return resultElement;
             }
         }
     }
-    
-    return resultElement;
+    return NULL;
 }
-
 
 // -------------------------------------------------------------------------------
 //  controlTextDidEndEditing:
@@ -917,7 +978,29 @@
 
 - (void)controlTextDidEndEditing:(NSNotification *)obj;
 {
-    [self updateTextElementAction:self];
+    if (obj.object == fontFamilyTextField)
+    {
+        [self applyFontFamily];
+    }
+    else if (obj.object == fontSizeTextField)
+    {
+        [self applyFontSize];
+    }
+}
+
+// -------------------------------------------------------------------------------
+//  textView:shouldChangeTextInRange:replacementString:
+// -------------------------------------------------------------------------------
+
+// Typing at one place is one Undo step
+- (BOOL)textView:(NSTextView *)textView shouldChangeTextInRange:(NSRange)affectedCharRange
+        replacementString:(NSString *)replacementString
+{
+    if ((textView == textContentTextView) && (NSMaxRange(affectedCharRange) != typingLocation))
+    {
+        typingGesture = NULL;
+    }
+    return YES;
 }
 
 // -------------------------------------------------------------------------------
@@ -926,7 +1009,25 @@
 
 - (void)textDidChange:(NSNotification *)aNotification
 {
-    [self updateTextElementAction:self];
+    // Wait for the rest of a character that takes several keys
+    if (textContentTextView.hasMarkedText == NO)
+    {
+        [self applyText];
+        typingLocation = NSMaxRange(textContentTextView.selectedRange);
+    }
+}
+
+// -------------------------------------------------------------------------------
+//  textDidEndEditing:
+// -------------------------------------------------------------------------------
+
+- (void)textDidEndEditing:(NSNotification *)aNotification
+{
+    if (isChangingText == NO)
+    {
+        [self applyText];
+        typingGesture = NULL;
+    }
 }
 
 @end

@@ -347,10 +347,16 @@
 - (BOOL)addElement:(NSXMLElement *)newElement parent:(NSXMLElement *)parentElement index:(NSUInteger)index
         actionName:(NSString *)actionName
 {
+    return [self addElement:newElement parent:parentElement index:index actionName:actionName gesture:nil];
+}
+
+- (BOOL)addElement:(NSXMLElement *)newElement parent:(NSXMLElement *)parentElement index:(NSUInteger)index
+        actionName:(NSString *)actionName gesture:(id)gesture
+{
     NSError * error = nil;
     MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithNewElement:newElement
             parent:parentElement index:index error:&error];
-    return [self changeWithEditCommands:commands actionName:actionName gesture:nil error:error];
+    return [self changeWithEditCommands:commands actionName:actionName gesture:gesture error:error];
 }
 
 // commands is nil if they could not be made, and then error tells why

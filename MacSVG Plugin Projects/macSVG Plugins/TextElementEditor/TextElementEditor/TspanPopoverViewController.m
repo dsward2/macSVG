@@ -15,6 +15,9 @@
 @end
 
 @implementation TspanPopoverViewController
+{
+    NSDictionary<NSString *, NSString *> * loadedAttributes;
+}
 
 //==================================================================================
 //	dealloc
@@ -78,9 +81,10 @@
 
 - (IBAction)doneButtonAction:(id)sender
 {
-    [self applyTspanAttributes];
+    // take over a value that is still being typed
+    [tspanTableView.window makeFirstResponder:NULL];
     
-    [textElementEditor updateDocumentViews];
+    [self applyTspanAttributes];
 
     [tspanPopover performClose:self];
 }
@@ -192,6 +196,8 @@
 
     self.masterTspanElement = tspanElement;
     
+    self.masterTextContentString = @"";
+    
     // remove all child elements and text data
     NSArray * masterTextElementChildArray = (self.masterTextElement).children;
     NSInteger childCount = masterTextElementChildArray.count;
@@ -268,7 +274,7 @@
         NSString * dxAttributeString = dxAttributeNode.stringValue;
         NSArray * dxAttributeArray = [dxAttributeString componentsSeparatedByString:@","];
         NSInteger dxAttributeArrayCount = dxAttributeArray.count;
-        for (NSInteger i = 0; i < dxAttributeArrayCount; i++)
+        for (NSInteger i = 0; i < MIN(dxAttributeArrayCount, self.tspanSettingsArray.count); i++)
         {
             NSString * dxAttribute = dxAttributeArray[i];
             dxAttribute = [dxAttribute stringByTrimmingCharactersInSet:whitespaceSet];
@@ -284,7 +290,7 @@
         NSString * dyAttributeString = dyAttributeNode.stringValue;
         NSArray * dyAttributeArray = [dyAttributeString componentsSeparatedByString:@","];
         NSInteger dyAttributeArrayCount = dyAttributeArray.count;
-        for (NSInteger i = 0; i < dyAttributeArrayCount; i++)
+        for (NSInteger i = 0; i < MIN(dyAttributeArrayCount, self.tspanSettingsArray.count); i++)
         {
             NSString * dyAttribute = dyAttributeArray[i];
             dyAttribute = [dyAttribute stringByTrimmingCharactersInSet:whitespaceSet];
@@ -300,7 +306,7 @@
         NSString * rotateAttributeString = rotateAttributeNode.stringValue;
         NSArray * rotateAttributeArray = [rotateAttributeString componentsSeparatedByString:@","];
         NSInteger rotateAttributeArrayCount = rotateAttributeArray.count;
-        for (NSInteger i = 0; i < rotateAttributeArrayCount; i++)
+        for (NSInteger i = 0; i < MIN(rotateAttributeArrayCount, self.tspanSettingsArray.count); i++)
         {
             NSString * rotateAttribute = rotateAttributeArray[i];
             rotateAttribute = [rotateAttribute stringByTrimmingCharactersInSet:whitespaceSet];
@@ -310,6 +316,8 @@
         }
     }
     
+    loadedAttributes = [self tspanAttributes];
+
     [tspanTableView reloadData];
 
     [self makeTspanPreviewSVG];
@@ -321,31 +329,55 @@
 //	applyTspanAttributes
 //==================================================================================
 
+// Changes only the attributes that were edited, in one Undo step
 - (void)applyTspanAttributes
 {
-    //NSXMLElement * textElement = [textElementEditor activeXMLTextElement];
-    [self attachTspanAttributes:self.originalTspanElement];
-    
-    NSString * cssStyleAttributeString = cssStyleTextView.string;
-
-    NSCharacterSet * whitespaceSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-    cssStyleAttributeString = [cssStyleAttributeString stringByTrimmingCharactersInSet:whitespaceSet];
-
-    if (cssStyleAttributeString.length == 0)
+    NSDictionary * tspanAttributes = [self tspanAttributes];
+    NSMutableArray * changedNames = [NSMutableArray array];
+    for (NSString * attributeName in @[@"dx", @"dy", @"rotate", @"style"])
     {
-        [self.originalTspanElement removeAttributeForName:@"style"];
-    }
-    else
-    {
-        NSXMLNode * cssStyleAttributeNode = [self.originalTspanElement attributeForName:@"style"];
-        if (cssStyleAttributeNode == NULL)
+        NSString * newValue = tspanAttributes[attributeName] ?: @"";
+        if ([newValue isEqualToString:loadedAttributes[attributeName] ?: @""] == NO)
         {
-            cssStyleAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            cssStyleAttributeNode.name = @"style";
-            [self.originalTspanElement addAttribute:cssStyleAttributeNode];
+            [changedNames addObject:attributeName];
         }
-        cssStyleAttributeNode.stringValue = cssStyleAttributeString;
     }
+
+    // Undo can put a copy of the element into the document
+    NSString * macsvgid = [self.originalTspanElement attributeForName:@"macsvgid"].stringValue;
+    [textElementEditor.macSVGPluginCallbacks setAttributes:changedNames values:tspanAttributes
+            ofElement:[textElementEditor.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid]
+            actionName:@"Edit tspan" gesture:NULL];
+}
+
+//==================================================================================
+//	tspanAttributes
+//==================================================================================
+
+// The attributes as the window shows them, without the empty ones
+- (NSDictionary<NSString *, NSString *> *)tspanAttributes
+{
+    NSMutableDictionary * tspanAttributes = [NSMutableDictionary dictionary];
+    for (NSString * attributeName in @[@"dx", @"dy", @"rotate"])
+    {
+        [self normalizeAttributesArray:attributeName];
+        
+        NSMutableArray * values = [NSMutableArray array];
+        for (NSDictionary * characterDictionary in self.tspanSettingsArray)
+        {
+            NSString * value = characterDictionary[attributeName];
+            if ([value isEqualToString:@"--"] == NO)
+            {
+                [values addObject:value];
+            }
+        }
+        tspanAttributes[attributeName] = [values componentsJoinedByString:@","];
+    }
+    tspanAttributes[@"style"] = [cssStyleTextView.string
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+
+    [tspanAttributes removeObjectsForKeys:[tspanAttributes allKeysForObject:@""]];
+    return tspanAttributes;
 }
 
 //==================================================================================
@@ -477,7 +509,11 @@
     NSInteger tableColumnIndex = cellTextField.tag;
     NSTableColumn * aTableColumn = [tableColumns objectAtIndex:tableColumnIndex];
     
-    NSInteger rowIndex = [tspanTableView selectedRow];
+    NSInteger rowIndex = [tspanTableView rowForView:cellTextField];
+    if (rowIndex == -1)
+    {
+        return;
+    }
 
     NSString * columnIdentifier = aTableColumn.identifier;
     NSMutableDictionary * characterDictionary = (self.tspanSettingsArray)[rowIndex];
@@ -591,7 +627,7 @@ height=\"94px\" viewBox=\"0 0 354 94\" preserveAspectRatio=\"xMidYMid meet\">";
         xAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
         xAttributeNode.name = @"x";
         xAttributeNode.stringValue = @"";
-        [previewTextElement addChild:xAttributeNode];
+        [previewTextElement addAttribute:xAttributeNode];
     }
     xAttributeNode.stringValue = @"20";
     
@@ -599,9 +635,9 @@ height=\"94px\" viewBox=\"0 0 354 94\" preserveAspectRatio=\"xMidYMid meet\">";
     if (yAttributeNode == NULL)
     {
         yAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        yAttributeNode.name = @"x";
+        yAttributeNode.name = @"y";
         yAttributeNode.stringValue = @"";
-        [previewTextElement addChild:yAttributeNode];
+        [previewTextElement addAttribute:yAttributeNode];
     }
     yAttributeNode.stringValue = @"45";
     
@@ -611,7 +647,7 @@ height=\"94px\" viewBox=\"0 0 354 94\" preserveAspectRatio=\"xMidYMid meet\">";
         fontSizeAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
         fontSizeAttributeNode.name = @"font-size";
         fontSizeAttributeNode.stringValue = @"";
-        [previewTextElement addChild:fontSizeAttributeNode];
+        [previewTextElement addAttribute:fontSizeAttributeNode];
     }
     fontSizeAttributeNode.stringValue = @"22";
     
@@ -621,7 +657,7 @@ height=\"94px\" viewBox=\"0 0 354 94\" preserveAspectRatio=\"xMidYMid meet\">";
         textAnchorAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
         textAnchorAttributeNode.name = @"text-anchor";
         textAnchorAttributeNode.stringValue = @"";
-        [previewTextElement addChild:textAnchorAttributeNode];
+        [previewTextElement addAttribute:textAnchorAttributeNode];
     }
     textAnchorAttributeNode.stringValue = @"start";
     
@@ -711,82 +747,15 @@ height=\"94px\" viewBox=\"0 0 354 94\" preserveAspectRatio=\"xMidYMid meet\">";
 
 -(void)attachTspanAttributes:(NSXMLElement *)tspanElement
 {
-    NSMutableString * dxAttributeString = [NSMutableString string];
-    NSMutableString * dyAttributeString = [NSMutableString string];
-    NSMutableString * rotateAttributeString = [NSMutableString string];
-    
-    [self normalizeAttributesArray:@"dx"];
-    [self normalizeAttributesArray:@"dy"];
-    [self normalizeAttributesArray:@"rotate"];
-    
-    NSInteger tspanArrayCount = (self.tspanSettingsArray).count;
-    for (NSInteger i = 0; i < tspanArrayCount; i++)
+    NSDictionary * tspanAttributes = [self tspanAttributes];
+    for (NSString * attributeName in @[@"dx", @"dy", @"rotate"])
     {
-        NSMutableDictionary * characterDictionary = (self.tspanSettingsArray)[i];
-        
-        NSString * characterDXString = characterDictionary[@"dx"];
-        if ([characterDXString isEqualToString:@"--"] == NO)
+        [tspanElement removeAttributeForName:attributeName];
+        if (tspanAttributes[attributeName] != NULL)
         {
-            NSInteger dxAttributeStringLength = dxAttributeString.length;
-            if (dxAttributeStringLength > 0)
-            {
-                [dxAttributeString appendString:@","];
-            }
-            [dxAttributeString appendString:characterDXString];
-        }
-        
-        NSString * characterDYString = characterDictionary[@"dy"];
-        if ([characterDYString isEqualToString:@"--"] == NO)
-        {
-            NSInteger dyAttributeStringLength = dyAttributeString.length;
-            if (dyAttributeStringLength > 0)
-            {
-                [dyAttributeString appendString:@","];
-            }
-            [dyAttributeString appendString:characterDYString];
-        }
-        
-        NSString * characterRotateString = characterDictionary[@"rotate"];
-        if ([characterRotateString isEqualToString:@"--"] == NO)
-        {
-            NSInteger rotateAttributeStringLength = rotateAttributeString.length;
-            if (rotateAttributeStringLength > 0)
-            {
-                [rotateAttributeString appendString:@","];
-            }
-            [rotateAttributeString appendString:characterRotateString];
+            [tspanElement addAttribute:[NSXMLNode attributeWithName:attributeName stringValue:tspanAttributes[attributeName]]];
         }
     }
-    
-    NSXMLNode * dxAttributeNode = [tspanElement attributeForName:@"dx"];
-    if (dxAttributeNode == NULL)
-    {
-        dxAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        dxAttributeNode.name = @"dx";
-        dxAttributeNode.stringValue = @"";
-        [tspanElement addChild:dxAttributeNode];
-    }
-    dxAttributeNode.stringValue = dxAttributeString;
-    
-    NSXMLNode * dyAttributeNode = [tspanElement attributeForName:@"dy"];
-    if (dyAttributeNode == NULL)
-    {
-        dyAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        dyAttributeNode.name = @"dy";
-        dyAttributeNode.stringValue = @"";
-        [tspanElement addChild:dyAttributeNode];
-    }
-    dyAttributeNode.stringValue = dyAttributeString;
-    
-    NSXMLNode * rotateAttributeNode = [tspanElement attributeForName:@"rotate"];
-    if (rotateAttributeNode == NULL)
-    {
-        rotateAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        rotateAttributeNode.name = @"rotate";
-        rotateAttributeNode.stringValue = @"";
-        [tspanElement addChild:rotateAttributeNode];
-    }
-    rotateAttributeNode.stringValue = rotateAttributeString;
 }
 
 //==================================================================================
@@ -821,7 +790,12 @@ height=\"94px\" viewBox=\"0 0 354 94\" preserveAspectRatio=\"xMidYMid meet\">";
     
     NSData * fontData = [NSData dataWithContentsOfURL:fontURL];
 
-    CTFontDescriptorRef cfFontDescriptor = CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)fontData);
+    CTFontDescriptorRef cfFontDescriptor = (fontData == NULL) ? NULL :
+            CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)fontData);
+    if (cfFontDescriptor == NULL)
+    {
+        return NULL;    // not a font, or it could not be loaded
+    }
     
     CFDictionaryRef fontDescriptorCFDictionary = CTFontDescriptorCopyAttributes(cfFontDescriptor);
     NSDictionary * fontDescriptorDictionary = CFBridgingRelease(fontDescriptorCFDictionary);

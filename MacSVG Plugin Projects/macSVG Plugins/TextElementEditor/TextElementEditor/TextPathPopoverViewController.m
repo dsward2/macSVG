@@ -15,6 +15,10 @@
 @end
 
 @implementation TextPathPopoverViewController
+{
+    // the animate elements when the window opened, by macsvgid
+    NSDictionary<NSString *, NSString *> * loadedAnimateElements;
+}
 
 //==================================================================================
 //	dealloc
@@ -88,7 +92,12 @@
     
     NSData * fontData = [NSData dataWithContentsOfURL:fontURL];
 
-    CTFontDescriptorRef cfFontDescriptor = CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)fontData);
+    CTFontDescriptorRef cfFontDescriptor = (fontData == NULL) ? NULL :
+            CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)fontData);
+    if (cfFontDescriptor == NULL)
+    {
+        return NULL;    // not a font, or it could not be loaded
+    }
     
     CFDictionaryRef fontDescriptorCFDictionary = CTFontDescriptorCopyAttributes(cfFontDescriptor);
     NSDictionary * fontDescriptorDictionary = CFBridgingRelease(fontDescriptorCFDictionary);
@@ -456,6 +465,7 @@
 - (void)attachTextPathForTextElement:(NSXMLElement *)aTextElement pathID:(NSString *)pathIDString
 {
     NSXMLElement * textPathElement = [self.masterTextPathElement copy];
+    [textPathElement removeAttributeForName:@"href"];     // the preview uses xlink:href
     
     NSXMLNode * pathXlinkHrefAttributeNode = [textPathElement attributeForName:@"xlink:href"];
     if (pathXlinkHrefAttributeNode == NULL)
@@ -556,22 +566,6 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
 }
 
 //==================================================================================
-//	moveTspanElementsFromTextElement:toTextPathElement:
-//==================================================================================
-
-- (void)moveTspanElementsFromTextElement:(NSXMLElement *)aTextElement
-        toTextPathElement:(NSXMLElement *)aTextPathElement
-{
-    NSArray * tspanElementsArray = [aTextElement elementsForName:@"tspan"];
-    
-    for (NSXMLElement * aTspanElement in tspanElementsArray)
-    {
-        [aTspanElement detach];
-        [aTextPathElement addChild:aTspanElement];
-    }
-}
-
-//==================================================================================
 //	loadSettingsForTextElement:
 //==================================================================================
 
@@ -580,6 +574,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     self.originalTextElement = textElement;
     
     self.masterTextElement = [textElement copy];
+    self.masterTextContentString = @"";
     
     // remove all child elements and text data
     NSArray * masterTextElementChildArray = (self.masterTextElement).children;
@@ -602,10 +597,10 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     self.masterTextPathElement = NULL;
     
     NSArray * textPathArray = [self.originalTextElement elementsForName:@"textPath"];
-    if (textPathArray.count == 1)
+    if (textPathArray.count > 0)
     {
-        // use existing textPath element from SVG document
-        self.masterTextPathElement = textPathArray[0];
+        // use a copy of the existing textPath element, because the document changes only with Done
+        self.masterTextPathElement = [textPathArray[0] copy];
     }
     else
     {
@@ -613,7 +608,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         NSXMLElement * newTextPathElement = [[NSXMLElement alloc] init];
         newTextPathElement.name = @"textPath";
 
-        NSString * idString = [self newElementID:@"textPath"];
+        NSString * idString = [textElementEditor.macSVGPluginCallbacks uniqueIDForElementTagName:@"textPath" pendingIDs:NULL];
         NSXMLNode * idAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
         idAttributeNode.name = @"id";
         idAttributeNode.stringValue = idString;
@@ -622,12 +617,18 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         self.masterTextPathElement = newTextPathElement;
     }
     
-    [self moveTspanElementsFromTextElement:self.masterTextElement
-            toTextPathElement:self.masterTextPathElement];
-    
     [self.masterAnimateElementsArray removeAllObjects];
     
     [self convertTextPathAnimateValues];
+
+    NSMutableDictionary * animateElements = [NSMutableDictionary dictionary];
+    for (NSXMLElement * aAnimateElement in self.masterAnimateElementsArray)
+    {
+        animateElements[[self macsvgidOfElement:aAnimateElement]] = aAnimateElement.XMLString;
+    }
+    loadedAnimateElements = animateElements;
+
+    startOffsetValueTextField.stringValue = [self.masterTextPathElement attributeForName:@"startOffset"].stringValue ?: @"";
 
     self.eligiblePathElementsArray = [self findEligiblePathElements];
     
@@ -635,9 +636,12 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [animateElementsTableView reloadData];
     
     NSIndexSet * currentPathRowIndexSet = [NSIndexSet indexSetWithIndex:0];
-    NSXMLNode * xlinkHrefAttributeNode = [self.masterTextPathElement attributeForName:@"xlink:href"];
+    NSXMLNode * xlinkHrefAttributeNode = [self.masterTextPathElement attributeForName:[self hrefNameOfTextPathElement:self.masterTextPathElement]];
     if (xlinkHrefAttributeNode != NULL)
     {
+        // Done keeps a path that is not in the table
+        currentPathRowIndexSet = [NSIndexSet indexSet];
+        
         NSString * xlinkHrefString = xlinkHrefAttributeNode.stringValue;
         NSCharacterSet * parenthesisCharacterSet = [NSCharacterSet characterSetWithCharactersInString:@"()"];
         NSArray * xlinkHrefArray = [xlinkHrefString componentsSeparatedByCharactersInSet:parenthesisCharacterSet];
@@ -703,22 +707,41 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
 }
 
 //==================================================================================
+//	macsvgidOfElement:
+//==================================================================================
+
+- (NSString *)macsvgidOfElement:(NSXMLElement *)element
+{
+    return [element attributeForName:@"macsvgid"].stringValue ?: @"";
+}
+
+//==================================================================================
+//	hrefNameOfTextPathElement:
+//==================================================================================
+
+// Uses xlink:href only if the document declares the xlink prefix, so that the file stays well formed
+- (NSString *)hrefNameOfTextPathElement:(NSXMLElement *)textPathElement
+{
+    for (NSString * attributeName in @[@"href", @"xlink:href"])
+    {
+        if ([textPathElement attributeForName:attributeName] != NULL)
+        {
+            return attributeName;
+        }
+    }
+    NSXMLElement * rootElement = [textElementEditor.svgXmlDocument rootElement];
+    return ([rootElement namespaceForPrefix:@"xlink"] != NULL) ? @"xlink:href" : @"href";
+}
+
+//==================================================================================
 //	convertTextPathAnimateValues
 //==================================================================================
 
 - (void)convertTextPathAnimateValues
 {
-    NSArray * textPathArray = [self.originalTextElement elementsForName:@"textPath"];
-    if (textPathArray.count == 1)
+    for (NSXMLElement * aAnimateElement in [self.masterTextPathElement elementsForName:@"animate"])
     {
-        self.masterTextPathElement = textPathArray[0];
-        
-        NSArray * animateElementsArray = [self.masterTextPathElement elementsForName:@"animate"];
-        
-        for (NSXMLElement * aAnimateElement in animateElementsArray)
-        {
-            [self convertAnimateElementValues:aAnimateElement];
-        }
+        [self convertAnimateElementValues:aAnimateElement];
     }
 }
 
@@ -755,14 +778,12 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         if (fromAttributeNode != NULL)
         {
-            NSInteger fromAttributeIndex = fromAttributeNode.index;
-            [aAnimateElement removeChildAtIndex:fromAttributeIndex];
+            [aAnimateElement removeAttributeForName:@"from"];
         }
         
         if (toAttributeNode != NULL)
         {
-            NSInteger toAttributeIndex = toAttributeNode.index;
-            [aAnimateElement removeChildAtIndex:toAttributeIndex];
+            [aAnimateElement removeAttributeForName:@"to"];
         }
     }
     else
@@ -773,8 +794,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         {
             [tempValuesAttributeString appendString:fromAttributeString];
             
-            NSInteger fromAttributeIndex = fromAttributeNode.index;
-            [aAnimateElement removeChildAtIndex:fromAttributeIndex];
+            [aAnimateElement removeAttributeForName:@"from"];
         }
         
         if (toAttributeString != NULL)
@@ -789,8 +809,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
                 [tempValuesAttributeString appendString:@";"];
             }
             
-            NSInteger toAttributeIndex = toAttributeNode.index;
-            [aAnimateElement removeChildAtIndex:toAttributeIndex];
+            [aAnimateElement removeAttributeForName:@"to"];
         }
         
         valuesAttributeString = [NSString stringWithString:tempValuesAttributeString];
@@ -916,6 +935,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         animateStartOffsetValuesTextField.stringValue = @"";
         
         [animateFillPopUpButton selectItemWithTitle:@""];
+        animateRepeatCountComboBox.stringValue = @"";
     }
     else
     {
@@ -936,6 +956,8 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         NSXMLNode * fillAttributeNode = [animateElement attributeForName:@"fill"];
         NSString * fillAttributeString = fillAttributeNode.stringValue;
         [animateFillPopUpButton selectItemWithTitle:fillAttributeString ?: @""];
+
+        animateRepeatCountComboBox.stringValue = [animateElement attributeForName:@"repeatCount"].stringValue ?: @"";
     }
 }
 
@@ -1094,6 +1116,9 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (IBAction)doneButtonAction:(id)sender
 {
+    // take over a value that is still being typed
+    [eligiblePathsTableView.window makeFirstResponder:NULL];
+
     [self updateOriginalTextElement];
 
     [self.eligiblePathElementsArray removeAllObjects];
@@ -1116,138 +1141,124 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     self.masterTextElement = NULL;
 
     [textPathPopover performClose:self];
-    
-    [textElementEditor updateDocumentViews];
 }
 
 //==================================================================================
 //	updateOriginalTextElement
 //==================================================================================
 
+// Makes the changes in a copy of the text element, for one Undo step
 - (void)updateOriginalTextElement
 {
+    NSXMLElement * changedCopy = [[textElementEditor.macSVGPluginCallbacks
+            xmlElementForMacsvgid:[self macsvgidOfElement:self.originalTextElement]] copy];
+    NSXMLElement * textPathElement = [changedCopy elementsForName:@"textPath"].firstObject;
+    BOOL isNew = (textPathElement == NULL);
+
     NSInteger rowIndex = eligiblePathsTableView.selectedRow;
-    if (rowIndex != -1)
+    NSString * pathIDString = (rowIndex == -1) ? NULL :
+            [(NSXMLElement *)(self.eligiblePathElementsArray)[rowIndex] attributeForName:@"id"].stringValue;
+
+    if ((changedCopy == NULL) || (isNew && (pathIDString == NULL)))
     {
-        NSXMLElement * selectedPathElement = (self.eligiblePathElementsArray)[rowIndex];
-        NSXMLNode * pathIDAttributeNode = [selectedPathElement attributeForName:@"id"];
-        if (pathIDAttributeNode != NULL)
+        NSBeep();
+        return;
+    }
+
+    if (isNew)
+    {
+        textPathElement = [[NSXMLElement alloc] initWithName:@"textPath"];
+        [textPathElement addAttribute:[NSXMLNode attributeWithName:@"id"
+                stringValue:[self.masterTextPathElement attributeForName:@"id"].stringValue]];
+        [textElementEditor assignMacsvgidsForNode:textPathElement];
+        [changedCopy addChild:textPathElement];
+    }
+
+    [self moveTextOfElement:changedCopy toTextPathElement:textPathElement];
+
+    if (pathIDString != NULL)
+    {
+        [self setAttribute:[self hrefNameOfTextPathElement:textPathElement]
+                value:[@"#" stringByAppendingString:pathIDString] ofElement:textPathElement];
+    }
+    [self setAttribute:@"startOffset" value:[self.masterTextPathElement attributeForName:@"startOffset"].stringValue
+            ofElement:textPathElement];
+
+    // An animate element that was not edited stays as it is
+    NSMutableSet * keptElements = [NSMutableSet set];
+    for (NSXMLElement * oldAnimateElement in [textPathElement elementsForName:@"animate"])
+    {
+        NSString * macsvgid = [self macsvgidOfElement:oldAnimateElement];
+        for (NSXMLElement * aAnimateElement in self.masterAnimateElementsArray)
         {
-            NSString * pathIDString = pathIDAttributeNode.stringValue;
-
-            NSXMLElement * originalTextPathElement = NULL;
-            
-            NSArray * textPathsArray = [self.originalTextElement elementsForName:@"textPath"];
-
-            NSInteger textPathsArrayCount = textPathsArray.count;
-
-            if (textPathsArrayCount == 1)
+            if ([[self macsvgidOfElement:aAnimateElement] isEqualToString:macsvgid])
             {
-                originalTextPathElement = textPathsArray[0];
-            }
-            else if (textPathsArrayCount == 0)
-            {
-                originalTextPathElement = [[NSXMLElement alloc] init];
-                originalTextPathElement.name = @"textPath";
-                [textElementEditor assignMacsvgidsForNode:originalTextPathElement];
-                [self.originalTextElement addChild:originalTextPathElement];
-            }
-            
-            if (originalTextPathElement != NULL)
-            {
-                
-                NSXMLNode * textNodeForOriginalTextElement = NULL;
-                NSXMLNode * textNodeForOriginalTextPathElement = NULL;
-                
-                [self.originalTextElement normalizeAdjacentTextNodesPreservingCDATA:YES];
-                NSArray * textElementChildArray = (self.originalTextElement).children;
-                for (NSXMLNode * aChildNode in textElementChildArray)
+                [keptElements addObject:macsvgid];
+                if ([aAnimateElement.XMLString isEqualToString:loadedAnimateElements[macsvgid]] == NO)
                 {
-                    if (aChildNode.kind == NSXMLTextKind)
-                    {
-                        textNodeForOriginalTextElement = aChildNode;
-                    }
+                    [textPathElement replaceChildAtIndex:oldAnimateElement.index withNode:[aAnimateElement copy]];
                 }
-                
-                NSArray * textPathElementChildArray = originalTextPathElement.children;
-                for (NSXMLNode * aChildNode in textPathElementChildArray)
-                {
-                    if (aChildNode.kind == NSXMLTextKind)
-                    {
-                        textNodeForOriginalTextPathElement = aChildNode;
-                    }
-                    else if (aChildNode.kind == NSXMLElementKind)
-                    {
-                        NSXMLElement * aChildElement = (NSXMLElement *)aChildNode;
-                        NSString * elementTag = aChildElement.name;
-                        if ([elementTag isEqualToString:@"animate"] == YES)
-                        {
-                            NSXMLNode * attributeNameAttributeNode = [aChildElement attributeForName:@"attributeName"];
-                            if (attributeNameAttributeNode != NULL)
-                            {
-                                NSString * attributeNameAttributeString = attributeNameAttributeNode.stringValue;
-                                if ([attributeNameAttributeString isEqualToString:@"startOffset"] == YES)
-                                {
-                                    // remove existing animate element from textPath element
-                                    NSInteger animateElementIndex = aChildElement.index;
-                                    [originalTextPathElement removeChildAtIndex:animateElementIndex];
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                if (textNodeForOriginalTextElement != NULL)
-                {
-                    [textNodeForOriginalTextElement detach];
-                    
-                    if (textNodeForOriginalTextPathElement == NULL)
-                    {
-                        [originalTextPathElement addChild:textNodeForOriginalTextElement];
-                        [originalTextPathElement normalizeAdjacentTextNodesPreservingCDATA:YES];
-                    }
-                }
-
-                [self moveTspanElementsFromTextElement:self.originalTextElement
-                        toTextPathElement:originalTextPathElement];
-                
-                NSXMLNode * pathXlinkHrefAttributeNode = [originalTextPathElement attributeForName:@"xlink:href"];
-                if (pathXlinkHrefAttributeNode == NULL)
-                {
-                    pathXlinkHrefAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-                    pathXlinkHrefAttributeNode.name = @"xlink:href";
-                    pathXlinkHrefAttributeNode.stringValue = @"";
-                    [originalTextPathElement addAttribute:pathXlinkHrefAttributeNode];
-                }
-                NSString * pathXlinkHrefString = [NSString stringWithFormat:@"#%@", pathIDString];
-                pathXlinkHrefAttributeNode.stringValue = pathXlinkHrefString;
-                
-                for (NSXMLElement * aAnimateElement in self.masterAnimateElementsArray)
-                {
-                    NSXMLElement * newAnimateElement = [aAnimateElement copy];
-                    [newAnimateElement detach];
-                    
-                    NSXMLNode * fromAttributeNode = [newAnimateElement attributeForName:@"from"];
-                    if (fromAttributeNode != NULL)
-                    {
-                        NSInteger fromAttributeIndex = fromAttributeNode.index;
-                        [newAnimateElement removeChildAtIndex:fromAttributeIndex];
-                    }
-                    
-                    NSXMLNode * toAttributeNode = [newAnimateElement attributeForName:@"to"];
-                    if (toAttributeNode != NULL)
-                    {
-                        NSInteger toAttributeIndex = toAttributeNode.index;
-                        [newAnimateElement removeChildAtIndex:toAttributeIndex];
-                    }
-                    
-                    [originalTextPathElement addChild:newAnimateElement];
-                }
+                break;
             }
         }
     }
-    
-    //[textElementEditor updateDocumentViews];
+    for (NSXMLElement * aAnimateElement in self.masterAnimateElementsArray)
+    {
+        if ([keptElements containsObject:[self macsvgidOfElement:aAnimateElement]] == NO)
+        {
+            [textPathElement addChild:[aAnimateElement copy]];
+        }
+    }
+
+    [textElementEditor.macSVGPluginCallbacks changeElementsToCopies:@[changedCopy]
+            actionName:isNew ? @"New textPath" : @"Edit textPath"];
+}
+
+//==================================================================================
+//	moveTextOfElement:toTextPathElement:
+//==================================================================================
+
+// Moves the tspan elements, and also the text if the textPath has none
+- (void)moveTextOfElement:(NSXMLElement *)textElement toTextPathElement:(NSXMLElement *)textPathElement
+{
+    BOOL hasText = NO;
+    for (NSXMLNode * aChildNode in textPathElement.children)
+    {
+        hasText = hasText || (aChildNode.kind == NSXMLTextKind);
+    }
+
+    for (NSXMLNode * aChildNode in textElement.children)
+    {
+        BOOL isElement = (aChildNode.kind == NSXMLElementKind);
+        if ((isElement && [@[@"tspan", @"a"] containsObject:aChildNode.name]) ||
+                ((aChildNode.kind == NSXMLTextKind) && (hasText == NO)))
+        {
+            [aChildNode detach];
+            [textPathElement addChild:aChildNode];
+        }
+    }
+}
+
+//==================================================================================
+//	setAttribute:value:ofElement:
+//==================================================================================
+
+// Removes the attribute if the value is empty
+- (void)setAttribute:(NSString *)attributeName value:(NSString *)value ofElement:(NSXMLElement *)element
+{
+    NSXMLNode * attributeNode = [element attributeForName:attributeName];
+    if (value.length == 0)
+    {
+        [element removeAttributeForName:attributeName];
+    }
+    else if (attributeNode != NULL)
+    {
+        attributeNode.stringValue = value;
+    }
+    else
+    {
+        [element addAttribute:[NSXMLNode attributeWithName:attributeName stringValue:value]];
+    }
 }
 
 //==================================================================================
@@ -1534,83 +1545,26 @@ NSComparisonResult pathSort(id element1, id element2, void *context)
 
 - (IBAction)updateTextPathData:(id)sender
 {
-    NSString * startOffsetString = startOffsetValueTextField.stringValue;
-    
-    NSXMLNode * startOffsetAttributeNode = [self.masterTextPathElement attributeForName:@"startOffset"];
-    if (startOffsetAttributeNode == NULL)
-    {
-        startOffsetAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-        startOffsetAttributeNode.name = @"startOffset";
-        startOffsetAttributeNode.stringValue = @"";
-        [self.masterTextPathElement addAttribute:startOffsetAttributeNode];
-    }
-    startOffsetAttributeNode.stringValue = startOffsetString;
-    
-    NSString * animateBeginString = animateBeginValueTextField.stringValue;
-    NSString * animateDurationString = animateDurationValueTextField.stringValue;
-    NSString * animateStartOffsetValuesString = animateStartOffsetValuesTextField.stringValue;
-    NSString * animateFillString = animateFillPopUpButton.titleOfSelectedItem;
-    NSString * animateRepeatCountString = animateRepeatCountComboBox.stringValue;
+    [self setAttribute:@"startOffset" value:startOffsetValueTextField.stringValue ofElement:self.masterTextPathElement];
 
     NSInteger animateRowIndex = animateElementsTableView.selectedRow;
     
     if (animateRowIndex != -1)
     {
         NSXMLElement * selectedAnimateElement = (self.masterAnimateElementsArray)[animateRowIndex];
-        
-        NSXMLNode * animateBeginAttributeNode = [selectedAnimateElement attributeForName:@"begin"];
-        if (animateBeginAttributeNode == NULL)
-        {
-            animateBeginAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            animateBeginAttributeNode.name = @"begin";
-            animateBeginAttributeNode.stringValue = @"";
-            [selectedAnimateElement addAttribute:animateBeginAttributeNode];
-        }
-        animateBeginAttributeNode.stringValue = animateBeginString;
-        
-        NSXMLNode * animateDurationAttributeNode = [selectedAnimateElement attributeForName:@"dur"];
-        if (animateDurationAttributeNode == NULL)
-        {
-            animateDurationAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            animateDurationAttributeNode.name = @"dur";
-            animateDurationAttributeNode.stringValue = @"";
-            [selectedAnimateElement addAttribute:animateDurationAttributeNode];
-        }
-        animateDurationAttributeNode.stringValue = animateDurationString;
-        
-        NSXMLNode * animateFillAttributeNode = [selectedAnimateElement attributeForName:@"fill"];
-        if (animateFillAttributeNode == NULL)
-        {
-            animateFillAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            animateFillAttributeNode.name = @"fill";
-            animateFillAttributeNode.stringValue = @"";
-            [selectedAnimateElement addAttribute:animateFillAttributeNode];
-        }
-        animateFillAttributeNode.stringValue = animateFillString;
-        
-        NSXMLNode * animateStartOffsetValuesAttributeNode = [selectedAnimateElement attributeForName:@"values"];
-        if (animateStartOffsetValuesAttributeNode == NULL)
-        {
-            animateStartOffsetValuesAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            animateStartOffsetValuesAttributeNode.name = @"values";
-            animateStartOffsetValuesAttributeNode.stringValue = @"";
-            [selectedAnimateElement addAttribute:animateStartOffsetValuesAttributeNode];
-        }
-        animateStartOffsetValuesAttributeNode.stringValue = animateStartOffsetValuesString;
-        
-        NSXMLNode * animateRepeatCountAttributeNode = [selectedAnimateElement attributeForName:@"repeatCount"];
-        if (animateRepeatCountAttributeNode == NULL)
-        {
-            animateRepeatCountAttributeNode = [[NSXMLNode alloc] initWithKind:NSXMLAttributeKind];
-            animateRepeatCountAttributeNode.name = @"repeatCount";
-            animateRepeatCountAttributeNode.stringValue = @"";
-            [selectedAnimateElement addAttribute:animateRepeatCountAttributeNode];
-        }
-        animateRepeatCountAttributeNode.stringValue = animateRepeatCountString;
+        [self setAttribute:@"begin" value:animateBeginValueTextField.stringValue ofElement:selectedAnimateElement];
+        [self setAttribute:@"dur" value:animateDurationValueTextField.stringValue ofElement:selectedAnimateElement];
+        [self setAttribute:@"fill" value:animateFillPopUpButton.titleOfSelectedItem ofElement:selectedAnimateElement];
+        [self setAttribute:@"values" value:animateStartOffsetValuesTextField.stringValue ofElement:selectedAnimateElement];
+        [self setAttribute:@"repeatCount" value:animateRepeatCountComboBox.stringValue ofElement:selectedAnimateElement];
     }
     
-    [eligiblePathsTableView reloadData];
+    // This clears the selection
     [animateElementsTableView reloadData];
+    if (animateRowIndex != -1)
+    {
+        [animateElementsTableView selectRowIndexes:[NSIndexSet indexSetWithIndex:animateRowIndex] byExtendingSelection:NO];
+    }
 
     [self makeTextPathPreviewSVG];
     NSString * textPathPreviewXmlString = (self.textPathPreviewXMLDocument).XMLString;
