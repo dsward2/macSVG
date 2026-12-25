@@ -98,7 +98,6 @@
 - (IBAction)generatePathButtonAction:(id)sender
 {
     NSString * inputTextString = inputTextField.stringValue;
-    CGFloat fontSize = inputTextField.floatValue;
     float originX = originXTextField.floatValue;
     float originY = originYTextField.floatValue;
 
@@ -108,20 +107,16 @@
     
     NSFont * font = [self selectedFont];
     
-    if (font != NULL)
+    if (font != NULL && inputTextString.length > 0)
     {
-        NSXMLElement * pathXMLElement = NULL;
-        
         if ([singleOrMultiplePathPopUpButton.titleOfSelectedItem isEqualToString:@"Single Path"] == YES)
         {
-            pathXMLElement = [pathTextGenerator createPathWithString:inputTextString font:font fontSize:fontSize originX:originX originY:originY];
+            [pathTextGenerator createPathWithString:inputTextString font:font originX:originX originY:originY];
         }
         else
         {
-            pathXMLElement = [pathTextGenerator createMultiplePathsWithString:inputTextString font:font fontSize:fontSize originX:originX originY:originY];
+            [pathTextGenerator createMultiplePathsWithString:inputTextString font:font originX:originX originY:originY];
         }
-        
-        //NSLog(@"pathXMLElement = %@", pathXMLElement);
     }
     else
     {
