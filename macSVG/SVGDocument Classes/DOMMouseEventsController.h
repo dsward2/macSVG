@@ -122,7 +122,7 @@ enum {
 @property (readonly) BOOL isMovingPoint;    // with the crosshair tool
 @property (readonly) BOOL drawsWithEditCommands;    // a drawing tool is changing the document
 - (void) endLineDrawing;
-- (void) endTextEditing;
+- (void) nudgeSelectedElementsByPageDelta:(NSPoint)pageDelta keyIsRepeating:(BOOL)keyIsRepeating;
 
 -(void) handleCrosshairToolSelectionForPathXMLElement:(NSXMLElement *)pathXMLElement
         handleDOMElement:(DOMElement *)handleDOMElement;

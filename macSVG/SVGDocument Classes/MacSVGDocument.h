@@ -40,8 +40,6 @@
 
 - (NSInteger)countAllXMLElements;
 
-- (void) updateXMLTextContent:(NSString *)textContent macsvgid:(NSString *)macsvgid;
-
 -(void)assignMacsvgidsForNode:(NSXMLNode *)aNode;
 -(void) assignNewMacsvgidsForNode:(NSXMLNode *)aNode;
 - (void)removeDuplicateNamespaceAttributesAtElement:(NSXMLElement *)aElement;

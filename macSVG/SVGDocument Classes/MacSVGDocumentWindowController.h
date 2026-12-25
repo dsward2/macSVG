@@ -287,7 +287,6 @@
 - (void)showWebBrowserPreviewURL;
 
 - (void) updateXMLOutlineViewSelections;
-- (void) updateXMLTextContent:(NSString *)textContent macsvgid:(NSString *)macsvgid;
 
 //- (void) setAnimationCurrentTime:(NSString *)currentTime;
 

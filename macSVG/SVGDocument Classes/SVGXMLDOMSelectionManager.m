@@ -683,7 +683,6 @@
     if (omitFromSelection == NO)
     {
         int searchItemIdx = 0;
-        int foundItemIdx = 0;
         BOOL continueSearch = NO;
         BOOL selectedItemFound = NO;
         
@@ -700,45 +699,8 @@
             
             if (aXMLElement == aSelectedXMLElement)
             {
-                // crosshair can only select path, polyline or polygon
-                //selectedItemFound = YES;
-                //foundItemIdx = searchItemIdx;
-                //continueSearch = NO;
-                
-                if (macSVGDocumentWindowController.currentToolMode != toolModeCrosshairCursor)
-                {
-                    selectedItemFound = YES;
-                    foundItemIdx = searchItemIdx;
-                    continueSearch = NO;
-                }
-                else
-                {
-                    NSString * elementTag = aSelectedXMLElement.name;
-                    if ([elementTag isEqualToString:@"path"])
-                    {
-                        selectedItemFound = YES;
-                        foundItemIdx = searchItemIdx;
-                        continueSearch = NO;
-                    }
-                    else if ([elementTag isEqualToString:@"polyline"])
-                    {
-                        selectedItemFound = YES;
-                        foundItemIdx = searchItemIdx;
-                        continueSearch = NO;
-                    }
-                    else if ([elementTag isEqualToString:@"polygon"])
-                    {
-                        selectedItemFound = YES;
-                        foundItemIdx = searchItemIdx;
-                        continueSearch = NO;
-                    }
-                    else if ([elementTag isEqualToString:@"line"])
-                    {
-                        selectedItemFound = YES;
-                        foundItemIdx = searchItemIdx;
-                        continueSearch = NO;
-                    }
-                }
+                selectedItemFound = YES;
+                continueSearch = NO;
             }
             
             searchItemIdx++;

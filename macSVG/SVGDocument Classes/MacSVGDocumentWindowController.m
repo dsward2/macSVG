@@ -2311,14 +2311,6 @@
 
 // ================================================================
 
-- (void) updateXMLTextContent:(NSString *)textContent macsvgid:(NSString *)macsvgid
-{
-    MacSVGDocument * macSVGDocument = self.document;
-    [macSVGDocument updateXMLTextContent:(NSString *)textContent macsvgid:macsvgid];
-}
-
-// ================================================================
-
 - (void)windowWillClose:(NSNotification *)notification
 {
     if (modifierKeyMonitor != NULL)

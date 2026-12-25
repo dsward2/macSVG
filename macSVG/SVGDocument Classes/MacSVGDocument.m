@@ -1672,43 +1672,6 @@ style=\"zoom: 1;\">";
 }
 
 //==================================================================================
-//	updateXMLTextContent:macsvgid:
-//==================================================================================
-
-- (void) updateXMLTextContent:(NSString *)textContent macsvgid:(NSString *)macsvgid
-{
-    NSXMLElement * xmlElement = [self xmlElementForMacsvgid:macsvgid];
-    
-    if (xmlElement != NULL)
-    {
-        NSMutableArray * holdChildNodes = [NSMutableArray array];
-        
-        NSArray * children = xmlElement.children;
-        
-        for (NSXMLNode * aChildNode in children)
-        {
-            [aChildNode detach];
-            
-            if (aChildNode.kind != NSXMLTextKind)
-            {
-                [holdChildNodes addObject:aChildNode];  // preserve child for restoration
-            }
-        }
-    
-        xmlElement.stringValue = textContent;    // removes existing child nodes
-        
-        for (NSXMLNode * aChildNode in holdChildNodes)
-        {
-            [xmlElement addChild:aChildNode];       // restore child nodes
-        }
-        
-        [xmlElement normalizeAdjacentTextNodesPreservingCDATA:YES];
-    }
-    
-    [self.macSVGDocumentWindowController reloadData];
-}
-
-//==================================================================================
 //	applyEditCommands:error:
 //==================================================================================
 
