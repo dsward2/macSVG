@@ -16,6 +16,7 @@
 
 @class ScriptNetworkPolicy;
 @class HiddenPageClock;
+@class MacSVGExportImagesProgress;
 
 @interface SVGtoImagesConverter : NSObject
 
@@ -44,9 +45,7 @@
 @property (strong) ScriptNetworkPolicy * networkPolicy;
 @property (strong) HiddenPageClock * clock;
 
-@property (weak) NSTextField * currentTimeTextLabel;
-@property (weak) NSWindow * exportingImagesSheet;
-@property (weak) NSWindow * hostWindow;
+@property (strong) MacSVGExportImagesProgress * progress;
 
 // For the formats PNG, JPEG and TIFF of the Export Images sheet
 + (NSString *)fileExtensionForFormat:(NSString *)formatString;
@@ -58,9 +57,7 @@
         outputFormat:(NSString *)outputFormatString
         outputOptions:(NSString *)outputOptionsString
         includeAlpha:(BOOL)includeAlpha
-        currentTimeTextLabel:(NSTextField *)currentTimeTextLabel
-        exportingImagesSheet:(NSWindow *)exportingImagesSheet
-        hostWindow:(NSWindow *)hostWindow;
+        progress:(MacSVGExportImagesProgress *)progress;
 
 @end
 

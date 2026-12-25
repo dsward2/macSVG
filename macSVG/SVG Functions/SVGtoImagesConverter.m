@@ -9,6 +9,7 @@
 #import "ScriptNetworkPolicy.h"
 #import "HiddenPageClock.h"
 #import "SVGtoImagesConverter.h"
+#import "macSVG-Swift.h"
 #import "MacSVGDocumentWindowController.h"
 
 #pragma clang diagnostic push
@@ -38,7 +39,7 @@
 
 //==================================================================================
 // writeSVGAnimationAsImages:svgXmlString:width:height:startTime:endTime:framesPerSecond:outputFormat:
-//        outputOptions:includeAlpha:currentTimeTextLabel:exportingImagesSheet:hostWindow:
+//        outputOptions:includeAlpha:progress:
 //==================================================================================
 
 - (void) writeSVGAnimationAsImages:(NSString*)path
@@ -49,9 +50,7 @@
         outputFormat:(NSString *)outputFormatString
         outputOptions:(NSString *)outputOptionsString
         includeAlpha:(BOOL)includeAlpha
-        currentTimeTextLabel:(NSTextField *)currentTimeTextLabel
-        exportingImagesSheet:(NSWindow *)exportingImagesSheet
-        hostWindow:(NSWindow *)hostWindow
+        progress:(MacSVGExportImagesProgress *)progress
 {
     self.path = path;
     
@@ -74,16 +73,14 @@
         self.totalFrameCount += (NSInteger)floor((endTime - startTime) * framesPerSecond + 0.001);
     }
     
-    self.currentTimeTextLabel = currentTimeTextLabel;
-    self.exportingImagesSheet = exportingImagesSheet;
-    self.hostWindow = hostWindow;
+    self.progress = progress;
     
     self.outputFormatString = outputFormatString;
     self.outputOptionsString = outputOptionsString;
     self.includeAlpha = includeAlpha;
 
     NSString * currentTimeString = [NSString stringWithFormat:@"%f", self.currentTime];
-    self.currentTimeTextLabel.stringValue = currentTimeString;
+    self.progress.currentTime = currentTimeString;
 
     if ([outputOptionsString isEqualToString:@"Current Image Only"] == YES)
     {
@@ -159,7 +156,7 @@
     DOMElement * svgElement = domDocument.documentElement;
     
     NSString * currentTimeString = [NSString stringWithFormat:@"%f", self.currentTime];
-    self.currentTimeTextLabel.stringValue = currentTimeString;
+    self.progress.currentTime = currentTimeString;
 
     [self.clock advanceToTime:self.currentTime];
 
@@ -224,7 +221,7 @@
         outputPath = [self pathForFrame];
     }
     
-    self.macSVGDocumentWindowController.exportingImagesPathTextField.stringValue = outputPath;
+    self.progress.path = outputPath;
     
     NSError * writeError = nil;
     BOOL writeResult = [imageData writeToFile:outputPath options:0 error:&writeError];
@@ -236,7 +233,7 @@
         if ([self.outputOptionsString isEqualToString:@"Animation Images"] == YES)
         {
             // the other frames would most likely fail as well
-            [self.macSVGDocumentWindowController exportingImagesDoneAction:self];
+            [self.macSVGDocumentWindowController exportingImagesDone];
             [self.macSVGDocumentWindowController showImagesExportError:writeError];
             return;
         }
@@ -244,7 +241,7 @@
 
     if ([self.outputOptionsString isEqualToString:@"Current Image Only"] == YES)
     {
-        [self.macSVGDocumentWindowController exportingImagesDoneAction:self];
+        [self.macSVGDocumentWindowController exportingImagesDone];
     }
     else if ([self.outputOptionsString isEqualToString:@"Animation Images"] == YES)
     {
@@ -254,7 +251,7 @@
         if (self.frameCount >= self.totalFrameCount)
         {
             // process is completed
-            [self.macSVGDocumentWindowController exportingImagesDoneAction:self];
+            [self.macSVGDocumentWindowController exportingImagesDone];
         }
         else
         {

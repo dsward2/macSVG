@@ -141,33 +141,7 @@
 @property(weak) IBOutlet NSTextField * videoHeightHintTextField;
 @property(weak) IBOutlet NSTextField * generatingVideoTitleTextField;
 
-@property(weak) IBOutlet NSWindow * exportImagesSheet;
-@property(weak) IBOutlet NSPopUpButton * exportImagesFormatPopUpButton;
-@property(weak) IBOutlet NSPopUpButton * exportImagesOutputOptionsPopUpButton;
-@property(weak) IBOutlet NSButton * exportImagesAlphaChannelCheckBoxButton;
-@property(weak) IBOutlet NSTextField * exportImagesWidthTextField;
-@property(weak) IBOutlet NSTextField * exportImagesHeightTextField;
-@property(weak) IBOutlet NSTextField * exportImagesStartTimeTextField;
-@property(weak) IBOutlet NSTextField * exportImagesStartTimeLabelTextField;
-@property(weak) IBOutlet NSTextField * exportImagesEndTimeTextField;
-@property(weak) IBOutlet NSTextField * exportImagesEndTimeLabelTextField;
-@property(weak) IBOutlet NSTextField * exportImagesFramesPerSecondTextField;
-@property(weak) IBOutlet NSTextField * exportImagesFramesPerSecondLabelTextField;
-@property(weak) IBOutlet NSButton * exportImagesOKButton;
-@property(weak) IBOutlet NSButton * exportImagesCancelButton;
 
-@property(weak) IBOutlet NSWindow * exportingImagesSheet;
-@property(weak) IBOutlet NSTextField * exportingImagesFormatTextField;
-@property(weak) IBOutlet NSTextField * exportingImagesOutputOptionsTextField;
-@property(weak) IBOutlet NSTextField * exportingImagesPathTextField;
-@property(weak) IBOutlet NSTextField * exportingImagesWidthTextField;
-@property(weak) IBOutlet NSTextField * exportingImagesHeightTextField;
-@property(weak) IBOutlet NSTextField * exportingImagesStartTimeTextField;
-@property(weak) IBOutlet NSTextField * exportingImagesEndTimeTextField;
-@property(weak) IBOutlet NSTextField * exportingImagesCurrentTimeTextField;
-@property(weak) IBOutlet NSTextField * exportingImagesFramesPerSecondTextField;
-@property(weak) IBOutlet NSTextField * exportingImagesAlphaChannelTextField;
-@property(weak) IBOutlet NSButton * exportingImagesCancelButton;
 
 
 
@@ -364,15 +338,9 @@
 
 #pragma clang diagnostic pop
 
-- (IBAction) exportImagesButtonAction:(id)sender;
-- (IBAction) cancelExportImagesButtonAction:(id)sender;
-
 - (void)setWebViewCursor;
 
-- (IBAction)updateExportImageUI:(id)sender;
-
-- (IBAction) cancelExportingImagesButtonAction:(id)sender;
-- (IBAction) exportingImagesDoneAction:(id)sender;
+- (void)exportingImagesDone;
 - (void)showImagesExportError:(NSError *)error;
 
 - (NSMutableArray *) contextMenuItemsForPlugin;

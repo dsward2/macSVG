@@ -688,6 +688,7 @@
 		0E9B317B149E9DCE008E38C7 /* AnimationTimelineElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E9B317A149E9DCE008E38C7 /* AnimationTimelineElement.swift */; };
 		0E9B317F149EA4E6008E38C7 /* AnimationTimespan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E9B317E149EA4E6008E38C7 /* AnimationTimespan.swift */; };
 		0E5C7A172F0A1B2C003D4E51 /* DOMElement+Measurements.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A162F0A1B2C003D4E51 /* DOMElement+Measurements.m */; };
+		0E5C7A612F0A1B2C003D4E51 /* ExportImagesSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A602F0A1B2C003D4E51 /* ExportImagesSheet.swift */; };
 		0E5C7A142F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */; };
 		0E9C05FB1449582B0011EE06 /* XMLAttributesTableView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E9C05FA1449582B0011EE06 /* XMLAttributesTableView.m */; };
 		0E9C42051E0115D500E3A668 /* animate_stroke-dasharray_on_path.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E9C42041E01132C00E3A668 /* animate_stroke-dasharray_on_path.svg */; };
@@ -2551,6 +2552,7 @@
 		0E9B317E149EA4E6008E38C7 /* AnimationTimespan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimationTimespan.swift; sourceTree = "<group>"; };
 		0E5C7A182F0A1B2C003D4E51 /* DOMElement+Measurements.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "DOMElement+Measurements.h"; sourceTree = "<group>"; };
 		0E5C7A162F0A1B2C003D4E51 /* DOMElement+Measurements.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "DOMElement+Measurements.m"; sourceTree = "<group>"; };
+		0E5C7A602F0A1B2C003D4E51 /* ExportImagesSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportImagesSheet.swift; sourceTree = "<group>"; };
 		0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSVGEditorState.swift; sourceTree = "<group>"; };
 		0E5C7A3C2F0A1B2C003D4E51 /* EditCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommand.swift; sourceTree = "<group>"; };
 		0E5C7A412F0A1B2C003D4E51 /* EditCommandList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandList.swift; sourceTree = "<group>"; };
@@ -4723,6 +4725,7 @@
 				0E9B317E149EA4E6008E38C7 /* AnimationTimespan.swift */,
 				0E5C7A182F0A1B2C003D4E51 /* DOMElement+Measurements.h */,
 				0E5C7A162F0A1B2C003D4E51 /* DOMElement+Measurements.m */,
+				0E5C7A602F0A1B2C003D4E51 /* ExportImagesSheet.swift */,
 				0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */,
 				0E5C7A3C2F0A1B2C003D4E51 /* EditCommand.swift */,
 				0E5C7A412F0A1B2C003D4E51 /* EditCommandList.swift */,
@@ -6814,6 +6817,7 @@
 				0EC7C1A724299DAA00C16DFD /* GCDWebServerDataRequest.m in Sources */,
 				0E9B317F149EA4E6008E38C7 /* AnimationTimespan.swift in Sources */,
 				0E5C7A172F0A1B2C003D4E51 /* DOMElement+Measurements.m in Sources */,
+				0E5C7A612F0A1B2C003D4E51 /* ExportImagesSheet.swift in Sources */,
 				0E5C7A142F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */,
 				0E5C7A3D2F0A1B2C003D4E51 /* EditCommand.swift in Sources */,
 				0E5C7A422F0A1B2C003D4E51 /* EditCommandList.swift in Sources */,
