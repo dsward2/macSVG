@@ -69,6 +69,15 @@ Printing description of aAttributeDictionary:
 }
 
 //==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    editorUIFrameController = objects.editorUIFrameController;
+}
+
+//==================================================================================
 //	connectToPane:
 //==================================================================================
 

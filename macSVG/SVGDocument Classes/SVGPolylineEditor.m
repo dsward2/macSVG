@@ -57,6 +57,19 @@
 }
 
 //==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    macSVGDocumentWindowController = objects.windowController;
+    svgWebKitController = objects.svgWebKitController;
+    svgXMLDOMSelectionManager = objects.svgXMLDOMSelectionManager;
+    domMouseEventsController = objects.domMouseEventsController;
+    toolSettings = objects.toolSettings;
+}
+
+//==================================================================================
 //	allocFloatString:
 //==================================================================================
 

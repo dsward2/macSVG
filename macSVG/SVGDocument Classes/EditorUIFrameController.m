@@ -52,6 +52,21 @@
 }
 
 //==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    self.macSVGDocumentWindowController = objects.windowController;
+    self.xmlAttributesTableController = objects.xmlAttributesTableController;
+    self.elementEditorPlugInController = objects.elementEditorPlugInController;
+    self.attributeEditorPlugInController = objects.attributeEditorPlugInController;
+    self.attributeEditorController = objects.attributeEditorController;
+    self.textEditorController = objects.textEditorController;
+    self.validAttributesController = objects.validAttributesController;
+}
+
+//==================================================================================
 //	connectToPane:
 //==================================================================================
 

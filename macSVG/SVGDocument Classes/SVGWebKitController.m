@@ -115,6 +115,18 @@
 }
 
 //==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    self.macSVGDocumentWindowController = objects.windowController;
+    self.domSelectionControlsManager = objects.domSelectionControlsManager;
+    self.svgXMLDOMSelectionManager = objects.svgXMLDOMSelectionManager;
+    self.domMouseEventsController = objects.domMouseEventsController;
+}
+
+//==================================================================================
 //	connectToPane:
 //==================================================================================
 

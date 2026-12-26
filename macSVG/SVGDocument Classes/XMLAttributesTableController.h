@@ -8,15 +8,16 @@
 
 #import <Foundation/Foundation.h>
 #import "MacSVGPanelProtocols.h"
+#import "MacSVGDocumentObjects.h"
 
 @class MacSVGDocumentWindowController;
 @class XMLAttributesTableView;
 @class MacSVGAttributesPaneController;
 
 @interface XMLAttributesTableController : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSTextFieldDelegate, NSControlTextEditingDelegate,
-        MacSVGAttributesTableEditing>
+        MacSVGAttributesTableEditing, MacSVGDocumentObject>
 {
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
 }
 

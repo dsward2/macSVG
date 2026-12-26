@@ -7,16 +7,17 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "MacSVGDocumentObjects.h"
 
 @class EditorUIFrameController;
 @class DOMEvent;
 @class SVGXMLDOMSelectionManager;
 @class MacSVGAttributesPaneController;
 
-@interface ElementEditorPlugInController : NSObject
+@interface ElementEditorPlugInController : NSObject <MacSVGDocumentObject>
 {
-    IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-    IBOutlet EditorUIFrameController * editorUIFrameController;
+    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    EditorUIFrameController * editorUIFrameController;
     NSView * elementEditorPlugInView;
 }
 

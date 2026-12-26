@@ -7,13 +7,14 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "MacSVGDocumentObjects.h"
 
 @class EditorUIFrameController;
 @class MacSVGAttributesPaneController;
 
-@interface ValidAttributesController : NSObject <NSTableViewDelegate, NSTableViewDataSource>
+@interface ValidAttributesController : NSObject <NSTableViewDelegate, NSTableViewDataSource, MacSVGDocumentObject>
 {
-    IBOutlet EditorUIFrameController * editorUIFrameController;
+    EditorUIFrameController * editorUIFrameController;
     NSView * validAttributesFrameView;
 }
 

@@ -13,7 +13,7 @@
 
 @interface PathFunctions : NSObject
 
-@property (weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property (weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
 - (NSMutableArray *)convertToAbsoluteCoordinates:(NSXMLElement *)pathElement;
 - (NSMutableArray *)convertCurvesToAbsoluteCubicBezier:(NSXMLElement *)pathElement;

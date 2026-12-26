@@ -10,6 +10,7 @@
 #import "FilterGeneratorWindowController.h"
 #import "AnimationHelperWindowController.h"
 #import "MacSVGDocument.h"
+#import "MacSVGDocumentObjects.h"
 
 #import "MacSVGPlugin/MacSVGPlugin.h"
 #import "SVGDTDData.h"
@@ -28,6 +29,7 @@
 #import "HorizontalRulerView.h"
 #import "CheckeredBackgroundView.h"
 #import "AnimationTimelineView.h"
+#import "SynchroScrollView.h"
 #import "TimelineLabelsTableViewDelegate.h"
 #import "AnimationTimescaleView.h"
 #import "ElementIDController.h"
@@ -1400,7 +1402,10 @@
 {
     [super windowDidLoad];
 
-    [self setUpCanvasPane];         // first, because the other panes use the canvas
+    [self setUpObjects];            // first, because everything below uses them
+    [self setUpNewElementSettings];
+
+    [self setUpCanvasPane];         // before the other panes, because they use the canvas
     [self setUpOutlinePane];
     [self setUpTimelinePane];
     [self setUpAttributesPane];
@@ -1478,6 +1483,36 @@
 
     [self.window makeKeyWindow];
     [self.window makeMainWindow];
+}
+
+// ================================================================
+
+// Makes the objects of this window and connects the views of its XIB to them. The panes connect their own views.
+- (void)setUpObjects
+{
+    documentObjects = [[MacSVGDocumentObjects alloc] initWithWindowController:self];
+
+    self.toolSettings = documentObjects.toolSettings;
+    self.svgWebKitController = documentObjects.svgWebKitController;
+    self.svgXMLDOMSelectionManager = documentObjects.svgXMLDOMSelectionManager;
+    self.xmlOutlineController = documentObjects.xmlOutlineController;
+    self.xmlAttributesTableController = documentObjects.xmlAttributesTableController;
+    self.svgElementsTableController = documentObjects.svgElementsTableController;
+    self.editorUIFrameController = documentObjects.editorUIFrameController;
+    self.svgHelpManager = documentObjects.svgHelpManager;
+    self.pathFunctions = documentObjects.pathFunctions;
+    self.embeddedFontEncoder = documentObjects.embeddedFontEncoder;
+    svgToCoreGraphicsConverter = documentObjects.svgToCoreGraphicsConverter;
+
+    [self.svgElementsTableController connectToTableView:elementsTableView categoriesPopUpButton:elementCategoriesPopUpButton];
+
+    self.xmlOutlineController.xmlTextEditSheet = xmlTextEditSheet;
+    self.xmlOutlineController.xmlTextEditView = xmlTextEditView;
+    self.xmlOutlineController.editErrorTextField = xmlTextEditErrorTextField;
+    xmlTextEditApplyButton.target = self.xmlOutlineController;
+    xmlTextEditApplyButton.action = @selector(applyEditXMLText:);
+    xmlTextEditCancelButton.target = self.xmlOutlineController;
+    xmlTextEditCancelButton.action = @selector(cancelEditXMLText:);
 }
 
 // ================================================================
@@ -1664,10 +1699,9 @@
 
 // ================================================================
 
-- (void)awakeFromNib 
+// What the drawing tools make until the user changes it
+- (void)setUpNewElementSettings
 {
-    [super awakeFromNib];
-    
     NSURL * requestURL = [NSURL URLWithString:@"https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/250px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg"];
     NSString * pathExtension = requestURL.pathExtension;
     NSString * mimeType = @"image/jpeg";

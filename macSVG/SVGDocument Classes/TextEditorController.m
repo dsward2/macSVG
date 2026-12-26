@@ -18,6 +18,15 @@
 @implementation TextEditorController
 
 //==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    editorUIFrameController = objects.editorUIFrameController;
+}
+
+//==================================================================================
 //	connectToPane:
 //==================================================================================
 

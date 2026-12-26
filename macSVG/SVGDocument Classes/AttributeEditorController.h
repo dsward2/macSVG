@@ -7,13 +7,14 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "MacSVGDocumentObjects.h"
 
 @class EditorUIFrameController;
 @class MacSVGAttributesPaneController;
 
-@interface AttributeEditorController : NSObject
+@interface AttributeEditorController : NSObject <MacSVGDocumentObject>
 {
-    IBOutlet EditorUIFrameController * editorUIFrameController;
+    EditorUIFrameController * editorUIFrameController;
     NSView * attributeEditorView;
     NSTextView * attributeEditorTextView;
 }

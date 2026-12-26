@@ -9,6 +9,7 @@
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 #import "MacSVGPanelProtocols.h"
+#import "MacSVGDocumentObjects.h"
 
 @class XMLOutlineView;
 @class MacSVGDocumentWindowController;
@@ -23,10 +24,10 @@
 
 
 @interface XMLOutlineController : NSObject <NSOutlineViewDelegate, NSOutlineViewDataSource, NSMenuDelegate, NSMenuItemValidation, NSTextViewDelegate,
-        MacSVGOutlineEditing>
+        MacSVGOutlineEditing, MacSVGDocumentObject>
 {
-    IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
-    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
+    DOMSelectionControlsManager * domSelectionControlsManager;
+    id<MacSVGToolSettingsReading> toolSettings;
 @private
     NSMutableDictionary * iconImagesDictionary;
     BOOL draggingOutlineItems;
@@ -34,11 +35,11 @@
     BOOL acceptingDrop;
 }
 
-@property(weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property(weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 @property(weak, readonly) XMLOutlineView * xmlOutlineView;
-@property(weak) IBOutlet NSWindow * xmlTextEditSheet;
-@property(strong) IBOutlet NSTextField * editErrorTextField;
-@property(strong) IBOutlet NSTextView * xmlTextEditView;
+@property(weak) NSWindow * xmlTextEditSheet;
+@property(strong) NSTextField * editErrorTextField;
+@property(strong) NSTextView * xmlTextEditView;
 
 @property (strong) NSArray * holdSelectedItems;
 

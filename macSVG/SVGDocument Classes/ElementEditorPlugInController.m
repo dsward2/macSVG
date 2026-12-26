@@ -52,6 +52,16 @@
 }
 
 //==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    svgXMLDOMSelectionManager = objects.svgXMLDOMSelectionManager;
+    editorUIFrameController = objects.editorUIFrameController;
+}
+
+//==================================================================================
 //	connectToPane:
 //==================================================================================
 

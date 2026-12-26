@@ -9,8 +9,6 @@
     <objects>
         <customObject id="-2" userLabel="File's Owner" customClass="MacSVGDocumentWindowController">
             <connections>
-                <outlet property="editorUIFrameController" destination="100822" id="L7A-KU-vsK"/>
-                <outlet property="embeddedFontEncoder" destination="100901" id="100902"/>
                 <outlet property="fillCheckboxButton" destination="HGw-vH-PAf" id="mPY-pS-Jm7"/>
                 <outlet property="fillColorWell" destination="100429" id="100500"/>
                 <outlet property="generateHTML5VideoSheet" destination="VLS-7i-fiK" id="sCV-NC-E2J"/>
@@ -28,7 +26,6 @@
                 <outlet property="generatingVideoStartTimeTextField" destination="srp-Bw-Yr0" id="6HB-nK-eNY"/>
                 <outlet property="generatingVideoWidthTextField" destination="76R-Cq-f3G" id="hSL-uG-cjF"/>
                 <outlet property="liveCoordinatesTextField" destination="100918" id="100920"/>
-                <outlet property="pathFunctions" destination="qTF-9d-UjN" id="nVN-UP-I4I"/>
                 <outlet property="shareWebPreviewURLButton" destination="r3r-hy-qJs" id="Cmp-fU-Dxr"/>
                 <outlet property="showElementHelpButton" destination="wKG-3D-tRP" id="0BL-Ew-19B"/>
                 <outlet property="strokeCheckboxButton" destination="XVC-Qz-Pca" id="Mki-1X-egJ"/>
@@ -36,17 +33,18 @@
                 <outlet property="strokeWidthTextField" destination="pmP-TV-G3Z" id="AVu-ch-913"/>
                 <outlet property="strokeWidthUnitPopUpButton" destination="0xc-Sw-uwl" id="KR7-2L-LAb"/>
                 <outlet property="svgElementsPanel" destination="100623" id="100630"/>
-                <outlet property="svgElementsTableController" destination="100617" id="100620"/>
-                <outlet property="svgHelpManager" destination="b5z-RB-UgA" id="5dS-Yr-UUP"/>
-                <outlet property="svgToCoreGraphicsConverter" destination="i8Q-zE-1eA" id="U8k-4f-I0J"/>
                 <outlet property="svgToolsPanel" destination="100279" id="100613"/>
                 <outlet property="toolPaletteContainer" destination="OYM-IT-UiM" id="tPc-7w-Rk4"/>
                 <outlet property="toolsAndElementsSwitchContainer" destination="hbS-Wt-c01" id="hbS-Wt-o01"/>
-                <outlet property="svgWebKitController" destination="100193" id="100507"/>
-                <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="qfB-by-hSJ"/>
                 <outlet property="toolSettingsButton" destination="r2z-Ss-rln" id="9ZV-Lq-nZr"/>
-                <outlet property="toolSettings" destination="hC3-fr-n9V" id="gBH-96-PYT"/>
                 <outlet property="toolsAndElementsView" destination="100609" id="100614"/>
+                <outlet property="elementsTableView" destination="100558" id="oBj-Ou-t00"/>
+                <outlet property="elementCategoriesPopUpButton" destination="100624" id="oBj-Ou-t01"/>
+                <outlet property="xmlTextEditSheet" destination="Iyg-E5-z3f" id="oBj-Ou-t02"/>
+                <outlet property="xmlTextEditView" destination="NmF-6Q-pjy" id="oBj-Ou-t03"/>
+                <outlet property="xmlTextEditErrorTextField" destination="gZh-Gv-zcc" id="oBj-Ou-t04"/>
+                <outlet property="xmlTextEditApplyButton" destination="JPq-UN-yxl" id="oBj-Ou-t05"/>
+                <outlet property="xmlTextEditCancelButton" destination="a68-NA-awN" id="oBj-Ou-t06"/>
                 <outlet property="toolsAndElementsPane" destination="100566" id="sPv-Ow-s01"/>
                 <outlet property="videoCancelButton" destination="Mx3-k5-ZId" id="7h3-ut-15s"/>
                 <outlet property="videoEndTimeTextField" destination="PUC-YN-hNz" id="uYz-y6-GFy"/>
@@ -57,8 +55,6 @@
                 <outlet property="videoWidthTextField" destination="wLL-AE-7g5" id="CIJ-d7-HpY"/>
                 <outlet property="webBrowserPreviewButton" destination="sl0-CF-jPd" id="FCS-9C-iae"/>
                 <outlet property="window" destination="5" id="100041"/>
-                <outlet property="xmlAttributesTableController" destination="100256" id="100260"/>
-                <outlet property="xmlOutlineController" destination="100214" id="100238"/>
             </connections>
         </customObject>
         <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
@@ -78,128 +74,6 @@
             <point key="canvasLocation" x="703" y="438"/>
         </window>
         <customObject id="-3" userLabel="Application" customClass="NSObject"/>
-        <customObject id="Trh-Of-KTR" userLabel="SVGXMLDOMSelectionManager" customClass="SVGXMLDOMSelectionManager">
-            <connections>
-                <outlet property="domSelectionControlsManager" destination="qWY-VJ-0Fx" id="4Gn-SV-zhT"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="D9P-Ri-KJ7"/>
-                <outlet property="svgWebKitController" destination="100193" id="RQK-nw-UwB"/>
-            </connections>
-        </customObject>
-        <customObject id="100214" userLabel="XMLOutlineController" customClass="XMLOutlineController">
-            <connections>
-                <outlet property="domSelectionControlsManager" destination="qWY-VJ-0Fx" id="4XI-fe-Tvh"/>
-                <outlet property="editErrorTextField" destination="gZh-Gv-zcc" id="EOR-I6-hFa"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="564-pB-YEa"/>
-                <outlet property="toolSettings" destination="hC3-fr-n9V" id="nyJ-lJ-mcy"/>
-                <outlet property="xmlTextEditSheet" destination="Iyg-E5-z3f" id="sVs-Vs-l0q"/>
-                <outlet property="xmlTextEditView" destination="NmF-6Q-pjy" id="bWB-AI-f0O"/>
-            </connections>
-        </customObject>
-        <customObject id="100256" userLabel="XMLAttributesTableController" customClass="XMLAttributesTableController">
-            <connections>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="dTf-s0-88s"/>
-            </connections>
-        </customObject>
-        <customObject id="100617" userLabel="SVGElementsTableController" customClass="SVGElementsTableController">
-            <connections>
-                <outlet property="elementCategoriesPopUpButton" destination="100624" id="100669"/>
-                <outlet property="elementsTableView" destination="100558" id="100618"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="0OU-NZ-AGn"/>
-            </connections>
-        </customObject>
-        <customObject id="100193" userLabel="SVGWebKitController" customClass="SVGWebKitController">
-            <connections>
-                <outlet property="domMouseEventsController" destination="100938" id="100942"/>
-                <outlet property="domSelectionControlsManager" destination="qWY-VJ-0Fx" id="dx8-kV-iN2"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="5AH-05-7i9"/>
-                <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="Xcz-2E-bt1"/>
-            </connections>
-        </customObject>
-        <customObject id="100938" userLabel="DOMMouseEventsController" customClass="DOMMouseEventsController">
-            <connections>
-                <outlet property="domSelectionControlsManager" destination="qWY-VJ-0Fx" id="WRY-UJ-kyv"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="u4i-AW-zvQ"/>
-                <outlet property="svgLineEditor" destination="5Cb-if-XFA" id="ASe-TJ-V7y"/>
-                <outlet property="svgPathEditor" destination="100604" id="100941"/>
-                <outlet property="svgPolylineEditor" destination="sk1-vW-kxu" id="cTM-Oa-QLi"/>
-                <outlet property="svgWebKitController" destination="100193" id="100944"/>
-                <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="WGg-HU-XuM"/>
-            </connections>
-        </customObject>
-        <customObject id="qWY-VJ-0Fx" userLabel="DOMSelectionControlsManager" customClass="DOMSelectionControlsManager">
-            <connections>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="CQ6-zu-6Qe"/>
-                <outlet property="svgWebKitController" destination="100193" id="Taj-lQ-VPN"/>
-                <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="xyH-gn-U3d"/>
-                <outlet property="toolSettings" destination="hC3-fr-n9V" id="Rgh-5W-HEG"/>
-            </connections>
-        </customObject>
-        <customObject id="100604" userLabel="SVGPathEditor" customClass="SVGPathEditor">
-            <connections>
-                <outlet property="domMouseEventsController" destination="100938" id="100943"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="f43-mr-62B"/>
-                <outlet property="svgWebKitController" destination="100193" id="100605"/>
-                <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="wr8-Hp-WLJ"/>
-                <outlet property="toolSettings" destination="hC3-fr-n9V" id="RdS-mg-muQ"/>
-            </connections>
-        </customObject>
-        <customObject id="sk1-vW-kxu" userLabel="SVGPolylineEditor" customClass="SVGPolylineEditor">
-            <connections>
-                <outlet property="domMouseEventsController" destination="100938" id="8UM-6d-RHF"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="uvJ-Ho-NGp"/>
-                <outlet property="svgWebKitController" destination="100193" id="G0M-nK-HvQ"/>
-                <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="qVO-pJ-wTg"/>
-                <outlet property="toolSettings" destination="hC3-fr-n9V" id="Ddl-L4-Xg1"/>
-            </connections>
-        </customObject>
-        <customObject id="5Cb-if-XFA" userLabel="SVGLineEditor" customClass="SVGLineEditor">
-            <connections>
-                <outlet property="domMouseEventsController" destination="100938" id="X8X-bt-ya4"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="NLF-1L-51h"/>
-                <outlet property="svgWebKitController" destination="100193" id="dDk-9t-xAY"/>
-                <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="bqm-ww-EL6"/>
-                <outlet property="toolSettings" destination="hC3-fr-n9V" id="x6S-69-BvN"/>
-            </connections>
-        </customObject>
-        <customObject id="100822" customClass="EditorUIFrameController">
-            <connections>
-                <outlet property="attributeEditorController" destination="100823" id="100826"/>
-                <outlet property="attributeEditorPlugInController" destination="100824" id="nbp-4O-W5F"/>
-                <outlet property="elementEditorPlugInController" destination="100965" id="zNM-DY-Qga"/>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="glI-8J-lXK"/>
-                <outlet property="textEditorController" destination="100851" id="100881"/>
-                <outlet property="validAttributesController" destination="100825" id="100828"/>
-                <outlet property="xmlAttributesTableController" destination="100256" id="3Va-Bb-ujb"/>
-            </connections>
-        </customObject>
-        <customObject id="100965" customClass="ElementEditorPlugInController">
-            <connections>
-                <outlet property="editorUIFrameController" destination="100822" id="EbC-7r-igo"/>
-                <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="OhO-Az-mVH"/>
-            </connections>
-        </customObject>
-        <customObject id="100824" customClass="AttributeEditorPlugInController">
-            <connections>
-                <outlet property="editorUIFrameController" destination="100822" id="aeJ-JR-zAa"/>
-                <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="zGs-UV-btC"/>
-            </connections>
-        </customObject>
-        <customObject id="100823" customClass="AttributeEditorController">
-            <connections>
-                <outlet property="editorUIFrameController" destination="100822" id="Heu-gg-LPB"/>
-            </connections>
-        </customObject>
-        <customObject id="100851" customClass="TextEditorController">
-            <connections>
-                <outlet property="editorUIFrameController" destination="100822" id="phI-49-Wfp"/>
-            </connections>
-        </customObject>
-        <customObject id="100825" customClass="ValidAttributesController">
-            <connections>
-                <outlet property="editorUIFrameController" destination="100822" id="dou-TP-EuM"/>
-            </connections>
-        </customObject>
-        <customObject id="100901" customClass="EmbeddedFontEncoder"/>
         <customView id="100566" userLabel="Tools and Elements Pane">
             <rect key="frame" x="0.0" y="0.0" width="191" height="251"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
@@ -397,10 +271,6 @@
                                         </prototypeCellViews>
                                     </tableColumn>
                                 </tableColumns>
-                                <connections>
-                                    <outlet property="dataSource" destination="100617" id="100621"/>
-                                    <outlet property="delegate" destination="100617" id="100622"/>
-                                </connections>
                             </tableView>
                         </subviews>
                     </clipView>
@@ -449,9 +319,6 @@
                             </items>
                         </menu>
                     </popUpButtonCell>
-                    <connections>
-                        <action selector="elementCategoriesPopUpButtonAction:" target="100617" id="100668"/>
-                    </connections>
                 </popUpButton>
                 <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="wKG-3D-tRP">
                     <rect key="frame" x="128" y="166" width="62" height="28"/>
@@ -467,8 +334,6 @@
             </subviews>
             <point key="canvasLocation" x="-358" y="-136"/>
         </customView>
-        <customObject id="hC3-fr-n9V" userLabel="Tool Settings" customClass="MacSVGToolSettings">
-        </customObject>
         <window title="Window" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="Iyg-E5-z3f">
             <windowStyleMask key="styleMask" titled="YES" resizable="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
@@ -512,9 +377,6 @@
                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                             <font key="font" metaFont="system"/>
                         </buttonCell>
-                        <connections>
-                            <action selector="applyEditXMLText:" target="100214" id="rjM-NJ-oGK"/>
-                        </connections>
                     </button>
                     <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="a68-NA-awN">
                         <rect key="frame" x="304" y="9" width="82" height="32"/>
@@ -526,9 +388,6 @@
 Gw
 </string>
                         </buttonCell>
-                        <connections>
-                            <action selector="cancelEditXMLText:" target="100214" id="chH-bv-gph"/>
-                        </connections>
                     </button>
                     <textField verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="gZh-Gv-zcc">
                         <rect key="frame" x="18" y="5" width="286" height="44"/>
@@ -543,21 +402,6 @@ Gw
             </view>
             <point key="canvasLocation" x="-681" y="679"/>
         </window>
-        <customObject id="b5z-RB-UgA" customClass="SVGHelpManager">
-            <connections>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="mcI-iK-L46"/>
-            </connections>
-        </customObject>
-        <customObject id="i8Q-zE-1eA" customClass="SVGtoCoreGraphicsConverter">
-            <connections>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="kxq-vD-ebf"/>
-            </connections>
-        </customObject>
-        <customObject id="qTF-9d-UjN" customClass="PathFunctions">
-            <connections>
-                <outlet property="macSVGDocumentWindowController" destination="-2" id="9U8-t8-os4"/>
-            </connections>
-        </customObject>
         <window title="Window" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="VLS-7i-fiK">
             <windowStyleMask key="styleMask" titled="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>

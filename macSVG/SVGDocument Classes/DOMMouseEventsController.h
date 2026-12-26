@@ -7,6 +7,7 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "MacSVGDocumentObjects.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -34,12 +35,12 @@ enum {
 @class DOMEvent;
 @class DOMMouseEvent;
 
-@interface DOMMouseEventsController : NSObject
+@interface DOMMouseEventsController : NSObject <MacSVGDocumentObject>
 {
     SVGWebView * svgWebView;
-    IBOutlet SVGWebKitController * svgWebKitController;
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
-    IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
+    SVGWebKitController * svgWebKitController;
+    MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    DOMSelectionControlsManager * domSelectionControlsManager;
 
     //DOMNode * clickTarget;
     int mouseMoveCount;
@@ -56,7 +57,7 @@ enum {
     DOMElement * freehandPreviewDOMElement; // temporary rubber-band path shown while drawing
 }
 
-@property (strong) IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+@property (strong) SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 
 @property (nonatomic, assign) NSInteger mouseMode;
 
@@ -102,9 +103,9 @@ enum {
 
 @property (strong) NSDictionary * validElementsForTransformDictionary;
 
-@property (weak) IBOutlet SVGPathEditor * svgPathEditor;
-@property (weak) IBOutlet SVGPolylineEditor * svgPolylineEditor;
-@property (weak) IBOutlet SVGLineEditor * svgLineEditor;
+@property (weak) SVGPathEditor * svgPathEditor;
+@property (weak) SVGPolylineEditor * svgPolylineEditor;
+@property (weak) SVGLineEditor * svgLineEditor;
 
 - (void) setMouseMode:(NSInteger)newMode;
 

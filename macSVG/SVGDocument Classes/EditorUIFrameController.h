@@ -13,6 +13,7 @@
 #import "AttributeEditorController.h"
 #import "TextEditorController.h"
 #import "ValidAttributesController.h"
+#import "MacSVGDocumentObjects.h"
 
 @class MacSVGDocumentWindowController;
 @class DOMEvent;
@@ -25,21 +26,21 @@
 @class MacSVGPlugin;
 @class MacSVGAttributesPaneController;
 
-@interface EditorUIFrameController : NSObject
+@interface EditorUIFrameController : NSObject <MacSVGDocumentObject>
 {
 }
-@property(weak) IBOutlet XMLAttributesTableController * xmlAttributesTableController;
+@property(weak) XMLAttributesTableController * xmlAttributesTableController;
 
 @property(weak) NSView * editorPanelFrameView;
 @property(weak) NSPopUpButton * editorPanelPopUpButton;
 
-@property(weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property(weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
-@property(weak) IBOutlet ElementEditorPlugInController * elementEditorPlugInController;
-@property(weak) IBOutlet AttributeEditorPlugInController * attributeEditorPlugInController;
-@property(weak) IBOutlet AttributeEditorController * attributeEditorController;
-@property(weak) IBOutlet TextEditorController * textEditorController;
-@property(weak) IBOutlet ValidAttributesController * validAttributesController;
+@property(weak) ElementEditorPlugInController * elementEditorPlugInController;
+@property(weak) AttributeEditorPlugInController * attributeEditorPlugInController;
+@property(weak) AttributeEditorController * attributeEditorController;
+@property(weak) TextEditorController * textEditorController;
+@property(weak) ValidAttributesController * validAttributesController;
 
 @property(strong) NSString * editorContext;
 @property(strong) NSString * elementName;

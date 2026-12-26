@@ -7,17 +7,20 @@
 //
 
 #import <Cocoa/Cocoa.h>
+#import "MacSVGDocumentObjects.h"
 
 @class MacSVGDocumentWindowController;
 
-@interface SVGElementsTableController : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSXMLParserDelegate>
+@interface SVGElementsTableController : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSXMLParserDelegate, MacSVGDocumentObject>
 {
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;  
-    IBOutlet NSPopUpButton * elementCategoriesPopUpButton;
+    MacSVGDocumentWindowController * macSVGDocumentWindowController;  
+    NSPopUpButton * elementCategoriesPopUpButton;
     
 	BOOL isElementItem;
 }
-@property(weak) IBOutlet NSTableView * elementsTableView;
+@property(weak) NSTableView * elementsTableView;
+
+- (void)connectToTableView:(NSTableView *)tableView categoriesPopUpButton:(NSPopUpButton *)popUpButton;
 @property(strong) NSMutableArray * svgElementsArray;
 @property(strong) NSMutableDictionary * svgElementsDictionary;
 

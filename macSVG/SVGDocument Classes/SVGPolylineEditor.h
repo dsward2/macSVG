@@ -11,6 +11,7 @@
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 #import "MacSVGPanelProtocols.h"
+#import "MacSVGDocumentObjects.h"
 
 @class SVGWebKitController;
 @class MacSVGDocumentWindowController;
@@ -24,15 +25,15 @@
 #define kPolylineEditingModeNotActive 0
 #define kPolylineEditingModeNextActive 1
 
-@interface SVGPolylineEditor : NSObject
+@interface SVGPolylineEditor : NSObject <MacSVGDocumentObject>
 {
     int editingMode;
     
-    IBOutlet SVGWebKitController * svgWebKitController;
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;  
-    IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-    IBOutlet DOMMouseEventsController * domMouseEventsController;
-    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
+    SVGWebKitController * svgWebKitController;
+    MacSVGDocumentWindowController * macSVGDocumentWindowController;  
+    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    DOMMouseEventsController * domMouseEventsController;
+    id<MacSVGToolSettingsReading> toolSettings;
 }
 
 @property(strong) NSMutableArray * polylinePointsArray;     // array of dictionaries of x,y points
