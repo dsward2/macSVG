@@ -17,6 +17,21 @@
 
 @implementation TextEditorController
 
+//==================================================================================
+//	connectToPane:
+//==================================================================================
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane
+{
+    textEditorView = pane.textEditorView;
+    textEditorTextView = pane.textEditorTextView;
+
+    pane.textEditorSaveButton.target = self;
+    pane.textEditorSaveButton.action = @selector(saveChangesButtonAction:);
+    pane.textEditorRevertButton.target = self;
+    pane.textEditorRevertButton.action = @selector(revertButtonAction:);
+}
+
 
 -(void)reloadData
 {

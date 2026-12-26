@@ -11,6 +11,7 @@
 
 @class MacSVGDocumentWindowController;
 @class XMLAttributesTableView;
+@class MacSVGAttributesPaneController;
 
 @interface XMLAttributesTableController : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSTextFieldDelegate, NSControlTextEditingDelegate,
         MacSVGAttributesTableEditing>
@@ -19,10 +20,12 @@
 
 }
 
-@property (weak) IBOutlet XMLAttributesTableView * xmlAttributesTableView;
+@property (weak) XMLAttributesTableView * xmlAttributesTableView;
 @property (assign) NSInteger textMovement;
 
 @property (strong) NSMutableArray * xmlAttributesArray;
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane;     // called once, before the other methods here
 
 - (void)reloadView;
 - (void)reloadData;

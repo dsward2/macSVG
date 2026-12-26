@@ -10,10 +10,8 @@
 
 @class XMLAttributesTableController;
 
-@interface XMLAttributesTableView : NSTableView {
-    IBOutlet XMLAttributesTableController * xmlAttributesTableController;
-@private
-    
-}
+@interface XMLAttributesTableView : NSTableView
+
+@property (weak) XMLAttributesTableController * xmlAttributesTableController;
 
 @end

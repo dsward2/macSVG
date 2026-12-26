@@ -63,6 +63,19 @@
 }
 
 //==================================================================================
+//	connectToPane:
+//==================================================================================
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane
+{
+    XMLAttributesTableView * tableView = (XMLAttributesTableView *)pane.attributesTable;
+    tableView.xmlAttributesTableController = self;
+    self.xmlAttributesTableView = tableView;
+    tableView.dataSource = self;
+    tableView.delegate = self;
+}
+
+//==================================================================================
 //	nameSort()
 //==================================================================================
 

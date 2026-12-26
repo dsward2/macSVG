@@ -21,6 +21,7 @@
 #import "SVGDTDData.h"
 #import "SVGXMLDOMSelectionManager.h"
 #import "XMLOutlineController.h"
+#import "macSVG-Swift.h"
 
 @implementation ElementEditorPlugInController
 
@@ -48,6 +49,16 @@
         self.currentPlugin = NULL;
     }
     return self;
+}
+
+//==================================================================================
+//	connectToPane:
+//==================================================================================
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane
+{
+    elementEditorPlugInView = pane.elementPlugInView;
+    self.pluginHostScrollView = pane.elementPlugInScrollView;
 }
 
 // ================================================================

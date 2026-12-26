@@ -11,20 +11,23 @@
 @class EditorUIFrameController;
 @class DOMEvent;
 @class SVGXMLDOMSelectionManager;
+@class MacSVGAttributesPaneController;
 
 @interface AttributeEditorPlugInController : NSObject
 {
     IBOutlet EditorUIFrameController * editorUIFrameController;
-    IBOutlet NSView * attributeEditorPlugInView;
+    NSView * attributeEditorPlugInView;
     //IBOutlet NSPopUpButton * attributeEditorPlugInPopUpButton;
     IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 }
 
-@property(weak)     IBOutlet NSScrollView * pluginHostScrollView;
+@property(weak) NSScrollView * pluginHostScrollView;
 
 @property(strong) NSXMLElement * currentXMLElementForAttribute;
 @property(strong) NSString * currentAttributeName;
 @property(strong) id currentPlugin;
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane;     // called once, before the other methods here
 
 -(void)setEnabled:(BOOL)enabled;
 

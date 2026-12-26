@@ -9,17 +9,20 @@
 #import <Foundation/Foundation.h>
 
 @class EditorUIFrameController;
+@class MacSVGAttributesPaneController;
 
 @interface ValidAttributesController : NSObject <NSTableViewDelegate, NSTableViewDataSource>
 {
     IBOutlet EditorUIFrameController * editorUIFrameController;
-    IBOutlet NSView * validAttributesFrameView;
+    NSView * validAttributesFrameView;
 }
 
-@property (weak)IBOutlet NSTableView * validAttributesTableView;
+@property (weak) NSTableView * validAttributesTableView;
 
 @property (strong)NSArray * attributeKeysArray;
 @property (strong)NSMutableDictionary * attributesDictionary;
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane;     // called once, before the other methods here
 
 -(void)setEnabled:(BOOL)enabled;
 -(void)setValidAttributesForElement:(NSXMLElement *)xmlElement;

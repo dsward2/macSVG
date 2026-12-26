@@ -12,6 +12,7 @@
 
 @class MacSVGOutlinePaneController;
 @class MacSVGTimelinePaneController;
+@class MacSVGAttributesPaneController;
 @class TimelineLabelsTableViewDelegate;
 @class MacSVGEditCommandList;
 @class FilterGeneratorWindowController;
@@ -56,7 +57,6 @@
     
     IBOutlet NSView * toolsAndElementsSwitchContainer;
     IBOutlet NSView * outlinePaneContainer;
-    IBOutlet NSView * attributesHeaderContainer;
     
     IBOutlet NSView * toolsAndElementsView;
     IBOutlet NSView * svgElementsPanel;
@@ -67,7 +67,7 @@
     IBOutlet NSSplitView * fullWindowTopBottomSplitView;    // full window top/bottom
     IBOutlet NSSplitView * leftMiddleRightSplitView;        // elements(left)/webview(middle)/attributes(right)
     IBOutlet NSSplitView * elementsTopBottomSplitView;      // top/bottom
-    IBOutlet NSSplitView * attributesTopBottomSplitView;    // top/bottom
+    NSSplitView * attributesTopBottomSplitView;    // top/bottom
     NSSplitView * timelineLeftRightSplitView;      // left/right
     
     IBOutlet NSButton * webBrowserPreviewButton;
@@ -75,6 +75,8 @@
     IBOutlet NSView * timelinePaneContainer;
     MacSVGTimelinePaneController * timelinePane;
     TimelineLabelsTableViewDelegate * timelineLabels;
+    IBOutlet NSView * attributesPaneContainer;
+    MacSVGAttributesPaneController * attributesPane;
     
     IBOutlet SVGtoCoreGraphicsConverter * svgToCoreGraphicsConverter;
     

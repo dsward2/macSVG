@@ -9,13 +9,16 @@
 #import <Foundation/Foundation.h>
 
 @class EditorUIFrameController;
+@class MacSVGAttributesPaneController;
 
 @interface TextEditorController : NSObject
 {
     IBOutlet EditorUIFrameController * editorUIFrameController;
-    IBOutlet NSView * textEditorView;
-    IBOutlet NSTextView * textEditorTextView;
+    NSView * textEditorView;
+    NSTextView * textEditorTextView;
 }
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane;     // called once, before the other methods here
 
 -(void)setEnabled:(BOOL)enabled;
 -(void)reloadData;
