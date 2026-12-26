@@ -25,6 +25,7 @@ enum {
 @class SVGWebKitController;
 @class SVGXMLDOMSelectionManager;
 @class SVGWebView;
+@class MacSVGCanvasPaneController;
 @class SVGPathEditor;
 @class SVGPolylineEditor;
 @class SVGLineEditor;
@@ -35,7 +36,7 @@ enum {
 
 @interface DOMMouseEventsController : NSObject
 {
-    IBOutlet SVGWebView * svgWebView;
+    SVGWebView * svgWebView;
     IBOutlet SVGWebKitController * svgWebKitController;
     IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
     IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
@@ -58,6 +59,8 @@ enum {
 @property (strong) IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 
 @property (nonatomic, assign) NSInteger mouseMode;
+
+- (void)connectToPane:(MacSVGCanvasPaneController *)pane;     // called once, before the other methods here
 
 - (void)handleViewToolEvent:(DOMEvent *)event;    // magnifier and hand tools
 - (void)handleFreehandEvent:(DOMEvent *)event;    // freehand drawing tool

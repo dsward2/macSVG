@@ -10,6 +10,7 @@
         <customObject id="-2" userLabel="File's Owner" customClass="MacSVGDocumentWindowController">
             <connections>
                 <outlet property="attributesPaneContainer" destination="100140" id="aPv-Ct-o01"/>
+                <outlet property="canvasPaneContainer" destination="100139" id="cPv-Ow-c01"/>
                 <outlet property="editorUIFrameController" destination="100822" id="L7A-KU-vsK"/>
                 <outlet property="elementsTopBottomSplitView" destination="100508" id="ipb-35-MyY"/>
                 <outlet property="embeddedFontEncoder" destination="100901" id="100902"/>
@@ -30,7 +31,6 @@
                 <outlet property="generatingVideoPathTextField" destination="kBL-Y6-1lo" id="0Lh-qU-dPl"/>
                 <outlet property="generatingVideoStartTimeTextField" destination="srp-Bw-Yr0" id="6HB-nK-eNY"/>
                 <outlet property="generatingVideoWidthTextField" destination="76R-Cq-f3G" id="hSL-uG-cjF"/>
-                <outlet property="horizontalRulerView" destination="100402" id="100404"/>
                 <outlet property="leftMiddleRightSplitView" destination="100065" id="Zgi-Sd-GHK"/>
                 <outlet property="liveCoordinatesTextField" destination="100918" id="100920"/>
                 <outlet property="pathFunctions" destination="qTF-9d-UjN" id="nVN-UP-I4I"/>
@@ -54,7 +54,6 @@
                 <outlet property="toolSettingsButton" destination="r2z-Ss-rln" id="9ZV-Lq-nZr"/>
                 <outlet property="toolSettings" destination="hC3-fr-n9V" id="gBH-96-PYT"/>
                 <outlet property="toolsAndElementsView" destination="100609" id="100614"/>
-                <outlet property="verticalRulerView" destination="100403" id="100405"/>
                 <outlet property="videoCancelButton" destination="Mx3-k5-ZId" id="7h3-ut-15s"/>
                 <outlet property="videoEndTimeTextField" destination="PUC-YN-hNz" id="uYz-y6-GFy"/>
                 <outlet property="videoFramesPerSecondTextField" destination="ejN-9q-rP6" id="2dw-yt-NQt"/>
@@ -134,86 +133,9 @@
                                                     </splitView>
                                                 </subviews>
                                             </customView>
-                                            <customView fixedFrame="YES" id="100139" userLabel="Middle Panels View">
+                                            <customView fixedFrame="YES" id="100139" userLabel="Canvas Pane Container">
                                                 <rect key="frame" x="192" y="0.0" width="754" height="582"/>
                                                 <autoresizingMask key="autoresizingMask"/>
-                                                <subviews>
-                                                    <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100362" userLabel="Rendering">
-                                                        <rect key="frame" x="0.0" y="0.0" width="754" height="582"/>
-                                                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                                        <subviews>
-                                                            <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="WrK-Pm-w3x" userLabel="CheckeredBackgroundView" customClass="CheckeredBackgroundView">
-                                                                <rect key="frame" x="20" y="0.0" width="734" height="561"/>
-                                                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                                                <connections>
-                                                                    <outlet property="toolSettings" destination="hC3-fr-n9V" id="UfJ-Sc-XE0"/>
-                                                                </connections>
-                                                            </customView>
-                                                            <webView identifier="SVGWebView" focusRingType="none" fixedFrame="YES" maintainsBackForwardList="NO" translatesAutoresizingMaskIntoConstraints="NO" id="100022" userLabel="SVGWebView" customClass="SVGWebView">
-                                                                <rect key="frame" x="20" y="0.0" width="734" height="561"/>
-                                                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                                                <webPreferences key="preferences" identifier="svgWebView" defaultFontSize="12" defaultFixedFontSize="12" plugInsEnabled="NO" javaEnabled="NO"/>
-                                                                <connections>
-                                                                    <outlet property="UIDelegate" destination="100193" id="100202"/>
-                                                                    <outlet property="downloadDelegate" destination="100193" id="100197"/>
-                                                                    <outlet property="frameLoadDelegate" destination="100193" id="100198"/>
-                                                                    <outlet property="macSVGDocumentWindowController" destination="-2" id="VbB-K9-OPx"/>
-                                                                    <outlet property="policyDelegate" destination="100193" id="100200"/>
-                                                                    <outlet property="resourceLoadDelegate" destination="100193" id="100201"/>
-                                                                    <outlet property="svgWebKitController" destination="100193" id="100802"/>
-                                                                </connections>
-                                                            </webView>
-                                                            <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100402" customClass="HorizontalRulerView">
-                                                                <rect key="frame" x="20" y="561" width="734" height="20"/>
-                                                                <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
-                                                                <subviews>
-                                                                    <webView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="qWn-fg-cgP">
-                                                                        <rect key="frame" x="0.0" y="0.0" width="734" height="20"/>
-                                                                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                                                        <webPreferences key="preferences" defaultFontSize="12" defaultFixedFontSize="12" plugInsEnabled="NO" javaEnabled="NO">
-                                                                            <nil key="identifier"/>
-                                                                        </webPreferences>
-                                                                        <connections>
-                                                                            <outlet property="UIDelegate" destination="100402" id="7y4-qu-8y4"/>
-                                                                            <outlet property="downloadDelegate" destination="100402" id="8w7-8h-E8i"/>
-                                                                            <outlet property="frameLoadDelegate" destination="100402" id="hSg-Gu-4Ml"/>
-                                                                            <outlet property="policyDelegate" destination="100402" id="D0B-rx-LX1"/>
-                                                                            <outlet property="resourceLoadDelegate" destination="100402" id="nfW-pX-O8f"/>
-                                                                        </connections>
-                                                                    </webView>
-                                                                </subviews>
-                                                                <connections>
-                                                                    <outlet property="rulerWebView" destination="qWn-fg-cgP" id="mPt-iJ-Noh"/>
-                                                                    <outlet property="svgWebView" destination="100022" id="gn5-0v-mkc"/>
-                                                                </connections>
-                                                            </customView>
-                                                            <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100403" customClass="VerticalRulerView">
-                                                                <rect key="frame" x="0.0" y="0.0" width="20" height="561"/>
-                                                                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" heightSizable="YES"/>
-                                                                <subviews>
-                                                                    <webView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Lsg-Wc-HSx">
-                                                                        <rect key="frame" x="0.0" y="0.0" width="20" height="561"/>
-                                                                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                                                        <webPreferences key="preferences" defaultFontSize="12" defaultFixedFontSize="12" plugInsEnabled="NO" javaEnabled="NO">
-                                                                            <nil key="identifier"/>
-                                                                        </webPreferences>
-                                                                        <connections>
-                                                                            <outlet property="UIDelegate" destination="100403" id="eOv-lU-Msu"/>
-                                                                            <outlet property="downloadDelegate" destination="100403" id="qoZ-lf-lg6"/>
-                                                                            <outlet property="frameLoadDelegate" destination="100403" id="Fd3-Bs-0jW"/>
-                                                                            <outlet property="policyDelegate" destination="100403" id="MWW-oK-hfT"/>
-                                                                            <outlet property="resourceLoadDelegate" destination="100403" id="qRw-Xy-hBM"/>
-                                                                        </connections>
-                                                                    </webView>
-                                                                </subviews>
-                                                                <connections>
-                                                                    <outlet property="rulerWebView" destination="Lsg-Wc-HSx" id="idw-h9-21a"/>
-                                                                    <outlet property="svgWebView" destination="100022" id="IJv-2V-mr0"/>
-                                                                </connections>
-                                                            </customView>
-                                                        </subviews>
-                                                    </customView>
-                                                </subviews>
                                             </customView>
                                             <customView fixedFrame="YES" id="100140" userLabel="Attributes Pane Container">
                                                 <rect key="frame" x="947" y="0.0" width="287" height="582"/>
@@ -257,7 +179,6 @@
                 <outlet property="domSelectionControlsManager" destination="qWY-VJ-0Fx" id="4Gn-SV-zhT"/>
                 <outlet property="macSVGDocumentWindowController" destination="-2" id="D9P-Ri-KJ7"/>
                 <outlet property="svgWebKitController" destination="100193" id="RQK-nw-UwB"/>
-                <outlet property="svgWebView" destination="100022" id="Tjv-xe-JqV"/>
             </connections>
         </customObject>
         <customObject id="100214" userLabel="XMLOutlineController" customClass="XMLOutlineController">
@@ -287,7 +208,6 @@
                 <outlet property="domMouseEventsController" destination="100938" id="100942"/>
                 <outlet property="domSelectionControlsManager" destination="qWY-VJ-0Fx" id="dx8-kV-iN2"/>
                 <outlet property="macSVGDocumentWindowController" destination="-2" id="5AH-05-7i9"/>
-                <outlet property="svgWebView" destination="100022" id="100199"/>
                 <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="Xcz-2E-bt1"/>
             </connections>
         </customObject>
@@ -299,7 +219,6 @@
                 <outlet property="svgPathEditor" destination="100604" id="100941"/>
                 <outlet property="svgPolylineEditor" destination="sk1-vW-kxu" id="cTM-Oa-QLi"/>
                 <outlet property="svgWebKitController" destination="100193" id="100944"/>
-                <outlet property="svgWebView" destination="100022" id="100940"/>
                 <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="WGg-HU-XuM"/>
             </connections>
         </customObject>
@@ -307,7 +226,6 @@
             <connections>
                 <outlet property="macSVGDocumentWindowController" destination="-2" id="CQ6-zu-6Qe"/>
                 <outlet property="svgWebKitController" destination="100193" id="Taj-lQ-VPN"/>
-                <outlet property="svgWebView" destination="100022" id="2wA-bX-CtK"/>
                 <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="xyH-gn-U3d"/>
                 <outlet property="toolSettings" destination="hC3-fr-n9V" id="Rgh-5W-HEG"/>
             </connections>
@@ -632,9 +550,6 @@
             <point key="canvasLocation" x="-358" y="-136"/>
         </customView>
         <customObject id="hC3-fr-n9V" userLabel="Tool Settings" customClass="MacSVGToolSettings">
-            <connections>
-                <outlet property="checkeredBackgroundView" destination="WrK-Pm-w3x" id="kTs-5v-Qe2"/>
-            </connections>
         </customObject>
         <window title="Window" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="Iyg-E5-z3f">
             <windowStyleMask key="styleMask" titled="YES" resizable="YES"/>

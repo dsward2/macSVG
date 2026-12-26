@@ -11,6 +11,7 @@
 @class DOMElement;
 @class MacSVGDocumentWindowController;
 @class SVGWebView;
+@class MacSVGCanvasPaneController;
 @class SVGWebKitController;
 @class SelectedElementsManager;
 @class DOMSelectionControlsManager;
@@ -30,7 +31,7 @@
 @interface SVGXMLDOMSelectionManager : NSObject
 {
     IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
-    IBOutlet SVGWebView * svgWebView;
+    SVGWebView * svgWebView;
     IBOutlet SVGWebKitController * svgWebKitController;
 }
 
@@ -40,6 +41,8 @@
 @property (strong) NSMutableArray * pathSegmentsArray;      // array of path segment dictionaries
 
 @property (readonly, copy) DOMElement *activeDOMElement;    // result corresponds to activeXMLElement
+- (void)connectToPane:(MacSVGCanvasPaneController *)pane;     // called once, before the other methods here
+
 - (DOMElement *)createTemporaryDOMElementForXMLElement:(NSXMLElement *)aXmlElement;
 - (void) selectXMLElement:(NSXMLElement *)aElement;
 -(void) selectXMLElementAndChildNodes:(NSXMLElement *)aXMLElement;

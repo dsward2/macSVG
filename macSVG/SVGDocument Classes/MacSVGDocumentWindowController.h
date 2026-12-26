@@ -13,6 +13,7 @@
 @class MacSVGOutlinePaneController;
 @class MacSVGTimelinePaneController;
 @class MacSVGAttributesPaneController;
+@class MacSVGCanvasPaneController;
 @class TimelineLabelsTableViewDelegate;
 @class MacSVGEditCommandList;
 @class FilterGeneratorWindowController;
@@ -77,6 +78,9 @@
     TimelineLabelsTableViewDelegate * timelineLabels;
     IBOutlet NSView * attributesPaneContainer;
     MacSVGAttributesPaneController * attributesPane;
+
+    IBOutlet NSView * canvasPaneContainer;
+    MacSVGCanvasPaneController * canvasPane;
     
     IBOutlet SVGtoCoreGraphicsConverter * svgToCoreGraphicsConverter;
     
@@ -87,8 +91,8 @@
 }
 
 //@property(assign) float rulerScale;
-@property(weak) IBOutlet HorizontalRulerView * horizontalRulerView;
-@property(weak) IBOutlet VerticalRulerView * verticalRulerView;
+@property(weak) HorizontalRulerView * horizontalRulerView;
+@property(weak) VerticalRulerView * verticalRulerView;
 
 @property(nonatomic, readonly) MacSVGEditorState * editorState;   // the editing state of this window
 @property(nonatomic, assign) NSUInteger currentToolMode;           // kept in editorState

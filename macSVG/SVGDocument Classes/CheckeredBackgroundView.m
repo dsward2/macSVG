@@ -32,7 +32,7 @@
     
     NSRect boundsRect = self.bounds;
     
-    if (toolSettings.showCheckerboardBackground == YES)
+    if (self.toolSettings.showCheckerboardBackground == YES)
     {
         NSInteger columnsCount = boundsRect.size.width / 10.0f;
         NSInteger rowsCount = boundsRect.size.height / 10.0f;

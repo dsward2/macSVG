@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.Cocoa.XIB" version="3.0" toolsVersion="17701" targetRuntime="MacOSX.Cocoa" propertyAccessControl="none" useAutolayout="YES">
+    <dependencies>
+        <deployment identifier="macosx"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.CocoaPlugin" version="17701"/>
+        <plugIn identifier="com.apple.WebKitIBPlugin" version="17701"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <objects>
+        <customObject id="-2" userLabel="File's Owner" customClass="MacSVGCanvasPaneController">
+            <connections>
+                <outlet property="checkeredBackground" destination="WrK-Pm-w3x" id="cPv-Ot-c01"/>
+                <outlet property="webView" destination="100022" id="cPv-Ot-c02"/>
+                <outlet property="horizontalRuler" destination="100402" id="cPv-Ot-c03"/>
+                <outlet property="verticalRuler" destination="100403" id="cPv-Ot-c04"/>
+                <outlet property="view" destination="100362" id="cPv-Ot-c05"/>
+            </connections>
+        </customObject>
+        <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
+        <customObject id="-3" userLabel="Application" customClass="NSObject"/>
+        <customView id="100362" userLabel="Canvas Pane">
+            <rect key="frame" x="0.0" y="0.0" width="754" height="582"/>
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+            <subviews>
+                <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="WrK-Pm-w3x" userLabel="CheckeredBackgroundView" customClass="CheckeredBackgroundView">
+                    <rect key="frame" x="20" y="0.0" width="734" height="561"/>
+                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                </customView>
+                <webView identifier="SVGWebView" focusRingType="none" fixedFrame="YES" maintainsBackForwardList="NO" translatesAutoresizingMaskIntoConstraints="NO" id="100022" userLabel="SVGWebView" customClass="SVGWebView">
+                    <rect key="frame" x="20" y="0.0" width="734" height="561"/>
+                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                    <webPreferences key="preferences" identifier="svgWebView" defaultFontSize="12" defaultFixedFontSize="12" plugInsEnabled="NO" javaEnabled="NO"/>
+                </webView>
+                <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100402" customClass="HorizontalRulerView">
+                    <rect key="frame" x="20" y="561" width="734" height="20"/>
+                    <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+                    <subviews>
+                        <webView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="qWn-fg-cgP">
+                            <rect key="frame" x="0.0" y="0.0" width="734" height="20"/>
+                            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                            <webPreferences key="preferences" defaultFontSize="12" defaultFixedFontSize="12" plugInsEnabled="NO" javaEnabled="NO">
+                                <nil key="identifier"/>
+                            </webPreferences>
+                            <connections>
+                                <outlet property="UIDelegate" destination="100402" id="7y4-qu-8y4"/>
+                                <outlet property="downloadDelegate" destination="100402" id="8w7-8h-E8i"/>
+                                <outlet property="frameLoadDelegate" destination="100402" id="hSg-Gu-4Ml"/>
+                                <outlet property="policyDelegate" destination="100402" id="D0B-rx-LX1"/>
+                                <outlet property="resourceLoadDelegate" destination="100402" id="nfW-pX-O8f"/>
+                            </connections>
+                        </webView>
+                    </subviews>
+                    <connections>
+                        <outlet property="rulerWebView" destination="qWn-fg-cgP" id="mPt-iJ-Noh"/>
+                        <outlet property="svgWebView" destination="100022" id="gn5-0v-mkc"/>
+                    </connections>
+                </customView>
+                <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100403" customClass="VerticalRulerView">
+                    <rect key="frame" x="0.0" y="0.0" width="20" height="561"/>
+                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" heightSizable="YES"/>
+                    <subviews>
+                        <webView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Lsg-Wc-HSx">
+                            <rect key="frame" x="0.0" y="0.0" width="20" height="561"/>
+                            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                            <webPreferences key="preferences" defaultFontSize="12" defaultFixedFontSize="12" plugInsEnabled="NO" javaEnabled="NO">
+                                <nil key="identifier"/>
+                            </webPreferences>
+                            <connections>
+                                <outlet property="UIDelegate" destination="100403" id="eOv-lU-Msu"/>
+                                <outlet property="downloadDelegate" destination="100403" id="qoZ-lf-lg6"/>
+                                <outlet property="frameLoadDelegate" destination="100403" id="Fd3-Bs-0jW"/>
+                                <outlet property="policyDelegate" destination="100403" id="MWW-oK-hfT"/>
+                                <outlet property="resourceLoadDelegate" destination="100403" id="qRw-Xy-hBM"/>
+                            </connections>
+                        </webView>
+                    </subviews>
+                    <connections>
+                        <outlet property="rulerWebView" destination="Lsg-Wc-HSx" id="idw-h9-21a"/>
+                        <outlet property="svgWebView" destination="100022" id="IJv-2V-mr0"/>
+                    </connections>
+                </customView>
+            </subviews>
+            <point key="canvasLocation" x="117" y="-32"/>
+        </customView>
+    </objects>
+</document>

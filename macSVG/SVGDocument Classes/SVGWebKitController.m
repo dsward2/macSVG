@@ -115,12 +115,19 @@
 }
 
 //==================================================================================
-//	awakeFromNib
+//	connectToPane:
 //==================================================================================
 
-- (void)awakeFromNib
+- (void)connectToPane:(MacSVGCanvasPaneController *)pane
 {
-    [super awakeFromNib];
+    SVGWebView * webView = (SVGWebView *)pane.webView;
+    webView.svgWebKitController = self;
+    webView.UIDelegate = self;
+    webView.frameLoadDelegate = self;
+    webView.policyDelegate = self;
+    webView.resourceLoadDelegate = self;
+    webView.downloadDelegate = self;
+    self.svgWebView = webView;
 
     WebFrame * mainFrame = self.svgWebView.mainFrame;
     NSScrollView * webScrollView = [[[mainFrame frameView] documentView] enclosingScrollView];

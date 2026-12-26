@@ -98,8 +98,8 @@
 
 - (void)webViewSizeChanged:(NSNotification *)notification
 {
-    [macSVGDocumentWindowController.verticalRulerView createRulerWebView];
-    [macSVGDocumentWindowController.horizontalRulerView createRulerWebView];
+    [self.macSVGDocumentWindowController.verticalRulerView createRulerWebView];
+    [self.macSVGDocumentWindowController.horizontalRulerView createRulerWebView];
 }
 
 
@@ -130,11 +130,11 @@
 
     BOOL result = NO;
 
-    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
     NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
     NSXMLElement * rootElement = [svgXmlDocument rootElement];
     
-    XMLOutlineController * xmlOutlineController = macSVGDocumentWindowController.xmlOutlineController;
+    XMLOutlineController * xmlOutlineController = self.macSVGDocumentWindowController.xmlOutlineController;
     XMLOutlineView * xmlOutlineView = xmlOutlineController.xmlOutlineView;
 
     NSInteger numberOfRows = xmlOutlineView.numberOfRows;
@@ -241,12 +241,12 @@
 
 - (float)zoomFactor
 {
-    return macSVGDocumentWindowController.editorState.zoomFactor;
+    return self.macSVGDocumentWindowController.editorState.zoomFactor;
 }
 
 - (void)setZoomFactor:(float)zoomFactor
 {
-    macSVGDocumentWindowController.editorState.zoomFactor = zoomFactor;
+    self.macSVGDocumentWindowController.editorState.zoomFactor = zoomFactor;
 }
 
 //==================================================================================
@@ -260,7 +260,7 @@
     self.zoomFactor = zoomFactor;
     NSString * zoomFactorString = [self allocFloatString:zoomFactor];
 
-    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
     NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
     NSXMLElement * rootElement = [svgXmlDocument rootElement];
     if (rootElement == nil)
@@ -268,7 +268,7 @@
         return;
     }
 
-    XMLOutlineController * xmlOutlineController = macSVGDocumentWindowController.xmlOutlineController;
+    XMLOutlineController * xmlOutlineController = self.macSVGDocumentWindowController.xmlOutlineController;
     NSString * newStyleAttributeString = [xmlOutlineController addCSSStyleName:@"zoom" styleValue:zoomFactorString toXMLElement:rootElement];
     if ([newStyleAttributeString isEqualToString:[rootElement attributeForName:@"style"].stringValue])
     {
