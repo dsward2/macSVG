@@ -16,11 +16,9 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 @interface SVGWebView : WebView
-{
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
-    IBOutlet SVGWebKitController * svgWebKitController;
-}
 
+@property (weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property (weak) SVGWebKitController * svgWebKitController;
 @property (nonatomic, assign) float zoomFactor;   // kept in the window controller's editorState
 
 - (void)setSVGZoomStyleWithFloat:(float)zoomFactor;   // shown when the page is loaded again

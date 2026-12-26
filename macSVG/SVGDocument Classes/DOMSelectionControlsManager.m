@@ -29,6 +29,7 @@
 #import "ElementEditorPlugInController.h"
 #import "PathSegment.h"
 #import "DOMElement+Measurements.h"
+#import "macSVG-Swift.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -74,6 +75,15 @@
     }
     
     return self;
+}
+
+//==================================================================================
+//	connectToPane:
+//==================================================================================
+
+- (void)connectToPane:(MacSVGCanvasPaneController *)pane
+{
+    svgWebView = (SVGWebView *)pane.webView;
 }
 
 //==================================================================================

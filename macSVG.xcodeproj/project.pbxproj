@@ -693,6 +693,7 @@
 		0E5C7A6B2F0A1B2C003D4E51 /* PanelHeaderBars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A6A2F0A1B2C003D4E51 /* PanelHeaderBars.swift */; };
 		0E5C7A702F0A1B2C003D4E51 /* OutlinePaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A6F2F0A1B2C003D4E51 /* OutlinePaneController.swift */; };
 		0E5C7A7A2F0A1B2C003D4E51 /* AttributesPaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A792F0A1B2C003D4E51 /* AttributesPaneController.swift */; };
+		0E5C7A7F2F0A1B2C003D4E51 /* CanvasPaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A7E2F0A1B2C003D4E51 /* CanvasPaneController.swift */; };
 		0E5C7A752F0A1B2C003D4E51 /* TimelinePaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A742F0A1B2C003D4E51 /* TimelinePaneController.swift */; };
 		0E5C7A142F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */; };
 		0E9C05FB1449582B0011EE06 /* XMLAttributesTableView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E9C05FA1449582B0011EE06 /* XMLAttributesTableView.m */; };
@@ -706,6 +707,7 @@
 		0EA2B4CB1D9C96FC00100631 /* MacSVGDocument.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0EA2B4BD1D9C96FC00100631 /* MacSVGDocument.xib */; };
 		0E5C7A6E2F0A1B2C003D4E51 /* OutlinePane.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0E5C7A6D2F0A1B2C003D4E51 /* OutlinePane.xib */; };
 		0E5C7A782F0A1B2C003D4E51 /* AttributesPane.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0E5C7A772F0A1B2C003D4E51 /* AttributesPane.xib */; };
+		0E5C7A7D2F0A1B2C003D4E51 /* CanvasPane.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0E5C7A7C2F0A1B2C003D4E51 /* CanvasPane.xib */; };
 		0E5C7A732F0A1B2C003D4E51 /* TimelinePane.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0E5C7A722F0A1B2C003D4E51 /* TimelinePane.xib */; };
 		0EA2B4CC1D9C96FC00100631 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0EA2B4BF1D9C96FC00100631 /* MainMenu.xib */; };
 		0EA2B4CD1D9C96FC00100631 /* Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 0EA2B4C11D9C96FC00100631 /* Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg */; };
@@ -2540,6 +2542,7 @@
 		0E87CB052332066100848A06 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = ../Base.lproj/MacSVGDocument.xib; sourceTree = "<group>"; };
 		0E5C7A6C2F0A1B2C003D4E51 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = ../Base.lproj/OutlinePane.xib; sourceTree = "<group>"; };
 		0E5C7A762F0A1B2C003D4E51 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = ../Base.lproj/AttributesPane.xib; sourceTree = "<group>"; };
+		0E5C7A7B2F0A1B2C003D4E51 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = ../Base.lproj/CanvasPane.xib; sourceTree = "<group>"; };
 		0E5C7A712F0A1B2C003D4E51 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = ../Base.lproj/TimelinePane.xib; sourceTree = "<group>"; };
 		0E87CB062332066100848A06 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = ../Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		0E87CB072332066200848A06 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = ../Base.lproj/TextDocument.xib; sourceTree = "<group>"; };
@@ -2565,6 +2568,7 @@
 		0E5C7A6A2F0A1B2C003D4E51 /* PanelHeaderBars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelHeaderBars.swift; sourceTree = "<group>"; };
 		0E5C7A6F2F0A1B2C003D4E51 /* OutlinePaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutlinePaneController.swift; sourceTree = "<group>"; };
 		0E5C7A792F0A1B2C003D4E51 /* AttributesPaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttributesPaneController.swift; sourceTree = "<group>"; };
+		0E5C7A7E2F0A1B2C003D4E51 /* CanvasPaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasPaneController.swift; sourceTree = "<group>"; };
 		0E5C7A742F0A1B2C003D4E51 /* TimelinePaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelinePaneController.swift; sourceTree = "<group>"; };
 		0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSVGEditorState.swift; sourceTree = "<group>"; };
 		0E5C7A3C2F0A1B2C003D4E51 /* EditCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommand.swift; sourceTree = "<group>"; };
@@ -4742,6 +4746,7 @@
 				0E5C7A6A2F0A1B2C003D4E51 /* PanelHeaderBars.swift */,
 				0E5C7A6F2F0A1B2C003D4E51 /* OutlinePaneController.swift */,
 				0E5C7A792F0A1B2C003D4E51 /* AttributesPaneController.swift */,
+				0E5C7A7E2F0A1B2C003D4E51 /* CanvasPaneController.swift */,
 				0E5C7A742F0A1B2C003D4E51 /* TimelinePaneController.swift */,
 				0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */,
 				0E5C7A3C2F0A1B2C003D4E51 /* EditCommand.swift */,
@@ -4821,6 +4826,7 @@
 				0EA2B4BD1D9C96FC00100631 /* MacSVGDocument.xib */,
 				0E5C7A6D2F0A1B2C003D4E51 /* OutlinePane.xib */,
 				0E5C7A772F0A1B2C003D4E51 /* AttributesPane.xib */,
+				0E5C7A7C2F0A1B2C003D4E51 /* CanvasPane.xib */,
 				0E5C7A722F0A1B2C003D4E51 /* TimelinePane.xib */,
 				0EA2B4B51D9C96FC00100631 /* AppIcons.iconset */,
 				0EA2B4B71D9C96FC00100631 /* Credits.rtf */,
@@ -6692,6 +6698,7 @@
 				0EA2B4CB1D9C96FC00100631 /* MacSVGDocument.xib in Resources */,
 				0E5C7A6E2F0A1B2C003D4E51 /* OutlinePane.xib in Resources */,
 				0E5C7A782F0A1B2C003D4E51 /* AttributesPane.xib in Resources */,
+				0E5C7A7D2F0A1B2C003D4E51 /* CanvasPane.xib in Resources */,
 				0E5C7A732F0A1B2C003D4E51 /* TimelinePane.xib in Resources */,
 				0E1F752A1D83C132008AFEAB /* scale.png in Resources */,
 				0EA2B4C81D9C96FC00100631 /* Credits.rtf in Resources */,
@@ -6843,6 +6850,7 @@
 				0E5C7A6B2F0A1B2C003D4E51 /* PanelHeaderBars.swift in Sources */,
 				0E5C7A702F0A1B2C003D4E51 /* OutlinePaneController.swift in Sources */,
 				0E5C7A7A2F0A1B2C003D4E51 /* AttributesPaneController.swift in Sources */,
+				0E5C7A7F2F0A1B2C003D4E51 /* CanvasPaneController.swift in Sources */,
 				0E5C7A752F0A1B2C003D4E51 /* TimelinePaneController.swift in Sources */,
 				0E5C7A142F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */,
 				0E5C7A3D2F0A1B2C003D4E51 /* EditCommand.swift in Sources */,
@@ -7096,6 +7104,14 @@
 				0E5C7A762F0A1B2C003D4E51 /* Base */,
 			);
 			name = AttributesPane.xib;
+			sourceTree = "<group>";
+		};
+		0E5C7A7C2F0A1B2C003D4E51 /* CanvasPane.xib */ = {
+			isa = PBXVariantGroup;
+			children = (
+				0E5C7A7B2F0A1B2C003D4E51 /* Base */,
+			);
+			name = CanvasPane.xib;
 			sourceTree = "<group>";
 		};
 		0E5C7A722F0A1B2C003D4E51 /* TimelinePane.xib */ = {

@@ -11,7 +11,7 @@
 
 
 @interface CheckeredBackgroundView : NSView
-{
-    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
-}
+
+@property (weak) id<MacSVGToolSettingsReading> toolSettings;
+
 @end

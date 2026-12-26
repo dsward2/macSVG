@@ -23,6 +23,7 @@
 #import "SVGLineEditor.h"
 #import "XMLAttributesTableController.h"
 #import "XMLAttributesTableView.h"
+#import "macSVG-Swift.h"
 
 @implementation SVGXMLDOMSelectionManager
 
@@ -53,6 +54,15 @@
     }
     
     return self;
+}
+
+//==================================================================================
+//	connectToPane:
+//==================================================================================
+
+- (void)connectToPane:(MacSVGCanvasPaneController *)pane
+{
+    svgWebView = (SVGWebView *)pane.webView;
 }
 
 //==================================================================================

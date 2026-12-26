@@ -18,6 +18,7 @@
 
 @class DOMElement;
 @class SVGWebView;
+@class MacSVGCanvasPaneController;
 @class SVGXMLDOMSelectionManager;
 @class SVGWebKitController;
 @class MacSVGDocumentWindowController;
@@ -25,7 +26,7 @@
 @interface DOMSelectionControlsManager : NSObject
 {
     IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
-    IBOutlet SVGWebView * svgWebView;
+    SVGWebView * svgWebView;
     IBOutlet SVGWebKitController * svgWebKitController;
     IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
     IBOutlet id<MacSVGToolSettingsReading> toolSettings;
@@ -36,6 +37,8 @@
 
 @property(assign) float segmentStrokeWidth;
 @property(strong) NSString * segmentStrokeHexColor;
+
+- (void)connectToPane:(MacSVGCanvasPaneController *)pane;     // called once, before the other methods here
 
 - (void) makeDOMSelectionRects;
 

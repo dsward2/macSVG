@@ -12,6 +12,7 @@
 
 @class MacSVGDocumentWindowController;
 @class SVGWebView;
+@class MacSVGCanvasPaneController;
 @class ScriptNetworkPolicy;
 @class DOMMouseEventsController;
 @class DOMNode;
@@ -37,7 +38,7 @@
 
 @property (strong) NSTimer * periodicTimer;
 
-@property (weak) IBOutlet SVGWebView * svgWebView;
+@property (weak) SVGWebView * svgWebView;
 @property (weak) IBOutlet DOMMouseEventsController * domMouseEventsController;
 @property (assign) BOOL mainFrameIsLoading;
 @property (assign) time_t lastLoadFinishedTime;
@@ -55,6 +56,8 @@
 
 @property (assign) DOMTimeStamp lastMouseUpDOMTimeStamp;
 @property (strong) DOMNode * contextMenuTargetNode;  // element that was right-clicked
+
+- (void)connectToPane:(MacSVGCanvasPaneController *)pane;     // called once, before the other methods here
 
 - (NSPoint) scaleForDOMElementHandles:(DOMElement *)domElement;
 - (float) maxScaleForDOMElementHandles:(DOMElement *)domElement;

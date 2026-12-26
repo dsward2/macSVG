@@ -26,6 +26,7 @@
 #import "SVGXMLDOMSelectionManager.h"
 #import "VerticalRulerView.h"
 #import "HorizontalRulerView.h"
+#import "CheckeredBackgroundView.h"
 #import "AnimationTimelineView.h"
 #import "TimelineLabelsTableViewDelegate.h"
 #import "AnimationTimescaleView.h"
@@ -1400,6 +1401,7 @@
 {
     [super windowDidLoad];
 
+    [self setUpCanvasPane];         // first, because the other panes use the canvas
     [self setUpOutlinePane];
     [self setUpTimelinePane];
     [self setUpAttributesPane];
@@ -1520,6 +1522,29 @@
     // The window already chose its first responder while its XIB was loaded, without this pane
     self.window.initialFirstResponder = outlinePane.outlineView;
     [self.window makeFirstResponder:outlinePane.outlineView];
+}
+
+// ================================================================
+
+// The canvas has all its connections before anything loads the drawing. The window gets it last, when it is complete.
+- (void)setUpCanvasPane
+{
+    canvasPane = [[MacSVGCanvasPaneController alloc] init];
+    NSView * paneView = canvasPane.view;
+
+    ((SVGWebView *)canvasPane.webView).macSVGDocumentWindowController = self;
+    self.horizontalRulerView = (HorizontalRulerView *)canvasPane.horizontalRuler;
+    self.verticalRulerView = (VerticalRulerView *)canvasPane.verticalRuler;
+    ((CheckeredBackgroundView *)canvasPane.checkeredBackground).toolSettings = self.toolSettings;
+    [self.toolSettings connectToPane:canvasPane];
+
+    [self.svgWebKitController connectToPane:canvasPane];
+    [self.svgWebKitController.domMouseEventsController connectToPane:canvasPane];
+    [self.svgWebKitController.domSelectionControlsManager connectToPane:canvasPane];
+    [self.svgXMLDOMSelectionManager connectToPane:canvasPane];
+
+    paneView.frame = canvasPaneContainer.bounds;
+    [canvasPaneContainer addSubview:paneView];
 }
 
 // ================================================================

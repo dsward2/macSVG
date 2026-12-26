@@ -35,7 +35,12 @@ final class ToolSettings: NSObject, MacSVGToolSettingsReading {
     /// Offers only the places that the SVG DTD allows when an element is moved or added.
     @objc var validateElementPlacement = true
 
-    @ObservationIgnored @IBOutlet private weak var checkeredBackgroundView: NSView?
+    @ObservationIgnored private weak var checkeredBackgroundView: NSView?
+
+    @objc(connectToPane:)
+    func connect(to pane: CanvasPaneController) {
+        checkeredBackgroundView = pane.checkeredBackground
+    }
 
     func setDefaults() {
         let defaults = ToolSettings()
