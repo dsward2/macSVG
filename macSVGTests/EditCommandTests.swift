@@ -315,6 +315,15 @@ final class EditCommandTests: XCTestCase {
         let nothing = try XCTUnwrap(EditCommandList(list.commands + [.remove(node: .element("n"))]).elementChanges)
         XCTAssertTrue(nothing.added.isEmpty && nothing.removed.isEmpty)
         XCTAssertNil(EditCommandList(list.commands + [.setName(element: "r", name: "g")]).elementChanges)
+
+        let place = EditPlace(parent: "n", index: 0)
+        func moves(_ commands: EditCommand...) -> [Set<String>]? {
+            EditCommandList(commands).elementChanges.map { [$0.removed, $0.added] }
+        }
+        XCTAssertEqual(moves(.move(node: .element("r"), to: place), .move(node: .element("r"), to: place)), [["r"], ["r"]])
+        XCTAssertEqual(moves(.move(node: .element("r"), to: place), .remove(node: .element("r"))), [["r"], []])
+        XCTAssertEqual(moves(list.commands[0], .move(node: .element("n"), to: place)), [[], ["n"]])
+        XCTAssertNil(moves(.move(node: .child(place), to: place)))
         let inverse = try list.apply(to: document)
         XCTAssertNil(element.parent)
         XCTAssertEqual(root.child(at: 1)?.xmlString, element.xmlString)
