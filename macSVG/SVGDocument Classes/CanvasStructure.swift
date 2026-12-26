@@ -7,8 +7,8 @@
 
 import WebKit
 
-/// Adds shapes to the page on the canvas, and removes them, without loading the page again. Loading it would
-/// interrupt a drag or a drawing, and start animations and scripts again.
+/// Adds shapes to the page on the canvas, removes them and moves them to other places, without loading the page
+/// again. Loading it would interrupt a drag or a drawing, and start animations and scripts again.
 @available(macOS, deprecated: 10.14, message: "Uses the page of a WebView")
 @MainActor
 @objc(MacSVGCanvasStructure)
@@ -27,7 +27,7 @@ final class CanvasStructure: NSObject {
     private static let containers: Set<String> = ["svg", "g", "a"]
     private static let animations: Set<String> = ["animate", "animateColor", "animateMotion", "animateTransform", "set"]
 
-    /// Shows the elements that the commands have added to `document` or removed from it.
+    /// Shows the elements that the commands have added to `document`, removed from it or moved in it.
     /// Returns false if that is not possible. Then the page has to be loaded again, because a part can have changed.
     ///
     /// - Parameter withAnimations: false if the page was loaded without the animation elements of the document.
@@ -45,7 +45,7 @@ final class CanvasStructure: NSObject {
 
     private let page: DOMDocument
     private let withAnimations: Bool
-    /// The `id` of each element that was added or removed
+    /// The `id` of each element that was added, removed or moved
     private var changedIDs: Set<String> = []
 
     private init(page: DOMDocument, withAnimations: Bool) {

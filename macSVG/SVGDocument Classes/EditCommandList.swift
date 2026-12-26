@@ -181,7 +181,8 @@ final class EditCommandList: NSObject {
         return result
     }
 
-    /// If the commands only add and remove elements: their `macsvgid`. Otherwise nil.
+    /// If the commands only add, remove and move elements: their `macsvgid`. Otherwise nil.
+    /// Moved elements are in both sets: removed from the old place, and added at the new one.
     var elementChanges: (removed: Set<String>, added: Set<String>)? {
         var removed: Set<String> = []
         var added: Set<String> = []
@@ -193,6 +194,8 @@ final class EditCommandList: NSObject {
             case let .remove(node: .element(id)):
                 // Not in the page yet if these commands have added it
                 if added.remove(id) == nil { removed.insert(id) }
+            case let .move(node: .element(id), _):
+                if added.insert(id).inserted { removed.insert(id) }
             default:
                 return nil
             }

@@ -94,7 +94,7 @@
 - (BOOL)showAttributes:(NSDictionary<NSString *, NSSet<NSString *> *> *)attributeNames
         ofXMLElements:(NSDictionary<NSString *, NSXMLElement *> *)elements;
 
-// Adds and removes shapes in the page as in the XML. Returns NO if that is not enough to show the change.
+// Adds, removes and moves shapes in the page as in the XML. Returns NO if that is not enough to show the change.
 // Then the page has to be reloaded.
 - (BOOL)showElementsOfEditCommands:(MacSVGEditCommandList *)commands;
 
