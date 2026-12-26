@@ -190,5 +190,18 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>macSVG uses the local network to share open documents with people nearby.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>macSVG Invitation</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>macsvg</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

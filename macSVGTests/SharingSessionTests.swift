@@ -29,8 +29,8 @@ final class SharingSessionTests: XCTestCase {
     private var port: UInt16? { if case let .ready(port) = host.status { port } else { nil } }
 
     private func guest(_ name: String = "Guest", code: InvitationCode? = nil, port: UInt16? = nil) -> SharingGuest {
-        let endpoint = SharingBrowser.endpoint(address: "127.0.0.1:\(port ?? self.port!)")!
-        let guest = SharingGuest(endpoint, code: code ?? host.code, name: name, isOnThisMacOnly: true)
+        let endpoint = SharingNetwork.endpoint(address: "127.0.0.1:\(port ?? self.port!)")!
+        let guest = SharingGuest([endpoint], code: code ?? host.code, name: name, isOnThisMacOnly: true)
         guest.timeBetweenAttempts = 0.1
         guests.append(guest)
         guest.start()
@@ -70,9 +70,64 @@ final class SharingSessionTests: XCTestCase {
         }
     }
 
+    func testInvitationLinks() throws {
+        let code = InvitationCode()
+        for name in ["Ann's Mac", "Ä & B = 100% + C? #1 / “x”", "日本 🎨"] {
+            let invitation = SharingInvitation(code: code, name: name, addresses: ["192.168.1.20:50123", "10.8.0.2:50123"])
+            let link = invitation.url.absoluteString
+            XCTAssertNotNil(link.wholeMatch(of: /macsvg:\/\/join\?[!-~]+/), link)
+            XCTAssertFalse(link.contains("+"), link)
+            XCTAssertEqual(SharingInvitation(link: link), invitation)
+            XCTAssertEqual(SharingInvitation(link: "\n  \(link) "), invitation)
+            XCTAssertEqual(invitation.endpoints(usesBonjour: true).count, 3)
+            XCTAssertEqual(invitation.endpoints(usesBonjour: false).count, 2)
+        }
+        XCTAssertEqual(SharingInvitation(code: code, name: "x", addresses: (1...20).map { "10.0.0.\($0):5" }).addresses.count, 8)
+        let query = "code=\(code.text)&name=Ann"
+        XCTAssertNotNil(SharingInvitation(link: "MACSVG://JOIN?\(query)"))
+        for wrong in ["", "macsvg:", "macsvg://join", "macsvg://join?name=Ann", "macsvg://join?code=\(code.text)", "https://join?\(query)",
+                      "macsvg://other?\(query)", "macsvg://join?code=AAAA&name=Ann", "macsvg://join?\(query)&at=example.com:80",
+                      "macsvg://join?\(query)&at=10.0.0.1", "macsvg://join?\(query)" + String(repeating: "&at=10.0.0.1:5", count: 9),
+                      "macsvg://join?\(query)" + String(repeating: "a", count: 3000)] {
+            XCTAssertNil(SharingInvitation(link: wrong), wrong)
+        }
+    }
+
+    /// Only one of the addresses is right. Another one is a different host with a different code.
+    func testSeveralAddresses() async {
+        let other = SharingHost(name: "Other", isOnThisMacOnly: true)
+        other.isAnnounced = false
+        other.start()
+        defer { other.end() }
+        await wait("listening") { if case .ready = other.status { true } else { false } }
+        guard case let .ready(otherPort) = other.status else { return }
+        let addresses = ["127.0.0.1:1", "127.0.0.1:\(otherPort)", "127.0.0.1:\(port!)"]
+        let invitation = SharingInvitation(code: host.code, name: host.name, addresses: addresses)
+        for usesBonjour in [false, true] {
+            let guest = SharingGuest(invitation.endpoints(usesBonjour: usesBonjour), code: host.code, name: "Ann", isOnThisMacOnly: true)
+            guests.append(guest)
+            guest.start()
+            await wait("asking") { guest.status == .asking && self.host.people.count == 1 }
+            host.accept(host.people[0].id, mayEdit: true)
+            await wait("joined") { guest.status == .joined }
+            try? await Task.sleep(for: .milliseconds(300))
+            XCTAssertEqual(host.people.count, 1, "The other connections do not ask")
+            guest.leave()
+            await wait("gone") { self.host.people.isEmpty }
+        }
+        XCTAssertTrue(other.people.isEmpty)
+        // None of them works
+        let guest = SharingGuest(SharingInvitation(code: InvitationCode(), name: "x", addresses: addresses).endpoints(usesBonjour: false),
+                                 code: InvitationCode(), name: "Ann", isOnThisMacOnly: true)
+        guests.append(guest)
+        guest.start()
+        await wait("ended") { self.reason(guest) != nil }
+        XCTAssertTrue(reason(guest)!.contains("code"), reason(guest)!)
+    }
+
     func testAddresses() {
-        for right in ["192.168.1.20:50123", " mac.local:80 ", "[fe80::1%en0]:50123"] { XCTAssertNotNil(SharingBrowser.endpoint(address: right), right) }
-        for wrong in ["", "192.168.1.20", ":80", "a b:80", "host:0", "host:70000", "fe80::1:80"] { XCTAssertNil(SharingBrowser.endpoint(address: wrong), wrong) }
+        for right in ["192.168.1.20:50123", " mac.local:80 ", "[fe80::1%en0]:50123"] { XCTAssertNotNil(SharingNetwork.endpoint(address: right), right) }
+        for wrong in ["", "192.168.1.20", ":80", "a b:80", "host:0", "host:70000", "fe80::1:80"] { XCTAssertNil(SharingNetwork.endpoint(address: wrong), wrong) }
     }
 
     func testDisplayNames() {
@@ -190,6 +245,9 @@ final class SharingSessionTests: XCTestCase {
         private let queue = DispatchQueue(label: "wire")
         private var connections: [NWConnection] = []
         private var isCut = false
+        private var isFrozen = false, isFrozenToGuest = false
+        /// Connections from before a freeze never work again.
+        private var frozen: Set<ObjectIdentifier> = []
         private var bytes = Data()
 
         init(to port: UInt16) throws {
@@ -202,8 +260,8 @@ final class SharingSessionTests: XCTestCase {
                 connections += [one, other]
                 one.start(queue: queue)
                 other.start(queue: queue)
-                pass(from: one, to: other)
-                pass(from: other, to: one)
+                pass(from: one, to: other, isToGuest: false)
+                pass(from: other, to: one, isToGuest: true)
             }
         }
 
@@ -213,14 +271,26 @@ final class SharingSessionTests: XCTestCase {
             return listener.port!.rawValue
         }
 
-        private func pass(from one: NWConnection, to other: NWConnection) {
+        private func pass(from one: NWConnection, to other: NWConnection, isToGuest: Bool) {
             one.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [self] data, _, isComplete, error in
-                if let data {
+                if isFrozen || isToGuest && isFrozenToGuest { frozen.insert(ObjectIdentifier(one)) }
+                if let data, !frozen.contains(ObjectIdentifier(one)) {
                     bytes.append(data)
                     other.send(content: data, completion: .idempotent)
                 }
-                if isComplete || error != nil { return other.cancel() }
-                pass(from: one, to: other)
+                if isComplete || error != nil {
+                    if !isFrozen && !isFrozenToGuest { other.cancel() }
+                    return
+                }
+                pass(from: one, to: other, isToGuest: isToGuest)
+            }
+        }
+
+        /// Loses everything without closing the connections.
+        func freeze(_ isFrozen: Bool, onlyToGuest: Bool = false) {
+            queue.sync {
+                self.isFrozen = isFrozen && !onlyToGuest
+                isFrozenToGuest = isFrozen
             }
         }
 
@@ -274,6 +344,63 @@ final class SharingSessionTests: XCTestCase {
         wire.cut(false)
         await wait("back again") { guest.status == .joined }
         XCTAssertEqual([asked, joins, left], [1, 1, 0])
+    }
+
+    /// The other Mac does not answer anymore, but TCP does not say so.
+    func testSilentConnection() async throws {
+        let wire = try Wire(to: port!), wirePort = await wire.start()
+        defer { wire.stop() }
+        var asked = 0, received: [SharingMessage] = [], changes: [SharingGuest.Status] = []
+        host.didAsk = { _ in asked += 1 }
+        host.didReceive = { message, _ in received.append(message) }
+        let guest = guest("Ann", port: wirePort)
+        guest.didChangeConnection = { [unowned guest] in changes.append(guest.status) }
+        await wait("asking") { asked == 1 }
+        // Waiting for the owner takes a while, and is not a lost connection
+        try await Task.sleep(for: .seconds(7))
+        XCTAssertEqual(guest.status, .asking)
+        host.accept(host.people[0].id, mayEdit: true)
+        await wait("joined") { guest.status == .joined }
+        // Nobody has anything to say
+        try await Task.sleep(for: .seconds(9))
+        XCTAssertEqual(changes, [])
+        XCTAssertEqual(host.people[0].state, .joined)
+
+        wire.freeze(true)
+        let start = Date()
+        await wait("noticed") { guest.status == .returning && self.host.people[0].state == .away }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 9)
+        wire.freeze(false)
+        await wait("back", seconds: 8) { guest.status == .joined && self.host.people[0].state == .joined }
+        guest.send(.have(step: 3, needsCopy: false))
+        await wait("received") { received == [.have(step: 3, needsCopy: false)] }
+        XCTAssertEqual(changes, [.returning, .joined])
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(host.people.count, 1)
+    }
+
+    /// Only the guest notices, and comes back before the host knows.
+    func testReturningEarly() async throws {
+        let wire = try Wire(to: port!), wirePort = await wire.start()
+        defer { wire.stop() }
+        var left = 0
+        host.didLeave = { _ in left += 1 }
+        let guest = guest("Ann", port: wirePort)
+        await wait("asking") { self.host.people.count == 1 }
+        host.accept(host.people[0].id, mayEdit: true)
+        await wait("joined") { guest.status == .joined }
+        // The host still hears something for a while, so the guest is the first to notice
+        wire.freeze(true, onlyToGuest: true)
+        try await Task.sleep(for: .seconds(3))
+        wire.freeze(true)
+        await wait("noticed") { guest.status == .returning }
+        XCTAssertEqual(host.people[0].state, .joined)
+        wire.freeze(false)
+        await wait("back") { guest.status == .joined }
+        try await Task.sleep(for: .seconds(8))
+        XCTAssertEqual(guest.status, .joined, "The end of the old connection does not matter")
+        XCTAssertEqual(host.people.map(\.state), [.joined])
+        XCTAssertEqual(left, 0)
     }
 
     func testNotReturning() async throws {
@@ -383,7 +510,7 @@ final class SharingSessionTests: XCTestCase {
         defer { browser.stop() }
         let name = host.name
         await wait("found") { browser.found.contains { $0.name == name } }
-        let guest = SharingGuest(browser.found.first { $0.name == name }!.endpoint, code: host.code, name: "Ann", isOnThisMacOnly: true)
+        let guest = SharingGuest([browser.found.first { $0.name == name }!.endpoint], code: host.code, name: "Ann", isOnThisMacOnly: true)
         guests.append(guest)
         guest.start()
         await wait("asking") { self.host.people.count == 1 }
