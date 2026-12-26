@@ -5,6 +5,7 @@
 
 #import "FilterGeneratorWindowController.h"
 #import <WebKit/WebKit.h>
+#import "SafePage.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
 #import "SVGXMLDOMSelectionManager.h"
@@ -552,7 +553,8 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     self.previewView.wantsLayer = YES;
     self.previewView.layer.borderWidth = 1;
     self.previewView.layer.borderColor = NSColor.separatorColor.CGColor;
-    [self.previewView loadHTMLString:PreviewPageHTML baseURL:nil];
+    [self.previewView loadHTMLString:((MacSVGDocument *)self.documentWindowController.document).isJoinedCopy
+            ? [SafePage safeHTML:PreviewPageHTML] : PreviewPageHTML baseURL:nil];
 
     self.scrubSlider = [NSSlider sliderWithValue:0 minValue:0 maxValue:1 target:self action:@selector(scrubChanged:)];
     self.scrubSlider.controlSize = NSControlSizeSmall;

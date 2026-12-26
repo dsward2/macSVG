@@ -75,6 +75,9 @@
 // The document window is closing. Override this to let go of anything that keeps the plug-in in memory.
 - (void)documentWindowIsClosing;
 
+// YES for a document that someone else shares
+- (BOOL)documentIsJoinedCopy;
+
 // Override and return a label if this editor is for Plug-Ins menu
 //@property (readonly, copy) NSString *pluginMenuTitle;
 - (NSString *)pluginMenuTitle;
@@ -171,6 +174,16 @@
 
 // For debugging usage
 - (void)logStackSymbols:(NSString *)messagePrefix;
+
+@end
+
+// Plug-ins load everything that comes from the document with these. In a document that someone else shares, scripts do
+// not run and nothing is loaded from the internet.
+@interface WebFrame (MacSVGPlugin)
+
+- (void)loadHTMLString:(NSString *)html forPlugin:(MacSVGPlugin *)plugin;
+- (void)loadSVGString:(NSString *)svg forPlugin:(MacSVGPlugin *)plugin;
+- (void)loadImageRequest:(NSURLRequest *)request forPlugin:(MacSVGPlugin *)plugin;
 
 @end
 

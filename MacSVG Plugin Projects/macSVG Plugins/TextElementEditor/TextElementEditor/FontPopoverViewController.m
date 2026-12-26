@@ -602,7 +602,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             @"<html><head><link href='%@' rel='stylesheet' type='text/css'><style>p.preview{font-family:'%@'; font-size:24px;}</style></head><body><p class='preview'>%@</p></body></html>",
             urlString, fontName, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:textElementEditor];
     
     self.importPreviewHTML = htmlString;
 }
@@ -627,7 +627,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             @"<html><head><style>%@p.preview{font-family:'%@'; font-size:24px;}</style></head><body><p class='preview'>%@</p></body></html>",
             cssString, fontName, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:textElementEditor];
     
     self.importPreviewHTML = htmlString;
 }
@@ -939,7 +939,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             @"<html><head><style>p.preview{font-family:'%@'; font-size:24px;}</style></head><body><p class='preview'>%@</p></body></html>",
             fontName, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:textElementEditor];
     
     self.browserPreviewHTML = htmlString;
 }
@@ -977,7 +977,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             stringWithFormat:@"<html><head><link href='https://fonts.googleapis.com/css?family=%@' rel='stylesheet' type='text/css'><style>p.preview{font-family:'%@'; font-size:24px;}</style></head><body><p class='preview'>%@</p></body></html>",
             fontURLName, fontName, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:textElementEditor];
     
     self.googleWebfontsPreviewHTML = htmlString;
 }
@@ -998,7 +998,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             @"<html><head><style>p.preview{font-family:'%@'; font-size:24px;}</style></head><body><p class='preview'>%@</p></body></html>",
             fontName, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:textElementEditor];
     
     self.browserPreviewHTML = htmlString;
 }
@@ -1541,7 +1541,7 @@ font-weight     normal, bold, 100, 200, 300, 400, 500, 600, 700, 800, 900
             break;
     }
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:textElementEditor];
 }
 
 /*

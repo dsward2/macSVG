@@ -4876,7 +4876,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 - (NSString *)svgXmlString:(NSString *)svgXmlString sizedForExportWidth:(NSInteger)exportWidth height:(NSInteger)exportHeight
 {
     NSXMLDocument * xmlDocument = [[NSXMLDocument alloc] initWithXMLString:svgXmlString
-            options:NSXMLNodePreserveCDATA error:NULL];
+            options:NSXMLNodePreserveCDATA | ((MacSVGDocument *)self.document).xmlReadingOptions error:NULL];
     NSXMLElement * rootElement = xmlDocument.rootElement;
     if (rootElement == nil)
     {
@@ -4940,6 +4940,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     NSString * svgXmlString = [macSVGDocument.svgXmlDocument XMLStringWithOptions:NSXMLNodePreserveCDATA];
     svgXmlString = [self svgXmlString:svgXmlString sizedForExportWidth:movieWidth height:movieHeight];
 
+    svgToVideoConverter.document = macSVGDocument;
     svgToVideoConverter.outputAnimatedGIF = _exportingAnimatedGIF;
     _videoConverter = svgToVideoConverter;
 

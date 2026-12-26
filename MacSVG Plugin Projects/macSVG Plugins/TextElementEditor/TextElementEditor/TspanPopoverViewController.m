@@ -322,7 +322,7 @@
 
     [self makeTspanPreviewSVG];
     NSString * tspanPreviewXmlString = (self.tspanPreviewXMLDocument).XMLString;
-    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString baseURL:NULL];
+    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString forPlugin:textElementEditor];
 }
 
 //==================================================================================
@@ -493,7 +493,7 @@
 
     [self makeTspanPreviewSVG];
     NSString * tspanPreviewXmlString = (self.tspanPreviewXMLDocument).XMLString;
-    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString baseURL:NULL];
+    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString forPlugin:textElementEditor];
 }
 */
 
@@ -536,7 +536,7 @@
 
     [self makeTspanPreviewSVG];
     NSString * tspanPreviewXmlString = (self.tspanPreviewXMLDocument).XMLString;
-    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString baseURL:NULL];
+    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString forPlugin:textElementEditor];
 }
 
 
@@ -1042,7 +1042,7 @@ height=\"94px\" viewBox=\"0 0 354 94\" preserveAspectRatio=\"xMidYMid meet\">";
 
     [self makeTspanPreviewSVG];
     NSString * tspanPreviewXmlString = (self.tspanPreviewXMLDocument).XMLString;
-    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString baseURL:NULL];
+    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString forPlugin:textElementEditor];
 }
 
 //==================================================================================
@@ -1063,7 +1063,7 @@ height=\"94px\" viewBox=\"0 0 354 94\" preserveAspectRatio=\"xMidYMid meet\">";
 
     [self makeTspanPreviewSVG];
     NSString * tspanPreviewXmlString = (self.tspanPreviewXMLDocument).XMLString;
-    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString baseURL:NULL];
+    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString forPlugin:textElementEditor];
 }
 
 //==================================================================================
@@ -1084,7 +1084,7 @@ height=\"94px\" viewBox=\"0 0 354 94\" preserveAspectRatio=\"xMidYMid meet\">";
 
     [self makeTspanPreviewSVG];
     NSString * tspanPreviewXmlString = (self.tspanPreviewXMLDocument).XMLString;
-    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString baseURL:NULL];
+    [tspanPreviewWebView.mainFrame loadHTMLString:tspanPreviewXmlString forPlugin:textElementEditor];
 }
 
 

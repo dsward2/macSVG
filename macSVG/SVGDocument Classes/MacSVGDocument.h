@@ -10,6 +10,7 @@
 
 @class SimpleTreeNode;
 @class MacSVGDocumentWindowController;
+@class WebFrame;
 @class MacSVGPluginCallbacks;
 @class MacSVGEditCommandList;
 
@@ -58,7 +59,21 @@
 
 - (IBAction)openFollowingCopy:(id)sender;       // for developers: another window with a copy that shares all edits
 - (IBAction)shareDocument:(id)sender;           // with others on the local network
-+ (MacSVGDocument *)openCopyWithDisplayName:(NSString *)displayName;     // a new window, for the copy of a shared document
+// a new window, for the copy of a shared document
++ (MacSVGDocument *)openCopyWithDisplayName:(NSString *)displayName isJoined:(BOOL)isJoined;
+
+// YES for a copy of a document that someone else shares, also after the sharing has ended. The scripts in it do not
+// run, and it loads nothing from the internet. All web views that show its content must use loadSafePage.
+@property (readonly) BOOL isJoinedCopy;
+@property (readonly) NSXMLNodeOptions xmlReadingOptions;        // add these to read a copy of its XML
+// Returns NO, and does nothing, if the document is the user's own. Then load the page as usual.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+- (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame;
+#pragma clang diagnostic pop
+// Below the title of the window: who shares the document, and if parts of it are off. nil if it is not shared anymore.
+@property (copy, nonatomic) NSString * sharingStatus;
+- (void)showSharingStatus;
 
 - (NSString *) downloadSVGFromURL:(NSString *)svgURLString;
 

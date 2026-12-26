@@ -7,6 +7,7 @@
 //
 
 #import "MacSVGDocument.h"
+#import "SafePage.h"
 #import "MacSVGDocumentWindowController.h"
 #import "XMLOutlineController.h"
 #import "MacSVGAppDelegate.h"
@@ -26,6 +27,7 @@
 
 @interface MacSVGDocument () <MacSVGSharableDocument>
 
+@property(assign) BOOL isJoinedCopy;
 @property(strong) MacSVGEditUndoStep * lastUndoStep;
 @property(strong) id gestureOfLastUndoStep;     // nil if nothing more can be added to that step
 @property(strong) MacSVGEditCommandCheck * editCommandCheck;    // nil for normal use
@@ -600,7 +602,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     
     NSError * xmlError;
     NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:originalXmlData
-            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace error:&xmlError];
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | self.xmlReadingOptions error:&xmlError];
     
     [self removeMacsvgidAtElement:[tempXMLDocument rootElement]];
 
@@ -1823,22 +1825,67 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         self.sharing = [MacSVGDocumentSharing sharingOfDocument:self];
     }
     
-    MacSVGDocument * copy = [MacSVGDocument openCopyWithDisplayName:[self.displayName stringByAppendingString:@" (following)"]];
+    MacSVGDocument * copy = [MacSVGDocument openCopyWithDisplayName:[self.displayName stringByAppendingString:@" (following)"]
+            isJoined:NO];
     copy.sharing = [self.sharing addFollower:copy mayEdit:YES];
 }
 
 //==================================================================================
-//	openCopyWithDisplayName:
+//	openCopyWithDisplayName:isJoined:
 //==================================================================================
 
-+ (MacSVGDocument *)openCopyWithDisplayName:(NSString *)displayName
++ (MacSVGDocument *)openCopyWithDisplayName:(NSString *)displayName isJoined:(BOOL)isJoined
 {
     MacSVGDocument * copy = [[MacSVGDocument alloc] init];
+    copy.isJoinedCopy = isJoined;
     [[NSDocumentController sharedDocumentController] addDocument:copy];
     [copy makeWindowControllers];
     [copy showWindows];
     copy.displayName = displayName;
     return copy;
+}
+
+//==================================================================================
+//	isJoinedCopy
+//==================================================================================
+
+- (NSXMLNodeOptions)xmlReadingOptions
+{
+    return self.isJoinedCopy ? NSXMLNodeLoadExternalEntitiesNever : 0;
+}
+
+- (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame
+{
+    if (self.isJoinedCopy == NO)
+    {
+        return NO;
+    }
+    [SafePage loadData:data MIMEType:mimeType inFrame:frame];
+    return YES;
+}
+
+- (void)setSharingStatus:(NSString *)sharingStatus
+{
+    _sharingStatus = [sharingStatus copy];
+    [self showSharingStatus];
+}
+
+- (void)showSharingStatus
+{
+    if (self.isJoinedCopy == NO)
+    {
+        return;
+    }
+    NSMutableArray * parts = [NSMutableArray array];
+    if (self.sharingStatus != nil)
+    {
+        [parts addObject:self.sharingStatus];
+    }
+    if ([SafePage leavesOutPartOfDocument:self.svgXmlDocument])
+    {
+        [parts addObject:@"Scripts and internet links are off"];
+    }
+    self.windowForSheet.subtitle = [parts componentsJoinedByString:@" – "];
 }
 
 //==================================================================================

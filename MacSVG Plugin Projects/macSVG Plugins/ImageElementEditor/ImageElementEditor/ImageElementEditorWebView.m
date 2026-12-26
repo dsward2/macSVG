@@ -192,7 +192,7 @@
         NSURLRequest * imageURLRequest = [NSURLRequest requestWithURL:imageURL];
         if (imageURLRequest != NULL)
         {
-            [self.mainFrame loadRequest:imageURLRequest];
+            [self.mainFrame loadImageRequest:imageURLRequest forPlugin:self.imageElementEditor];
         }
     }
     else
@@ -218,7 +218,7 @@
         NSURLRequest * imageURLRequest = [NSURLRequest requestWithURL:imageURL];
         if (imageURLRequest != NULL)
         {
-            [self.mainFrame loadRequest:imageURLRequest];
+            [self.mainFrame loadImageRequest:imageURLRequest forPlugin:self.imageElementEditor];
 
             if ([[pathExtension lowercaseString] isEqualToString:@"png"] == YES)
             {

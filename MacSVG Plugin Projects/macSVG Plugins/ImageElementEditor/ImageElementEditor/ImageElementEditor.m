@@ -77,7 +77,7 @@
     newImageDictionary[@"imageReferenceOption"] = [self.imageReferenceOptionMatrix.selectedCell title];
 
     NSURLRequest * defaultImageRequest = [NSURLRequest requestWithURL:requestURL];
-    [imageWebView.mainFrame loadRequest:defaultImageRequest];
+    [imageWebView.mainFrame loadImageRequest:defaultImageRequest forPlugin:self];
 }
 
 
@@ -757,7 +757,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
                 NSURLRequest * imageURLRequest = [NSURLRequest requestWithURL:imageURL];
                 if (imageURLRequest != NULL)
                 {
-                    [imageWebView.mainFrame loadRequest:imageURLRequest];
+                    [imageWebView.mainFrame loadImageRequest:imageURLRequest forPlugin:self];
                     
                     NSString * urlScheme = imageURL.scheme;
                     
@@ -889,7 +889,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
             NSURLRequest * imageURLRequest = [NSURLRequest requestWithURL:imageURL];
             if (imageURLRequest != NULL)
             {
-                [localImageWebView.mainFrame loadRequest:imageURLRequest];
+                [localImageWebView.mainFrame loadImageRequest:imageURLRequest forPlugin:self];
                 
                 if ([pathExtension isEqualToString:@"png"] == YES)
                 {
@@ -1138,7 +1138,16 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
     if ([imageReferenceOptionString isEqualToString:@"Link to Image"] == YES)
     {
-        if ([pathExtension isEqualToString:@"svg"])
+        if (self.documentIsJoinedCopy && [NSURL URLWithString:imageURLTextFieldString].isFileURL == NO)
+        {
+            // the size of the image is only known after loading it
+            NSAlert * alert = [[NSAlert alloc] init];
+            alert.messageText = @"This image cannot be linked here";
+            alert.informativeText = @"Someone else shares this document, so macSVG loads nothing from the internet for it. "
+                    @"You can embed the image instead: open it from a file, or paste it.";
+            [alert runModal];
+        }
+        else if ([pathExtension isEqualToString:@"svg"])
         {
             NSURL * svgURL = [NSURL URLWithString:imageURLTextFieldString];
             

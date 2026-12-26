@@ -697,16 +697,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 
 - (void)loadXML:(NSString *)xmlString
 {
-    NSData * xmlData = [xmlString dataUsingEncoding:NSUTF8StringEncoding];
-    
-    NSURL * baseURL = NULL;
-    
-    NSString * mimeType = @"image/svg+xml";
-
-    [gradientPreviewWebView.mainFrame loadData:xmlData
-            MIMEType:mimeType	
-            textEncodingName:@"UTF-8" 
-            baseURL:baseURL];
+    [gradientPreviewWebView.mainFrame loadSVGString:xmlString forPlugin:colorAttributeEditor];
 }
 
 //==================================================================================

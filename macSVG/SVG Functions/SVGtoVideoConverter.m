@@ -9,6 +9,7 @@
 // adapted from http://stackoverflow.com/questions/10647091/how-to-create-video-from-its-frames-iphone/19166876#19166876
 // and http://chrisjdavis.org/capturing-the-contents-of-a-webview
 
+#import "MacSVGDocument.h"
 #import "ScriptNetworkPolicy.h"
 #import "HiddenPageClock.h"
 #import "SVGtoVideoConverter.h"
@@ -136,13 +137,16 @@
 
     // the web view does not retain its delegates
     self.networkPolicy = [ScriptNetworkPolicy policyForXMLDocument:
-            [[NSXMLDocument alloc] initWithData:xmlData options:0 error:NULL]];
+            [[NSXMLDocument alloc] initWithData:xmlData options:self.document.xmlReadingOptions error:NULL]];
     self.clock = [[HiddenPageClock alloc] initWithWebView:self.hiddenWebView networkPolicy:self.networkPolicy];
 
-    [(self.hiddenWebView).mainFrame loadData:xmlData
-            MIMEType:mimeType	
-            textEncodingName:@"UTF-8" 
-            baseURL:baseURL];
+    if ([self.document loadSafePage:xmlData MIMEType:mimeType inFrame:self.hiddenWebView.mainFrame] == NO)
+    {
+        [(self.hiddenWebView).mainFrame loadData:xmlData
+                MIMEType:mimeType
+                textEncodingName:@"UTF-8"
+                baseURL:baseURL];
+    }
 
     [self performSelector:@selector(getNextFrameImage) withObject:NULL afterDelay:2.0f];
 }

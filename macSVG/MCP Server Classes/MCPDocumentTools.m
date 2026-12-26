@@ -578,7 +578,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 - (NSString *)svgString:(MacSVGDocument *)document showingOnly:(NSXMLElement *)element
 {
     NSXMLDocument * copy = [[NSXMLDocument alloc] initWithData:document.svgXmlDocument.XMLData
-            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace error:NULL];
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | document.xmlReadingOptions error:NULL];
     NSXMLElement * current = [self findMacsvgid:[element attributeForName:@"macsvgid"].stringValue
             under:copy.rootElement];
 
@@ -931,7 +931,8 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     status[@"last_proposal"] = [[self scriptProposalStates] objectForKey:document] ?: @"none";
     status[@"javascript"] = controller.javaScriptIsDisabled ? @"off" : @"on";
     ScriptNetworkPolicy * policy = controller.networkPolicy;
-    status[@"network"] = policy.limitsNetwork ? @"limited" : @"not limited";
+    status[@"network"] = document.isJoinedCopy ? @"off, because someone else shares this document"
+            : (policy.limitsNetwork ? @"limited" : @"not limited");
     if (policy.limitsNetwork)
     {
         status[@"approved_addresses"] = policy.approvedAddresses;
@@ -1093,6 +1094,11 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         {
             library = nil;
         }
+    }
+
+    if (document.isJoinedCopy)
+    {
+        refusal = @"This document is shared by someone else, and the scripts in it are always off here.";
     }
 
     NSMutableOrderedSet * addresses = [NSMutableOrderedSet orderedSet];
@@ -1791,7 +1797,9 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     {
         if (target.macSVGDocumentWindowController.svgWebKitController.javaScriptIsDisabled)
         {
-            completion([self textContent:@"JavaScript is off in this document's window, so its scripts may not run. "
+            completion([self textContent:target.isJoinedCopy
+                    ? @"This document is shared by someone else, and the scripts in it are always off here."
+                    : @"JavaScript is off in this document's window, so its scripts may not run. "
                     @"The user can turn it on with Enable JavaScript in macSVG's menus."], YES);
             return;
         }
