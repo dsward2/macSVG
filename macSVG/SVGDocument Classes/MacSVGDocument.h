@@ -20,7 +20,6 @@
 @property(strong) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 @property(strong) NSXMLDocument * svgXmlDocument;
 @property(strong) MacSVGPluginCallbacks * macSVGPluginCallbacks;
-@property(strong) id svgLoadFinishedObserver;
 
 @property(strong) NSString * storageKind;
 @property(strong) NSDictionary * networkConnectionDictionary;

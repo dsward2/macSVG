@@ -181,6 +181,25 @@ final class EditCommandList: NSObject {
         return result
     }
 
+    /// If the commands only add and remove elements: their `macsvgid`. Otherwise nil.
+    var elementChanges: (removed: Set<String>, added: Set<String>)? {
+        var removed: Set<String> = []
+        var added: Set<String> = []
+        for command in commands {
+            switch command {
+            case let .insert(node, _):
+                guard let id = node.identifier else { return nil }
+                added.insert(id)
+            case let .remove(node: .element(id)):
+                // Not in the page yet if these commands have added it
+                if added.remove(id) == nil { removed.insert(id) }
+            default:
+                return nil
+            }
+        }
+        return (removed, added)
+    }
+
     /// The elements in `changedAttributes`, by their `macsvgid`.
     @objc(changedElementsInXMLDocument:)
     func changedElements(in document: XMLDocument) -> [String: XMLElement] {
