@@ -1744,16 +1744,34 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [self.macSVGDocumentWindowController beginArrowToolMode];
     self.gestureOfLastUndoStep = nil;
     
-    NSError * error = nil;
-    MacSVGEditCommandList * inverse = [self applyEditCommands:step.inverse error:&error];
-    if (inverse == nil)
+    NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
+    [self.editCommandCheck look];
+    MacSVGEditUndoResult * result = [step takeBackInXMLDocument:self.svgXmlDocument];
+    if (result.commands.isEmpty == NO)
     {
-        NSLog(@"MacSVGDocument undoEditStep: %@", error);
-        NSBeep();
-        return;
+        [self.editCommandCheck didApply:result.commands];
+        [self.macSVGDocumentWindowController showChangesByEditCommands:result.commands];
+        
+        MacSVGEditUndoStep * oppositeStep = [[MacSVGEditUndoStep alloc] initWithInverse:result.inverse];
+        [[undoManager prepareWithInvocationTarget:self] undoEditStep:oppositeStep];
     }
-    MacSVGEditUndoStep * oppositeStep = [[MacSVGEditUndoStep alloc] initWithInverse:inverse];
-    [[self.macSVGDocumentWindowController.window.undoManager prepareWithInvocationTarget:self] undoEditStep:oppositeStep];
+    if (result.conflicts.count > 0)
+    {
+        [self showUndoConflicts:result.message whileRedoing:undoManager.isRedoing];
+    }
+}
+
+// Something else has changed the document after the step, so a part of it stays as it is
+- (void)showUndoConflicts:(NSString *)message whileRedoing:(BOOL)isRedoing
+{
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = isRedoing ? @"Redo did not change everything" : @"Undo did not change everything";
+    alert.informativeText = [@"Something else has changed the document since, so this stays as it is:\n\n"
+            stringByAppendingString:message];
+    NSWindow * window = self.macSVGDocumentWindowController.window;
+    dispatch_async(dispatch_get_main_queue(), ^{    // after Undo is finished
+        [alert beginSheetModalForWindow:window completionHandler:nil];
+    });
 }
 
 //==================================================================================

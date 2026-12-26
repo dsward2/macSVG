@@ -8,15 +8,20 @@
 import Foundation
 
 /// What one Undo takes back. A drag or a slider adds all its changes to one step.
+///
+/// Something else can have changed the document after the step, such as another person. So the step knows what
+/// its changes left, and only takes back what is still like that.
 @objc(MacSVGEditUndoStep)
 final class EditUndoStep: NSObject {
-    /// The commands that take back all changes, the last change first.
-    @objc var inverse: EditCommandList { EditCommandList(commands) }
+    /// The commands that take back all changes if nothing else has changed, the last change first.
+    @objc var inverse: EditCommandList { EditCommandList(inverses: changes.reversed()) }
 
-    private var commands: [EditCommand] = []
+    /// Each command takes back one change. The last change is the last one here.
+    private var changes: [EditInverse] = []
 
-    /// The attributes that the commands at the start of the list restore, before one that is not `setAttribute`.
-    private var restored: Set<Attribute> = []
+    /// The attributes that the commands at the end of `changes` restore, after one that is not `setAttribute`,
+    /// with the index of the last command.
+    private var restored: [Attribute: Int] = [:]
 
     /// Elements that this step added. Undo removes them, so it does not need their attributes.
     private var added: Set<String> = []
@@ -34,21 +39,316 @@ final class EditUndoStep: NSObject {
     /// Adds what takes back a later change. Values from the middle of a drag are left out.
     @objc(addInverse:)
     func add(_ inverse: EditCommandList) {
-        var newCommands: [EditCommand] = []     // the last change last
-        for command in inverse.commands.reversed() {
-            guard case let .setAttribute(element, name, value, position) = command else {
-                restored = []
-                if case let .remove(node: .element(id)) = command { added.insert(id) }
-                newCommands.append(command)
+        for change in inverse.inverses.reversed() {
+            guard case let .setAttribute(element, name, value, position) = change.command else {
+                restored = [:]
+                if case let .remove(node: .element(id)) = change.command { added.insert(id) }
+                changes.append(change)
                 continue
             }
             if added.contains(element) { continue }
-            let isNew = restored.insert(Attribute(element: element, name: name)).inserted
+            let attribute = Attribute(element: element, name: name)
             // A value without a position: the attribute was there before the change, and still is.
-            // So an earlier command in the list is enough to restore it.
-            if !isNew && value != nil && position == nil { continue }
-            newCommands.append(command)
+            // So an earlier command is enough to restore it, but it finds the new value.
+            if let index = restored[attribute], value != nil && position == nil {
+                changes[index].found = change.found
+                continue
+            }
+            restored[attribute] = changes.count
+            changes.append(change)
         }
-        commands = newCommands.reversed() + commands
+    }
+
+    /// Takes back the changes in the XML, except those that something else has changed since.
+    @objc(takeBackInXMLDocument:)
+    func takeBack(in document: XMLDocument) -> EditUndoResult {
+        let inverses = Array(changes.reversed())
+        let index = ElementIndex(document, for: inverses.map(\.command))
+        var applied: [EditCommand] = [], opposite: [EditInverse] = [], conflicts: [String] = []
+        var changedTexts: Set<String?> = []
+
+        for inverse in inverses {
+            do {
+                guard let command = try inverse.command(for: document, index: index, changedTexts: &changedTexts) else { continue }
+                let next = try command.apply(to: document, index: index)
+                opposite.append(EditInverse(next, in: document, index: index))
+                applied.append(command)
+            } catch {
+                let text = (error as? EditConflict)?.text ?? EditConflict.notPossible.text
+                if !conflicts.contains(text) { conflicts.append(text) }
+            }
+        }
+        return EditUndoResult(commands: EditCommandList(applied), inverse: EditCommandList(inverses: opposite.reversed()),
+                              conflicts: conflicts)
+    }
+}
+
+@objc(MacSVGEditUndoResult)
+final class EditUndoResult: NSObject {
+    /// The commands that were applied
+    @objc let commands: EditCommandList
+    /// The commands that change it back, for Redo
+    @objc let inverse: EditCommandList
+    /// What stays as it is because something else has changed it, for a message
+    @objc let conflicts: [String]
+
+    fileprivate init(commands: EditCommandList, inverse: EditCommandList, conflicts: [String]) {
+        self.commands = commands
+        self.inverse = inverse
+        self.conflicts = conflicts
+    }
+
+    /// The conflicts for an alert, not too many.
+    @objc var message: String {
+        let shown = conflicts.prefix(5).map { "• " + $0 }
+        let more = conflicts.count - shown.count
+        return (shown + (more > 0 ? ["• \(more) more"] : [])).joined(separator: "\n")
+    }
+}
+
+/// Why a change is not taken back
+private struct EditConflict: Error {
+    let text: String
+
+    static let deleted = EditConflict(text: "An element was deleted.")
+    static let notPossible = EditConflict(text: "A change could not be taken back.")
+
+    static func attribute(_ element: XMLElement, _ name: String) -> EditConflict {
+        EditConflict(text: "The attribute \(name) of \(Self.name(of: element)) has another value now.")
+    }
+
+    static func name(_ element: XMLElement) -> EditConflict {
+        EditConflict(text: "\(name(of: element)) has another tag name now.")
+    }
+
+    static func text(in parent: XMLNode) -> EditConflict {
+        EditConflict(text: "The text in \((parent as? XMLElement).map(name(of:)) ?? "the document") is different now.")
+    }
+
+    static func moved(_ element: XMLElement) -> EditConflict {
+        EditConflict(text: "\(name(of: element)) is in another place now.")
+    }
+
+    /// Something else added elements to an element that Undo would remove, or moved them into it.
+    static func content(_ element: XMLElement) -> EditConflict {
+        EditConflict(text: "\(name(of: element)) contains new elements now.")
+    }
+
+    private static func name(of element: XMLElement) -> String {
+        let id = element.attribute(forName: "id")?.stringValue ?? ""
+        return id.isEmpty ? "<\(element.name ?? "")>" : "<\(element.name ?? "") id=\"\(id)\">"
+    }
+}
+
+// MARK: - Commands that take back a change
+
+/// A command that takes back a change, and what it finds in the document if nothing else has changed that.
+struct EditInverse {
+    let command: EditCommand
+    fileprivate(set) var found: Found
+
+    struct Found {
+        /// The attribute, the tag name or the text
+        fileprivate var value: String?
+        /// The `macsvgid` of the elements in the element to remove, and of itself
+        fileprivate var elements: Set<String> = []
+        /// Where the node to move, to change or to remove is
+        fileprivate var parent: String?
+        fileprivate var siblings: Siblings?
+        /// The place for the node to add or to move
+        fileprivate var newSiblings: Siblings?
+    }
+
+    /// For a command that can be applied to the document now.
+    init(_ command: EditCommand, in document: XMLDocument, index: ElementIndex?) {
+        self.command = command
+        found = Found()
+
+        func setNode(_ reference: EditNodeReference) -> XMLNode? {
+            guard let node = try? document.node(for: reference, index: index), let parent = node.parent else { return nil }
+            found.parent = (parent as? XMLElement)?.identifier
+            found.siblings = Siblings(of: node, in: parent)
+            if node.kind != .element { found.value = node.stringValue ?? "" }
+            return node
+        }
+        func setNewPlace(_ place: EditPlace, without node: XMLNode?) {
+            guard let parent = try? document.parent(for: place, index: index) else { return }
+            found.newSiblings = Siblings(at: place.index, in: ChildNodes(parent, without: node))
+        }
+        switch command {
+        case let .setAttribute(id, name, _, _):
+            found.value = document.element(withID: id, index: index)?.attributeValue(name)
+        case let .setName(id, _):
+            found.value = document.element(withID: id, index: index)?.name
+        case let .setText(reference, _):
+            _ = setNode(reference)
+        case let .insert(_, place):
+            setNewPlace(place, without: nil)
+        case let .remove(.element(id)):
+            found.elements = document.element(withID: id, index: index)?.elementIDs ?? []
+        case let .remove(reference):
+            _ = setNode(reference)
+        case let .move(reference, place):
+            setNewPlace(place, without: setNode(reference))
+        }
+    }
+
+    /// The command with its present places. Nil if there is nothing to do. Throws an `EditConflict` if something else
+    /// has changed what it would change.
+    ///
+    /// `changedTexts` has the `macsvgid` of parents whose texts must stay. One edit can change several texts side by
+    /// side, and taking back only some of them would repeat or lose a part.
+    fileprivate func command(for document: XMLDocument, index: ElementIndex?, changedTexts: inout Set<String?>) throws -> EditCommand? {
+        func element(_ id: String) throws -> XMLElement {
+            guard let element = document.element(withID: id, index: index) else { throw EditConflict.deleted }
+            return element
+        }
+        func parent(_ place: EditPlace) throws -> XMLNode {
+            guard let parent = try? document.parent(for: place, index: index) else { throw EditConflict.deleted }
+            return parent
+        }
+        /// The text, comment or processing instruction, or nil if it must stay
+        func child(_ place: EditPlace) throws -> (node: XMLNode, place: EditPlace)? {
+            if changedTexts.contains(place.parent) { return nil }
+            let parent = try parent(place)
+            let places = [place.index] + (found.siblings?.nodeIndexes(in: ChildNodes(parent)) ?? [])
+            for index in places where (0..<parent.childCount).contains(index) {
+                if let node = parent.child(at: index), node.kind != .element, node.stringValue ?? "" == found.value {
+                    return (node, EditPlace(parent: place.parent, index: index))
+                }
+            }
+            changedTexts.insert(place.parent)
+            throw EditConflict.text(in: parent)
+        }
+        func newPlace(_ place: EditPlace, without node: XMLNode? = nil) throws -> EditPlace {
+            let nodes = ChildNodes(try parent(place), without: node)
+            return EditPlace(parent: place.parent, index: found.newSiblings?.index(in: nodes, before: place.index) ?? place.index)
+        }
+
+        switch command {
+        case let .setAttribute(id, name, value, _):
+            let element = try element(id), now = element.attributeValue(name)
+            if now == found.value { return command }
+            if now == value { return nil }
+            throw EditConflict.attribute(element, name)
+
+        case let .setName(id, name):
+            let element = try element(id)
+            if element.name == found.value { return command }
+            if element.name == name { return nil }
+            throw EditConflict.name(element)
+
+        case let .setText(.child(place), text):
+            return try child(place).map { .setText(node: .child($0.place), text: text) }
+
+        case let .insert(node, place):
+            if node.isText && changedTexts.contains(place.parent) { return nil }
+            return .insert(node, at: try newPlace(place))
+
+        case let .remove(.element(id)):
+            guard let element = document.element(withID: id, index: index) else { return nil }
+            guard element.elementIDs.isSubset(of: found.elements) else { throw EditConflict.content(element) }
+            return command
+
+        case let .remove(.child(place)):
+            return try child(place).map { .remove(node: .child($0.place)) }
+
+        case let .move(.element(id), place):
+            let element = try element(id)
+            guard (element.parent as? XMLElement)?.identifier == found.parent,
+                  found.siblings?.isStillPlace(of: element) ?? true else { throw EditConflict.moved(element) }
+            return .move(node: .element(id), to: try newPlace(place, without: element))
+
+        case let .move(.child(place), newParent):
+            return try child(place).map { .move(node: .child($0.place), to: try newPlace(newParent, without: $0.node)) }
+
+        case .setText(.element, _):
+            return command
+        }
+    }
+}
+
+// MARK: - Places
+
+/// The child nodes of a parent, as if one of them was not there. Without making an array, because there can be
+/// thousands, for each of thousands of commands.
+private struct ChildNodes {
+    let parent: XMLNode
+    private let missing: Int?
+
+    init(_ parent: XMLNode, without node: XMLNode? = nil) {
+        self.parent = parent
+        missing = node.flatMap { $0.parent === parent ? $0.index : nil }
+    }
+
+    var count: Int { parent.childCount - (missing == nil ? 0 : 1) }
+
+    func elementID(at index: Int) -> String?? {
+        guard let element = parent.child(at: missing.map { index >= $0 } ?? false ? index + 1 : index) as? XMLElement else { return nil }
+        return .some(element.identifier)
+    }
+
+    func isElement(at index: Int) -> Bool { elementID(at: index) != nil }
+
+    func index(ofElement id: String) -> Int? {
+        (0..<count).first { elementID(at: $0) == .some(id) }
+    }
+}
+
+/// A place between child nodes, by the nearest elements. A number would be wrong if something else adds or removes
+/// nodes. Only elements have a `macsvgid`, so other nodes in between are counted.
+private struct Siblings: Equatable {
+    /// Nil at the start and at the end
+    var previous: String?
+    var next: String?
+    /// The number of other nodes up to the previous and the next element
+    var nodesBefore = 0
+    var nodesAfter = 0
+
+    init(at index: Int, in nodes: ChildNodes) {
+        var start = index - 1, end = index
+        while start >= 0 && !nodes.isElement(at: start) { start -= 1 }
+        while end < nodes.count && !nodes.isElement(at: end) { end += 1 }
+        nodesBefore = index - 1 - start
+        nodesAfter = end - index
+        if start >= 0 { previous = nodes.elementID(at: start) ?? nil }
+        if end < nodes.count { next = nodes.elementID(at: end) ?? nil }
+    }
+
+    init(of node: XMLNode, in parent: XMLNode) {
+        self.init(at: node.index, in: ChildNodes(parent, without: node))
+    }
+
+    /// The place for a new node: after the same element, or else before the same one.
+    func index(in nodes: ChildNodes, before oldIndex: Int) -> Int {
+        if oldIndex <= nodes.count && Siblings(at: oldIndex, in: nodes) == self { return oldIndex }
+        if let start = previous.map({ nodes.index(ofElement: $0) }) ?? -1 {
+            var index = start + 1
+            while index < nodes.count && index - start - 1 < nodesBefore && !nodes.isElement(at: index) { index += 1 }
+            return index
+        }
+        if let end = next.map({ nodes.index(ofElement: $0) }) ?? nodes.count {
+            var index = end
+            while index > 0 && end - index < nodesAfter && !nodes.isElement(at: index - 1) { index -= 1 }
+            return index
+        }
+        return min(oldIndex, nodes.count)
+    }
+
+    /// Where the node itself can be now
+    func nodeIndexes(in nodes: ChildNodes) -> [Int] {
+        let start = previous.map { nodes.index(ofElement: $0) } ?? -1
+        let end = next.map { nodes.index(ofElement: $0) } ?? nodes.count
+        return [start.map { $0 + 1 + nodesBefore }, end.map { $0 - 1 - nodesAfter }].compactMap { $0 }
+    }
+
+    /// False if something else has moved the element among its siblings.
+    func isStillPlace(of element: XMLElement) -> Bool {
+        guard let parent = element.parent else { return false }
+        let now = Siblings(of: element, in: parent)
+        if now.previous == previous || now.next == next { return true }
+        // Other elements can have come in between
+        let nodes = ChildNodes(parent), index = element.index
+        return previous.flatMap { nodes.index(ofElement: $0) } ?? -1 < index && next.flatMap { nodes.index(ofElement: $0) } ?? .max > index
     }
 }
