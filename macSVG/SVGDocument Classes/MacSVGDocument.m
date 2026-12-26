@@ -28,6 +28,7 @@
 
 @property(strong) MacSVGEditUndoStep * lastUndoStep;
 @property(strong) id gestureOfLastUndoStep;     // nil if nothing more can be added to that step
+@property(strong) MacSVGEditCommandCheck * editCommandCheck;    // nil for normal use
 
 @end
 
@@ -209,6 +210,9 @@
     self.macSVGDocumentWindowController = [[MacSVGDocumentWindowController alloc]
             initWithWindowNibName:@"MacSVGDocument" owner:self];
     [self addWindowController:self.macSVGDocumentWindowController];
+    
+    __weak MacSVGDocument * weakSelf = self;
+    self.editCommandCheck = [MacSVGEditCommandCheck checkOfDocument:^{ return weakSelf.svgXmlDocument; }];
 }
 
 //==================================================================================
@@ -1705,9 +1709,11 @@ style=\"zoom: 1;\">";
 
 - (MacSVGEditCommandList *)applyEditCommands:(MacSVGEditCommandList *)commands error:(NSError **)error
 {
+    [self.editCommandCheck look];
     MacSVGEditCommandList * inverse = [commands applyToXMLDocument:self.svgXmlDocument error:error];
     if (inverse != nil)
     {
+        [self.editCommandCheck didApply:commands];
         [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
     }
     return inverse;
