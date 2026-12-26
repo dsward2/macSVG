@@ -19,13 +19,19 @@ protocol SharableDocument: AnyObject {
     func replaceSvgXmlDocument(byCopy document: XMLDocument)
     /// True during a drag, or while a shape is being drawn
     var isBusyWithDrag: Bool { get }
+    var displayName: String! { get }
+    var windowForSheet: NSWindow? { get }
+    var sharing: DocumentSharing? { get set }
 }
 
 /// Connects an open document with the copies of others. All edits of the document go through this while it is shared.
 ///
-/// So far, the copies are in the same app, to test this without a network. For developers: with `-FollowingCopies YES`,
-/// the File menu has Open Following Copy. `-FollowingCopyDelay 0.5` makes messages up to that many seconds late, and
-/// `-FollowingCopyLoss 0.2` loses that part of them.
+/// The copies are on other Macs, or in the same app, to test this without a network. Both are for developers so far:
+/// - With `-SharedDocuments YES`, the File menu has Share Document and Join Shared Document. `-SharingOnThisMacOnly YES`
+///   uses no network, for two copies of the app on one Mac. They find each other by address, because macOS asks for
+///   permission for Bonjour.
+/// - With `-FollowingCopies YES`, it has Open Following Copy. `-FollowingCopyDelay 0.5` makes messages up to that many
+///   seconds late, and `-FollowingCopyLoss 0.2` loses that part of them.
 @MainActor
 @objc(MacSVGDocumentSharing)
 final class DocumentSharing: NSObject {
@@ -33,6 +39,11 @@ final class DocumentSharing: NSObject {
     private var owner: SharedDocumentOwner?
     private var follower: SharedDocumentFollower?
     private var others: [String: DocumentSharing] = [:]
+    /// The connections to other Macs
+    private(set) var host: SharingHost?
+    private(set) var guest: SharingGuest?
+    /// Makes the document when the first copy is here
+    private var openDocument: ((XMLDocument) -> SharableDocument?)?
     private var timer: Timer?
     private var ticks = 0
 
@@ -42,7 +53,7 @@ final class DocumentSharing: NSObject {
     /// True if there is nothing on its way to the owner
     @objc var isUpToDate: Bool { !(follower?.hasUnconfirmedEdits ?? false) }
 
-    private init(_ document: SharableDocument) {
+    private init(_ document: SharableDocument?) {
         self.document = document
         super.init()
     }
@@ -58,7 +69,11 @@ final class DocumentSharing: NSObject {
         let owner = SharedDocumentOwner(document.svgXmlDocument)
         owner.delegate = sharing
         owner.send = { [weak sharing] message, name in
-            MainActor.assumeIsolated { sharing?.deliver(message) { sharing?.others[name]?.follower?.receive($0) } }
+            MainActor.assumeIsolated {
+                guard let sharing else { return }
+                if sharing.others[name] == nil { return sharing.host?.send(message, to: name) ?? () }
+                sharing.deliver(message) { [weak sharing] in sharing?.others[name]?.follower?.receive($0) }
+            }
         }
         sharing.owner = owner
         sharing.start()
@@ -93,13 +108,80 @@ final class DocumentSharing: NSObject {
         }
     }
 
+    // MARK: - other Macs
+
+    @objc static var allowsSharedDocuments: Bool { UserDefaults.standard.bool(forKey: "SharedDocuments") }
+    static var isOnThisMacOnly: Bool { UserDefaults.standard.bool(forKey: "SharingOnThisMacOnly") }
+
+    /// True for the copy of a document that someone else shares
+    @objc var isFollowing: Bool { follower != nil }
+
+    /// Announces the document on the local network. The host asks before it lets anyone in.
+    static func share(_ document: SharableDocument, name: String) -> SharingHost? {
+        if document.sharing?.owner == nil { document.sharing = sharing(of: document) }
+        return document.sharing?.startHost(name: name)
+    }
+
+    private func startHost(name: String) -> SharingHost {
+        if let host { return host }
+        let host = SharingHost(name: name, isOnThisMacOnly: Self.isOnThisMacOnly)
+        host.title = { [weak self] in self?.document?.displayName ?? "" }
+        host.didJoin = { [weak self] in
+            self?.owner?.add($0.id, mayEdit: $0.mayEdit)
+            self?.owner?.flush()
+        }
+        host.didChange = { [weak self] in self?.owner?.setMayEdit($0.mayEdit, for: $0.id) }
+        host.didLeave = { [weak self] in self?.owner?.remove($0.id) }
+        host.didReceive = { [weak self] in self?.owner?.receive($0, from: $1) }
+        self.host = host
+        host.isAnnounced = !Self.isOnThisMacOnly
+        host.start()
+        return host
+    }
+
+    func stopHost() {
+        host?.end()
+        host = nil
+        guard others.isEmpty else { return }
+        stop()
+        document?.sharing = nil
+    }
+
+    /// For someone who has just joined. `openDocument` gets the first copy.
+    static func follow(_ guest: SharingGuest, openDocument: @escaping (XMLDocument) -> SharableDocument?) {
+        let sharing = DocumentSharing(nil)
+        let follower = SharedDocumentFollower()
+        follower.delegate = sharing
+        follower.send = { [weak guest] message in MainActor.assumeIsolated { guest?.send(message) } }
+        sharing.follower = follower
+        sharing.guest = guest
+        sharing.openDocument = openDocument
+        // Keeps this object until there is a document
+        guest.didReceive = { sharing.follower?.receive($0) }
+        guest.didEnd = { [weak sharing] in sharing?.guestDidEnd($0) }
+        sharing.start()
+    }
+
+    /// The copy is an ordinary document from now on, and not saved yet.
+    private func guestDidEnd(_ reason: String) {
+        let document = document
+        stop()
+        document?.sharing = nil
+        guard let window = document?.windowForSheet else { return }
+        window.subtitle = ""
+        let alert = NSAlert()
+        alert.messageText = "This document is not shared anymore"
+        alert.informativeText = reason + "\n\nYou can keep this copy: it has not been saved yet. Your changes to it are not sent to anyone."
+        alert.beginSheetModal(for: window)
+    }
+
     // MARK: - time
 
     private func start() {
         // Also during a drag, so not in the default mode only
         let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
-                guard let self, self.document != nil else { return timer.invalidate() }
+                guard let self, self.document != nil || self.openDocument != nil else { return timer.invalidate() }
                 self.tick()
             }
         }
@@ -109,6 +191,8 @@ final class DocumentSharing: NSObject {
 
     private func tick() {
         ticks += 1
+        // Someone gave up before the first copy was here
+        if openDocument != nil, case .ended = guest?.status { return stop() }
         for (name, other) in others where other.document == nil || other.timer == nil {
             others[name] = nil
             owner?.remove(name)
@@ -129,6 +213,12 @@ final class DocumentSharing: NSObject {
         owner = nil
         follower = nil
         others = [:]
+        openDocument = nil
+        host?.end()
+        host = nil
+        guest?.leave()
+        guest?.didReceive = { _ in }
+        guest = nil
     }
 
     // MARK: - own edits
@@ -179,7 +269,15 @@ extension DocumentSharing: SharedDocumentDelegate {
     }
 
     nonisolated func sharedDocumentWasReplaced(by newDocument: XMLDocument) {
-        MainActor.assumeIsolated { document?.replaceSvgXmlDocument(byCopy: newDocument) }
+        MainActor.assumeIsolated {
+            guard let openDocument else { document?.replaceSvgXmlDocument(byCopy: newDocument); return }
+            self.openDocument = nil
+            document = openDocument(newDocument)
+            guard let document else { return stop() }
+            document.sharing = self
+            document.replaceSvgXmlDocument(byCopy: newDocument)
+            guest?.didReceive = { [weak self] in self?.follower?.receive($0) }
+        }
     }
 
     nonisolated func sharedDocumentDidRefuse(_ reasons: [String]) {

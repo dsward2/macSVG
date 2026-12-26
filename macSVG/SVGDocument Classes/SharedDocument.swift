@@ -106,6 +106,10 @@ final class SharedDocumentOwner {
         people[person] = nil
     }
 
+    func setMayEdit(_ mayEdit: Bool, for person: String) {
+        people[person]?.mayEdit = mayEdit
+    }
+
     /// Call this after an own edit has changed the document.
     func didEdit(_ commands: [PlacedCommand]) {
         guard !commands.isEmpty else { return }

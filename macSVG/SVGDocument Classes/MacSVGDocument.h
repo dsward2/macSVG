@@ -57,6 +57,8 @@
 - (void)addUndoStepWithInverse:(MacSVGEditCommandList *)inverse actionName:(NSString *)actionName;
 
 - (IBAction)openFollowingCopy:(id)sender;       // for developers: another window with a copy that shares all edits
+- (IBAction)shareDocument:(id)sender;           // with others on the local network
++ (MacSVGDocument *)openCopyWithDisplayName:(NSString *)displayName;     // a new window, for the copy of a shared document
 
 - (NSString *) downloadSVGFromURL:(NSString *)svgURLString;
 
