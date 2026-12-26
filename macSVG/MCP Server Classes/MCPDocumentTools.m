@@ -86,7 +86,11 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
                   @"required": @[@"document"]},
           @"annotations": readOnly},
         @{@"name": @"get_selection",
-          @"description": @"List the elements the user currently has selected in a document.",
+          @"description": @"List the elements the user currently has selected in a document. "
+                          @"Selecting a row in the outline also selects the rows inside it if it is expanded, and "
+                          @"selecting a text or comment row usually selects its parent element too. So a listed element "
+                          @"inside another listed one may not have been chosen separately: to change the whole group, "
+                          @"change only the outer element.",
           @"inputSchema": @{@"type": @"object",
                   @"properties": @{@"document": documentProperty},
                   @"required": @[@"document"]},
