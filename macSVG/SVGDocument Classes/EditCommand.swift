@@ -163,23 +163,24 @@ extension EditCommand {
             guard (0...count).contains(place.index) else { throw EditCommandError.noSuchPlace }
             node.detach()
             parent.insert(node, at: place.index)
-            if case .element = reference { return .move(node: reference, to: oldPlace) }
-            return .move(node: .child(place), to: oldPlace)
+            let id = (node as? XMLElement)?.identifier
+            return .move(node: id.map(EditNodeReference.element) ?? .child(place), to: oldPlace)
         }
     }
 
     /// Applies the commands in order, and returns the commands that change the document back, also in order.
     /// If one of them cannot be used, the document stays as it was.
-    static func apply(_ commands: [EditCommand], to document: XMLDocument) throws -> [EditCommand] {
-        var inverses: [EditCommand] = []
-        let index = commands.count > 1 ? ElementIndex(document, for: commands) : nil
+    static func apply(_ commands: [EditCommand], to document: XMLDocument) throws -> [EditInverse] {
+        var inverses: [EditInverse] = []
+        let index = ElementIndex(document, for: commands)
         do {
             for command in commands {
-                inverses.append(try command.apply(to: document, index: index))
+                let inverse = try command.apply(to: document, index: index)
+                inverses.append(EditInverse(inverse, in: document, index: index))
             }
         } catch {
             for inverse in inverses.reversed() {
-                _ = try inverse.apply(to: document)
+                _ = try inverse.command.apply(to: document)
             }
             throw error
         }
@@ -276,6 +277,13 @@ extension EditNode {
     var identifier: String? {
         guard case let .element(_, _, attributes, _, _) = content else { return nil }
         return attributes.first { $0.name == Self.identifierName }?.value
+    }
+
+    var isText: Bool {
+        switch content {
+        case .text, .cdata: true
+        default: false
+        }
     }
 
     fileprivate func makeNode() throws -> XMLNode {
@@ -439,12 +447,12 @@ extension XMLDocument {
     }
 }
 
-private extension XMLDocument {
+extension XMLDocument {
     func element(withID id: String, index: ElementIndex?) -> XMLElement? {
         index?[id] ?? rootElement()?.first { $0.identifier == id }
     }
 
-    var identifiers: Dictionary<String, XMLElement>.Keys {
+    fileprivate var identifiers: Dictionary<String, XMLElement>.Keys {
         var result: [String: XMLElement] = [:]
         rootElement()?.forEachElement { element in
             if let id = element.identifier { result[id] = element }
@@ -495,6 +503,23 @@ extension XMLElement {
     /// The `macsvgid`.
     var identifier: String? {
         attribute(forName: EditNode.identifierName)?.stringValue
+    }
+
+    /// The `macsvgid` of this element and of all elements in it.
+    var elementIDs: Set<String> {
+        var result: Set<String> = []
+        forEachElement { element in
+            if let id = element.identifier { result.insert(id) }
+        }
+        return result
+    }
+
+    /// The value of an attribute, or of a namespace such as `xmlns:xlink`.
+    func attributeValue(_ name: String) -> String? {
+        if let attribute = attribute(forName: name) { return attribute.stringValue ?? "" }
+        guard name == "xmlns" || name.hasPrefix("xmlns:") else { return nil }
+        let prefix = String(name.dropFirst("xmlns:".count))
+        return namespaces?.first { ($0.name ?? "") == prefix }.map { $0.stringValue ?? "" }
     }
 }
 

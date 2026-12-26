@@ -13,13 +13,23 @@ import Foundation
 final class EditCommandList: NSObject {
     let commands: [EditCommand]
 
+    /// For a list that changes something back: the commands with what they find. Otherwise empty.
+    let inverses: [EditInverse]
+
     init(_ commands: [EditCommand]) {
         self.commands = commands
+        inverses = []
+    }
+
+    init(inverses: [EditInverse]) {
+        commands = inverses.map(\.command)
+        self.inverses = inverses
     }
 
     /// Reads commands from the JSON that `message()` makes.
     @objc init(message: Data) throws {
         commands = try JSONDecoder().decode([EditCommand].self, from: message)
+        inverses = []
     }
 
     /// Sets an attribute of an element, or removes it if `value` is nil.
@@ -157,7 +167,7 @@ final class EditCommandList: NSObject {
     /// Changes the XML only, completely or not at all. Returns the commands that change it back.
     @objc(applyToXMLDocument:error:)
     func apply(to document: XMLDocument) throws -> EditCommandList {
-        EditCommandList(try EditCommand.apply(commands, to: document))
+        EditCommandList(inverses: try EditCommand.apply(commands, to: document))
     }
 
     /// True if the document is the same as before. `inverse` is the result of applying these commands: a command

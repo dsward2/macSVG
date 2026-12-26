@@ -219,7 +219,7 @@ final class EditCommandTests: XCTestCase {
             .setAttribute(element: "new", name: "width", value: "5"),
             .remove(node: .element("g")),
         ]
-        let inverses = try EditCommand.apply(commands, to: document)
+        let inverses = try EditCommand.apply(commands, to: document).map(\.command)
         XCTAssertNotEqual(Self.text(document), before)
         _ = try EditCommand.apply(inverses, to: document)
         XCTAssertEqual(Self.text(document), before)
@@ -541,7 +541,7 @@ final class EditCommandTests: XCTestCase {
         let ts = EditPlace(parent: "ts", index: 0)
         let inverses = try EditCommand.apply([
             .insert(EditNode(.text("1")), at: ts), .insert(EditNode(.text("2")), at: ts), .remove(node: .element("ts")),
-        ], to: document)
+        ], to: document).map(\.command)
         _ = try inverses[0].apply(to: document)
         XCTAssertEqual(document.rootElement()?.elements(forName: "text").first?.elements(forName: "tspan").first?.childCount, 3)
         _ = try inverses[1].apply(to: document)
