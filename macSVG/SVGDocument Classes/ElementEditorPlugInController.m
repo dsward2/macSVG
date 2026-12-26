@@ -67,7 +67,6 @@
 
 - (void)connectToPane:(MacSVGAttributesPaneController *)pane
 {
-    elementEditorPlugInView = pane.elementPlugInView;
     self.pluginHostScrollView = pane.elementPlugInScrollView;
 }
 
@@ -91,24 +90,15 @@
 
 -(void)setEnabled:(BOOL)enabled
 {
+    MacSVGEditorArea * editorArea = editorUIFrameController.editorArea;
+    
     if (enabled == YES)
     {
-        if (elementEditorPlugInView.superview == NULL) 
-        {
-            NSView * editorPanelFrameView = editorUIFrameController.editorPanelFrameView;
-            if (editorPanelFrameView != NULL)
-            {
-                NSRect frameRect = editorPanelFrameView.frame;
-                elementEditorPlugInView.frame = frameRect;
-                elementEditorPlugInView.bounds = frameRect;
-            
-                [editorPanelFrameView addSubview:elementEditorPlugInView];
-            }
-        }
+        [editorArea showEditor:self.pluginHostScrollView textEditor:nil];
     }
     else
     {
-        [elementEditorPlugInView removeFromSuperview];
+        [editorArea hideEditor:self.pluginHostScrollView];
 
         // a hidden plug-in is not told to end editing, so clear what it drew on the canvas
         DOMSelectionControlsManager * domSelectionControlsManager = editorUIFrameController

@@ -65,7 +65,6 @@
 
 - (void)connectToPane:(MacSVGAttributesPaneController *)pane
 {
-    attributeEditorPlugInView = pane.attributePlugInView;
     self.pluginHostScrollView = pane.attributePlugInScrollView;
 }
 
@@ -89,24 +88,15 @@
 
 -(void)setEnabled:(BOOL)enabled
 {
+    MacSVGEditorArea * editorArea = editorUIFrameController.editorArea;
+    
     if (enabled == YES)
     {
-        if (attributeEditorPlugInView.superview == NULL) 
-        {
-            NSView * attributeEditorFrameView = editorUIFrameController.editorPanelFrameView;
-            if (attributeEditorFrameView != NULL)
-            {
-                NSRect frameRect = attributeEditorFrameView.frame;
-                attributeEditorPlugInView.frame = frameRect;
-                attributeEditorPlugInView.bounds = frameRect;
-                
-                [attributeEditorFrameView addSubview:attributeEditorPlugInView];
-            }
-        }
+        [editorArea showEditor:self.pluginHostScrollView textEditor:nil];
     }
     else
     {
-        [attributeEditorPlugInView removeFromSuperview];
+        [editorArea hideEditor:self.pluginHostScrollView];
     }
 }
 

@@ -17,7 +17,6 @@
 @interface AttributeEditorPlugInController : NSObject <MacSVGDocumentObject>
 {
     __weak EditorUIFrameController * editorUIFrameController;
-    NSView * attributeEditorPlugInView;
     //IBOutlet NSPopUpButton * attributeEditorPlugInPopUpButton;
     __weak SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 }

@@ -8,25 +8,16 @@
     <objects>
         <customObject id="-2" userLabel="File's Owner" customClass="MacSVGAttributesPaneController">
             <connections>
-                <outlet property="editorPart" destination="100142" id="sPv-Ao-142"/>
                 <outlet property="tablePart" destination="100143" id="sPv-Ao-143"/>
                 <outlet property="attributesTable" destination="100247" id="aPv-Ot-o02"/>
                 <outlet property="headerContainer" destination="100261" id="aPv-Ot-o03"/>
-                <outlet property="editorPopUpButton" destination="100803" id="aPv-Ot-o04"/>
-                <outlet property="editorFrame" destination="100809" id="aPv-Ot-o05"/>
-                <outlet property="elementPlugInView" destination="100954" id="aPv-Ot-o06"/>
                 <outlet property="elementPlugInScrollView" destination="100956" id="aPv-Ot-o07"/>
-                <outlet property="attributePlugInView" destination="100812" id="aPv-Ot-o08"/>
                 <outlet property="attributePlugInScrollView" destination="100924" id="aPv-Ot-o09"/>
-                <outlet property="attributeEditorView" destination="100811" id="aPv-Ot-o10"/>
+                <outlet property="attributeEditorScrollView" destination="100855" id="aPv-Ot-o10"/>
                 <outlet property="attributeEditorTextView" destination="100856" id="aPv-Ot-o11"/>
-                <outlet property="attributeEditorSaveButton" destination="100892" id="aPv-Ot-o12"/>
-                <outlet property="attributeEditorRevertButton" destination="100893" id="aPv-Ot-o13"/>
-                <outlet property="textEditorView" destination="100850" id="aPv-Ot-o14"/>
+                <outlet property="textEditorScrollView" destination="100871" id="aPv-Ot-o14"/>
                 <outlet property="textEditorTextView" destination="100878" id="aPv-Ot-o15"/>
-                <outlet property="textEditorSaveButton" destination="100888" id="aPv-Ot-o16"/>
-                <outlet property="textEditorRevertButton" destination="100890" id="aPv-Ot-o17"/>
-                <outlet property="validAttributesView" destination="100813" id="aPv-Ot-o18"/>
+                <outlet property="validAttributesScrollView" destination="100813" id="aPv-Ot-o18"/>
                 <outlet property="validAttributesTable" destination="100814" id="aPv-Ot-o19"/>
                 <outlet property="view" destination="aPv-Rt-v01" id="aPv-Ot-o20"/>
             </connections>
@@ -36,35 +27,6 @@
         <customView id="aPv-Rt-v01" userLabel="Attributes Pane">
             <rect key="frame" x="0.0" y="0.0" width="287" height="582"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-        </customView>
-        <customView id="100142" userLabel="Editor Part">
-            <rect key="frame" x="0.0" y="0.0" width="287" height="332"/>
-            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-            <subviews>
-                <customView autoresizesSubviews="NO" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100809" userLabel="AttributeEditorFrameView">
-                    <rect key="frame" x="0.0" y="0.0" width="287" height="302"/>
-                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                </customView>
-                <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100803">
-                    <rect key="frame" x="18" y="307" width="252" height="26"/>
-                    <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
-                    <popUpButtonCell key="cell" type="push" title="Valid Attributes" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="100806" id="100804">
-                        <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="menu"/>
-                        <menu key="menu" title="OtherViews" id="100805">
-                            <items>
-                                <menuItem title="Element Helper" id="100953"/>
-                                <menuItem title="Attribute Helper" id="100808"/>
-                                <menuItem title="Attribute Editor" id="100807"/>
-                                <menuItem title="Text Content Editor" id="100849">
-                                    <modifierMask key="keyEquivalentModifierMask"/>
-                                </menuItem>
-                                <menuItem title="Valid Attributes" state="on" id="100806"/>
-                            </items>
-                        </menu>
-                    </popUpButtonCell>
-                </popUpButton>
-            </subviews>
         </customView>
         <customView id="100143" userLabel="Table Part">
             <rect key="frame" x="0.0" y="0.0" width="287" height="249"/>
@@ -155,116 +117,82 @@
                 </scrollView>
             </subviews>
         </customView>
-        <customView id="100954" userLabel="ElementHelperView">
+        <scrollView borderType="none" autohidesScrollers="YES" horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" id="100956" userLabel="Element Helper">
             <rect key="frame" x="0.0" y="0.0" width="188" height="226"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-            <subviews>
-                <scrollView fixedFrame="YES" borderType="none" autohidesScrollers="YES" horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" translatesAutoresizingMaskIntoConstraints="NO" id="100956">
-                    <rect key="frame" x="0.0" y="0.0" width="188" height="226"/>
-                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                    <clipView key="contentView" drawsBackground="NO" copiesOnScroll="NO" id="Akd-5q-XyI">
+            <clipView key="contentView" drawsBackground="NO" copiesOnScroll="NO" id="Akd-5q-XyI">
+                <rect key="frame" x="0.0" y="0.0" width="188" height="226"/>
+                <autoresizingMask key="autoresizingMask"/>
+                <subviews>
+                    <view fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100959">
                         <rect key="frame" x="0.0" y="0.0" width="188" height="226"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                        <subviews>
-                            <view fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100959">
-                                <rect key="frame" x="0.0" y="0.0" width="188" height="226"/>
-                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                            </view>
-                        </subviews>
-                        <color key="backgroundColor" name="windowFrameColor" catalog="System" colorSpace="catalog"/>
-                    </clipView>
-                    <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="100958">
-                        <rect key="frame" x="-100" y="-100" width="270" height="15"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                    </scroller>
-                    <scroller key="verticalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="NO" id="100957">
-                        <rect key="frame" x="272" y="0.0" width="15" height="383"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                    </scroller>
-                </scrollView>
-            </subviews>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                    </view>
+                </subviews>
+                <color key="backgroundColor" name="windowFrameColor" catalog="System" colorSpace="catalog"/>
+            </clipView>
+            <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="100958">
+                <rect key="frame" x="-100" y="-100" width="270" height="15"/>
+                <autoresizingMask key="autoresizingMask"/>
+            </scroller>
+            <scroller key="verticalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="NO" id="100957">
+                <rect key="frame" x="272" y="0.0" width="15" height="383"/>
+                <autoresizingMask key="autoresizingMask"/>
+            </scroller>
             <point key="canvasLocation" x="-393" y="298"/>
-        </customView>
-        <customView id="100812" userLabel="AttributeHelperView">
+        </scrollView>
+        <scrollView borderType="none" autohidesScrollers="YES" horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" id="100924" userLabel="Attribute Helper">
             <rect key="frame" x="0.0" y="0.0" width="287" height="325"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-            <subviews>
-                <scrollView fixedFrame="YES" borderType="none" autohidesScrollers="YES" horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" translatesAutoresizingMaskIntoConstraints="NO" id="100924">
-                    <rect key="frame" x="0.0" y="0.0" width="287" height="325"/>
-                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                    <clipView key="contentView" drawsBackground="NO" copiesOnScroll="NO" id="xf2-wX-kBj" customClass="FlippedClipView">
+            <clipView key="contentView" drawsBackground="NO" copiesOnScroll="NO" id="xf2-wX-kBj" customClass="FlippedClipView">
+                <rect key="frame" x="0.0" y="0.0" width="287" height="325"/>
+                <autoresizingMask key="autoresizingMask"/>
+                <subviews>
+                    <view fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100925">
                         <rect key="frame" x="0.0" y="0.0" width="287" height="325"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                        <subviews>
-                            <view fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100925">
-                                <rect key="frame" x="0.0" y="0.0" width="287" height="325"/>
-                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                            </view>
-                        </subviews>
-                        <color key="backgroundColor" name="windowFrameColor" catalog="System" colorSpace="catalog"/>
-                    </clipView>
-                    <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="100926">
-                        <rect key="frame" x="-100" y="-100" width="270" height="15"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                    </scroller>
-                    <scroller key="verticalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="NO" id="100927">
-                        <rect key="frame" x="272" y="0.0" width="15" height="383"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                    </scroller>
-                </scrollView>
-            </subviews>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                    </view>
+                </subviews>
+                <color key="backgroundColor" name="windowFrameColor" catalog="System" colorSpace="catalog"/>
+            </clipView>
+            <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" horizontal="YES" id="100926">
+                <rect key="frame" x="-100" y="-100" width="270" height="15"/>
+                <autoresizingMask key="autoresizingMask"/>
+            </scroller>
+            <scroller key="verticalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="NO" id="100927">
+                <rect key="frame" x="272" y="0.0" width="15" height="383"/>
+                <autoresizingMask key="autoresizingMask"/>
+            </scroller>
             <point key="canvasLocation" x="392" y="2000"/>
-        </customView>
-        <customView id="100811" userLabel="AttributeEditorView">
-            <rect key="frame" x="0.0" y="0.0" width="287" height="383"/>
+        </scrollView>
+        <scrollView horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" id="100855" userLabel="Attribute Editor">
+            <rect key="frame" x="0.0" y="32" width="287" height="351"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-            <subviews>
-                <scrollView fixedFrame="YES" horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" translatesAutoresizingMaskIntoConstraints="NO" id="100855">
-                    <rect key="frame" x="0.0" y="32" width="287" height="351"/>
-                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                    <clipView key="contentView" drawsBackground="NO" id="fvq-bM-71s">
-                        <rect key="frame" x="1" y="1" width="270" height="349"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                        <subviews>
-                            <textView importsGraphics="NO" richText="NO" verticallyResizable="YES" usesFontPanel="YES" allowsUndo="YES" usesRuler="YES" allowsNonContiguousLayout="YES" spellingCorrection="YES" smartInsertDelete="YES" id="100856">
-                                <rect key="frame" x="0.0" y="0.0" width="255" height="349"/>
-                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                <color key="textColor" name="textColor" catalog="System" colorSpace="catalog"/>
-                                <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                                <size key="minSize" width="270" height="349"/>
-                                <size key="maxSize" width="463" height="10000000"/>
-                                <color key="insertionPointColor" name="textColor" catalog="System" colorSpace="catalog"/>
-                            </textView>
-                        </subviews>
-                    </clipView>
-                    <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="YES" id="100857">
-                        <rect key="frame" x="-100" y="-100" width="87" height="18"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                    </scroller>
-                    <scroller key="verticalScroller" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="NO" id="100858">
-                        <rect key="frame" x="270" y="1" width="16" height="349"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                    </scroller>
-                </scrollView>
-                <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100892">
-                    <rect key="frame" x="14" y="0.0" width="127" height="32"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
-                    <buttonCell key="cell" type="push" title="Save Changes" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100895">
-                        <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="system"/>
-                    </buttonCell>
-                </button>
-                <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100893">
-                    <rect key="frame" x="192" y="0.0" width="80" height="32"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
-                    <buttonCell key="cell" type="push" title="Revert" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100894">
-                        <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="system"/>
-                    </buttonCell>
-                </button>
-            </subviews>
+            <clipView key="contentView" drawsBackground="NO" id="fvq-bM-71s">
+                <rect key="frame" x="1" y="1" width="270" height="349"/>
+                <autoresizingMask key="autoresizingMask"/>
+                <subviews>
+                    <textView importsGraphics="NO" richText="NO" verticallyResizable="YES" usesFontPanel="YES" allowsUndo="YES" usesRuler="YES" allowsNonContiguousLayout="YES" spellingCorrection="YES" smartInsertDelete="YES" id="100856">
+                        <rect key="frame" x="0.0" y="0.0" width="255" height="349"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <color key="textColor" name="textColor" catalog="System" colorSpace="catalog"/>
+                        <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                        <size key="minSize" width="270" height="349"/>
+                        <size key="maxSize" width="463" height="10000000"/>
+                        <color key="insertionPointColor" name="textColor" catalog="System" colorSpace="catalog"/>
+                    </textView>
+                </subviews>
+            </clipView>
+            <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="YES" id="100857">
+                <rect key="frame" x="-100" y="-100" width="87" height="18"/>
+                <autoresizingMask key="autoresizingMask"/>
+            </scroller>
+            <scroller key="verticalScroller" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="NO" id="100858">
+                <rect key="frame" x="270" y="1" width="16" height="349"/>
+                <autoresizingMask key="autoresizingMask"/>
+            </scroller>
             <point key="canvasLocation" x="392" y="1577"/>
-        </customView>
+        </scrollView>
         <scrollView autohidesScrollers="YES" horizontalLineScroll="19" horizontalPageScroll="10" verticalLineScroll="19" verticalPageScroll="10" usesPredominantAxisScrolling="NO" id="100813" userLabel="ValidAttributesFrame">
             <rect key="frame" x="0.0" y="0.0" width="287" height="383"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
@@ -394,55 +322,33 @@
             </tableHeaderView>
             <point key="canvasLocation" x="391.5" y="1124.5"/>
         </scrollView>
-        <customView id="100850" userLabel="TextEditorView">
-            <rect key="frame" x="0.0" y="0.0" width="287" height="383"/>
+        <scrollView horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" id="100871" userLabel="Text Content Editor">
+            <rect key="frame" x="0.0" y="32" width="287" height="351"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-            <subviews>
-                <scrollView fixedFrame="YES" horizontalLineScroll="10" horizontalPageScroll="10" verticalLineScroll="10" verticalPageScroll="10" hasHorizontalScroller="NO" usesPredominantAxisScrolling="NO" translatesAutoresizingMaskIntoConstraints="NO" id="100871">
-                    <rect key="frame" x="0.0" y="32" width="287" height="351"/>
-                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                    <clipView key="contentView" drawsBackground="NO" id="W5c-GM-C25">
-                        <rect key="frame" x="1" y="1" width="270" height="349"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                        <subviews>
-                            <textView importsGraphics="NO" richText="NO" verticallyResizable="YES" findStyle="panel" allowsUndo="YES" id="100878">
-                                <rect key="frame" x="0.0" y="0.0" width="255" height="349"/>
-                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                <color key="textColor" name="textColor" catalog="System" colorSpace="catalog"/>
-                                <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                                <size key="minSize" width="270" height="349"/>
-                                <size key="maxSize" width="463" height="10000000"/>
-                                <color key="insertionPointColor" name="textColor" catalog="System" colorSpace="catalog"/>
-                            </textView>
-                        </subviews>
-                    </clipView>
-                    <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="YES" id="100877">
-                        <rect key="frame" x="-100" y="-100" width="87" height="18"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                    </scroller>
-                    <scroller key="verticalScroller" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="NO" id="100876">
-                        <rect key="frame" x="270" y="1" width="16" height="349"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                    </scroller>
-                </scrollView>
-                <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100888">
-                    <rect key="frame" x="14" y="0.0" width="127" height="32"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
-                    <buttonCell key="cell" type="push" title="Save Changes" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100889">
-                        <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="system"/>
-                    </buttonCell>
-                </button>
-                <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100890">
-                    <rect key="frame" x="192" y="0.0" width="80" height="32"/>
-                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
-                    <buttonCell key="cell" type="push" title="Revert" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="100891">
-                        <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
-                        <font key="font" metaFont="system"/>
-                    </buttonCell>
-                </button>
-            </subviews>
+            <clipView key="contentView" drawsBackground="NO" id="W5c-GM-C25">
+                <rect key="frame" x="1" y="1" width="270" height="349"/>
+                <autoresizingMask key="autoresizingMask"/>
+                <subviews>
+                    <textView importsGraphics="NO" richText="NO" verticallyResizable="YES" findStyle="panel" allowsUndo="YES" id="100878">
+                        <rect key="frame" x="0.0" y="0.0" width="255" height="349"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <color key="textColor" name="textColor" catalog="System" colorSpace="catalog"/>
+                        <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                        <size key="minSize" width="270" height="349"/>
+                        <size key="maxSize" width="463" height="10000000"/>
+                        <color key="insertionPointColor" name="textColor" catalog="System" colorSpace="catalog"/>
+                    </textView>
+                </subviews>
+            </clipView>
+            <scroller key="horizontalScroller" hidden="YES" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="YES" id="100877">
+                <rect key="frame" x="-100" y="-100" width="87" height="18"/>
+                <autoresizingMask key="autoresizingMask"/>
+            </scroller>
+            <scroller key="verticalScroller" wantsLayer="YES" verticalHuggingPriority="750" doubleValue="1" horizontal="NO" id="100876">
+                <rect key="frame" x="270" y="1" width="16" height="349"/>
+                <autoresizingMask key="autoresizingMask"/>
+            </scroller>
             <point key="canvasLocation" x="117" y="-32"/>
-        </customView>
+        </scrollView>
     </objects>
 </document>

@@ -72,10 +72,11 @@
 
 - (void)connectToPane:(MacSVGAttributesPaneController *)pane
 {
-    self.editorPanelFrameView = pane.editorFrame;
-    self.editorPanelPopUpButton = pane.editorPopUpButton;
-    self.editorPanelPopUpButton.target = self;
-    self.editorPanelPopUpButton.action = @selector(setEditorFrameContent:);
+    self.editorArea = pane.editorArea;
+    __weak EditorUIFrameController * weakSelf = self;
+    self.editorArea.editorWasChosen = ^{
+        [weakSelf loadChosenEditor];
+    };
 
     [self.elementEditorPlugInController connectToPane:pane];
     [self.attributeEditorPlugInController connectToPane:pane];
@@ -98,9 +99,7 @@
 {
     MacSVGPlugin * currentPlugin = NULL;
     
-    NSInteger editorPanelFrameViewSubviewsCount = self.editorPanelFrameView.subviews.count;
-    
-    if (editorPanelFrameViewSubviewsCount > 0)
+    if (self.editorArea.isShowingEditor)
     {
         if ([_currentEditorKind isEqualToString:@"attribute"] == YES)
         {
@@ -125,7 +124,7 @@
     
     selectedXMLElement = self.xmlAttributesTableController.xmlElementForAttributesTable;
 
-    [self.editorPanelPopUpButton selectItemWithTitle:elementEditorPlugInName];
+    [self.editorArea selectItemWithTitle:elementEditorPlugInName];
     [self.elementEditorPlugInController loadElementEditorPlugIn:elementEditorPlugInName];
 
     [self.elementEditorPlugInController setEnabled:YES];
@@ -175,7 +174,7 @@
     
     selectedXMLElement = self.xmlAttributesTableController.xmlElementForAttributesTable;
 
-    [self.editorPanelPopUpButton selectItemWithTitle:attributeEditorPlugInName];
+    [self.editorArea selectItemWithTitle:attributeEditorPlugInName];
     [self.attributeEditorPlugInController loadAttributeEditorPlugIn:attributeEditorPlugInName];
 
     [self.elementEditorPlugInController setEnabled:NO];
@@ -292,12 +291,12 @@
 }
 
 //==================================================================================
-//	setEditorFrameContent
+//	loadChosenEditor
 //==================================================================================
 
-- (IBAction)setEditorFrameContent:(id)sender
+- (void)loadChosenEditor
 {
-    NSInteger selectedItemIndex = (self.editorPanelPopUpButton).indexOfSelectedItem;
+    NSInteger selectedItemIndex = self.editorArea.indexOfSelectedItem;
     
     NSDictionary * selectedItemDictionary = (self.editorPanelsArray)[selectedItemIndex];
 
@@ -318,7 +317,7 @@
     //NSString * eventType = objc_msgSend(event, sel_getUid("type"));
     //#pragma unused(eventType)
 
-    NSInteger currentEditorIndex = (self.editorPanelPopUpButton).indexOfSelectedItem;
+    NSInteger currentEditorIndex = self.editorArea.indexOfSelectedItem;
     NSDictionary * currentEditorSelectionDictionary = (self.editorPanelsArray)[currentEditorIndex];
     
     NSString * currentEditorKind = currentEditorSelectionDictionary[@"kind"];
@@ -341,7 +340,7 @@
 {
     NSMutableArray * result = [NSMutableArray array];
 
-    NSInteger currentEditorIndex = (self.editorPanelPopUpButton).indexOfSelectedItem;
+    NSInteger currentEditorIndex = self.editorArea.indexOfSelectedItem;
     NSDictionary * currentEditorSelectionDictionary = (self.editorPanelsArray)[currentEditorIndex];
     
     NSString * currentEditorKind = currentEditorSelectionDictionary[@"kind"];
@@ -377,11 +376,11 @@
 {
     self.macSVGDocumentWindowController.editorState.attributeHelpEnabled = NO;
 
-    NSString * currentEditor = (self.editorPanelPopUpButton).titleOfSelectedItem;
+    NSString * currentEditor = self.editorArea.titleOfSelectedItem;
 
     if ([currentEditor isEqualToString:newCurrentEditor] == NO)
     {
-        [self.editorPanelPopUpButton selectItemWithTitle:newCurrentEditor];
+        [self.editorArea selectItemWithTitle:newCurrentEditor];
     }
     
     if ([editorKind isEqualToString:@"main"] == YES)
@@ -420,7 +419,7 @@
     else
     {
         self.currentEditorKind = @"main";
-        [self.editorPanelPopUpButton removeAllItems];
+        [self.editorArea setItemTitles:@[] enabled:NO];
         [self setEmptyView];
     }
     
@@ -516,21 +515,9 @@
 
 - (void)buildEditorPanelsMenu
 {
-    [self.editorPanelPopUpButton removeAllItems];
-    
-    for (NSMutableDictionary * itemDictionary in self.editorPanelsArray)
-    {
-        NSString * titleString = itemDictionary[@"title"];
-        NSString * kindString = itemDictionary[@"kind"];
-        
-        [self.editorPanelPopUpButton addItemWithTitle:titleString];
-        
-        if ([kindString isEqualToString:@"disable"]  == YES)
-        {
-            NSMenuItem * menuItem = [self.editorPanelPopUpButton itemWithTitle:titleString];
-            [menuItem setEnabled:NO];
-        }
-    }
+    // the only item that cannot be chosen says that nothing is selected, and is alone in the menu
+    BOOL isDisabled = [self.editorPanelsArray.firstObject[@"kind"] isEqualToString:@"disable"];
+    [self.editorArea setItemTitles:[self.editorPanelsArray valueForKey:@"title"] enabled:!isDisabled];
 }
 
 //==================================================================================
@@ -572,7 +559,6 @@
     if (disableEditors == YES)
     {
         [self buildEditorPanelsArrayForContext:@"disable"];
-        [self.editorPanelPopUpButton selectItemAtIndex:0];
         [self setEmptyView];
     }
     else
@@ -643,7 +629,7 @@
             if ([self.elementName isEqualToString:@"plugin"] == YES)
             {
                 NSLog(@"setValidEditorsForXMLNode:elementName:attributeName:context self.editorContext='tool' self.elementName='plugin'");
-                newCurrentEditor = (self.editorPanelPopUpButton).titleOfSelectedItem;
+                newCurrentEditor = self.editorArea.titleOfSelectedItem;
                 newCurrentEditorKind = self.currentEditorKind;
                 bestEditorName = newCurrentEditor;
                 [self addEditorPanelItemWithTitle:newCurrentEditor kind:newCurrentEditorKind];
@@ -651,7 +637,7 @@
             else if ([self.elementName isEqualToString:@""] == YES)
             {
                 NSLog(@"setValidEditorsForXMLNode:elementName:attributeName:context self.editorContext='tool' self.elementName=''");
-                newCurrentEditor = (self.editorPanelPopUpButton).titleOfSelectedItem;
+                newCurrentEditor = self.editorArea.titleOfSelectedItem;
                 newCurrentEditorKind = self.currentEditorKind;
 
                 for (MacSVGPlugin * macSVGPlugin in pluginsArray)
@@ -824,7 +810,7 @@
             NSLog(@"setValidEditorsForXMLNode:elementName:attributeName:context bestEditorName=''");
         }
         
-        [self.editorPanelPopUpButton selectItemWithTitle:bestEditorName];
+        [self.editorArea selectItemWithTitle:bestEditorName];
     }
 }
 

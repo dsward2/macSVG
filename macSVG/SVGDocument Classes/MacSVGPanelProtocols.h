@@ -66,6 +66,15 @@ NS_SWIFT_UI_ACTOR
 
 @end
 
+// An editor in the attributes pane with a text that is only changed in the document when it is saved
+NS_SWIFT_UI_ACTOR
+@protocol MacSVGTextEditing <NSObject>
+
+- (IBAction)saveChangesButtonAction:(nullable id)sender;
+- (IBAction)revertButtonAction:(nullable id)sender;
+
+@end
+
 // Edits of the elements that are selected in the outline
 NS_SWIFT_UI_ACTOR
 @protocol MacSVGOutlineEditing <NSObject>

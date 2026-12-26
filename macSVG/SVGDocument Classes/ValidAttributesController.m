@@ -83,7 +83,7 @@ Printing description of aAttributeDictionary:
 
 - (void)connectToPane:(MacSVGAttributesPaneController *)pane
 {
-    validAttributesFrameView = pane.validAttributesView;
+    validAttributesScrollView = pane.validAttributesScrollView;
     self.validAttributesTableView = pane.validAttributesTable;
     self.validAttributesTableView.dataSource = self;
     self.validAttributesTableView.delegate = self;
@@ -95,21 +95,15 @@ Printing description of aAttributeDictionary:
 
 -(void)setEnabled:(BOOL)enabled
 {
+    MacSVGEditorArea * editorArea = editorUIFrameController.editorArea;
+    
     if (enabled == YES)
     {
-        if (validAttributesFrameView.superview == NULL) 
-        {
-            NSView * attributeEditorFrameView = editorUIFrameController.editorPanelFrameView;
-            NSRect frameRect = attributeEditorFrameView.frame;
-            validAttributesFrameView.frame = frameRect;
-            validAttributesFrameView.bounds = frameRect;
-        
-            [attributeEditorFrameView addSubview:validAttributesFrameView];
-        }
+        [editorArea showEditor:validAttributesScrollView textEditor:nil];
     }
     else
     {
-        [validAttributesFrameView removeFromSuperview];
+        [editorArea hideEditor:validAttributesScrollView];
     }
 }
 

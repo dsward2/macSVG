@@ -48,13 +48,8 @@
 
 - (void)connectToPane:(MacSVGAttributesPaneController *)pane
 {
-    attributeEditorView = pane.attributeEditorView;
+    attributeEditorScrollView = pane.attributeEditorScrollView;
     attributeEditorTextView = pane.attributeEditorTextView;
-
-    pane.attributeEditorSaveButton.target = self;
-    pane.attributeEditorSaveButton.action = @selector(saveChangesButtonAction:);
-    pane.attributeEditorRevertButton.target = self;
-    pane.attributeEditorRevertButton.action = @selector(revertButtonAction:);
 }
 
 //==================================================================================
@@ -130,23 +125,19 @@
 
 -(void)setEnabled:(BOOL)enabled
 {
+    MacSVGEditorArea * editorArea = editorUIFrameController.editorArea;
+    
     if (enabled == YES)
     {
-        if (attributeEditorView.superview == NULL) 
+        if ([editorArea isShowingEditor:attributeEditorScrollView] == NO)
         {
-            NSView * attributeEditorFrameView = editorUIFrameController.editorPanelFrameView;
-            NSRect frameRect = attributeEditorFrameView.frame;
-            attributeEditorView.frame = frameRect;
-            attributeEditorView.bounds = frameRect;
-        
-            [attributeEditorFrameView addSubview:attributeEditorView];
-            
+            [editorArea showEditor:attributeEditorScrollView textEditor:self];
             [self reloadData];
         }
     }
     else
     {
-        [attributeEditorView removeFromSuperview];
+        [editorArea hideEditor:attributeEditorScrollView];
     }
 }
 
