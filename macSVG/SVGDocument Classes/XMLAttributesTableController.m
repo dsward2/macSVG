@@ -702,66 +702,52 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
     ValidAttributesController * validAttributesController = 
             editorUIFrameController.validAttributesController;
             
-    NSTableView * validAttributesTableView = validAttributesController.validAttributesTableView;
-    
-    if (validAttributesTableView.superview != NULL)
+    NSString * aAttributeName = validAttributesController.selectedAttributeName;
+    if (aAttributeName != NULL)
     {
-        // Valid Attributes list is visible, check for a selection there
-        NSInteger selectedRow = validAttributesTableView.selectedRow;
+        NSDictionary * aAttributeDictionary = validAttributesController.attributesDictionary[aAttributeName];
+        
+        // match was found for attribute name
+        newAttributeName = aAttributeName;
 
-        if (selectedRow != -1)
+        MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+                        
+        NSArray * aDefaultValueArray = aAttributeDictionary[@"default_value"];
+        if (aDefaultValueArray != NULL)
         {
-            NSArray * attributeKeysArray = validAttributesController.attributeKeysArray;
-            NSMutableDictionary * attributesDictionary = validAttributesController.attributesDictionary;
-            
-            NSString * aAttributeName = attributeKeysArray[selectedRow];
-            NSMutableDictionary * aAttributeDictionary = attributesDictionary[aAttributeName];
-            
-            if (aAttributeName != NULL)
+            if (aDefaultValueArray.count > 0)
             {
-                // match was found for attribute name
-                newAttributeName = aAttributeName;
-
-                MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
-                                
-                NSArray * aDefaultValueArray = aAttributeDictionary[@"default_value"];
-                if (aDefaultValueArray != NULL)
+                NSString * aDefaultValue = aDefaultValueArray[0];
+                                        
+                if ([aDefaultValue isEqualToString:@"#IMPLIED"] == YES)
                 {
-                    if (aDefaultValueArray.count > 0)
+                    NSArray * valuesArray = aAttributeDictionary[@"attribute_type"];
+                    
+                    if (valuesArray.count > 0)
                     {
-                        NSString * aDefaultValue = aDefaultValueArray[0];
-                                                
-                        if ([aDefaultValue isEqualToString:@"#IMPLIED"] == YES)
+                        // first item from list of valid values
+                        defaultValue = valuesArray[0];
+                        
+                        if ([defaultValue isEqualToString:@"ID"] == YES)
                         {
-                            NSArray * valuesArray = aAttributeDictionary[@"attribute_type"];
-                            
-                            if (valuesArray.count > 0)
-                            {
-                                // first item from list of valid values
-                                defaultValue = valuesArray[0];
-                                
-                                if ([defaultValue isEqualToString:@"ID"] == YES)
-                                {
-                                    NSString * elementName = (self.currentXmlElementForAttributesTable).name;
-                                    defaultValue = [macSVGDocument uniqueIDForElementTagName:elementName pendingIDs:NULL];
-                                }
-                            }
-                        }
-                        else
-                        {
-                            defaultValue = aDefaultValue;
+                            NSString * elementName = (self.currentXmlElementForAttributesTable).name;
+                            defaultValue = [macSVGDocument uniqueIDForElementTagName:elementName pendingIDs:NULL];
                         }
                     }
                 }
-
-                if ([defaultValue isEqualToString:@"CDATA"] == YES)
+                else
                 {
-                    defaultValue = @"";
+                    defaultValue = aDefaultValue;
                 }
-                
-                continueSearch = NO;
             }
         }
+
+        if ([defaultValue isEqualToString:@"CDATA"] == YES)
+        {
+            defaultValue = @"";
+        }
+        
+        continueSearch = NO;
     }
     
     // add a generic attribute name
