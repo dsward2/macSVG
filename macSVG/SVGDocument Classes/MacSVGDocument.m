@@ -442,88 +442,6 @@
     }
 }
 
-//==================================================================================
-//	addElement:insertAtMacsvgid:
-//==================================================================================
-
-- (void) addElement:(NSXMLElement *)aElement insertAtMacsvgid:(NSString *)macsvgid
-{
-    // aElement is a prototype element
-
-    if (macsvgid != NULL)
-    {
-        NSXMLElement * insertTargetElement = [self xmlElementForMacsvgid:macsvgid];
-        
-        if (insertTargetElement != NULL)
-        {
-            // assign fresh 'id' and 'macsvgid' attributes
-            NSString * elementTagName = aElement.name;
-
-            [self assignNewMacsvgidsForNode:aElement];
-            
-            NSString * newIDAttribute = [self uniqueIDForElementTagName:elementTagName pendingIDs:NULL];
-            NSXMLNode * idAttributeNode = [aElement attributeForName:@"id"];
-            idAttributeNode.stringValue = newIDAttribute;
-                    
-            [insertTargetElement addChild:aElement];
-        
-            //[aElement setAttributesWithDictionary:attributesDictionary];
-            [self.macSVGDocumentWindowController reloadAttributesTableData];
-       }
-    }
-}
-
-// ================================================================
-
--(void) setAttributesForXMLElement:(NSMutableDictionary *)attributesDictionary
-{
-    NSString * macsvgid = attributesDictionary[@"macsvgid"];
-    
-    if (macsvgid != NULL)
-    {
-        NSXMLElement * aElement = [self xmlElementForMacsvgid:macsvgid];
-        
-        if (aElement != NULL)
-        {
-            NSString * xmlnsAttributeString = attributesDictionary[@"xmlns"];
-            if (xmlnsAttributeString != NULL)
-            {
-                //NSLog(@"MacSVGDocument - setAttributesForXMLElement - found nsxlm attribute");
-                [attributesDictionary removeObjectForKey:@"xmlns"];
-            }
-
-            [aElement setAttributesWithDictionary:attributesDictionary];
-       }
-    }
-}
-
-// ================================================================
-
-- (void)setAttributes:(NSMutableDictionary *)newAttributesDictionary forElement:(NSXMLElement *)aElement
-{
-    NSString * xmlnsAttributeString = newAttributesDictionary[@"xmlns"];
-    if (xmlnsAttributeString != NULL)
-    {
-        //NSLog(@"MacSVGDocument - setAttributes:forElement: - found nsxlm attribute");
-        [newAttributesDictionary removeObjectForKey:@"xmlns"];
-    }
-
-    // preserve existing macsvgid
-    NSXMLNode * macsvgidNode = [aElement attributeForName:@"macsvgid"];
-    if (macsvgidNode != NULL)
-    {
-        NSString * macsvgid = macsvgidNode.stringValue;
-        newAttributesDictionary[@"macsvgid"] = macsvgid;
-    }
-    else
-    {
-        NSString * macsvgid = [self newMacsvgid];
-        newAttributesDictionary[@"macsvgid"] = macsvgid;
-    }
-    
-    [aElement setAttributesWithDictionary:newAttributesDictionary]; // crashes animations sometimes
-}
-
 // ================================================================
 
 - (NSString *)svgHeaderString
@@ -539,8 +457,7 @@ xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"\n\
 xmlns:sodipodi=\"http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd\"\n\
 xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\"\n\
 version=\"1.1\" baseProfile=\"full\" width=\"640px\"\n\
-height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\"\n\
-style=\"zoom: 1;\">";
+height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">";
     return headerString;
 }
 
@@ -576,9 +493,47 @@ style=\"zoom: 1;\">";
     MacSVGAppDelegate * macSVGAppDelegate = (MacSVGAppDelegate *)NSApp.delegate;
     [macSVGAppDelegate applyNewSVGDocumentSettings:xmlDoc];
     
+    [self removeZoomFromStyleOfElement:rootElement];
+    
     [self assignMacsvgidsForNode:rootElement];
 	
 	return xmlDoc;
+}
+
+//==================================================================================
+//	removeZoomFromStyleOfElement:
+//==================================================================================
+
+// Older versions of macSVG kept the zoom of the window in the style of the root element, and saved it in the file
+- (void)removeZoomFromStyleOfElement:(NSXMLElement *)rootElement
+{
+    NSCharacterSet * whitespaceSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+    NSString * style = [rootElement attributeForName:@"style"].stringValue;
+    NSArray<NSString *> * items = [style componentsSeparatedByString:@";"];
+    NSMutableArray<NSString *> * keptItems = [NSMutableArray array];
+    for (NSString * item in items)
+    {
+        NSString * name = [item componentsSeparatedByString:@":"].firstObject;
+        name = [name stringByTrimmingCharactersInSet:whitespaceSet].lowercaseString;
+        if ([name isEqualToString:@"zoom"] == NO)
+        {
+            [keptItems addObject:item];
+        }
+    }
+    if (keptItems.count == items.count)
+    {
+        return;
+    }
+    
+    NSString * keptStyle = [keptItems componentsJoinedByString:@";"];
+    if ([keptStyle stringByTrimmingCharactersInSet:whitespaceSet].length == 0)
+    {
+        [rootElement removeAttributeForName:@"style"];
+    }
+    else
+    {
+        [rootElement attributeForName:@"style"].stringValue = keptStyle;
+    }
 }
 
 //==================================================================================
@@ -1059,6 +1014,7 @@ style=\"zoom: 1;\">";
 
     // add some attributes
     NSXMLElement * rootElement = [xmlDoc rootElement];
+    [self removeZoomFromStyleOfElement:rootElement];
     [self assignMacsvgidsForNode:rootElement];
 	
 	return xmlDoc;

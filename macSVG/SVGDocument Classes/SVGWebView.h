@@ -19,9 +19,9 @@
 
 @property (weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 @property (weak) SVGWebKitController * svgWebKitController;
-@property (nonatomic, assign) float zoomFactor;   // kept in the window controller's editorState
+@property (nonatomic, assign) float zoomFactor;   // kept in the window controller's editorState, shown when the page is loaded again
 
-- (void)setSVGZoomStyleWithFloat:(float)zoomFactor;   // shown when the page is loaded again
+- (NSString *)styleWithZoomForRootElement:(NSXMLElement *)rootElement;
 
 
 

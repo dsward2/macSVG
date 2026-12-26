@@ -498,15 +498,6 @@
 }
 
 //==================================================================================
-//	syncSelectedElementsToXMLDocument:
-//==================================================================================
-
--(void) syncSelectedElementsToXMLDocument
-{
-    [self.svgXMLDOMSelectionManager syncSelectedDOMElementsToXMLDocument];
-}
-
-//==================================================================================
 //	extendPolyline
 //==================================================================================
 
@@ -738,9 +729,7 @@
         {
             self.mouseMode = MOUSE_DISENGAGED;
 
-            [self syncSelectedElementsToXMLDocument];
-            
-            [macSVGDocumentWindowController reloadAttributesTableData];
+            [self updateDocumentWhileDrawing];
 
             [self.svgXMLDOMSelectionManager selectXMLElement:self.svgXMLDOMSelectionManager.activeXMLElement];
             
@@ -1766,12 +1755,6 @@
         macSVGDocumentWindowController.creatingNewElement = YES;
         [self changeDocumentByDragWithActionName:@"Draw" otherElement:nil];
         macSVGDocumentWindowController.creatingNewElement = creatingNewElement;
-    }
-    else
-    {
-        [self syncSelectedElementsToXMLDocument];
-        
-        [macSVGDocumentWindowController reloadAttributesTableData];
     }
 }
 

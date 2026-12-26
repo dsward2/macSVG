@@ -494,28 +494,6 @@
 }
 
 //==================================================================================
-//	updateSelectedPolylineInDOM
-//==================================================================================
-
-- (void)updateSelectedPolylineInDOM
-{
-    if (self.selectedPolylineElement != NULL)
-    {
-        NSXMLNode * MacsvgidNode = [self.selectedPolylineElement attributeForName:@"macsvgid"];
-        NSString * macsvgid = MacsvgidNode.stringValue;
-        
-        DOMElement * selectedDOMPolylineElement = [svgWebKitController domElementForMacsvgid:macsvgid];
-    
-        [self updatePolylineInDOMForElement:selectedDOMPolylineElement
-                polylinePointsArray:self.polylinePointsArray];
-    }
-    
-    [svgXMLDOMSelectionManager syncSelectedDOMElementsToXMLDocument];
-    
-    [macSVGDocumentWindowController reloadAttributesTableData];
-}
-
-//==================================================================================
 //	handleMouseHoverEventForPolyline:
 //==================================================================================
 
