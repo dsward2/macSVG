@@ -1174,68 +1174,50 @@
 //	makeDOMPluginHandleAtPoint:macsvgid:handleOwnerElement:handleParentElement:handleName:
 //==================================================================================
 
+static NSString * const PluginHandleColor = @"#e000a0";
+static const float PluginHandleStrokeWidth = 1.25f;
+
+// A circle with a crosshair, like the center in the Path Element Editor. It is one element, so that all of it can be dragged.
+- (NSString *)pluginHandlePathAtPoint:(NSPoint)point scale:(float)scale
+{
+    double radius = 6.0 * scale;
+    double arm = 11.0 * scale;
+    
+    return [NSString stringWithFormat:@"M%f,%f a%f,%f 0 1 0 %f,0 a%f,%f 0 1 0 %f,0 Z M%f,%f H%f M%f,%f V%f",
+            point.x - radius, point.y, radius, radius, radius * 2.0, radius, radius, radius * -2.0,
+            point.x - arm, point.y, point.x + arm, point.x, point.y - arm, point.y + arm];
+}
+
 -(DOMElement *) makeDOMPluginHandleAtPoint:(NSPoint)handlePoint macsvgid:(NSString *)macsvgid
         handleOwnerElement:(DOMElement *)handleOwnerElement
         handleParentElement:(DOMElement *)handleParentElement
         handleName:(NSString *)handleName
         pluginName:(NSString *)pluginName
 {
-    NSString * pluginHandleStrokeWidth = toolSettings.pathEndpointStrokeWidth;
-    NSString * pluginHandleStrokeColor = toolSettings.pathEndpointStrokeColor;
-    NSString * pluginHandleFillColor = toolSettings.pathEndpointFillColor;
-    NSString * pluginHandleSize = toolSettings.pathEndpointRadius;
-
     NSPoint scaleForDOMElementHandles = [svgWebKitController scaleForDOMElementHandles:handleOwnerElement];
-
-    float maxHandleScale = scaleForDOMElementHandles.x;
-    if (scaleForDOMElementHandles.y > maxHandleScale)
-    {
-        maxHandleScale = scaleForDOMElementHandles.y;
-    }
-
-    float handleStrokeWidthFloat = pluginHandleStrokeWidth.floatValue * maxHandleScale;
-    NSString * handleStrokeWidth = [self allocPxString:handleStrokeWidthFloat];
-    
-    NSMutableString * mutablePluginHandleSize = [NSMutableString stringWithString:pluginHandleSize];
-    [mutablePluginHandleSize replaceOccurrencesOfString:@"px"
-            withString:@"" options:0 range:NSMakeRange(0, mutablePluginHandleSize.length)];
-
-    //float pluginHandleSizeX = mutablePluginHandleSize.floatValue * scaleForDOMElementHandles.x;
-    //float pluginHandleSizeY = mutablePluginHandleSize.floatValue * scaleForDOMElementHandles.y;
-    
-    NSString * xString = [self allocPxString:handlePoint.x];
-    NSString * yString = [self allocPxString:handlePoint.y];
+    float maxHandleScale = MAX(scaleForDOMElementHandles.x, scaleForDOMElementHandles.y);
 
     DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;
 
-    NSString * pointRadiusString = toolSettings.pathEndpointRadius;
-    float pointRadius = pointRadiusString.floatValue;
-    //pointRadius *= 2.0f;
-    pointRadius *= maxHandleScale;
-    pointRadiusString = [NSString stringWithFormat:@"%f", pointRadius];
-
-    DOMElement * selectedItemRectElement = [domDocument createElementNS:svgNamespace
-            qualifiedName:@"circle" ];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"fill" value:pluginHandleFillColor];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"stroke" value:pluginHandleStrokeColor];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"pointer-events" value:@"all"]; // allow selection of handles
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"class" value:@"_macsvg_selectionHandle"];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"cx" value:xString];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"cy" value:yString];
-    //[selectedItemRectElement setAttributeNS:NULL qualifiedName:@"stroke-width" value:@"0.0625px"];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"r" value:pointRadiusString];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"stroke-width" value:handleStrokeWidth];
+    DOMElement * handleElement = [domDocument createElementNS:svgNamespace qualifiedName:@"path"];
+    [handleElement setAttributeNS:NULL qualifiedName:@"d" value:[self pluginHandlePathAtPoint:handlePoint scale:maxHandleScale]];
+    [handleElement setAttributeNS:NULL qualifiedName:@"fill" value:@"none"];
+    [handleElement setAttributeNS:NULL qualifiedName:@"stroke" value:PluginHandleColor];
+    [handleElement setAttributeNS:NULL qualifiedName:@"stroke-width"
+            value:[self allocPxString:PluginHandleStrokeWidth * maxHandleScale]];
+    [handleElement setAttributeNS:NULL qualifiedName:@"pointer-events" value:@"all"]; // allow selection of handles
+    [handleElement setAttributeNS:NULL qualifiedName:@"class" value:@"_macsvg_selectionHandle"];
     
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_master_Macsvgid" value:macsvgid];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_orientation" value:@"plugin"];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_point"
+    [handleElement setAttributeNS:NULL qualifiedName:@"_macsvg_master_Macsvgid" value:macsvgid];
+    [handleElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_orientation" value:@"plugin"];
+    [handleElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_point"
             value:NSStringFromPoint(handlePoint)];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_name" value:handleName];
-    [selectedItemRectElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_plugin" value:pluginName];
+    [handleElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_name" value:handleName];
+    [handleElement setAttributeNS:NULL qualifiedName:@"_macsvg_handle_plugin" value:pluginName];
     
-    [handleParentElement appendChild:selectedItemRectElement];
+    [handleParentElement appendChild:handleElement];
     
-    return selectedItemRectElement;
+    return handleElement;
 }
 
 //==================================================================================
@@ -1574,9 +1556,6 @@
         handleSize = 7.0f;
     }
     
-    float pointRadius = toolSettings.pathEndpointRadius.floatValue;
-    float pointStrokeWidth = toolSettings.pathEndpointStrokeWidth.floatValue;
-    
     DOMNodeList * childNodes = handlesGroup.childNodes;
     
     for (unsigned int i = 0; i < childNodes.length; i++)
@@ -1603,10 +1582,10 @@
         
         NSPoint point = NSPointFromString([handle getAttribute:@"_macsvg_handle_point"]);
         
-        if ([handle.nodeName isEqualToString:@"circle"] == YES)
+        if ([handle.nodeName isEqualToString:@"path"] == YES)      // from a plug-in
         {
-            [handle setAttributeNS:NULL qualifiedName:@"r" value:[self allocFloatString:pointRadius]];
-            [handle setAttributeNS:NULL qualifiedName:@"stroke-width" value:[self allocPxString:pointStrokeWidth]];
+            [handle setAttributeNS:NULL qualifiedName:@"d" value:[self pluginHandlePathAtPoint:point scale:1.0f]];
+            [handle setAttributeNS:NULL qualifiedName:@"stroke-width" value:[self allocPxString:PluginHandleStrokeWidth]];
         }
         else
         {
