@@ -169,7 +169,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
     [NSApp activateIgnoringOtherApps:YES];
     [MacSVGJoinWindow showInvitation:link opener:^id(NSString * title)
     {
-        return [MacSVGDocument openCopyWithDisplayName:title];
+        return [MacSVGDocument openCopyWithDisplayName:title isJoined:YES];
     }];
 }
 
@@ -208,7 +208,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 {
     [MacSVGJoinWindow showWithOpener:^id(NSString * title)
     {
-        return [MacSVGDocument openCopyWithDisplayName:title];
+        return [MacSVGDocument openCopyWithDisplayName:title isJoined:YES];
     }];
 }
 
@@ -2347,7 +2347,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
         // each window has its own setting, which an approved AI script can also change
         MacSVGDocumentWindowController * frontmost = [self findFrontmostMacSVGWindowController];
         menuItem.title = frontmost.svgWebKitController.javaScriptIsDisabled ? @"Enable JavaScript" : @"Disable JavaScript";
-        return YES;
+        return !((MacSVGDocument *)frontmost.document).isJoinedCopy;
     }
 
     BOOL isExportLengthCommand = (action == @selector(setExportLength:)) ||

@@ -4,6 +4,7 @@
 //
 
 #import "ScriptNetworkPolicy.h"
+#import "SafePage.h"
 #import <CommonCrypto/CommonDigest.h>
 
 #pragma clang diagnostic push
@@ -337,7 +338,7 @@ static const NSUInteger kMaxBlockedRequests = 20;
 
     NSURL * url = request.URL;
     NSString * scheme = url.scheme.lowercaseString ?: @"";
-    if ([@[@"about", @"data", @"blob", @"applewebdata"] containsObject:scheme])
+    if ([@[@"about", @"data", @"blob", @"applewebdata", SafePage.scheme] containsObject:scheme])
     {
         return YES;     // nothing leaves the page
     }

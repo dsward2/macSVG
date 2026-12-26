@@ -22,6 +22,8 @@ protocol SharableDocument: AnyObject {
     var displayName: String! { get }
     var windowForSheet: NSWindow? { get }
     var sharing: DocumentSharing? { get set }
+    /// Below the title of the window, for the copy of a document that someone else shares
+    var sharingStatus: String! { get set }
 }
 
 /// Connects an open document with the copies of others. All edits of the document go through this while it is shared.
@@ -168,7 +170,7 @@ final class DocumentSharing: NSObject {
     }
 
     private func showConnection() {
-        document?.windowForSheet?.subtitle = "Shared by \(ownerName)" + (guest?.status == .returning ? " – Reconnecting…" : "")
+        document?.sharingStatus = "Shared by \(ownerName)" + (guest?.status == .returning ? " – Reconnecting…" : "")
     }
 
     /// The copy is an ordinary document from now on, and not saved yet.
@@ -176,8 +178,8 @@ final class DocumentSharing: NSObject {
         let document = document
         stop()
         document?.sharing = nil
+        document?.sharingStatus = nil
         guard let window = document?.windowForSheet else { return }
-        window.subtitle = ""
         let alert = NSAlert()
         alert.messageText = "This document is not shared anymore"
         alert.informativeText = reason + "\n\nYou can keep this copy: it has not been saved yet. Your changes to it are not sent to anyone."

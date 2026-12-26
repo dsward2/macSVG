@@ -703,7 +703,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
     [self makeTextPathPreviewSVG];
     NSString * textPathPreviewXmlString = (self.textPathPreviewXMLDocument).XMLString;
-    [textPathPreviewWebView.mainFrame loadHTMLString:textPathPreviewXmlString baseURL:NULL];
+    [textPathPreviewWebView.mainFrame loadHTMLString:textPathPreviewXmlString forPlugin:textElementEditor];
 }
 
 //==================================================================================
@@ -972,7 +972,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         [self makeTextPathPreviewSVG];
         NSString * textPathPreviewXmlString = (self.textPathPreviewXMLDocument).XMLString;
-        [textPathPreviewWebView.mainFrame loadHTMLString:textPathPreviewXmlString baseURL:NULL];
+        [textPathPreviewWebView.mainFrame loadHTMLString:textPathPreviewXmlString forPlugin:textElementEditor];
     }
     else if (aTableView == animateElementsTableView)
     {
@@ -980,7 +980,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
         
         [self makeTextPathPreviewSVG];
         NSString * textPathPreviewXmlString = (self.textPathPreviewXMLDocument).XMLString;
-        [textPathPreviewWebView.mainFrame loadHTMLString:textPathPreviewXmlString baseURL:NULL];
+        [textPathPreviewWebView.mainFrame loadHTMLString:textPathPreviewXmlString forPlugin:textElementEditor];
     }
 }
 
@@ -1099,7 +1099,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [eligiblePathsTableView reloadData];
     [animateElementsTableView reloadData];
 
-    [textPathPreviewWebView.mainFrame loadHTMLString:@"" baseURL:NULL];
+    [textPathPreviewWebView.mainFrame loadHTMLString:@"" forPlugin:textElementEditor];
 
     self.eligiblePathXMLDocument = NULL;
     self.textPathPreviewXMLDocument = NULL;
@@ -1130,7 +1130,7 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [eligiblePathsTableView reloadData];
     [animateElementsTableView reloadData];
 
-    [textPathPreviewWebView.mainFrame loadHTMLString:@"" baseURL:NULL];
+    [textPathPreviewWebView.mainFrame loadHTMLString:@"" forPlugin:textElementEditor];
 
     self.eligiblePathXMLDocument = NULL;
     self.textPathPreviewXMLDocument = NULL;
@@ -1568,7 +1568,7 @@ NSComparisonResult pathSort(id element1, id element2, void *context)
 
     [self makeTextPathPreviewSVG];
     NSString * textPathPreviewXmlString = (self.textPathPreviewXMLDocument).XMLString;
-    [textPathPreviewWebView.mainFrame loadHTMLString:textPathPreviewXmlString baseURL:NULL];
+    [textPathPreviewWebView.mainFrame loadHTMLString:textPathPreviewXmlString forPlugin:textElementEditor];
 }
 
 @end

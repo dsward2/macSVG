@@ -735,7 +735,7 @@ Printing description of googleWebfontDictionary:
             if (self.importPreviewHTML != NULL)
             {
                 htmlString = self.importPreviewHTML;
-                [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+                [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:pathTextGenerator];
             }
             break;
 
@@ -754,7 +754,7 @@ Printing description of googleWebfontDictionary:
             break;
     }
     
-    //[fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    //[fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:pathTextGenerator];
 }
 
 /*
@@ -837,7 +837,7 @@ Printing description of googleWebfontDictionary:
             @"<html><head><link href='%@' rel='stylesheet' type='text/css'><style>p.preview{font-family:'%@'; font-size:%@px;}</style></head><body><p class='preview'>%@</p></body></html>",
             urlString, fontName, fontSizeTextField.stringValue, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:pathTextGenerator];
     
     self.importPreviewHTML = htmlString;
 }
@@ -862,7 +862,7 @@ Printing description of googleWebfontDictionary:
             @"<html><head><style>%@p.preview{font-family:'%@'; font-size:%@px;}</style></head><body><p class='preview'>%@</p></body></html>",
             cssString, fontName, fontSizeTextField.stringValue, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:pathTextGenerator];
     
     self.importPreviewHTML = htmlString;
 }
@@ -1097,7 +1097,7 @@ Printing description of googleWebfontDictionary:
             @"<html><head><style>p.preview{font-family:'%@'; font-size:%@px;}</style></head><body><p class='preview'>%@</p></body></html>",
             fontName, fontSizeTextField.stringValue, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:pathTextGenerator];
     
     self.browserPreviewHTML = htmlString;
 }
@@ -1135,7 +1135,7 @@ Printing description of googleWebfontDictionary:
             stringWithFormat:@"<html><head><link href='http://fonts.googleapis.com/css?family=%@' rel='stylesheet' type='text/css'><style>p.preview{font-family:'%@'; font-size:%@px;}</style></head><body><p class='preview'>%@</p></body></html>",
             fontURLName, fontName, fontSizeTextField.stringValue, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:pathTextGenerator];
     
     self.googleWebfontsPreviewHTML = htmlString;
 }
@@ -1156,7 +1156,7 @@ Printing description of googleWebfontDictionary:
             @"<html><head><style>p.preview{font-family:'%@'; font-size:%@px;}</style></head><body><p class='preview'>%@</p></body></html>",
             fontName, fontSizeTextField.stringValue, textContent];
     
-    [fontPreviewWebView.mainFrame loadHTMLString:htmlString baseURL:NULL];
+    [fontPreviewWebView.mainFrame loadHTMLString:htmlString forPlugin:pathTextGenerator];
     
     self.browserPreviewHTML = htmlString;
 }

@@ -362,8 +362,11 @@ static BOOL removeScripts(NSXMLDocument * copy)
         self.hiddenWebView.resourceLoadDelegate = self.networkPolicy;
     }
 
-    [self.hiddenWebView.mainFrame loadData:copy.XMLData MIMEType:@"image/svg+xml"
-            textEncodingName:@"UTF-8" baseURL:nil];
+    if ([document loadSafePage:copy.XMLData MIMEType:@"image/svg+xml" inFrame:self.hiddenWebView.mainFrame] == NO)
+    {
+        [self.hiddenWebView.mainFrame loadData:copy.XMLData MIMEType:@"image/svg+xml"
+                textEncodingName:@"UTF-8" baseURL:nil];
+    }
 
     if (self.previewView == nil)
     {
@@ -977,8 +980,12 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     self.previewView.frameLoadDelegate = self;
     self.previewView.accessibilityLabel = @"Preview";
     [accessory addSubview:self.previewView];
-    [self.previewView.mainFrame loadData:[@"<svg xmlns=\"http://www.w3.org/2000/svg\"/>" dataUsingEncoding:NSUTF8StringEncoding]
-            MIMEType:@"image/svg+xml" textEncodingName:@"UTF-8" baseURL:nil];
+    NSData * emptyPage = [@"<svg xmlns=\"http://www.w3.org/2000/svg\"/>" dataUsingEncoding:NSUTF8StringEncoding];
+    if ([(MacSVGDocument *)self.windowController.document loadSafePage:emptyPage MIMEType:@"image/svg+xml"
+            inFrame:self.previewView.mainFrame] == NO)
+    {
+        [self.previewView.mainFrame loadData:emptyPage MIMEType:@"image/svg+xml" textEncodingName:@"UTF-8" baseURL:nil];
+    }
 
     NSSegmentedControl * viewSwitch = [NSSegmentedControl segmentedControlWithLabels:@[@"Whole Drawing", @"Changes Only"]
             trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(previewSwitchChanged:)];

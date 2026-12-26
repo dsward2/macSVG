@@ -399,15 +399,15 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     
     [self makeEligiblePathSVG];
     NSString * eligiblePathXmlString = (self.eligiblePathXMLDocument).XMLString;
-    [eligiblePathWebView.mainFrame loadHTMLString:eligiblePathXmlString baseURL:NULL];
+    [eligiblePathWebView.mainFrame loadHTMLString:eligiblePathXmlString forPlugin:pathElementShapeAnimationEditor];
 
     [self makeAnimatePathSVG];
     NSString * animatePathXmlString = (self.animatePathXMLDocument).XMLString;
-    [animatePathWebView.mainFrame loadHTMLString:animatePathXmlString baseURL:NULL];
+    [animatePathWebView.mainFrame loadHTMLString:animatePathXmlString forPlugin:pathElementShapeAnimationEditor];
 
     [self makeAnimationPreviewSVG];
     NSString * animationPreviewXmlString = (self.animationPreviewXMLDocument).XMLString;
-    [animationPreviewWebView.mainFrame loadHTMLString:animationPreviewXmlString baseURL:NULL];
+    [animationPreviewWebView.mainFrame loadHTMLString:animationPreviewXmlString forPlugin:pathElementShapeAnimationEditor];
 }
 
 //==================================================================================
@@ -542,13 +542,13 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         [self makeEligiblePathSVG];
         NSString * pathXmlString = (self.eligiblePathXMLDocument).XMLString;
-        [eligiblePathWebView.mainFrame loadHTMLString:pathXmlString baseURL:NULL];
+        [eligiblePathWebView.mainFrame loadHTMLString:pathXmlString forPlugin:pathElementShapeAnimationEditor];
     }
     else if (aTableView == animationPathsTableView)
     {
         [self makeAnimatePathSVG];
         NSString * animatePathXmlString = (self.animatePathXMLDocument).XMLString;
-        [animatePathWebView.mainFrame loadHTMLString:animatePathXmlString baseURL:NULL];
+        [animatePathWebView.mainFrame loadHTMLString:animatePathXmlString forPlugin:pathElementShapeAnimationEditor];
     }
 }
 
@@ -680,7 +680,7 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     
     [self makeAnimationPreviewSVG];
     NSString * animationPreviewXmlString = (self.animationPreviewXMLDocument).XMLString;
-    [animationPreviewWebView.mainFrame loadHTMLString:animationPreviewXmlString baseURL:NULL];
+    [animationPreviewWebView.mainFrame loadHTMLString:animationPreviewXmlString forPlugin:pathElementShapeAnimationEditor];
 
     [animationPathsTableView reloadData];
 
@@ -720,11 +720,11 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
         [self makeAnimatePathSVG];
         NSString * animatePathXmlString = (self.animatePathXMLDocument).XMLString;
-        [animatePathWebView.mainFrame loadHTMLString:animatePathXmlString baseURL:NULL];
+        [animatePathWebView.mainFrame loadHTMLString:animatePathXmlString forPlugin:pathElementShapeAnimationEditor];
 
         [self makeAnimationPreviewSVG];
         NSString * animationPreviewXmlString = (self.animationPreviewXMLDocument).XMLString;
-        [animationPreviewWebView.mainFrame loadHTMLString:animationPreviewXmlString baseURL:NULL];
+        [animationPreviewWebView.mainFrame loadHTMLString:animationPreviewXmlString forPlugin:pathElementShapeAnimationEditor];
     }
 }
 
@@ -744,11 +744,11 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
     [self makeAnimatePathSVG];
     NSString * animatePathXmlString = (self.animatePathXMLDocument).XMLString;
-    [animatePathWebView.mainFrame loadHTMLString:animatePathXmlString baseURL:NULL];
+    [animatePathWebView.mainFrame loadHTMLString:animatePathXmlString forPlugin:pathElementShapeAnimationEditor];
 
     [self makeAnimationPreviewSVG];
     NSString * animationPreviewXmlString = (self.animationPreviewXMLDocument).XMLString;
-    [animationPreviewWebView.mainFrame loadHTMLString:animationPreviewXmlString baseURL:NULL];
+    [animationPreviewWebView.mainFrame loadHTMLString:animationPreviewXmlString forPlugin:pathElementShapeAnimationEditor];
 }
 
 //==================================================================================
@@ -763,9 +763,9 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [eligiblePathsTableView reloadData];
     [animationPathsTableView reloadData];
 
-    [eligiblePathWebView.mainFrame loadHTMLString:@"" baseURL:NULL];
-    [animatePathWebView.mainFrame loadHTMLString:@"" baseURL:NULL];
-    [animationPreviewWebView.mainFrame loadHTMLString:@"" baseURL:NULL];
+    [eligiblePathWebView.mainFrame loadHTMLString:@"" forPlugin:pathElementShapeAnimationEditor];
+    [animatePathWebView.mainFrame loadHTMLString:@"" forPlugin:pathElementShapeAnimationEditor];
+    [animationPreviewWebView.mainFrame loadHTMLString:@"" forPlugin:pathElementShapeAnimationEditor];
 
     self.eligiblePathXMLDocument = NULL;
     self.animatePathXMLDocument = NULL;
@@ -795,9 +795,9 @@ height=\"150px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [eligiblePathsTableView reloadData];
     [animationPathsTableView reloadData];
 
-    [eligiblePathWebView.mainFrame loadHTMLString:@"" baseURL:NULL];
-    [animatePathWebView.mainFrame loadHTMLString:@"" baseURL:NULL];
-    [animationPreviewWebView.mainFrame loadHTMLString:@"" baseURL:NULL];
+    [eligiblePathWebView.mainFrame loadHTMLString:@"" forPlugin:pathElementShapeAnimationEditor];
+    [animatePathWebView.mainFrame loadHTMLString:@"" forPlugin:pathElementShapeAnimationEditor];
+    [animationPreviewWebView.mainFrame loadHTMLString:@"" forPlugin:pathElementShapeAnimationEditor];
 
     self.eligiblePathXMLDocument = NULL;
     self.animatePathXMLDocument = NULL;

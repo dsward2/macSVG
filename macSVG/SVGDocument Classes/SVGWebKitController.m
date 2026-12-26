@@ -21,6 +21,7 @@
 #import "DOMMouseEventsController.h"
 #import "MacSVGAppDelegate.h"
 #import "WebKitInterface.h"
+#import "SafePage.h"
 #import "ScriptNetworkPolicy.h"
 #import "DOMSelectionControlsManager.h"
 #import "HorizontalRulerView.h"
@@ -32,7 +33,11 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
+static NSString * const kJoinedPreferences = @"JoinedDocument";
+
 @implementation SVGWebKitController
+
+@synthesize javaScriptIsDisabled = _javaScriptIsDisabled;
 
 //==================================================================================
 //	dealloc
@@ -546,7 +551,8 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 
     NSData * xmlData = svgXmlDocument.XMLData;
     NSError * xmlError = nil;
-    NSXMLDocument * pageDocument = [[NSXMLDocument alloc] initWithData:xmlData options:0 error:&xmlError];
+    NSXMLDocument * pageDocument = [[NSXMLDocument alloc] initWithData:xmlData
+            options:macSVGDocument.xmlReadingOptions error:&xmlError];
     NSXMLElement * rootElement = [pageDocument rootElement];
     if (rootElement == nil)
     {
@@ -594,10 +600,28 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 
     [self updateNetworkPolicy];
     [self rememberScrollPositionForReload];
-    [(self.svgWebView).mainFrame loadData:xmlData
-            MIMEType:mimeType
-            textEncodingName:@"UTF-8"
-            baseURL:NULL];
+    if (macSVGDocument.isJoinedCopy)
+    {
+        // The page needs JavaScript for macSVG's own calls. The setting that all other documents have may be off.
+        if ([self.svgWebView.preferences.identifier isEqualToString:kJoinedPreferences] == NO)
+        {
+            WebPreferences * preferences = [[WebPreferences alloc] initWithIdentifier:kJoinedPreferences];
+            preferences.autosaves = NO;
+            preferences.javaScriptEnabled = YES;
+            preferences.javaScriptCanOpenWindowsAutomatically = NO;
+            preferences.plugInsEnabled = NO;
+            self.svgWebView.preferences = preferences;
+        }
+        [macSVGDocument loadSafePage:xmlData MIMEType:mimeType inFrame:self.svgWebView.mainFrame];
+        [macSVGDocument showSharingStatus];
+    }
+    else
+    {
+        [(self.svgWebView).mainFrame loadData:xmlData
+                MIMEType:mimeType
+                textEncodingName:@"UTF-8"
+                baseURL:NULL];
+    }
 
     [self.svgWebView setEditable:NO];
 }
@@ -1260,6 +1284,12 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     NSString * urlString = [webActionOriginalURL absoluteString];
     NSRange httpRange = [urlString rangeOfString:@"http"];
     if (httpRange.location == 0)
+    {
+        ignoreRequest = YES;
+    }
+    // a document of someone else stays on its own page
+    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy
+            && [@[SafePage.scheme, @"about"] containsObject:request.URL.scheme.lowercaseString ?: @""] == NO)
     {
         ignoreRequest = YES;
     }
@@ -2756,6 +2786,10 @@ function deltaTransformPoint(matrix, x, y) {
 
 - (IBAction)disableJavaScriptAction:(id)sender
 {
+    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy)
+    {
+        return;     // the scripts of someone else stay off
+    }
     if (self.javaScriptIsDisabled == YES)
     {
         [self enableJavaScript];
@@ -2958,11 +2992,24 @@ function deltaTransformPoint(matrix, x, y) {
 }
 
 //==================================================================================
+//	javaScriptIsDisabled
+//==================================================================================
+
+- (BOOL)javaScriptIsDisabled
+{
+    return _javaScriptIsDisabled || ((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy;
+}
+
+//==================================================================================
 //	enableJavaScript
 //==================================================================================
 
 - (void)enableJavaScript
 {
+    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy)
+    {
+        return;
+    }
     WebPreferences * customPreferences = [[WebPreferences alloc] initWithIdentifier:@"DOMInspector"];
     customPreferences.javaScriptEnabled = YES;
     
@@ -2977,6 +3024,10 @@ function deltaTransformPoint(matrix, x, y) {
 
 - (void)disableJavaScript
 {
+    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy)
+    {
+        return;     // they never run, and macSVG's own calls need it
+    }
     WebPreferences * customPreferences = [[WebPreferences alloc] initWithIdentifier:@"DOMInspector"];
     customPreferences.javaScriptEnabled = NO;
     

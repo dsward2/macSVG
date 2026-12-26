@@ -12,6 +12,7 @@
 
 @class ScriptNetworkPolicy;
 @class HiddenPageClock;
+@class MacSVGDocument;
 
 @interface SVGtoVideoConverter : NSObject
 
@@ -39,6 +40,7 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 @property (strong) WebView * hiddenWebView;
+@property (weak) MacSVGDocument * document;         // the one that the picture is of
 @property (strong) ScriptNetworkPolicy * networkPolicy;
 @property (strong) HiddenPageClock * clock;
 

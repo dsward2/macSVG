@@ -6,6 +6,7 @@
 //
 //
 
+#import "MacSVGDocument.h"
 #import "ScriptNetworkPolicy.h"
 #import "HiddenPageClock.h"
 #import "SVGtoImagesConverter.h"
@@ -119,8 +120,10 @@
     
     NSData * xmlData = [self.svgXmlString dataUsingEncoding:NSUTF8StringEncoding];
     
+    MacSVGDocument * document = self.macSVGDocumentWindowController.document;
     NSError * xmlError;
-    NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:xmlData options:NSXMLNodePreserveCDATA error:&xmlError];
+    NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:xmlData
+            options:NSXMLNodePreserveCDATA | document.xmlReadingOptions error:&xmlError];
     
     xmlData = tempXMLDocument.XMLData;
     
@@ -133,10 +136,13 @@
             tempXMLDocument];
     self.clock = [[HiddenPageClock alloc] initWithWebView:self.hiddenWebView networkPolicy:self.networkPolicy];
 
-    [(self.hiddenWebView).mainFrame loadData:xmlData
-            MIMEType:mimeType	
-            textEncodingName:@"UTF-8" 
-            baseURL:baseURL];
+    if ([document loadSafePage:xmlData MIMEType:mimeType inFrame:self.hiddenWebView.mainFrame] == NO)
+    {
+        [(self.hiddenWebView).mainFrame loadData:xmlData
+                MIMEType:mimeType
+                textEncodingName:@"UTF-8"
+                baseURL:baseURL];
+    }
 
     [self performSelector:@selector(getNextFrameImage) withObject:NULL afterDelay:2.0f];
 }

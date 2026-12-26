@@ -7,6 +7,7 @@
 #import <WebKit/WebKit.h>
 #import "MacSVGAppDelegate.h"
 #import "WebKitInterface.h"
+#import "SafePage.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
 #import "SVGXMLDOMSelectionManager.h"
@@ -567,7 +568,8 @@ static NSString * ExampleArmMarkup(BOOL animated)
     self.previewView.wantsLayer = YES;
     self.previewView.layer.borderWidth = 1;
     self.previewView.layer.borderColor = NSColor.separatorColor.CGColor;
-    [self.previewView loadHTMLString:PreviewPageHTML baseURL:nil];
+    [self.previewView loadHTMLString:((MacSVGDocument *)self.documentWindowController.document).isJoinedCopy
+            ? [SafePage safeHTML:PreviewPageHTML] : PreviewPageHTML baseURL:nil];
 
     self.pivotPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     self.pivotPopup.controlSize = NSControlSizeSmall;

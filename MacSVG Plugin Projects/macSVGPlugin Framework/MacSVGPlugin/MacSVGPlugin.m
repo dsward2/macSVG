@@ -823,6 +823,70 @@
 }
 
 
+//==================================================================================
+//	documentIsJoinedCopy
+//==================================================================================
+
+- (BOOL)documentIsJoinedCopy
+{
+    return [[self.macSVGDocument valueForKey:@"isJoinedCopy"] boolValue];
+}
+
+@end
+
+
+// a method of MacSVGDocument
+@protocol MacSVGSafePageLoading
+- (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame;
+@end
+
+
+@implementation WebFrame (MacSVGPlugin)
+
+- (void)loadHTMLString:(NSString *)html forPlugin:(MacSVGPlugin *)plugin
+{
+    if ([(id <MacSVGSafePageLoading>)plugin.macSVGDocument loadSafePage:[html dataUsingEncoding:NSUTF8StringEncoding]
+            MIMEType:@"text/html" inFrame:self] == NO)
+    {
+        [self loadHTMLString:html baseURL:nil];
+    }
+}
+
+- (void)loadSVGString:(NSString *)svg forPlugin:(MacSVGPlugin *)plugin
+{
+    NSData * data = [svg dataUsingEncoding:NSUTF8StringEncoding];
+    if ([(id <MacSVGSafePageLoading>)plugin.macSVGDocument loadSafePage:data MIMEType:@"image/svg+xml" inFrame:self] == NO)
+    {
+        [self loadData:data MIMEType:@"image/svg+xml" textEncodingName:@"UTF-8" baseURL:nil];
+    }
+}
+
+- (void)loadImageRequest:(NSURLRequest *)request forPlugin:(MacSVGPlugin *)plugin
+{
+    NSURL * url = request.URL;
+    BOOL isFile = url.isFileURL && (url.host.length == 0 || [url.host isEqualToString:@"localhost"]);
+    BOOL isPicture = [url.absoluteString rangeOfString:@"^data:image/(png|jpeg|jpg|gif|webp)[;,]"
+            options:NSRegularExpressionSearch | NSCaseInsensitiveSearch].location != NSNotFound;
+    if (plugin.documentIsJoinedCopy == NO)
+    {
+        [self loadRequest:request];
+    }
+    else if (isPicture || (isFile && [url.pathExtension.lowercaseString hasPrefix:@"svg"] == NO
+            && [url.pathExtension.lowercaseString containsString:@"htm"] == NO))
+    {
+        self.webView.policyDelegate = nil;      // it kept the web view on a safe page
+        [self loadRequest:request];
+    }
+    else
+    {
+        // as an image in a page, so that nothing in it runs
+        NSXMLElement * image = [NSXMLElement elementWithName:@"img"];
+        [image addAttribute:[NSXMLNode attributeWithName:@"src" stringValue:url.absoluteString ?: @""]];
+        [self loadHTMLString:[NSString stringWithFormat:@"<html><body style=\"margin:0\">%@</body></html>",
+                image.XMLString] forPlugin:plugin];
+    }
+}
+
 @end
 
 
