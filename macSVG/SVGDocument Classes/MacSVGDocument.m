@@ -40,13 +40,6 @@
 
 - (void)dealloc
 {
-    if (self.svgLoadFinishedObserver != NULL)
-    {
-        NSNotificationCenter * notificationCenter = [NSNotificationCenter defaultCenter];
-        [notificationCenter removeObserver:self.svgLoadFinishedObserver];
-        self.svgLoadFinishedObserver = NULL;
-    }
-
     self.macSVGDocumentWindowController = NULL;
     self.svgXmlDocument = NULL;
     
@@ -3060,16 +3053,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
         // Return YES to indicate we were successful with the insertion.
         result = YES;
 
-        NSNotificationCenter * notificationCenter = [NSNotificationCenter defaultCenter];
-        NSOperationQueue *mainQueue = [NSOperationQueue mainQueue];
-
-        self.svgLoadFinishedObserver = [notificationCenter addObserverForName:@"SVGWebViewMainFrameDidFinishLoad" object:nil
-                queue:mainQueue usingBlock:^(NSNotification *note)
-        {
-            NSNotificationCenter * notificationCenter2 = [NSNotificationCenter defaultCenter];
-            [notificationCenter2 removeObserver:self.svgLoadFinishedObserver];
-            self.svgLoadFinishedObserver = NULL;
-            
+        [self.macSVGDocumentWindowController performWhenPageIsLoaded:^{
             // Make sure the target is expanded
 
             [xmlOutlineView expandItem:targetNode expandChildren:NO];

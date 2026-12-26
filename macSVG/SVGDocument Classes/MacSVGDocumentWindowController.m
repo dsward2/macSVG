@@ -851,8 +851,6 @@
     XMLOutlineController * xmlOutlineController = self.xmlOutlineController;
     XMLOutlineView * xmlOutlineView = xmlOutlineController.xmlOutlineView;
     NSXMLElement * rootElement = [macSVGDocument.svgXmlDocument rootElement];
-    NSNotificationCenter * notificationCenter = [NSNotificationCenter defaultCenter];
-    NSOperationQueue * mainQueue = [NSOperationQueue mainQueue];
 
     NSPasteboard * pasteboard = [NSPasteboard generalPasteboard];
     NSArray * classes = @[[NSString class]];
@@ -1001,13 +999,7 @@
                 // The document has copies of the new elements
                 NSArray * newNodesArray = [macSVGDocument xmlElementsWithSameMacsvgids:copiedElements];
 
-                self.svgLoadFinishedObserver = [notificationCenter addObserverForName:@"SVGWebViewMainFrameDidFinishLoad"
-                        object:nil queue:mainQueue usingBlock:^(NSNotification *note)
-                {
-                    NSNotificationCenter * notificationCenter2 = [NSNotificationCenter defaultCenter];
-                    [notificationCenter2 removeObserver:self.svgLoadFinishedObserver];
-                    self.svgLoadFinishedObserver = NULL;
-                    
+                [self performWhenPageIsLoaded:^{
                     // Make sure the target is expanded
                     //[xmlOutlineView expandItem:targetNode expandChildren:NO];
                     [self revealElementInXMLOutline:pasteDestinationElement];
@@ -1032,6 +1024,39 @@
             }
         }
     }
+}
+
+//==================================================================================
+//	performWhenPageIsLoaded:
+//==================================================================================
+
+// Now, or later if the page is being loaded. A new block replaces one that still waits.
+- (void)performWhenPageIsLoaded:(void (^)(void))block
+{
+    NSNotificationCenter * notificationCenter = [NSNotificationCenter defaultCenter];
+    if (self.svgLoadFinishedObserver != nil)
+    {
+        [notificationCenter removeObserver:self.svgLoadFinishedObserver];
+        self.svgLoadFinishedObserver = nil;
+    }
+    if (self.svgWebKitController.isLoadingPage == NO)
+    {
+        block();
+        return;
+    }
+    
+    __weak MacSVGDocumentWindowController * weakSelf = self;
+    self.svgLoadFinishedObserver = [notificationCenter addObserverForName:@"SVGWebViewMainFrameDidFinishLoad"
+            object:self.svgWebKitController queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification * note)
+    {
+        MacSVGDocumentWindowController * strongSelf = weakSelf;
+        if (strongSelf.svgLoadFinishedObserver != nil)
+        {
+            [[NSNotificationCenter defaultCenter] removeObserver:strongSelf.svgLoadFinishedObserver];
+            strongSelf.svgLoadFinishedObserver = nil;
+            block();
+        }
+    }];
 }
 
 //==================================================================================
@@ -1815,7 +1840,7 @@
         NSArray<NSString *> * addedElements = commands.addedElements;
         if (self.creatingNewElement == NO || addedElements == nil)
         {
-            [self showStructureChanges];
+            [self showStructureChangesByEditCommands:commands];
             return;
         }
         
@@ -1925,7 +1950,7 @@
     }
 }
 
-- (void)showStructureChanges
+- (void)showStructureChangesByEditCommands:(MacSVGEditCommandList *)commands
 {
     XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
     NSXMLDocument * xmlDocument = [self.document svgXmlDocument];
@@ -1952,7 +1977,13 @@
     [self keepNodes:selectedNodes andNodes:expandedNodes inXMLDocument:xmlDocument];
     
     [self.svgXMLDOMSelectionManager setSelectedXMLElements:@[]];
-    [self reloadAllViews];
+    [self.xmlOutlineController reloadView];
+    [self.xmlAttributesTableController reloadView];
+    if ([self.svgWebKitController showElementsOfEditCommands:commands] == NO)
+    {
+        [self.svgWebKitController reloadView];
+    }
+    [self.animationTimelineView reloadData];
     
     for (NSXMLNode * node in expandedNodes)
     {
@@ -2408,11 +2439,6 @@
     {
         [[NSNotificationCenter defaultCenter] removeObserver:self.svgLoadFinishedObserver];
         self.svgLoadFinishedObserver = NULL;
-    }
-    if (macSVGDocument.svgLoadFinishedObserver != NULL)
-    {
-        [[NSNotificationCenter defaultCenter] removeObserver:macSVGDocument.svgLoadFinishedObserver];
-        macSVGDocument.svgLoadFinishedObserver = NULL;
     }
 
     for (MacSVGPlugin * macSVGPlugin in self.pluginsArray)

@@ -2195,6 +2195,33 @@ function deltaTransformPoint(matrix, x, y) {
 
 // ================================================================
 
+- (BOOL)isLoadingPage
+{
+    return self.mainFrameIsLoading || (self.svgWebView.mainFrame.provisionalDataSource != nil);
+}
+
+// ================================================================
+
+- (BOOL)showElementsOfEditCommands:(MacSVGEditCommandList *)commands
+{
+    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
+    DOMDocument * domDocument = (self.svgWebView).mainFrame.DOMDocument;
+    
+    // A page that is still loading can have the document as it was before
+    if (self.isLoadingPage || domDocument == nil
+            || [MacSVGCanvasStructure showCommands:commands ofXMLDocument:macSVGDocument.svgXmlDocument inPage:domDocument
+                    withAnimations:self.macSVGDocumentWindowController.animationEnabled] == NO)
+    {
+        return NO;
+    }
+    
+    // The path editor looks for its element again, like after reloadView
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"SVGWebViewReloaded" object:self];
+    return YES;
+}
+
+// ================================================================
+
 - (BOOL)showAttributes:(NSDictionary<NSString *, NSSet<NSString *> *> *)attributeNames
         ofXMLElements:(NSDictionary<NSString *, NSXMLElement *> *)elements
 {

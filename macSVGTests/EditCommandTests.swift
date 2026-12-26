@@ -307,6 +307,14 @@ final class EditCommandTests: XCTestCase {
         XCTAssertEqual(list.addedElements, ["n"])
         XCTAssertNil(list.changedAttributes)
         XCTAssertNil(EditCommandList(list.commands + [.remove(node: .element("r"))]).addedElements)
+
+        let changes = try XCTUnwrap(EditCommandList(list.commands + [.remove(node: .element("r"))]).elementChanges)
+        XCTAssertEqual(changes.added, ["n"])
+        XCTAssertEqual(changes.removed, ["r"])
+        // Added and removed again: the page never had it
+        let nothing = try XCTUnwrap(EditCommandList(list.commands + [.remove(node: .element("n"))]).elementChanges)
+        XCTAssertTrue(nothing.added.isEmpty && nothing.removed.isEmpty)
+        XCTAssertNil(EditCommandList(list.commands + [.setName(element: "r", name: "g")]).elementChanges)
         let inverse = try list.apply(to: document)
         XCTAssertNil(element.parent)
         XCTAssertEqual(root.child(at: 1)?.xmlString, element.xmlString)

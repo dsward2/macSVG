@@ -247,6 +247,7 @@
 @property(strong) NSMutableArray * menuPlugInsArray;
 
 @property(strong) id svgLoadFinishedObserver;
+- (void)performWhenPageIsLoaded:(void (^)(void))block;
 
 - (void) reloadData;
 - (void) setAttributesForXMLNode:(NSXMLNode *)newSelectedNode;

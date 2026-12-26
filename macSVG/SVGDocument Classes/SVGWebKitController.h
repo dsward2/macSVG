@@ -21,6 +21,7 @@
 @class DOMDocument;
 @class SVGXMLDOMSelectionManager;
 @class DOMSelectionControlsManager;
+@class MacSVGEditCommandList;
 
 #define svgNamespace @"http://www.w3.org/2000/svg"
 
@@ -92,6 +93,12 @@
 // Returns NO if that is not enough to show the change. Then the page has to be reloaded.
 - (BOOL)showAttributes:(NSDictionary<NSString *, NSSet<NSString *> *> *)attributeNames
         ofXMLElements:(NSDictionary<NSString *, NSXMLElement *> *)elements;
+
+// Adds and removes shapes in the page as in the XML. Returns NO if that is not enough to show the change.
+// Then the page has to be reloaded.
+- (BOOL)showElementsOfEditCommands:(MacSVGEditCommandList *)commands;
+
+@property (readonly) BOOL isLoadingPage;
 
 // If the crosshair tool edits the points of this element: reads them again from the XML and moves the handles.
 // Otherwise dragging a handle would bring back the old points.
