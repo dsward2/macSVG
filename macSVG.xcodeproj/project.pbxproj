@@ -694,6 +694,7 @@
 		0E5C7A702F0A1B2C003D4E51 /* OutlinePaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A6F2F0A1B2C003D4E51 /* OutlinePaneController.swift */; };
 		0E5C7A7A2F0A1B2C003D4E51 /* AttributesPaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A792F0A1B2C003D4E51 /* AttributesPaneController.swift */; };
 		0E5C7A7F2F0A1B2C003D4E51 /* CanvasPaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A7E2F0A1B2C003D4E51 /* CanvasPaneController.swift */; };
+		0E5C7A812F0A1B2C003D4E51 /* DocumentSplitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A802F0A1B2C003D4E51 /* DocumentSplitViews.swift */; };
 		0E5C7A752F0A1B2C003D4E51 /* TimelinePaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A742F0A1B2C003D4E51 /* TimelinePaneController.swift */; };
 		0E5C7A142F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */; };
 		0E9C05FB1449582B0011EE06 /* XMLAttributesTableView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E9C05FA1449582B0011EE06 /* XMLAttributesTableView.m */; };
@@ -2569,6 +2570,7 @@
 		0E5C7A6F2F0A1B2C003D4E51 /* OutlinePaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutlinePaneController.swift; sourceTree = "<group>"; };
 		0E5C7A792F0A1B2C003D4E51 /* AttributesPaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttributesPaneController.swift; sourceTree = "<group>"; };
 		0E5C7A7E2F0A1B2C003D4E51 /* CanvasPaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasPaneController.swift; sourceTree = "<group>"; };
+		0E5C7A802F0A1B2C003D4E51 /* DocumentSplitViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentSplitViews.swift; sourceTree = "<group>"; };
 		0E5C7A742F0A1B2C003D4E51 /* TimelinePaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelinePaneController.swift; sourceTree = "<group>"; };
 		0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSVGEditorState.swift; sourceTree = "<group>"; };
 		0E5C7A3C2F0A1B2C003D4E51 /* EditCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommand.swift; sourceTree = "<group>"; };
@@ -4747,6 +4749,7 @@
 				0E5C7A6F2F0A1B2C003D4E51 /* OutlinePaneController.swift */,
 				0E5C7A792F0A1B2C003D4E51 /* AttributesPaneController.swift */,
 				0E5C7A7E2F0A1B2C003D4E51 /* CanvasPaneController.swift */,
+				0E5C7A802F0A1B2C003D4E51 /* DocumentSplitViews.swift */,
 				0E5C7A742F0A1B2C003D4E51 /* TimelinePaneController.swift */,
 				0E5C7A132F0A1B2C003D4E51 /* MacSVGEditorState.swift */,
 				0E5C7A3C2F0A1B2C003D4E51 /* EditCommand.swift */,
@@ -6851,6 +6854,7 @@
 				0E5C7A702F0A1B2C003D4E51 /* OutlinePaneController.swift in Sources */,
 				0E5C7A7A2F0A1B2C003D4E51 /* AttributesPaneController.swift in Sources */,
 				0E5C7A7F2F0A1B2C003D4E51 /* CanvasPaneController.swift in Sources */,
+				0E5C7A812F0A1B2C003D4E51 /* DocumentSplitViews.swift in Sources */,
 				0E5C7A752F0A1B2C003D4E51 /* TimelinePaneController.swift in Sources */,
 				0E5C7A142F0A1B2C003D4E51 /* MacSVGEditorState.swift in Sources */,
 				0E5C7A3D2F0A1B2C003D4E51 /* EditCommand.swift in Sources */,

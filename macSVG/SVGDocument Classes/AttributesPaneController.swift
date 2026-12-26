@@ -13,7 +13,15 @@ import AppKit
 /// that use them, in `setUpAttributesPane`. EditorUIFrameController puts one editor view at a time in `editorFrame`.
 @objc(MacSVGAttributesPaneController)
 final class AttributesPaneController: NSViewController {
-    @IBOutlet private(set) var splitView: NSSplitView!
+    /// The menu with editors and the editor
+    @IBOutlet private var editorPart: NSView!
+    /// The attributes table and its bar
+    @IBOutlet private var tablePart: NSView!
+    private(set) lazy var splitViewController = PaneSplitViewController(sideBySide: false, [
+        .init(controller: .holding(editorPart), minimum: 200),
+        .init(controller: .holding(tablePart), minimum: 150)
+    ])
+
     /// An XMLAttributesTableView
     @IBOutlet private(set) var attributesTable: NSTableView!
     @IBOutlet private(set) var headerContainer: NSView!
@@ -48,12 +56,13 @@ final class AttributesPaneController: NSViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         let outlets: [Any?] = [
-            splitView, attributesTable, headerContainer, editorPopUpButton, editorFrame, elementPlugInView,
+            editorPart, tablePart, attributesTable, headerContainer, editorPopUpButton, editorFrame, elementPlugInView,
             elementPlugInScrollView, attributePlugInView, attributePlugInScrollView, attributeEditorView,
             attributeEditorTextView, attributeEditorSaveButton, attributeEditorRevertButton,
             textEditorView, textEditorTextView, textEditorSaveButton, textEditorRevertButton,
             validAttributesView, validAttributesTable
         ]
         precondition(outlets.allSatisfy { $0 != nil }, "AttributesPane.xib has an outlet that is not connected")
+        fill(with: splitViewController)
     }
 }
