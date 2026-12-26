@@ -9,6 +9,7 @@
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 #import "MacSVGPanelProtocols.h"
+#import "MacSVGDocumentObjects.h"
 
 #define kLineEditingModeNotActive 0
 #define kLineEditingModeActive 1
@@ -21,15 +22,15 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 
-@interface SVGLineEditor : NSObject
+@interface SVGLineEditor : NSObject <MacSVGDocumentObject>
 {
     int editingMode;
     
-    IBOutlet SVGWebKitController * svgWebKitController;
-    IBOutlet id<MacSVGToolModeChoosing, MacSVGAttributeEditing> macSVGDocumentWindowController;
-    IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-    IBOutlet DOMMouseEventsController * domMouseEventsController;
-    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
+    SVGWebKitController * svgWebKitController;
+    id<MacSVGToolModeChoosing, MacSVGAttributeEditing> macSVGDocumentWindowController;
+    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    DOMMouseEventsController * domMouseEventsController;
+    id<MacSVGToolSettingsReading> toolSettings;
 }
 
 @property(strong) NSXMLElement * selectedLineElement;

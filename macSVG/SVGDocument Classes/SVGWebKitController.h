@@ -9,6 +9,7 @@
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 #import "MacSVGCanvas.h"
+#import "MacSVGDocumentObjects.h"
 
 @class MacSVGDocumentWindowController;
 @class SVGWebView;
@@ -26,20 +27,20 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
-@interface SVGWebKitController : NSObject <MacSVGCanvas>
+@interface SVGWebKitController : NSObject <MacSVGCanvas, MacSVGDocumentObject>
 {
 }
 
-@property (weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
-@property (weak) IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
-@property (weak) IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+@property (weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property (weak) DOMSelectionControlsManager * domSelectionControlsManager;
+@property (weak) SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 @property (weak) NSTextField * currentTimeTextField;
 @property (weak) DOMDocument * previousDomDocument;  // used to detect domDocument changed
 
 @property (strong) NSTimer * periodicTimer;
 
 @property (weak) SVGWebView * svgWebView;
-@property (weak) IBOutlet DOMMouseEventsController * domMouseEventsController;
+@property (weak) DOMMouseEventsController * domMouseEventsController;
 @property (assign) BOOL mainFrameIsLoading;
 @property (assign) time_t lastLoadFinishedTime;
 

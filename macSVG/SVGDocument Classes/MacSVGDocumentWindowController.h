@@ -15,6 +15,7 @@
 @class MacSVGAttributesPaneController;
 @class MacSVGCanvasPaneController;
 @class MacSVGDocumentSplitViews;
+@class MacSVGDocumentObjects;
 @class TimelineLabelsTableViewDelegate;
 @class MacSVGEditCommandList;
 @class FilterGeneratorWindowController;
@@ -65,6 +66,15 @@
     IBOutlet NSView * svgToolsPanel;
     IBOutlet NSView * toolPaletteContainer;
 
+    __weak IBOutlet NSTableView * elementsTableView;
+    __weak IBOutlet NSPopUpButton * elementCategoriesPopUpButton;
+
+    __weak IBOutlet NSWindow * xmlTextEditSheet;
+    __weak IBOutlet NSTextView * xmlTextEditView;
+    __weak IBOutlet NSTextField * xmlTextEditErrorTextField;
+    __weak IBOutlet NSButton * xmlTextEditApplyButton;
+    __weak IBOutlet NSButton * xmlTextEditCancelButton;
+
     MacSVGDocumentSplitViews * splitViews;
     
     IBOutlet NSButton * webBrowserPreviewButton;
@@ -74,7 +84,8 @@
     MacSVGAttributesPaneController * attributesPane;
     MacSVGCanvasPaneController * canvasPane;
     
-    IBOutlet SVGtoCoreGraphicsConverter * svgToCoreGraphicsConverter;
+    MacSVGDocumentObjects * documentObjects;    // owns the objects of this window; the properties below are weak
+    SVGtoCoreGraphicsConverter * svgToCoreGraphicsConverter;
     
     IBOutlet NSButton * shareWebPreviewURLButton;
         
@@ -105,7 +116,7 @@
 @property(strong) NSSlider * timelineZoomSlider;
 @property(strong) NSButton * removeAllBreakpointsButton;
 @property(strong) NSTextField * timelineZoomLabel;
-@property(weak) IBOutlet PathFunctions * pathFunctions;
+@property(weak) PathFunctions * pathFunctions;
 
 @property(weak) IBOutlet NSWindow * generateHTML5VideoSheet;
 @property(weak) IBOutlet NSTextField * videoWidthTextField;
@@ -136,15 +147,15 @@
 
 @property(strong) NSMutableDictionary * imageDictionary; // see ImageElementEditor plugin for description
 
-@property(weak) IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+@property(weak) SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 
 @property(weak) AnimationTimelineView * animationTimelineView;
-@property(weak) IBOutlet XMLOutlineController * xmlOutlineController;
-@property(weak) IBOutlet SVGElementsTableController * svgElementsTableController;
-@property(weak) IBOutlet EditorUIFrameController * editorUIFrameController;
-@property(weak) IBOutlet XMLAttributesTableController * xmlAttributesTableController;
-@property(weak) IBOutlet SVGWebKitController * svgWebKitController;
-@property(weak) IBOutlet EmbeddedFontEncoder * embeddedFontEncoder;
+@property(weak) XMLOutlineController * xmlOutlineController;
+@property(weak) SVGElementsTableController * svgElementsTableController;
+@property(weak) EditorUIFrameController * editorUIFrameController;
+@property(weak) XMLAttributesTableController * xmlAttributesTableController;
+@property(weak) SVGWebKitController * svgWebKitController;
+@property(weak) EmbeddedFontEncoder * embeddedFontEncoder;
 @property(weak) IBOutlet NSTextField * liveCoordinatesTextField;
 //@property(weak) IBOutlet NSTextField * liveInfoTextField;
 @property(weak) NSButton * enableAnimationCheckbox;       // shows animationEnabled
@@ -153,9 +164,9 @@
 
 @property(weak) IBOutlet NSButton * showElementHelpButton;
 
-@property(weak) IBOutlet MacSVGToolSettings * toolSettings;
+@property(weak) MacSVGToolSettings * toolSettings;
 
-@property(weak) IBOutlet SVGHelpManager * svgHelpManager;
+@property(weak) SVGHelpManager * svgHelpManager;
 
 
 @property(weak) IBOutlet NSButton * strokeCheckboxButton;

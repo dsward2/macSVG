@@ -8,7 +8,7 @@
 import AppKit
 import Observation
 
-/// How a document window shows the selection and the handles of the path editors. MacSVGDocument.xib makes one for each window.
+/// How a document window shows the selection and the handles of the path editors. MacSVGDocumentObjects makes one for each window.
 ///
 /// The canvas code reads the colors as "#rrggbb" and the sizes with "px".
 @MainActor

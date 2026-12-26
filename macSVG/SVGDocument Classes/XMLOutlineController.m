@@ -89,6 +89,17 @@
 
 // ================================================================
 
+//==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    self.macSVGDocumentWindowController = objects.windowController;
+    domSelectionControlsManager = objects.domSelectionControlsManager;
+    toolSettings = objects.toolSettings;
+}
+
 - (void)connectToPane:(MacSVGOutlinePaneController *)pane
 {
     self.xmlOutlineView = (XMLOutlineView *)pane.outlineView;

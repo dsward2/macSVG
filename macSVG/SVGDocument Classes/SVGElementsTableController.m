@@ -42,6 +42,26 @@
     return self;
 }
 
+//==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    macSVGDocumentWindowController = objects.windowController;
+}
+
+- (void)connectToTableView:(NSTableView *)tableView categoriesPopUpButton:(NSPopUpButton *)popUpButton
+{
+    self.elementsTableView = tableView;
+    tableView.dataSource = self;
+    tableView.delegate = self;
+
+    elementCategoriesPopUpButton = popUpButton;
+    popUpButton.target = self;
+    popUpButton.action = @selector(elementCategoriesPopUpButtonAction:);
+}
+
 // =========================================================================
 
 - (void)parser:(NSXMLParser *)parser 

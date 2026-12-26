@@ -7,6 +7,7 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "MacSVGDocumentObjects.h"
 
 @class DOMElement;
 @class MacSVGDocumentWindowController;
@@ -28,15 +29,15 @@
 // MacSVGPlugin manages pluginTargetXMLElement and pluginTargetDOMElement
 // XMLAttributesTableController manages xmlElementForAttributesTable
 
-@interface SVGXMLDOMSelectionManager : NSObject
+@interface SVGXMLDOMSelectionManager : NSObject <MacSVGDocumentObject>
 {
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    MacSVGDocumentWindowController * macSVGDocumentWindowController;
     SVGWebView * svgWebView;
-    IBOutlet SVGWebKitController * svgWebKitController;
+    SVGWebKitController * svgWebKitController;
 }
 
 @property (strong) SelectedElementsManager * selectedElementsManager;
-@property (strong) IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
+@property (strong) DOMSelectionControlsManager * domSelectionControlsManager;
 @property (strong) NSXMLElement * activeXMLElement;
 @property (strong) NSMutableArray * pathSegmentsArray;      // array of path segment dictionaries
 

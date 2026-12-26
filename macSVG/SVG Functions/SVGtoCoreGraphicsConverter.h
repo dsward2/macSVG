@@ -14,7 +14,7 @@
 
 @property (strong) NSMutableArray * webColorsArray;
 
-@property (weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property (weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
 @property (strong) NSMutableSet * processedElementsSet;
 

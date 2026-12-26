@@ -9,6 +9,7 @@
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 #import "MacSVGPanelProtocols.h"
+#import "MacSVGDocumentObjects.h"
 
 @class SVGWebKitController;
 @class MacSVGDocumentWindowController;
@@ -24,13 +25,13 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 
-@interface SVGPathEditor : NSObject
+@interface SVGPathEditor : NSObject <MacSVGDocumentObject>
 {
-    IBOutlet SVGWebKitController * svgWebKitController;
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;  
-    IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-    IBOutlet DOMMouseEventsController * domMouseEventsController;
-    IBOutlet id<MacSVGToolSettingsReading> toolSettings;
+    SVGWebKitController * svgWebKitController;
+    MacSVGDocumentWindowController * macSVGDocumentWindowController;  
+    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    DOMMouseEventsController * domMouseEventsController;
+    id<MacSVGToolSettingsReading> toolSettings;
 }
 
 @property(assign) NSInteger editingMode;

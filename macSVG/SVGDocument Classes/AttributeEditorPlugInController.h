@@ -7,18 +7,19 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "MacSVGDocumentObjects.h"
 
 @class EditorUIFrameController;
 @class DOMEvent;
 @class SVGXMLDOMSelectionManager;
 @class MacSVGAttributesPaneController;
 
-@interface AttributeEditorPlugInController : NSObject
+@interface AttributeEditorPlugInController : NSObject <MacSVGDocumentObject>
 {
-    IBOutlet EditorUIFrameController * editorUIFrameController;
+    EditorUIFrameController * editorUIFrameController;
     NSView * attributeEditorPlugInView;
     //IBOutlet NSPopUpButton * attributeEditorPlugInPopUpButton;
-    IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 }
 
 @property(weak) NSScrollView * pluginHostScrollView;

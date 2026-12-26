@@ -715,6 +715,7 @@
 		0EA2B4CE1D9C96FC00100631 /* TextDocument.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0EA2B4C31D9C96FC00100631 /* TextDocument.xib */; };
 		0EA2B4CF1D9C96FC00100631 /* ToolPaletteWindow.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0EA2B4C51D9C96FC00100631 /* ToolPaletteWindow.xib */; };
 		0EA47BED1D886B9C005B2FF3 /* SVGLineEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EA47BEC1D886B9C005B2FF3 /* SVGLineEditor.m */; };
+		0E5C7A822F0A1B2C003D4E51 /* MacSVGDocumentObjects.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A832F0A1B2C003D4E51 /* MacSVGDocumentObjects.m */; };
 		0EA78C3B1D84180900C9D4C8 /* PointsAttributeEditor.plugin in Copy Plugins Files */ = {isa = PBXBuildFile; fileRef = 0EA78C3A1D8417E600C9D4C8 /* PointsAttributeEditor.plugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		0EA9DF25149D3100001672D1 /* AnimationTimelineView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EA9DF24149D3100001672D1 /* AnimationTimelineView.m */; };
 		0EA9DF28149D6CFF001672D1 /* AnimationTimescaleView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EA9DF27149D6CFF001672D1 /* AnimationTimescaleView.m */; };
@@ -2593,7 +2594,9 @@
 		0EA2B4BC1D9C96FC00100631 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = InfoPlist.strings; sourceTree = "<group>"; };
 		0EA2B4C21D9C96FC00100631 /* en */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = en; path = "Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg"; sourceTree = "<group>"; };
 		0EA47BEB1D886B9C005B2FF3 /* SVGLineEditor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SVGLineEditor.h; sourceTree = "<group>"; };
+		0E5C7A842F0A1B2C003D4E51 /* MacSVGDocumentObjects.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MacSVGDocumentObjects.h; sourceTree = "<group>"; };
 		0EA47BEC1D886B9C005B2FF3 /* SVGLineEditor.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = SVGLineEditor.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
+		0E5C7A832F0A1B2C003D4E51 /* MacSVGDocumentObjects.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MacSVGDocumentObjects.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
 		0EA59C531E42D7F10031EE60 /* macSVG.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = macSVG.entitlements; sourceTree = "<group>"; };
 		0EA59C5B1E442BF30031EE60 /* MacSVGPlugin.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = MacSVGPlugin.xcodeproj; sourceTree = "<group>"; };
 		0EA59C5C1E442BF30031EE60 /* macSVGPluginConfig.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = macSVGPluginConfig.xcconfig; sourceTree = "<group>"; };
@@ -4705,7 +4708,9 @@
 				0E770CDA1D7FCE52000401C9 /* SVGPolylineEditor.h */,
 				0E770CDB1D7FCE52000401C9 /* SVGPolylineEditor.m */,
 				0EA47BEB1D886B9C005B2FF3 /* SVGLineEditor.h */,
+				0E5C7A842F0A1B2C003D4E51 /* MacSVGDocumentObjects.h */,
 				0EA47BEC1D886B9C005B2FF3 /* SVGLineEditor.m */,
+				0E5C7A832F0A1B2C003D4E51 /* MacSVGDocumentObjects.m */,
 				0EB483EB142906BD005ADB73 /* XMLAttributesTableController.h */,
 				0EB483EC142906BD005ADB73 /* XMLAttributesTableController.m */,
 				0E9C05F91449582B0011EE06 /* XMLAttributesTableView.h */,
@@ -6797,6 +6802,7 @@
 				0EB663EC142866C4003723F0 /* SVGWebKitController.m in Sources */,
 				0E770CDC1D7FCE52000401C9 /* SVGPolylineEditor.m in Sources */,
 				0EA47BED1D886B9C005B2FF3 /* SVGLineEditor.m in Sources */,
+				0E5C7A822F0A1B2C003D4E51 /* MacSVGDocumentObjects.m in Sources */,
 				0EB663ED142866C4003723F0 /* XMLOutlineController.m in Sources */,
 				0EC7C1AE24299DC300C16DFD /* GCDWebServerStreamedResponse.m in Sources */,
 				0EB483ED142906BD005ADB73 /* XMLAttributesTableController.m in Sources */,

@@ -57,24 +57,24 @@
 }
 
 //==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    macSVGDocumentWindowController = objects.windowController;
+    svgWebKitController = objects.svgWebKitController;
+    self.domSelectionControlsManager = objects.domSelectionControlsManager;
+    self.selectedElementsManager.editorState = macSVGDocumentWindowController.editorState;
+}
+
+//==================================================================================
 //	connectToPane:
 //==================================================================================
 
 - (void)connectToPane:(MacSVGCanvasPaneController *)pane
 {
     svgWebView = (SVGWebView *)pane.webView;
-}
-
-//==================================================================================
-//	awakeFromNib
-//==================================================================================
-
-- (void)awakeFromNib
-{
-    [super awakeFromNib];
-    
-    // the window controller is not connected yet in init
-    self.selectedElementsManager.editorState = macSVGDocumentWindowController.editorState;
 }
 
 //==================================================================================

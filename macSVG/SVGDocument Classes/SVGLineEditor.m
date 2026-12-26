@@ -7,6 +7,7 @@
 //
 
 #import "SVGLineEditor.h"
+#import "MacSVGDocumentWindowController.h"
 #import "SVGWebKitController.h"
 #import "SVGWebView.h"
 #import "DOMMouseEventsController.h"
@@ -47,6 +48,19 @@
     }
     
     return self;
+}
+
+//==================================================================================
+//	connectToObjects:
+//==================================================================================
+
+- (void)connectToObjects:(MacSVGDocumentObjects *)objects
+{
+    macSVGDocumentWindowController = objects.windowController;
+    svgWebKitController = objects.svgWebKitController;
+    svgXMLDOMSelectionManager = objects.svgXMLDOMSelectionManager;
+    domMouseEventsController = objects.domMouseEventsController;
+    toolSettings = objects.toolSettings;
 }
 
 //==================================================================================
