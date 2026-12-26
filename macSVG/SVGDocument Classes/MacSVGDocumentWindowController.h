@@ -14,6 +14,7 @@
 @class MacSVGTimelinePaneController;
 @class MacSVGAttributesPaneController;
 @class MacSVGCanvasPaneController;
+@class MacSVGDocumentSplitViews;
 @class TimelineLabelsTableViewDelegate;
 @class MacSVGEditCommandList;
 @class FilterGeneratorWindowController;
@@ -42,7 +43,7 @@
 @property (copy) void (^commitTime)(double seconds);
 @end
 
-@interface MacSVGDocumentWindowController : NSWindowController <NSSplitViewDelegate, NSMenuDelegate, NSSharingServiceDelegate, NSSharingServicePickerDelegate, NSMenuItemValidation,
+@interface MacSVGDocumentWindowController : NSWindowController <NSMenuDelegate, NSSharingServiceDelegate, NSSharingServicePickerDelegate, NSMenuItemValidation,
         MacSVGViewReloading, MacSVGAttributeEditing, MacSVGDocumentChanging, MacSVGToolModeChoosing, MacSVGSelectionReading, MacSVGCanvasProviding,
         MacSVGToolSettingsHosting, MacSVGElementsPanelShowing, MacSVGAttributeHelpShowing>
 {
@@ -57,29 +58,20 @@
 	IBOutlet NSTextView * infoTextView;
     
     IBOutlet NSView * toolsAndElementsSwitchContainer;
-    IBOutlet NSView * outlinePaneContainer;
     
+    IBOutlet NSView * toolsAndElementsPane;
     IBOutlet NSView * toolsAndElementsView;
     IBOutlet NSView * svgElementsPanel;
     IBOutlet NSView * svgToolsPanel;
     IBOutlet NSView * toolPaletteContainer;
-    
-    
-    IBOutlet NSSplitView * fullWindowTopBottomSplitView;    // full window top/bottom
-    IBOutlet NSSplitView * leftMiddleRightSplitView;        // elements(left)/webview(middle)/attributes(right)
-    IBOutlet NSSplitView * elementsTopBottomSplitView;      // top/bottom
-    NSSplitView * attributesTopBottomSplitView;    // top/bottom
-    NSSplitView * timelineLeftRightSplitView;      // left/right
+
+    MacSVGDocumentSplitViews * splitViews;
     
     IBOutlet NSButton * webBrowserPreviewButton;
     MacSVGOutlinePaneController * outlinePane;
-    IBOutlet NSView * timelinePaneContainer;
     MacSVGTimelinePaneController * timelinePane;
     TimelineLabelsTableViewDelegate * timelineLabels;
-    IBOutlet NSView * attributesPaneContainer;
     MacSVGAttributesPaneController * attributesPane;
-
-    IBOutlet NSView * canvasPaneContainer;
     MacSVGCanvasPaneController * canvasPane;
     
     IBOutlet SVGtoCoreGraphicsConverter * svgToCoreGraphicsConverter;

@@ -9,14 +9,10 @@
     <objects>
         <customObject id="-2" userLabel="File's Owner" customClass="MacSVGDocumentWindowController">
             <connections>
-                <outlet property="attributesPaneContainer" destination="100140" id="aPv-Ct-o01"/>
-                <outlet property="canvasPaneContainer" destination="100139" id="cPv-Ow-c01"/>
                 <outlet property="editorUIFrameController" destination="100822" id="L7A-KU-vsK"/>
-                <outlet property="elementsTopBottomSplitView" destination="100508" id="ipb-35-MyY"/>
                 <outlet property="embeddedFontEncoder" destination="100901" id="100902"/>
                 <outlet property="fillCheckboxButton" destination="HGw-vH-PAf" id="mPY-pS-Jm7"/>
                 <outlet property="fillColorWell" destination="100429" id="100500"/>
-                <outlet property="fullWindowTopBottomSplitView" destination="100273" id="r2l-M4-1YV"/>
                 <outlet property="generateHTML5VideoSheet" destination="VLS-7i-fiK" id="sCV-NC-E2J"/>
                 <outlet property="generatingHTML5VideoSheet" destination="RhA-1R-Mm8" id="eNq-hl-atC"/>
                 <outlet property="generatingVideoCancelButton" destination="G6L-v7-Cz8" id="E67-Pv-QWl"/>
@@ -31,7 +27,6 @@
                 <outlet property="generatingVideoPathTextField" destination="kBL-Y6-1lo" id="0Lh-qU-dPl"/>
                 <outlet property="generatingVideoStartTimeTextField" destination="srp-Bw-Yr0" id="6HB-nK-eNY"/>
                 <outlet property="generatingVideoWidthTextField" destination="76R-Cq-f3G" id="hSL-uG-cjF"/>
-                <outlet property="leftMiddleRightSplitView" destination="100065" id="Zgi-Sd-GHK"/>
                 <outlet property="liveCoordinatesTextField" destination="100918" id="100920"/>
                 <outlet property="pathFunctions" destination="qTF-9d-UjN" id="nVN-UP-I4I"/>
                 <outlet property="shareWebPreviewURLButton" destination="r3r-hy-qJs" id="Cmp-fU-Dxr"/>
@@ -47,13 +42,12 @@
                 <outlet property="svgToolsPanel" destination="100279" id="100613"/>
                 <outlet property="toolPaletteContainer" destination="OYM-IT-UiM" id="tPc-7w-Rk4"/>
                 <outlet property="toolsAndElementsSwitchContainer" destination="hbS-Wt-c01" id="hbS-Wt-o01"/>
-                <outlet property="outlinePaneContainer" destination="100510" id="hbS-Wt-o02"/>
                 <outlet property="svgWebKitController" destination="100193" id="100507"/>
                 <outlet property="svgXMLDOMSelectionManager" destination="Trh-Of-KTR" id="qfB-by-hSJ"/>
-                <outlet property="timelinePaneContainer" destination="100275" id="tPv-Ct-o01"/>
                 <outlet property="toolSettingsButton" destination="r2z-Ss-rln" id="9ZV-Lq-nZr"/>
                 <outlet property="toolSettings" destination="hC3-fr-n9V" id="gBH-96-PYT"/>
                 <outlet property="toolsAndElementsView" destination="100609" id="100614"/>
+                <outlet property="toolsAndElementsPane" destination="100566" id="sPv-Ow-s01"/>
                 <outlet property="videoCancelButton" destination="Mx3-k5-ZId" id="7h3-ut-15s"/>
                 <outlet property="videoEndTimeTextField" destination="PUC-YN-hNz" id="uYz-y6-GFy"/>
                 <outlet property="videoFramesPerSecondTextField" destination="ejN-9q-rP6" id="2dw-yt-NQt"/>
@@ -77,96 +71,6 @@
             <view key="contentView" id="6" userLabel="View">
                 <rect key="frame" x="0.0" y="0.0" width="1234" height="744"/>
                 <autoresizingMask key="autoresizingMask"/>
-                <subviews>
-                    <splitView fixedFrame="YES" dividerStyle="thin" translatesAutoresizingMaskIntoConstraints="NO" id="100273" userLabel="fullWindowTopBottomSplitView">
-                        <rect key="frame" x="0.0" y="0.0" width="1234" height="744"/>
-                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                        <subviews>
-                            <customView fixedFrame="YES" id="100274">
-                                <rect key="frame" x="0.0" y="0.0" width="1234" height="582"/>
-                                <autoresizingMask key="autoresizingMask"/>
-                                <subviews>
-                                    <splitView fixedFrame="YES" dividerStyle="thin" vertical="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100065" userLabel="leftMiddleRightSplitView">
-                                        <rect key="frame" x="0.0" y="0.0" width="1234" height="582"/>
-                                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                        <subviews>
-                                            <customView fixedFrame="YES" id="100098" userLabel="Left Panels View">
-                                                <rect key="frame" x="0.0" y="0.0" width="191" height="582"/>
-                                                <autoresizingMask key="autoresizingMask"/>
-                                                <subviews>
-                                                    <splitView fixedFrame="YES" dividerStyle="thin" translatesAutoresizingMaskIntoConstraints="NO" id="100508" userLabel="elementsTopBottomSplitView">
-                                                        <rect key="frame" x="0.0" y="0.0" width="191" height="582"/>
-                                                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                                        <subviews>
-                                                            <customView fixedFrame="YES" id="100509">
-                                                                <rect key="frame" x="0.0" y="0.0" width="191" height="251"/>
-                                                                <autoresizingMask key="autoresizingMask"/>
-                                                                <subviews>
-                                                                    <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100566">
-                                                                        <rect key="frame" x="0.0" y="0.0" width="191" height="251"/>
-                                                                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                                                        <subviews>
-                                                                            <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100609" userLabel="Tools and Elements" customClass="FlippedView">
-                                                                                <rect key="frame" x="1" y="0.0" width="188" height="226"/>
-                                                                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                                                            </customView>
-                                                                            <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="hbS-Wt-c01" userLabel="Tools and Elements Switch">
-                                                                                <rect key="frame" x="0.0" y="228" width="190" height="23"/>
-                                                                                <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
-                                                                            </customView>
-                                                                        </subviews>
-                                                                    </customView>
-                                                                </subviews>
-                                                            </customView>
-                                                            <customView fixedFrame="YES" id="100510" userLabel="Outline Pane Container">
-                                                                <rect key="frame" x="0.0" y="252" width="191" height="330"/>
-                                                                <autoresizingMask key="autoresizingMask"/>
-                                                            </customView>
-                                                        </subviews>
-                                                        <holdingPriorities>
-                                                            <real value="298"/>
-                                                            <real value="183"/>
-                                                        </holdingPriorities>
-                                                        <connections>
-                                                            <outlet property="delegate" destination="-2" id="100671"/>
-                                                        </connections>
-                                                    </splitView>
-                                                </subviews>
-                                            </customView>
-                                            <customView fixedFrame="YES" id="100139" userLabel="Canvas Pane Container">
-                                                <rect key="frame" x="192" y="0.0" width="754" height="582"/>
-                                                <autoresizingMask key="autoresizingMask"/>
-                                            </customView>
-                                            <customView fixedFrame="YES" id="100140" userLabel="Attributes Pane Container">
-                                                <rect key="frame" x="947" y="0.0" width="287" height="582"/>
-                                                <autoresizingMask key="autoresizingMask"/>
-                                            </customView>
-                                        </subviews>
-                                        <holdingPriorities>
-                                            <real value="390"/>
-                                            <real value="222"/>
-                                            <real value="250"/>
-                                        </holdingPriorities>
-                                        <connections>
-                                            <outlet property="delegate" destination="-2" id="TAy-jv-Rui"/>
-                                        </connections>
-                                    </splitView>
-                                </subviews>
-                            </customView>
-                            <customView fixedFrame="YES" id="100275" userLabel="Timeline Pane Container">
-                                <rect key="frame" x="0.0" y="583" width="1234" height="161"/>
-                                <autoresizingMask key="autoresizingMask"/>
-                            </customView>
-                        </subviews>
-                        <holdingPriorities>
-                            <real value="250"/>
-                            <real value="250"/>
-                        </holdingPriorities>
-                        <connections>
-                            <outlet property="delegate" destination="-2" id="Toc-MH-HIH"/>
-                        </connections>
-                    </splitView>
-                </subviews>
             </view>
             <connections>
                 <outlet property="delegate" destination="-2" id="100050"/>
@@ -296,6 +200,20 @@
             </connections>
         </customObject>
         <customObject id="100901" customClass="EmbeddedFontEncoder"/>
+        <customView id="100566" userLabel="Tools and Elements Pane">
+            <rect key="frame" x="0.0" y="0.0" width="191" height="251"/>
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+            <subviews>
+                <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="100609" userLabel="Tools and Elements" customClass="FlippedView">
+                    <rect key="frame" x="1" y="0.0" width="188" height="226"/>
+                    <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                </customView>
+                <customView fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="hbS-Wt-c01" userLabel="Tools and Elements Switch">
+                    <rect key="frame" x="0.0" y="228" width="190" height="23"/>
+                    <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+                </customView>
+            </subviews>
+        </customView>
         <customView autoresizesSubviews="NO" id="100279" userLabel="Tool Panel">
             <rect key="frame" x="0.0" y="0.0" width="188" height="226"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>

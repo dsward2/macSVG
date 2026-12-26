@@ -14,7 +14,15 @@ import AppKit
 /// that use them, in `setUpTimelinePane`.
 @objc(MacSVGTimelinePaneController)
 final class TimelinePaneController: NSViewController {
-    @IBOutlet private(set) var splitView: NSSplitView!
+    /// The buttons, the current time and the list of animation elements
+    @IBOutlet private var labelsPart: NSView!
+    /// The ruler and the timeline
+    @IBOutlet private var timelinePart: NSView!
+    private(set) lazy var splitViewController = PaneSplitViewController(sideBySide: true, [
+        .init(controller: .holding(labelsPart), minimum: 190, holding: 260),
+        .init(controller: .holding(timelinePart), minimum: 250)
+    ])
+
     @IBOutlet private(set) var restartButton: NSButton!
     @IBOutlet private(set) var playPauseButton: NSButton!
     @IBOutlet private(set) var animateCheckbox: NSButton!
@@ -30,8 +38,9 @@ final class TimelinePaneController: NSViewController {
     /// A missing connection would otherwise be a nil that Objective-C code ignores.
     override func viewDidLoad() {
         super.viewDidLoad()
-        let outlets: [Any?] = [splitView, restartButton, playPauseButton, animateCheckbox, timeField,
+        let outlets: [Any?] = [labelsPart, timelinePart, restartButton, playPauseButton, animateCheckbox, timeField,
                                labelsTable, timescaleView, timelineView]
         precondition(outlets.allSatisfy { $0 != nil }, "TimelinePane.xib has an outlet that is not connected")
+        fill(with: splitViewController)
     }
 }

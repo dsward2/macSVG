@@ -64,7 +64,6 @@
 @interface MacSVGDocumentWindowController ()
 {
     NSButton * mcpIndicatorButton;
-    CGFloat timelineMinimumLeftWidth;    // narrowest left pane of the timeline that still shows the transport buttons
     id modifierKeyMonitor;      // local NSEvent monitor, switches the magnifier cursor when Option changes
 }
 
@@ -1405,6 +1404,7 @@
     [self setUpOutlinePane];
     [self setUpTimelinePane];
     [self setUpAttributesPane];
+    [self setUpSplitViews];
 
     // The Tab key order was set while the XIB of the window was loaded, without the panes above
     [self.window recalculateKeyViewLoop];
@@ -1429,6 +1429,7 @@
     [self addMCPIndicator];
 
     [self setUpFrameSteppingControls];
+    [splitViews rememberPositions];     // after the buttons, because they need room
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(webViewDidFinishLoad:)
             name:@"SVGWebViewMainFrameDidFinishLoad" object:self.svgWebKitController];
@@ -1453,16 +1454,6 @@
     
     [self showToolsPanel];
     
-    // 1366x768 Macbook Air screen size, menu bar height is 22, so 1344 is minimum height
-
-    [fullWindowTopBottomSplitView adjustSubviews];  // full window top/bottom
-    [leftMiddleRightSplitView adjustSubviews];      // elements(left)/webview(middle)/attributes(right)
-    [timelineLeftRightSplitView adjustSubviews];    // timeline left/right
-    [elementsTopBottomSplitView adjustSubviews];    // elements top/bottom
-    [attributesTopBottomSplitView adjustSubviews];  // attributes top/bottom
-    
-    //[elementsTopBottomSplitView setPosition:252 ofDividerAtIndex:0];
-    
     //[self.editorUIFrameController setValidAttributesView];
     [self.editorUIFrameController setEmptyView];
     
@@ -1485,30 +1476,31 @@
     
     [self showWebBrowserPreviewURL];
 
-    [fullWindowTopBottomSplitView adjustSubviews];    // full window top/bottom
-    [leftMiddleRightSplitView adjustSubviews];        // elements(left)/webview(middle)/attributes(right)
-    [elementsTopBottomSplitView adjustSubviews];      // top/bottom
-    [attributesTopBottomSplitView adjustSubviews];    // top/bottom
-    [timelineLeftRightSplitView adjustSubviews];      // left/right
-
-    NSNotificationCenter * aNotificationCenter = [NSNotificationCenter defaultCenter]; 
-        
-    [aNotificationCenter addObserver:self selector:@selector(windowResized:)
-            name:NSWindowDidResizeNotification object:self.window];
-
     [self.window makeKeyWindow];
     [self.window makeMainWindow];
 }
 
 // ================================================================
 
-// The outline is in the window, with all its connections, before anything else uses it
+// The panes are in the window, complete, before anything shows the document in them
+- (void)setUpSplitViews
+{
+    splitViews = [[MacSVGDocumentSplitViews alloc] initWithTools:toolsAndElementsPane outline:outlinePane
+            canvas:canvasPane attributes:attributesPane timeline:timelinePane];
+    [splitViews placeInView:self.window.contentView];
+
+    // The window already chose its first responder while its XIB was loaded, without the outline
+    self.window.initialFirstResponder = outlinePane.outlineView;
+    [self.window makeFirstResponder:outlinePane.outlineView];
+}
+
+// ================================================================
+
+// The outline has all its connections before anything else uses it
 - (void)setUpOutlinePane
 {
     outlinePane = [[MacSVGOutlinePaneController alloc] init];
-    NSView * paneView = outlinePane.view;
-    paneView.frame = outlinePaneContainer.bounds;
-    [outlinePaneContainer addSubview:paneView];
+    [outlinePane loadViewIfNeeded];
 
     [self.xmlOutlineController connectToPane:outlinePane];
 
@@ -1518,19 +1510,15 @@
 
     outlinePane.searchField.target = self;
     outlinePane.searchField.action = @selector(svgSearchFieldAction:);
-
-    // The window already chose its first responder while its XIB was loaded, without this pane
-    self.window.initialFirstResponder = outlinePane.outlineView;
-    [self.window makeFirstResponder:outlinePane.outlineView];
 }
 
 // ================================================================
 
-// The canvas has all its connections before anything loads the drawing. The window gets it last, when it is complete.
+// The canvas has all its connections before anything loads the drawing
 - (void)setUpCanvasPane
 {
     canvasPane = [[MacSVGCanvasPaneController alloc] init];
-    NSView * paneView = canvasPane.view;
+    [canvasPane loadViewIfNeeded];
 
     ((SVGWebView *)canvasPane.webView).macSVGDocumentWindowController = self;
     self.horizontalRulerView = (HorizontalRulerView *)canvasPane.horizontalRuler;
@@ -1543,22 +1531,15 @@
     [self.svgWebKitController.domSelectionControlsManager connectToPane:canvasPane];
     [self.svgXMLDOMSelectionManager connectToPane:canvasPane];
 
-    paneView.frame = canvasPaneContainer.bounds;
-    [canvasPaneContainer addSubview:paneView];
 }
 
 // ================================================================
 
-// The attributes table and the editors are in the pane before anything shows a selected element
+// The attributes table and the editors have all their connections before anything shows a selected element
 - (void)setUpAttributesPane
 {
     attributesPane = [[MacSVGAttributesPaneController alloc] init];
-    NSView * paneView = attributesPane.view;
-    paneView.frame = attributesPaneContainer.bounds;
-    [attributesPaneContainer addSubview:paneView];
-
-    attributesTopBottomSplitView = attributesPane.splitView;
-    attributesTopBottomSplitView.delegate = self;
+    [attributesPane loadViewIfNeeded];
 
     [self.xmlAttributesTableController connectToPane:attributesPane];
     [self.editorUIFrameController connectToPane:attributesPane];
@@ -1566,16 +1547,11 @@
 
 // ================================================================
 
-// The timeline is in the window, with all its connections, before setUpFrameSteppingControls adds buttons to it
+// The timeline has all its connections before setUpFrameSteppingControls adds buttons to it
 - (void)setUpTimelinePane
 {
     timelinePane = [[MacSVGTimelinePaneController alloc] init];
-    NSView * paneView = timelinePane.view;
-    paneView.frame = timelinePaneContainer.bounds;
-    [timelinePaneContainer addSubview:paneView];
-
-    timelineLeftRightSplitView = timelinePane.splitView;
-    timelineLeftRightSplitView.delegate = self;
+    [timelinePane loadViewIfNeeded];
 
     AnimationTimelineView * timelineView = (AnimationTimelineView *)timelinePane.timelineView;
     timelineView.macSVGDocumentWindowController = self;
@@ -1685,15 +1661,6 @@
 }
 
 // ================================================================
-
-- (void)windowResized:(id)sender
-{
-    [fullWindowTopBottomSplitView adjustSubviews];    // full window top/bottom
-    [leftMiddleRightSplitView adjustSubviews];        // elements(left)/webview(middle)/attributes(right)
-    [elementsTopBottomSplitView adjustSubviews];      // top/bottom
-    [attributesTopBottomSplitView adjustSubviews];    // top/bottom
-    [timelineLeftRightSplitView adjustSubviews];      // left/right
-}
 
 // ================================================================
 
@@ -2823,220 +2790,6 @@
 
 // ================================================================
 
-- (void)identifySplitView:(NSSplitView *)splitView
-        function:(NSString *)functionName
-        dividerIndex:(NSInteger)dividerIndex
-        proposedResult:(CGFloat)proposedResult
-        result:(CGFloat)result
-{
-    NSString * splitViewName = splitView.description;
-    
-    if (splitView == fullWindowTopBottomSplitView)
-    {
-        splitViewName = @"fullWindowTopBottomSplitView";
-    }
-
-    if (splitView == leftMiddleRightSplitView)
-    {
-        splitViewName = @"leftMiddleRightSplitView";
-    }
-    
-    if (splitView == elementsTopBottomSplitView)
-    {
-        splitViewName = @"elementsTopBottomSplitView";
-    }
-
-    if (splitView == attributesTopBottomSplitView)
-    {
-        splitViewName = @"attributesTopBottomSplitView";
-    }
-
-    if (splitView == timelineLeftRightSplitView)
-    {
-        splitViewName = @"timelineLeftRightSplitView";
-    }
-}
-
-// ================================================================
-
-- (void)splitViewDidResizeSubviews:(NSNotification *)notification
-{
-    NSSplitView * splitView = (NSSplitView *)notification.object;
-    
-    if (splitView == leftMiddleRightSplitView)
-    {
-        NSView *leftSubview = (NSView *)splitView.subviews[0];
-        NSRect leftSubviewFrame = leftSubview.frame;
-
-        if (leftSubviewFrame.size.width < 188.0f)
-        {
-            leftSubviewFrame.size.width = 188.0f;
-            leftSubview.frame = leftSubviewFrame;
-        }
-    }
-    
-    if (splitView == elementsTopBottomSplitView)
-    {
-        NSView * topSubview = (NSView *)splitView.subviews[0];
-        NSRect topSubviewFrame = topSubview.frame;
-
-        //if (topSubviewFrame.size.height < 226.0f)
-        if (topSubviewFrame.size.height < 251.0f)
-        {
-            //topSubviewFrame.size.height = 226.0f;
-            topSubviewFrame.size.height = 251.0f;
-            topSubview.frame = topSubviewFrame;
-        }
-    }
-}
-
-
-// ================================================================
-
-- (BOOL)splitView:(NSSplitView *)splitView canCollapseSubview:(NSView *)subview 
-{
-    return NO;
-}
-
-// ================================================================
-
-- (void)windowDidEndLiveResize:(NSNotification *)notification
-{
-    NSArray * lmrSubviews = leftMiddleRightSplitView.subviews;
-    NSView * leftSplitView = lmrSubviews.firstObject;
-    NSRect leftSplitViewBounds = leftSplitView.bounds;
-    if (leftSplitViewBounds.size.width < 188)
-    {
-        [leftMiddleRightSplitView setPosition:188 ofDividerAtIndex:0];
-    }
-    
-    NSArray * topBottomSubviews = elementsTopBottomSplitView.subviews;
-    NSView * topSplitView = topBottomSubviews.firstObject;
-    NSRect topBottomViewBounds = topSplitView.bounds;
-    if (topBottomViewBounds.size.height < 251)
-    {
-        [elementsTopBottomSplitView setPosition:251 ofDividerAtIndex:0];
-    }
-}
-
-// ================================================================
-
-- (CGFloat)splitView:(NSSplitView *)splitView 
-        constrainMinCoordinate:(CGFloat)proposedMin 
-        ofSubviewAt:(NSInteger)dividerIndex
-{
-    CGFloat result = proposedMin;
-
-    if (splitView == fullWindowTopBottomSplitView)
-    {
-        result = 450;
-    }
-    else if (splitView == leftMiddleRightSplitView)
-    {
-        result = 250;
-        
-        if (dividerIndex == 0) result = 188;
-    }
-    else if (splitView == elementsTopBottomSplitView)
-    {
-        result = 251;
-    }
-    else if (splitView == attributesTopBottomSplitView)
-    {
-        //result = 320;
-        result = 200;
-    }
-    else if (splitView == timelineLeftRightSplitView)
-    {
-        result = (timelineMinimumLeftWidth > 0) ? timelineMinimumLeftWidth : 200;      // room for the transport buttons
-    }
-
-    [self identifySplitView:splitView
-            function:@"constrainMinCoordinate"
-            dividerIndex:dividerIndex
-            proposedResult:proposedMin
-            result:result];
-
-    return result;
-}
-
-// ================================================================
-
-- (CGFloat)splitView:(NSSplitView *)splitView 
-        constrainMaxCoordinate:(CGFloat)proposedMax 
-        ofSubviewAt:(NSInteger)dividerIndex
-{
-    NSRect splitViewFrame = splitView.frame;
-    float result = splitViewFrame.size.height - 250;
-
-    if (splitView == fullWindowTopBottomSplitView)
-    {
-        result = splitViewFrame.size.height - 100;
-    }
-    else if (splitView == leftMiddleRightSplitView)
-    {
-        result = splitViewFrame.size.width - 250;
-    }
-    else if (splitView == elementsTopBottomSplitView)
-    {
-        result = splitViewFrame.size.height - 150;
-    }
-    else if (splitView == attributesTopBottomSplitView)
-    {
-        result = splitViewFrame.size.height - 150;
-    }
-    else if (splitView == timelineLeftRightSplitView)
-    {
-        result = splitViewFrame.size.width - 250;
-    }
-    
-    [self identifySplitView:splitView
-            function:@"constrainMaxCoordinate"
-            dividerIndex:dividerIndex
-            proposedResult:proposedMax
-            result:result];
-    
-    return result;
-}
-
-// ================================================================
-
-- (CGFloat)splitView:(NSSplitView *)splitView
-        constrainSplitPosition:(CGFloat)proposedPosition
-        ofSubviewAt:(NSInteger)dividerIndex
-{
-    CGFloat result = proposedPosition;
-
-    if (splitView == fullWindowTopBottomSplitView)
-    {
-    
-    }
-    else if (splitView == leftMiddleRightSplitView)
-    {
-
-    }
-    else if (splitView == elementsTopBottomSplitView)
-    {
-    
-    }
-    else if (splitView == attributesTopBottomSplitView)
-    {
-    
-    }
-    else if (splitView == timelineLeftRightSplitView)
-    {
-    
-    }
-
-    [self identifySplitView:splitView
-            function:@"constrainSplitPosition"
-            dividerIndex:dividerIndex
-            proposedResult:proposedPosition
-            result:result];
-    
-    return result;
-}
-
 // ================================================================
 
 - (void)setColorWellPosition:(NSColorWell *)aColorWell row:(NSUInteger)row
@@ -3154,12 +2907,12 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
             button.target = self;
             button.action = @selector(frameStepButtonClicked:);
         }
-        button.frame = NSMakeRect(x, rowY, 22, 26);
         button.bezelStyle = NSBezelStyleShadowlessSquare;
         button.bordered = YES;
         button.imagePosition = NSImageOnly;
         button.controlSize = NSControlSizeSmall;
         button.imageScaling = NSImageScaleProportionallyDown;
+        button.frame = NSMakeRect(x, rowY, 22, 26);     // after the style, which can change the frame
         button.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
         button.toolTip = tips[i];
         if (i == 3)
@@ -3190,11 +2943,10 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
     // make sure the left pane of the timeline is wide enough to show them
     CGFloat neededWidth = NSMaxX(optionsButton.frame) + 6;
-    timelineMinimumLeftWidth = neededWidth;
-    if (header.frame.size.width < neededWidth)
-    {
-        [timelineLeftRightSplitView setPosition:neededWidth ofDividerAtIndex:0];
-    }
+    [splitViews setTimelineLabelsMinimumWidth:neededWidth];
+
+    // the time field lost its place in the Tab key order when its style changed
+    timeField.nextKeyView = self.animationTimelineView.labelScrollView;
 }
 
 // the popover: frames per second, export length, and horizontal zoom of the timeline
