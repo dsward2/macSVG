@@ -170,13 +170,16 @@ extension EditCommand {
 
     /// Applies the commands in order, and returns the commands that change the document back, also in order.
     /// If one of them cannot be used, the document stays as it was.
-    static func apply(_ commands: [EditCommand], to document: XMLDocument) throws -> [EditInverse] {
-        var inverses: [EditInverse] = []
+    /// `willApply` is called before each one, when the document is as the command expects it.
+    static func apply(_ commands: [EditCommand], to document: XMLDocument,
+                      willApply: (EditCommand, ElementIndex?) -> Void = { _, _ in }) throws -> [PlacedCommand] {
+        var inverses: [PlacedCommand] = []
         let index = ElementIndex(document, for: commands)
         do {
             for command in commands {
+                willApply(command, index)
                 let inverse = try command.apply(to: document, index: index)
-                inverses.append(EditInverse(inverse, in: document, index: index))
+                inverses.append(PlacedCommand(inverse, in: document, index: index))
             }
         } catch {
             for inverse in inverses.reversed() {
@@ -279,10 +282,28 @@ extension EditNode {
         return attributes.first { $0.name == Self.identifierName }?.value
     }
 
+    /// The `macsvgid` of this element and of all elements in it.
+    var elementIDs: Set<String> {
+        guard case let .element(_, _, _, children, _) = content else { return [] }
+        return children.reduce(into: Set([identifier].compactMap { $0 })) { $0.formUnion($1.elementIDs) }
+    }
+
     var isText: Bool {
         switch content {
         case .text, .cdata: true
         default: false
+        }
+    }
+
+    /// The nodes of a whole document: one root element, and comments and processing instructions beside it.
+    static func makeDocumentNodes(_ nodes: [EditNode]) throws -> [XMLNode] {
+        var newIDs: Set<String> = []
+        let roots = nodes.filter { if case .element = $0.content { true } else { false } }
+        guard roots.count == 1 else { throw EditCommandError.notAllowedAtTopLevel }
+        return try nodes.map { node in
+            if node != roots[0] { try node.checkTopLevel() }
+            try node.check(newIDs: &newIDs, isUsed: { _ in false })
+            return try node.makeNode()
         }
     }
 

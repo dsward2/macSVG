@@ -24,11 +24,12 @@
 #import "XMLAttributesTableController.h"
 #import "macSVG-Swift.h"
 
-@interface MacSVGDocument ()
+@interface MacSVGDocument () <MacSVGSharableDocument>
 
 @property(strong) MacSVGEditUndoStep * lastUndoStep;
 @property(strong) id gestureOfLastUndoStep;     // nil if nothing more can be added to that step
 @property(strong) MacSVGEditCommandCheck * editCommandCheck;    // nil for normal use
+@property(strong) MacSVGDocumentSharing * sharing;      // nil if the document is not shared
 
 @end
 
@@ -141,6 +142,10 @@
 - (BOOL)revertToContentsOfURL:(NSURL *)absoluteURL ofType:(NSString *)typeName error:(NSError **)outError
 {
     BOOL result = [super revertToContentsOfURL:absoluteURL ofType:typeName error:outError];
+    if (result == YES)
+    {
+        [self.sharing didReplaceDocument];
+    }
     
     [self.macSVGDocumentWindowController reloadAllViews];
 
@@ -1659,7 +1664,8 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 - (MacSVGEditCommandList *)applyEditCommands:(MacSVGEditCommandList *)commands error:(NSError **)error
 {
     [self.editCommandCheck look];
-    MacSVGEditCommandList * inverse = [commands applyToXMLDocument:self.svgXmlDocument error:error];
+    MacSVGEditCommandList * inverse = (self.sharing != nil) ? [self.sharing applyEditCommands:commands error:error] :
+            [commands applyToXMLDocument:self.svgXmlDocument error:error];
     if (inverse != nil)
     {
         [self.editCommandCheck didApply:commands];
@@ -1746,7 +1752,8 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     
     NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
     [self.editCommandCheck look];
-    MacSVGEditUndoResult * result = [step takeBackInXMLDocument:self.svgXmlDocument];
+    MacSVGEditUndoResult * result = (self.sharing != nil) ? [self.sharing takeBackEditStep:step] :
+            [step takeBackInXMLDocument:self.svgXmlDocument];
     if (result.commands.isEmpty == NO)
     {
         [self.editCommandCheck didApply:result.commands];
@@ -1775,11 +1782,62 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 }
 
 //==================================================================================
+//	edits of others
+//==================================================================================
+
+- (void)willApplyEditCommandsOfOthers
+{
+    [self.editCommandCheck look];
+}
+
+- (void)showEditCommandsOfOthers:(MacSVGEditCommandList *)commands
+{
+    [self.editCommandCheck didApply:commands];
+    [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+    [self updateChangeCount:NSChangeDone];
+}
+
+- (void)replaceSvgXmlDocumentByCopy:(NSXMLDocument *)xmlDocument
+{
+    self.svgXmlDocument = xmlDocument;
+    self.gestureOfLastUndoStep = nil;
+    [self.macSVGDocumentWindowController showReplacedDocument];
+    [self updateChangeCount:NSChangeDone];
+}
+
+- (BOOL)isBusyWithDrag
+{
+    return self.macSVGDocumentWindowController.isBusyWithDrag;
+}
+
+//==================================================================================
+//	openFollowingCopy:
+//==================================================================================
+
+// For developers, see MacSVGDocumentSharing
+- (IBAction)openFollowingCopy:(id)sender
+{
+    if (self.sharing == nil)
+    {
+        self.sharing = [MacSVGDocumentSharing sharingOfDocument:self];
+    }
+    
+    MacSVGDocument * copy = [[MacSVGDocument alloc] init];
+    [[NSDocumentController sharedDocumentController] addDocument:copy];
+    [copy makeWindowControllers];
+    [copy showWindows];
+    copy.displayName = [self.displayName stringByAppendingString:@" (following)"];
+    copy.sharing = [self.sharing addFollower:copy mayEdit:YES];
+}
+
+//==================================================================================
 //	close
 //==================================================================================
 
 -(void)close
 {
+    [self.sharing stop];
+    self.sharing = nil;
 	[super close];
 }
 

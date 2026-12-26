@@ -12,14 +12,20 @@
 		0E5C7A8A2F0A1B2C003D4E51 /* EditCommandCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A892F0A1B2C003D4E51 /* EditCommandCheck.swift */; };
 		0E5C7A8F2F0A1B2C003D4E51 /* CanvasStructure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A8E2F0A1B2C003D4E51 /* CanvasStructure.swift */; };
 		0E5C7A442F0A1B2C003D4E51 /* EditUndo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A452F0A1B2C003D4E51 /* EditUndo.swift */; };
+		0E5C7A972F0A1B2C003D4E51 /* DocumentSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A962F0A1B2C003D4E51 /* DocumentSharing.swift */; };
+		0E5C7A942F0A1B2C003D4E51 /* SharedDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */; };
+		0E5C7A912F0A1B2C003D4E51 /* SharedEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */; };
 		0E5C7A542F0A1B2C003D4E51 /* OutlineXMLElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A552F0A1B2C003D4E51 /* OutlineXMLElement.swift */; };
 		0E5C7A3E2F0A1B2C003D4E51 /* EditCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A3C2F0A1B2C003D4E51 /* EditCommand.swift */; };
 		0E5C7A432F0A1B2C003D4E51 /* EditCommandList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A412F0A1B2C003D4E51 /* EditCommandList.swift */; };
 		0E5C7A8B2F0A1B2C003D4E51 /* EditCommandCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A892F0A1B2C003D4E51 /* EditCommandCheck.swift */; };
 		0E5C7A462F0A1B2C003D4E51 /* EditUndo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A452F0A1B2C003D4E51 /* EditUndo.swift */; };
+		0E5C7A952F0A1B2C003D4E51 /* SharedDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */; };
+		0E5C7A922F0A1B2C003D4E51 /* SharedEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */; };
 		0E5C7A562F0A1B2C003D4E51 /* OutlineXMLElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A552F0A1B2C003D4E51 /* OutlineXMLElement.swift */; };
 		0E5C7A402F0A1B2C003D4E51 /* EditCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A3F2F0A1B2C003D4E51 /* EditCommandTests.swift */; };
 		0E5C7A472F0A1B2C003D4E51 /* EditUndoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A482F0A1B2C003D4E51 /* EditUndoTests.swift */; };
+		0E5C7A992F0A1B2C003D4E51 /* SharedDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A982F0A1B2C003D4E51 /* SharedDocumentTests.swift */; };
 		0E5C7A8D2F0A1B2C003D4E51 /* EditCommandCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A8C2F0A1B2C003D4E51 /* EditCommandCheckTests.swift */; };
 		0E1D0C0129000001000D0002 /* spirograph.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000D0001 /* spirograph.macsvgutility.js */; };
 		0E1D0C0129000001000F0002 /* convert-shapes-to-paths.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000F0001 /* convert-shapes-to-paths.macsvgutility.js */; };
@@ -2587,6 +2593,9 @@
 		0E5C7A892F0A1B2C003D4E51 /* EditCommandCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandCheck.swift; sourceTree = "<group>"; };
 		0E5C7A8E2F0A1B2C003D4E51 /* CanvasStructure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasStructure.swift; sourceTree = "<group>"; };
 		0E5C7A452F0A1B2C003D4E51 /* EditUndo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditUndo.swift; sourceTree = "<group>"; };
+		0E5C7A962F0A1B2C003D4E51 /* DocumentSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentSharing.swift; sourceTree = "<group>"; };
+		0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedDocument.swift; sourceTree = "<group>"; };
+		0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedEdit.swift; sourceTree = "<group>"; };
 		0E5C7A552F0A1B2C003D4E51 /* OutlineXMLElement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutlineXMLElement.swift; sourceTree = "<group>"; };
 		0E5C7A152F0A1B2C003D4E51 /* MacSVGToolModes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MacSVGToolModes.h; sourceTree = "<group>"; };
 		0E5C7A1A2F0A1B2C003D4E51 /* MacSVGCanvas.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MacSVGCanvas.h; sourceTree = "<group>"; };
@@ -3650,6 +3659,7 @@
 		0E5C7A2D2F0A1B2C003D4E51 /* EditorStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorStateTests.swift; sourceTree = "<group>"; };
 		0E5C7A3F2F0A1B2C003D4E51 /* EditCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandTests.swift; sourceTree = "<group>"; };
 		0E5C7A482F0A1B2C003D4E51 /* EditUndoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditUndoTests.swift; sourceTree = "<group>"; };
+		0E5C7A982F0A1B2C003D4E51 /* SharedDocumentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedDocumentTests.swift; sourceTree = "<group>"; };
 		0E5C7A8C2F0A1B2C003D4E51 /* EditCommandCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandCheckTests.swift; sourceTree = "<group>"; };
 		0E5C7A222F0A1B2C003D4E51 /* macSVGTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = macSVGTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -4775,6 +4785,9 @@
 				0E5C7A892F0A1B2C003D4E51 /* EditCommandCheck.swift */,
 				0E5C7A8E2F0A1B2C003D4E51 /* CanvasStructure.swift */,
 				0E5C7A452F0A1B2C003D4E51 /* EditUndo.swift */,
+				0E5C7A962F0A1B2C003D4E51 /* DocumentSharing.swift */,
+				0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */,
+				0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */,
 				0E5C7A552F0A1B2C003D4E51 /* OutlineXMLElement.swift */,
 				0E5C7A152F0A1B2C003D4E51 /* MacSVGToolModes.h */,
 				0E5C7A1A2F0A1B2C003D4E51 /* MacSVGCanvas.h */,
@@ -6238,6 +6251,7 @@
 				0E5C7A2D2F0A1B2C003D4E51 /* EditorStateTests.swift */,
 				0E5C7A3F2F0A1B2C003D4E51 /* EditCommandTests.swift */,
 				0E5C7A482F0A1B2C003D4E51 /* EditUndoTests.swift */,
+				0E5C7A982F0A1B2C003D4E51 /* SharedDocumentTests.swift */,
 				0E5C7A8C2F0A1B2C003D4E51 /* EditCommandCheckTests.swift */,
 			);
 			path = macSVGTests;
@@ -6886,6 +6900,9 @@
 				0E5C7A8A2F0A1B2C003D4E51 /* EditCommandCheck.swift in Sources */,
 				0E5C7A8F2F0A1B2C003D4E51 /* CanvasStructure.swift in Sources */,
 				0E5C7A442F0A1B2C003D4E51 /* EditUndo.swift in Sources */,
+				0E5C7A972F0A1B2C003D4E51 /* DocumentSharing.swift in Sources */,
+				0E5C7A942F0A1B2C003D4E51 /* SharedDocument.swift in Sources */,
+				0E5C7A912F0A1B2C003D4E51 /* SharedEdit.swift in Sources */,
 				0E5C7A542F0A1B2C003D4E51 /* OutlineXMLElement.swift in Sources */,
 				0EDD0C1914A1A44B00430652 /* SynchroScrollView.m in Sources */,
 				0EDD0C1D14A1E6F000430652 /* FlippedView.m in Sources */,
@@ -6942,9 +6959,12 @@
 				0E5C7A432F0A1B2C003D4E51 /* EditCommandList.swift in Sources */,
 				0E5C7A8B2F0A1B2C003D4E51 /* EditCommandCheck.swift in Sources */,
 				0E5C7A462F0A1B2C003D4E51 /* EditUndo.swift in Sources */,
+				0E5C7A952F0A1B2C003D4E51 /* SharedDocument.swift in Sources */,
+				0E5C7A922F0A1B2C003D4E51 /* SharedEdit.swift in Sources */,
 				0E5C7A562F0A1B2C003D4E51 /* OutlineXMLElement.swift in Sources */,
 				0E5C7A402F0A1B2C003D4E51 /* EditCommandTests.swift in Sources */,
 				0E5C7A472F0A1B2C003D4E51 /* EditUndoTests.swift in Sources */,
+				0E5C7A992F0A1B2C003D4E51 /* SharedDocumentTests.swift in Sources */,
 				0E5C7A8D2F0A1B2C003D4E51 /* EditCommandCheckTests.swift in Sources */,
 				0E5C7A382F0A1B2C003D4E51 /* AnimationTimespan.swift in Sources */,
 				0E5C7A392F0A1B2C003D4E51 /* AnimationTimelineElement.swift in Sources */,

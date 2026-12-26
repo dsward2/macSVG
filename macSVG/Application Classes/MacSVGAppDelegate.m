@@ -145,6 +145,12 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification 
 {
     [self addLibraryDocumentationMenu];
+    
+    if (MacSVGDocumentSharing.allowsFollowingCopies == YES)
+    {
+        NSMenu * fileMenu = [NSApp.mainMenu itemAtIndex:1].submenu;
+        [fileMenu addItemWithTitle:@"Open Following Copy" action:@selector(openFollowingCopy:) keyEquivalent:@""];
+    }
 
     //NSString * localizedName = [[NSHost currentHost] localizedName];
     [self enableHTTPServer];
