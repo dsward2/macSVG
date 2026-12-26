@@ -49,7 +49,7 @@ final class SharingHost {
     @ObservationIgnored var didReceive: (SharingMessage, _ from: String) -> Void = { _, _ in }
 
     /// How long someone can be away after a lost connection
-    @ObservationIgnored var timeToReturn = 60.0
+    @ObservationIgnored var timeToReturn = SharingNetwork.timeToReturn
     /// If not, others need the address.
     @ObservationIgnored var isAnnounced = true
 
@@ -57,6 +57,8 @@ final class SharingHost {
     @ObservationIgnored private var listener: NWListener?
     @ObservationIgnored private var connections: [String: SharingConnection] = [:]
     @ObservationIgnored private var tickets: [String: Data] = [:]
+    /// How often each person was lost, so that an old timer does not remove someone who is lost again
+    @ObservationIgnored private var losses: [String: Int] = [:]
     /// Connected, but the request has not come yet
     @ObservationIgnored private var strangers: [ObjectIdentifier: SharingConnection] = [:]
 
@@ -223,6 +225,7 @@ final class SharingHost {
         let person = people.remove(at: index)
         connections[id] = nil
         tickets[id] = nil
+        losses[id] = nil
         if person.state != .asking { didLeave(person) }
     }
 
@@ -250,10 +253,12 @@ final class SharingHost {
         guard let index = people.firstIndex(where: { $0.id == id }) else { return }
         connections[id] = nil
         people[index].state = .away
+        let loss = losses[id, default: 0] + 1
+        losses[id] = loss
         DispatchQueue.main.asyncAfter(deadline: .now() + timeToReturn) { [weak self] in
             MainActor.assumeIsolated {
                 // Not if the person came back, even if that connection is lost again too
-                guard let self, self.person(id)?.state == .away, self.connections[id] == nil else { return }
+                guard let self, self.person(id)?.state == .away, self.losses[id] == loss else { return }
                 self.forget(id)
             }
         }
@@ -307,7 +312,7 @@ final class SharingGuest {
     /// The connection was lost, or is back
     @ObservationIgnored var didChangeConnection: () -> Void = {}
 
-    @ObservationIgnored var timeToReturn = 60.0
+    @ObservationIgnored var timeToReturn = SharingNetwork.timeToReturn
     @ObservationIgnored var timeBetweenAttempts = 1.0
 
     @ObservationIgnored private let endpoints: [NWEndpoint]
