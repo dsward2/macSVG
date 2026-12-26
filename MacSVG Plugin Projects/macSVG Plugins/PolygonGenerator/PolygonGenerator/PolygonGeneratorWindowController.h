@@ -12,7 +12,7 @@
 
 @interface PolygonGeneratorWindowController : NSWindowController <NSWindowDelegate, NSTextFieldDelegate, WKNavigationDelegate>
 {
-    IBOutlet PolygonGenerator * polygonGenerator;
+    __weak IBOutlet PolygonGenerator * polygonGenerator;
     IBOutlet NSPopUpButton * shapePopUpButton;
     IBOutlet NSTextField * sidesLabel;
     IBOutlet NSTextField * sidesTextField;

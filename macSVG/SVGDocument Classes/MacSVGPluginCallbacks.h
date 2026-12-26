@@ -17,7 +17,7 @@
 @interface MacSVGPluginCallbacks : NSObject
 {
 }
-@property (strong)id macSVGDocument;
+@property (weak) id macSVGDocument;     // the document owns this object
 
 //- (void)setMacSVGDocumentObject:(id)aMacSVGDocument;
 

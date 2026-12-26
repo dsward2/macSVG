@@ -109,6 +109,29 @@ enum {
 }
 
 //==================================================================================
+//	documentWindowIsClosing
+//==================================================================================
+
+- (void)documentWindowIsClosing
+{
+    [super documentWindowIsClosing];
+    
+    // The bindings between the text fields and the steppers go through this object, and keep it in memory
+    [value1TextField unbind:@"value"];
+    [value2TextField unbind:@"value"];
+    [value3TextField unbind:@"value"];
+    [value4TextField unbind:@"value"];
+    [value5TextField unbind:@"value"];
+    [value6TextField unbind:@"value"];
+    [value1Stepper unbind:@"value"];
+    [value2Stepper unbind:@"value"];
+    [value3Stepper unbind:@"value"];
+    [value4Stepper unbind:@"value"];
+    [value5Stepper unbind:@"value"];
+    [value6Stepper unbind:@"value"];
+}
+
+//==================================================================================
 //	pluginName
 //==================================================================================
 

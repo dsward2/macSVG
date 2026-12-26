@@ -31,13 +31,13 @@
 
 @interface SVGXMLDOMSelectionManager : NSObject <MacSVGDocumentObject>
 {
-    MacSVGDocumentWindowController * macSVGDocumentWindowController;
-    SVGWebView * svgWebView;
-    SVGWebKitController * svgWebKitController;
+    __weak MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    __weak SVGWebView * svgWebView;
+    __weak SVGWebKitController * svgWebKitController;
 }
 
 @property (strong) SelectedElementsManager * selectedElementsManager;
-@property (strong) DOMSelectionControlsManager * domSelectionControlsManager;
+@property (weak) DOMSelectionControlsManager * domSelectionControlsManager;
 @property (strong) NSXMLElement * activeXMLElement;
 @property (strong) NSMutableArray * pathSegmentsArray;      // array of path segment dictionaries
 

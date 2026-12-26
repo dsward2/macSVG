@@ -17,7 +17,7 @@
 
 @interface AnimationPathsPopoverViewController : NSViewController
 {
-    IBOutlet PathElementShapeAnimationEditor * pathElementShapeAnimationEditor;
+    __weak IBOutlet PathElementShapeAnimationEditor * pathElementShapeAnimationEditor;
     IBOutlet NSPopover * animationPathsPopover;
     
     IBOutlet NSTableView * eligiblePathsTableView;

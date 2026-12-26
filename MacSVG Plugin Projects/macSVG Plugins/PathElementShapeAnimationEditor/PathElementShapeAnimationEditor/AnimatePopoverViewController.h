@@ -12,7 +12,7 @@
 
 @interface AnimatePopoverViewController : NSViewController
 {
-    IBOutlet PathElementShapeAnimationEditor * pathElementShapeAnimationEditor;
+    __weak IBOutlet PathElementShapeAnimationEditor * pathElementShapeAnimationEditor;
     IBOutlet NSPopover * animatePopover;
     
     IBOutlet NSTextField * animateElementIDTextField;

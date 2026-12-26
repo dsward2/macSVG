@@ -12,7 +12,7 @@
 
 @interface TextStylesPopoverViewController : NSViewController
 {
-    IBOutlet TextElementEditor * textElementEditor;
+    __weak IBOutlet TextElementEditor * textElementEditor;
     IBOutlet NSPopover * textStylesPopover;
     
     IBOutlet NSPopUpButton * fontStylePopUpButton;

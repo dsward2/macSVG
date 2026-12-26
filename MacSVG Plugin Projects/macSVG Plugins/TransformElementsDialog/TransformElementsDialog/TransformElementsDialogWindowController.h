@@ -12,7 +12,7 @@
 
 @interface TransformElementsDialogWindowController : NSWindowController
 {
-    IBOutlet TransformElementsDialog * transformElementsDialog;
+    __weak IBOutlet TransformElementsDialog * transformElementsDialog;
     
     IBOutlet NSPopUpButton * transformPopUpButton;
     

@@ -14,7 +14,7 @@
 
 @interface ValidAttributesController : NSObject <NSTableViewDelegate, NSTableViewDataSource, MacSVGDocumentObject>
 {
-    EditorUIFrameController * editorUIFrameController;
+    __weak EditorUIFrameController * editorUIFrameController;
     NSView * validAttributesFrameView;
 }
 

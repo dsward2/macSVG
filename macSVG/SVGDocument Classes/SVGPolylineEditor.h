@@ -29,11 +29,11 @@
 {
     int editingMode;
     
-    SVGWebKitController * svgWebKitController;
-    MacSVGDocumentWindowController * macSVGDocumentWindowController;  
-    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-    DOMMouseEventsController * domMouseEventsController;
-    id<MacSVGToolSettingsReading> toolSettings;
+    __weak SVGWebKitController * svgWebKitController;
+    __weak MacSVGDocumentWindowController * macSVGDocumentWindowController;  
+    __weak SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    __weak DOMMouseEventsController * domMouseEventsController;
+    __weak id<MacSVGToolSettingsReading> toolSettings;
 }
 
 @property(strong) NSMutableArray * polylinePointsArray;     // array of dictionaries of x,y points

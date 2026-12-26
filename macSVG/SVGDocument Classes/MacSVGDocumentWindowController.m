@@ -2402,6 +2402,28 @@
         modifierKeyMonitor = NULL;
     }
     
+    // a paste or a duplication that still waits for the drawing to load
+    MacSVGDocument * macSVGDocument = self.document;
+    if (self.svgLoadFinishedObserver != NULL)
+    {
+        [[NSNotificationCenter defaultCenter] removeObserver:self.svgLoadFinishedObserver];
+        self.svgLoadFinishedObserver = NULL;
+    }
+    if (macSVGDocument.svgLoadFinishedObserver != NULL)
+    {
+        [[NSNotificationCenter defaultCenter] removeObserver:macSVGDocument.svgLoadFinishedObserver];
+        macSVGDocument.svgLoadFinishedObserver = NULL;
+    }
+
+    for (MacSVGPlugin * macSVGPlugin in self.pluginsArray)
+    {
+        [macSVGPlugin documentWindowIsClosing];
+    }
+
+    // these windows change this document only
+    [self.filterGeneratorWindowController close];
+    [self.animationHelperWindowController close];
+    
     [self.svgWebKitController willCloseSVGWebView];
 }
 

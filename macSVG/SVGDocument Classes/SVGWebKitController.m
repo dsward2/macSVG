@@ -276,11 +276,12 @@
 {
     if (self.periodicTimer == NULL)
     {
-        self.periodicTimer = [NSTimer scheduledTimerWithTimeInterval:0.025f
-                 target:self
-                 selector:@selector(updateTimerInfo:)
-                 userInfo:nil
-                 repeats:YES];
+        // the timer must not keep this object in memory after the window closes
+        __weak SVGWebKitController * weakSelf = self;
+        self.periodicTimer = [NSTimer scheduledTimerWithTimeInterval:0.025f repeats:YES block:^(NSTimer * timer)
+        {
+            [weakSelf updateTimerInfo:timer];
+        }];
     }
 }
 
@@ -1835,7 +1836,10 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 
 - (void)willCloseSVGWebView 
 {
-    [(self.svgWebView).mainFrame loadHTMLString:@"" baseURL:NULL];
+    // The drawing can still be loading, and this object can outlive its window for a moment.
+    // A closed web view stops loading, runs no more scripts and sends no more messages.
+    [self stopPeriodicTimer];
+    [self.svgWebView close];
 }
 
 //==================================================================================

@@ -13,7 +13,7 @@
 
 @interface PathTextGeneratorWindowController : NSWindowController <NSTableViewDataSource, NSTableViewDelegate, NSOpenSavePanelDelegate, NSTabViewDelegate>
 {
-    IBOutlet PathTextGenerator * pathTextGenerator;
+    __weak IBOutlet PathTextGenerator * pathTextGenerator;
     IBOutlet NSTextField * inputTextField;
     IBOutlet NSTextField * fontSizeTextField;
     IBOutlet NSButton * boldFontCheckboxButton;

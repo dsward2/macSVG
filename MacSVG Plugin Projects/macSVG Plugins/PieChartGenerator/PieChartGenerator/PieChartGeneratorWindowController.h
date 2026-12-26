@@ -12,7 +12,7 @@
 
 @interface PieChartGeneratorWindowController : NSWindowController
 {
-    IBOutlet PieChartGenerator * pieChartGenerator;
+    __weak IBOutlet PieChartGenerator * pieChartGenerator;
     IBOutlet NSTextField * pieChartValuesTextField;
     IBOutlet NSTextField * centerXTextField;
     IBOutlet NSTextField * centerYTextField;

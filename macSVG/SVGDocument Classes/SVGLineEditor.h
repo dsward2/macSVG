@@ -26,11 +26,11 @@
 {
     int editingMode;
     
-    SVGWebKitController * svgWebKitController;
-    id<MacSVGToolModeChoosing, MacSVGAttributeEditing> macSVGDocumentWindowController;
-    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-    DOMMouseEventsController * domMouseEventsController;
-    id<MacSVGToolSettingsReading> toolSettings;
+    __weak SVGWebKitController * svgWebKitController;
+    __weak id<MacSVGToolModeChoosing, MacSVGAttributeEditing> macSVGDocumentWindowController;
+    __weak SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    __weak DOMMouseEventsController * domMouseEventsController;
+    __weak id<MacSVGToolSettingsReading> toolSettings;
 }
 
 @property(strong) NSXMLElement * selectedLineElement;

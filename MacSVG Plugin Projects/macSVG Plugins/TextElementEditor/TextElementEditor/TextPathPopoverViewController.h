@@ -17,7 +17,7 @@
 
 @interface TextPathPopoverViewController : NSViewController <NSTableViewDelegate, NSTableViewDataSource>
 {
-    IBOutlet TextElementEditor * textElementEditor;
+    __weak IBOutlet TextElementEditor * textElementEditor;
     IBOutlet NSPopover * textPathPopover;
     
     IBOutlet NSTableView * eligiblePathsTableView;

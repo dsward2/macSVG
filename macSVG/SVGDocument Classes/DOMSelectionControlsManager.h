@@ -26,11 +26,11 @@
 
 @interface DOMSelectionControlsManager : NSObject <MacSVGDocumentObject>
 {
-    MacSVGDocumentWindowController * macSVGDocumentWindowController;
-    SVGWebView * svgWebView;
-    SVGWebKitController * svgWebKitController;
-    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-    id<MacSVGToolSettingsReading> toolSettings;
+    __weak MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    __weak SVGWebView * svgWebView;
+    __weak SVGWebKitController * svgWebKitController;
+    __weak SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    __weak id<MacSVGToolSettingsReading> toolSettings;
 }
 @property (strong) NSDictionary * validElementsForTransformDictionary;
 @property (strong) DOMElement * domElementForHandles;
