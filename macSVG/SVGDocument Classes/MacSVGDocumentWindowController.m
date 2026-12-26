@@ -27,6 +27,8 @@
 #import "VerticalRulerView.h"
 #import "HorizontalRulerView.h"
 #import "AnimationTimelineView.h"
+#import "TimelineLabelsTableViewDelegate.h"
+#import "AnimationTimescaleView.h"
 #import "ElementIDController.h"
 #import "AnimationLoopEstimator.h"
 #import "MacSVGAppDelegate.h"
@@ -1399,6 +1401,10 @@
     [super windowDidLoad];
 
     [self setUpOutlinePane];
+    [self setUpTimelinePane];
+
+    // The Tab key order was set while the XIB of the window was loaded, without the panes above
+    [self.window recalculateKeyViewLoop];
  
     [self loadPlugins:self];
     
@@ -1512,6 +1518,42 @@
     // The window already chose its first responder while its XIB was loaded, without this pane
     self.window.initialFirstResponder = outlinePane.outlineView;
     [self.window makeFirstResponder:outlinePane.outlineView];
+}
+
+// ================================================================
+
+// The timeline is in the window, with all its connections, before setUpFrameSteppingControls adds buttons to it
+- (void)setUpTimelinePane
+{
+    timelinePane = [[MacSVGTimelinePaneController alloc] init];
+    NSView * paneView = timelinePane.view;
+    paneView.frame = timelinePaneContainer.bounds;
+    [timelinePaneContainer addSubview:paneView];
+
+    timelineLeftRightSplitView = timelinePane.splitView;
+    timelineLeftRightSplitView.delegate = self;
+
+    AnimationTimelineView * timelineView = (AnimationTimelineView *)timelinePane.timelineView;
+    timelineView.macSVGDocumentWindowController = self;
+    self.animationTimelineView = timelineView;
+    ((AnimationTimescaleView *)timelinePane.timescaleView).macSVGDocumentWindowController = self;
+
+    timelineLabels = [[TimelineLabelsTableViewDelegate alloc] init];
+    [timelineLabels connectToPane:timelinePane windowController:self];
+    timelineView.timelineLabelsTableViewDelegate = timelineLabels;
+
+    self.svgWebKitController.currentTimeTextField = timelinePane.timeField;
+
+    timelinePane.restartButton.target = self.svgWebKitController;
+    timelinePane.restartButton.action = @selector(restartAnimationButtonClicked:);
+
+    self.pausePlayAnimationButton = timelinePane.playPauseButton;
+    timelinePane.playPauseButton.target = self.svgWebKitController;
+    timelinePane.playPauseButton.action = @selector(pausePlayAnimationButtonClicked:);
+
+    self.enableAnimationCheckbox = timelinePane.animateCheckbox;
+    timelinePane.animateCheckbox.target = self;
+    timelinePane.animateCheckbox.action = @selector(enableAnimationCheckboxAction:);
 }
 
 // ================================================================

@@ -270,7 +270,7 @@
         NSPoint localLocation = [self convertPoint:theEvent.locationInWindow fromView:nil];
         float newTimeValue = localLocation.x / animationTimelineView.pixelsPerSecond;
         
-        [macSVGDocumentWindowController.canvas showAnimationTime:MAX(0.0f, newTimeValue)];
+        [self.macSVGDocumentWindowController.canvas showAnimationTime:MAX(0.0f, newTimeValue)];
     }
 }
 

@@ -41,11 +41,17 @@
 }
 
 //==================================================================================
-//	awakeFromNib
+//	connectToPane:windowController:
 //==================================================================================
 
-- (void)awakeFromNib
+- (void)connectToPane:(MacSVGTimelinePaneController *)pane windowController:(MacSVGDocumentWindowController *)windowController
 {
+    macSVGDocumentWindowController = windowController;
+    animationTimelineView = (AnimationTimelineView *)pane.timelineView;
+    timelineLabelsTableView = pane.labelsTable;
+    timelineLabelsTableView.dataSource = self;
+    timelineLabelsTableView.delegate = self;
+
     // the same right-click commands as on the same row of the timeline
     NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Timeline Element"];
     menu.autoenablesItems = NO;

@@ -8,13 +8,17 @@
 
 @class AnimationTimelineView;
 @class MacSVGDocumentWindowController;
+@class MacSVGTimelinePaneController;
 
 @interface TimelineLabelsTableViewDelegate : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSMenuDelegate>
 {
-    IBOutlet NSTableView * timelineLabelsTableView;
-    IBOutlet AnimationTimelineView * animationTimelineView;
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    __weak NSTableView * timelineLabelsTableView;
+    __weak AnimationTimelineView * animationTimelineView;
+    __weak MacSVGDocumentWindowController * macSVGDocumentWindowController;
 }
+
+// Makes the list of the pane show the animation elements. The window controller calls this once, before the other methods here.
+- (void)connectToPane:(MacSVGTimelinePaneController *)pane windowController:(MacSVGDocumentWindowController *)windowController;
 
 - (void)reloadData;
 - (void)reloadView;

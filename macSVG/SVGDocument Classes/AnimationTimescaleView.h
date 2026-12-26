@@ -13,11 +13,12 @@
 
 @interface AnimationTimescaleView : NSView
 {
-    IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
-    IBOutlet AnimationTimelineView * animationTimelineView;  
+    __weak IBOutlet AnimationTimelineView * animationTimelineView;
     NSImageView * playHeadImageView;
     NSImageView * playHeadSelectedImageView;
 }
+
+@property(weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
 @property(strong) NSColor * whiteColor;
 @property(strong) NSColor * blackColor;

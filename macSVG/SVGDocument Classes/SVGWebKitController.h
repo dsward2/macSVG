@@ -32,7 +32,7 @@
 @property (weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
 @property (weak) IBOutlet DOMSelectionControlsManager * domSelectionControlsManager;
 @property (weak) IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-@property (weak) IBOutlet NSTextField * currentTimeTextField;
+@property (weak) NSTextField * currentTimeTextField;
 @property (weak) DOMDocument * previousDomDocument;  // used to detect domDocument changed
 
 @property (strong) NSTimer * periodicTimer;
