@@ -32,12 +32,12 @@
     NSPoint localPoint = [self convertPoint:event.locationInWindow fromView:nil];
     NSInteger clickedRow = [self rowAtPoint:localPoint];
 
-    if ((clickedRow < 0) || (clickedRow >= (NSInteger)xmlAttributesTableController.xmlAttributesArray.count))
+    if ((clickedRow < 0) || (clickedRow >= (NSInteger)self.xmlAttributesTableController.xmlAttributesArray.count))
     {
         return [super menuForEvent:event];
     }
 
-    NSDictionary * attributeRecord = xmlAttributesTableController.xmlAttributesArray[clickedRow];
+    NSDictionary * attributeRecord = self.xmlAttributesTableController.xmlAttributesArray[clickedRow];
     NSXMLNode * attributeNode = [NSXMLNode attributeWithName:attributeRecord[@"name"]
             stringValue:attributeRecord[@"value"]];
 

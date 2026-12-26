@@ -52,12 +52,21 @@
 }
 
 //==================================================================================
-//	awakeFromNib
+//	connectToPane:
 //==================================================================================
 
-- (void)awakeFromNib
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane
 {
-    [super awakeFromNib];
+    self.editorPanelFrameView = pane.editorFrame;
+    self.editorPanelPopUpButton = pane.editorPopUpButton;
+    self.editorPanelPopUpButton.target = self;
+    self.editorPanelPopUpButton.action = @selector(setEditorFrameContent:);
+
+    [self.elementEditorPlugInController connectToPane:pane];
+    [self.attributeEditorPlugInController connectToPane:pane];
+    [self.attributeEditorController connectToPane:pane];
+    [self.textEditorController connectToPane:pane];
+    [self.validAttributesController connectToPane:pane];
 
     self.currentEditorKind = @"main";
 

@@ -1402,6 +1402,7 @@
 
     [self setUpOutlinePane];
     [self setUpTimelinePane];
+    [self setUpAttributesPane];
 
     // The Tab key order was set while the XIB of the window was loaded, without the panes above
     [self.window recalculateKeyViewLoop];
@@ -1438,11 +1439,12 @@
     toolsAndElementsSwitch.frame = toolsAndElementsSwitchContainer.bounds;
     [toolsAndElementsSwitchContainer addSubview:toolsAndElementsSwitch];
 
+    // After recalculateKeyViewLoop, because Shift-Tab from the timeline would stop at this bar
     NSView * attributesBar = [MacSVGPanelHeaderBars makeAttributesBarWithState:self.editorState
             table:self.xmlAttributesTableController window:self];
-    attributesBar.frame = attributesHeaderContainer.bounds;
-    [attributesHeaderContainer addSubview:attributesBar];
-    
+    attributesBar.frame = attributesPane.headerContainer.bounds;
+    [attributesPane.headerContainer addSubview:attributesBar];
+
     [self updateRulers];
     
     [self.svgElementsTableController loadElementsData];
@@ -1518,6 +1520,23 @@
     // The window already chose its first responder while its XIB was loaded, without this pane
     self.window.initialFirstResponder = outlinePane.outlineView;
     [self.window makeFirstResponder:outlinePane.outlineView];
+}
+
+// ================================================================
+
+// The attributes table and the editors are in the pane before anything shows a selected element
+- (void)setUpAttributesPane
+{
+    attributesPane = [[MacSVGAttributesPaneController alloc] init];
+    NSView * paneView = attributesPane.view;
+    paneView.frame = attributesPaneContainer.bounds;
+    [attributesPaneContainer addSubview:paneView];
+
+    attributesTopBottomSplitView = attributesPane.splitView;
+    attributesTopBottomSplitView.delegate = self;
+
+    [self.xmlAttributesTableController connectToPane:attributesPane];
+    [self.editorUIFrameController connectToPane:attributesPane];
 }
 
 // ================================================================

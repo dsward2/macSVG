@@ -20,6 +20,7 @@
 #import "XMLAttributesTableView.h"
 #import "SVGDTDData.h"
 #import "XMLOutlineController.h"
+#import "macSVG-Swift.h"
 
 @implementation AttributeEditorPlugInController
 
@@ -46,6 +47,16 @@
         self.currentPlugin = NULL;
     }
     return self;
+}
+
+//==================================================================================
+//	connectToPane:
+//==================================================================================
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane
+{
+    attributeEditorPlugInView = pane.attributePlugInView;
+    self.pluginHostScrollView = pane.attributePlugInScrollView;
 }
 
 // ================================================================

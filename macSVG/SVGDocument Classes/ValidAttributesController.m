@@ -10,6 +10,7 @@
 #import "MacSVGAppDelegate.h"
 #import "SVGDTDData.h"
 #import "EditorUIFrameController.h"
+#import "macSVG-Swift.h"
 
 @implementation ValidAttributesController
 
@@ -65,6 +66,18 @@ Printing description of aAttributeDictionary:
         self.attributeKeysArray = NULL;
     }
     return self;
+}
+
+//==================================================================================
+//	connectToPane:
+//==================================================================================
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane
+{
+    validAttributesFrameView = pane.validAttributesView;
+    self.validAttributesTableView = pane.validAttributesTable;
+    self.validAttributesTableView.dataSource = self;
+    self.validAttributesTableView.delegate = self;
 }
 
 //==================================================================================

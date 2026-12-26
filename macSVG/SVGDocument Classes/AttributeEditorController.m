@@ -34,6 +34,21 @@
 }
 
 //==================================================================================
+//	connectToPane:
+//==================================================================================
+
+- (void)connectToPane:(MacSVGAttributesPaneController *)pane
+{
+    attributeEditorView = pane.attributeEditorView;
+    attributeEditorTextView = pane.attributeEditorTextView;
+
+    pane.attributeEditorSaveButton.target = self;
+    pane.attributeEditorSaveButton.action = @selector(saveChangesButtonAction:);
+    pane.attributeEditorRevertButton.target = self;
+    pane.attributeEditorRevertButton.action = @selector(revertButtonAction:);
+}
+
+//==================================================================================
 //	reloadData
 //==================================================================================
 
