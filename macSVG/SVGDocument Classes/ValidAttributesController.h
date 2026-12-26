@@ -12,16 +12,19 @@
 @class EditorUIFrameController;
 @class MacSVGAttributesPaneController;
 
-@interface ValidAttributesController : NSObject <NSTableViewDelegate, NSTableViewDataSource, MacSVGDocumentObject>
+// Fills the list of valid attributes, and shows it in the editor area.
+@interface ValidAttributesController : NSObject <MacSVGDocumentObject>
 {
     __weak EditorUIFrameController * editorUIFrameController;
-    NSScrollView * validAttributesScrollView;
+    NSView * validAttributesView;
 }
 
-@property (weak) NSTableView * validAttributesTableView;
+// The attribute that is selected in the list, or nil. It counts even while another editor is shown.
+@property (readonly) NSString * selectedAttributeName;
+@property (readonly) BOOL listIsFocused;
 
-@property (strong)NSArray * attributeKeysArray;
-@property (strong)NSMutableDictionary * attributesDictionary;
+// The attributes of the element from SVGDTDData, by name
+@property (strong, readonly) NSDictionary * attributesDictionary;
 
 - (void)connectToPane:(MacSVGAttributesPaneController *)pane;     // called once, before the other methods here
 

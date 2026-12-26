@@ -4278,14 +4278,9 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         }
     }
     
-    if (self.editorUIFrameController.validAttributesController.validAttributesTableView == firstResponder)
+    if (self.editorUIFrameController.validAttributesController.listIsFocused)
     {
-        NSInteger selectedRow = (self.editorUIFrameController.validAttributesController.validAttributesTableView).selectedRow;
-        
-        if (selectedRow >= 0)
-        {
-            attributeName = (self.editorUIFrameController.validAttributesController.attributeKeysArray)[selectedRow];
-        }
+        attributeName = self.editorUIFrameController.validAttributesController.selectedAttributeName;
     }
 
     if (attributeName != NULL)

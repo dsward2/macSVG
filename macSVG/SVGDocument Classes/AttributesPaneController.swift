@@ -33,8 +33,8 @@ final class AttributesPaneController: NSViewController {
     @IBOutlet private(set) var attributeEditorTextView: NSTextView!
     @IBOutlet private(set) var textEditorScrollView: NSScrollView!
     @IBOutlet private(set) var textEditorTextView: NSTextView!
-    @IBOutlet private(set) var validAttributesScrollView: NSScrollView!
-    @IBOutlet private(set) var validAttributesTable: NSTableView!
+    @objc let validAttributesList = ValidAttributesList()
+    @objc private(set) lazy var validAttributesView = validAttributesList.makeView()
 
     override var nibName: NSNib.Name? { "AttributesPane" }
 
@@ -43,8 +43,7 @@ final class AttributesPaneController: NSViewController {
         super.viewDidLoad()
         let outlets: [Any?] = [
             tablePart, attributesTable, headerContainer, elementPlugInScrollView, attributePlugInScrollView,
-            attributeEditorScrollView, attributeEditorTextView, textEditorScrollView, textEditorTextView,
-            validAttributesScrollView, validAttributesTable
+            attributeEditorScrollView, attributeEditorTextView, textEditorScrollView, textEditorTextView
         ]
         precondition(outlets.allSatisfy { $0 != nil }, "AttributesPane.xib has an outlet that is not connected")
         fill(with: splitViewController)
