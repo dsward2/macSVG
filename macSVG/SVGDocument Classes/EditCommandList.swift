@@ -14,14 +14,14 @@ final class EditCommandList: NSObject {
     let commands: [EditCommand]
 
     /// For a list that changes something back: the commands with what they find. Otherwise empty.
-    let inverses: [EditInverse]
+    let inverses: [PlacedCommand]
 
     init(_ commands: [EditCommand]) {
         self.commands = commands
         inverses = []
     }
 
-    init(inverses: [EditInverse]) {
+    init(inverses: [PlacedCommand]) {
         commands = inverses.map(\.command)
         self.inverses = inverses
     }

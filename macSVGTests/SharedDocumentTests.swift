@@ -1,0 +1,536 @@
+//
+//  SharedDocumentTests.swift
+//  macSVGTests
+//
+
+import XCTest
+
+final class SharedDocumentTests: XCTestCase {
+    private typealias Commands = EditCommandTests
+
+    // MARK: - a network that is not reliable
+
+    /// One owner and some followers. Messages are sent as JSON, can be lost, arrive twice, or in another order.
+    private final class Network {
+        let owner: SharedDocumentOwner
+        let ownerApp: App
+        var followers: [(follower: SharedDocumentFollower, app: App)] = []
+        var loss = 0.0, twice = 0.0, delay = 0
+        var random: Generator
+        private(set) var sizes: [Int] = []
+        private(set) var copies = 0
+        private var messages: [(time: Int, data: Data, deliver: (SharingMessage) -> Void)] = []
+        private var time = 0
+
+        init(_ document: XMLDocument, followers count: Int, seed: Int = 1, stepsKept: Int = 2000, mayEdit: Bool = true) {
+            random = Generator(state: UInt64(seed))
+            owner = SharedDocumentOwner(document, stepsKept: stepsKept)
+            ownerApp = App(document)
+            owner.delegate = ownerApp
+            owner.send = { [unowned self] message, name in
+                if case .copy = message { copies += 1 }
+                post(message) { [unowned self] in followers[Int(name)!].follower.receive($0) }
+            }
+            for _ in 0..<count { addFollower(mayEdit: mayEdit) }
+        }
+
+        func addFollower(mayEdit: Bool = true) {
+            let follower = SharedDocumentFollower(), app = App(nil), name = "\(followers.count)"
+            follower.delegate = app
+            follower.send = { [unowned self] message in post(message) { [unowned self] in owner.receive($0, from: name) } }
+            followers.append((follower, app))
+            owner.add(name, mayEdit: mayEdit)
+        }
+
+        private func post(_ message: SharingMessage, _ deliver: @escaping (SharingMessage) -> Void) {
+            let data = try! JSONEncoder().encode(message)
+            sizes.append(data.count)
+            for _ in 0..<(Double.random(in: 0..<1, using: &random) < twice ? 2 : 1) where Double.random(in: 0..<1, using: &random) >= loss {
+                messages.append((time + Int.random(in: 0...delay, using: &random), data, deliver))
+            }
+        }
+
+        /// Delivers what is due, and then lets everyone send.
+        func run(checks: Bool = false) {
+            time += 1
+            let due = messages.filter { $0.time < time }
+            messages.removeAll { $0.time < time }
+            for message in due { message.deliver(try! JSONDecoder().decode(SharingMessage.self, from: message.data)) }
+            if checks { owner.check() } else { owner.flush() }
+            for (follower, _) in followers { if checks { follower.check() } else { follower.flush() } }
+        }
+
+        /// No more losses and edits, until everything has arrived.
+        func settle() {
+            loss = 0
+            for number in 1...60 + 10 * delay { run(checks: number.isMultiple(of: 3)) }
+        }
+
+        /// 0 is the owner.
+        var documents: [XMLDocument?] { [owner.document] + followers.map(\.follower.document) }
+        var apps: [App] { [ownerApp] + followers.map(\.app) }
+
+        /// An edit in a copy. Returns false if the document does not allow it.
+        @discardableResult
+        func edit(_ index: Int, _ commands: [EditCommand]) -> Bool {
+            guard let document = documents[index] else { return false }
+            var placed: [PlacedCommand] = []
+            guard let inverse = try? EditCommand.apply(commands, to: document, willApply: { command, elements in
+                placed.append(PlacedCommand(sharing: command, in: document, index: elements))
+            }) else { return false }
+            apps[index].didApply(commands)
+            apps[index].steps.append(EditUndoStep(inverse: EditCommandList(inverses: inverse)))
+            didEdit(index, placed, inverse.map(\.command))
+            return true
+        }
+
+        func undo(_ index: Int) {
+            guard let document = documents[index], let step = apps[index].steps.popLast() else { return }
+            let result = step.takeBack(in: document, sharing: true)
+            apps[index].didApply(result.commands.commands)
+            didEdit(index, result.shared, result.inverse.commands)
+        }
+
+        private func didEdit(_ index: Int, _ placed: [PlacedCommand], _ inverse: [EditCommand]) {
+            if index == 0 { owner.didEdit(placed) } else { followers[index - 1].follower.didEdit(placed, inverse: inverse) }
+        }
+    }
+
+    /// Stands in for a window. It keeps its own copy of the document, and changes it only with the commands it is told.
+    private final class App: SharedDocumentDelegate {
+        var shown: XMLDocument?
+        var refused: [String] = []
+        var changes: [[EditCommand]] = []
+        var steps: [EditUndoStep] = []
+        var sharedDocumentIsBusy = false
+
+        init(_ document: XMLDocument?) { shown = document?.copy() as? XMLDocument }
+
+        func didApply(_ commands: [EditCommand]) {
+            guard let shown else { return XCTFail("nothing shown yet") }
+            for command in commands { XCTAssertNoThrow(try command.apply(to: shown)) }
+        }
+        func sharedDocumentWillChange() {}
+        func sharedDocumentDidChange(_ commands: [EditCommand]) { changes.append(commands); didApply(commands) }
+        func sharedDocumentWasReplaced(by document: XMLDocument) { shown = document.copy() as? XMLDocument }
+        func sharedDocumentDidRefuse(_ reasons: [String]) { refused += reasons }
+    }
+
+    /// The nodes, because the same text can have other nodes
+    private func nodes(_ document: XMLDocument) throws -> String {
+        try (document.children ?? []).map { "\(try EditNode($0))" }.joined().replacing(/\\[ntr]/, with: " ")
+    }
+
+    private func checkSame(_ network: Network, _ message: String = "", line: UInt = #line) throws {
+        let expected = try nodes(network.owner.document)
+        for (index, document) in network.documents.enumerated() {
+            let document = try XCTUnwrap(document, message, line: line)
+            for (name, text) in [("document", try nodes(document)), ("window", try nodes(try XCTUnwrap(network.apps[index].shown)))] where text != expected {
+                let start = max(0, zip(text, expected).prefix { $0 == $1 }.count - 150)
+                return XCTFail("\(message), \(name) \(index): \(text.dropFirst(start).prefix(300)) is not \(expected.dropFirst(start).prefix(300))", line: line)
+            }
+            XCTAssertEqual(document.editFingerprint, network.owner.document.editFingerprint, message, line: line)
+        }
+        for (follower, _) in network.followers {
+            XCTAssertFalse(follower.hasUnconfirmedEdits, message, line: line)
+            XCTAssertEqual(follower.step, network.owner.step, message, line: line)
+        }
+    }
+
+    // MARK: - random edits
+
+    /// `TEST_RUNNER_MORE_SEEDS=1000` tries others too.
+    private func seeds(_ usual: ClosedRange<Int>) -> [Int] {
+        let more = Int(ProcessInfo.processInfo.environment["MORE_SEEDS"] ?? "") ?? 0
+        return more == 0 ? Array(usual) : usual.map { $0 + more }
+    }
+
+    /// Returns how many complete copies were sent, and how many edits were made.
+    @discardableResult
+    private func runRandomEdits(seed: Int, people: Int, loss: Double, twice: Double, delay: Int, stepsKept: Int = 2000,
+                                document: XMLDocument? = nil) throws -> (copies: Int, edits: Int) {
+        let network = Network(try document ?? Commands.document(), followers: people, seed: seed, stepsKept: stepsKept)
+        network.settle()
+        XCTAssertEqual(network.copies, people)
+        (network.loss, network.twice, network.delay) = (loss, twice, delay)
+        var random = Generator(state: UInt64(seed + 1000)), edits = 0
+        for number in 1...120 {
+            for index in 0...people {
+                guard let document = network.documents[index] else { continue }
+                switch Int.random(in: 0..<10, using: &random) {
+                case 0...3:
+                    // Two at once are one edit
+                    var commands: [EditCommand] = []
+                    for part in 0..<Int.random(in: 1...2, using: &random) {
+                        commands.append(try Commands.randomCommand(in: document, step: number * 100 + index * 10 + part, random: &random))
+                    }
+                    if network.edit(index, commands) { edits += 1 }
+                case 4:
+                    network.undo(index)
+                    edits += 1
+                case 5:
+                    // A drag: some changes before the next message is sent
+                    let elements = try document.nodes(forXPath: "//*").compactMap { ($0 as? XMLElement)?.identifier }
+                    let element = try XCTUnwrap(elements.randomElement(using: &random))
+                    for x in 1...4 { network.edit(index, [.setAttribute(element: element, name: "x", value: "\(number).\(index)\(x)")]) }
+                    edits += 1
+                case 6:
+                    network.apps[index].sharedDocumentIsBusy = Bool.random(using: &random)
+                default:
+                    break
+                }
+            }
+            network.run(checks: number.isMultiple(of: 5))
+        }
+        for app in network.apps { app.sharedDocumentIsBusy = false }
+        network.settle()
+        try checkSame(network, "seed \(seed)")
+        return (network.copies - people, edits)
+    }
+
+    func testReliableNetwork() throws {
+        for seed in seeds(1...15) {
+            let result = try runRandomEdits(seed: seed, people: 1 + seed % 4, loss: 0, twice: 0, delay: 0)
+            // Another copy would hide a mistake
+            XCTAssertEqual(result.copies, 0, "seed \(seed)")
+            XCTAssertGreaterThan(result.edits, 50)
+        }
+    }
+
+    func testLateMessages() throws {
+        for seed in seeds(41...55) {
+            XCTAssertEqual(try runRandomEdits(seed: seed, people: 1 + seed % 4, loss: 0, twice: 0.1, delay: 6).copies, 0, "seed \(seed)")
+        }
+    }
+
+    func testLostMessages() throws {
+        for seed in seeds(81...100) {
+            XCTAssertEqual(try runRandomEdits(seed: seed, people: 1 + seed % 4, loss: 0.3, twice: 0.1, delay: 4).copies, 0, "seed \(seed)")
+        }
+    }
+
+    /// Someone falls so far behind that the owner does not have the steps anymore.
+    func testFewStepsKept() throws {
+        var copies = 0
+        for seed in seeds(141...150) {
+            copies += try runRandomEdits(seed: seed, people: 3, loss: 0.5, twice: 0.1, delay: 4, stepsKept: 8).copies
+        }
+        XCTAssertGreaterThan(copies, 10)
+    }
+
+    /// An edit that is applied to the same document again gives the same, also after it was a message, and it is one
+    /// step to take it back.
+    func testSameResultInACopy() throws {
+        for seed in seeds(1...50) {
+            var random = Generator(state: UInt64(seed))
+            let document = try Commands.document()
+            let copy = try DocumentCopy(document).makeDocument()
+            var steps: [EditUndoStep] = []
+            for number in 1...40 {
+                var placed: [PlacedCommand] = []
+                if Int.random(in: 0..<4, using: &random) == 0, let step = steps.popLast() {
+                    placed = step.takeBack(in: document, sharing: true).shared
+                } else {
+                    var commands: [EditCommand] = []
+                    for part in 0..<Int.random(in: 1...2, using: &random) {
+                        commands.append(try Commands.randomCommand(in: document, step: number * 10 + part, random: &random))
+                    }
+                    guard let inverse = try? EditCommand.apply(commands, to: document, willApply: { command, index in
+                        placed.append(PlacedCommand(sharing: command, in: document, index: index))
+                    }) else { continue }
+                    steps.append(EditUndoStep(inverse: EditCommandList(inverses: inverse)))
+                }
+                let before = try nodes(copy)
+                let edit = try JSONDecoder().decode(SharedEdit.self, from: try JSONEncoder().encode(SharedEdit(placed)))
+                let result = edit.apply(to: copy)
+                guard result.commands.count == placed.count, result.conflicts.isEmpty, try nodes(copy) == nodes(document) else {
+                    return XCTFail("seed \(seed), edit \(number): \(result) is not \(placed), before: \(before)")
+                }
+                XCTAssertEqual(copy.editFingerprint, document.editFingerprint)
+                for command in result.inverse { _ = try command.apply(to: copy) }
+                XCTAssertEqual(try nodes(copy), before)
+                _ = edit.apply(to: copy)
+            }
+        }
+    }
+
+    // MARK: - the same thing changed by two people
+
+    private static let shared = """
+        <svg macsvgid="root"><rect macsvgid="a" x="1"/><rect macsvgid="b" x="1"/><g macsvgid="g"><circle macsvgid="c"/></g>\
+        <text macsvgid="t">ab<tspan macsvgid="ts">X</tspan>cd</text></svg>
+        """
+
+    /// The owner makes its edit first, but the follower does not know yet. Returns what both have in the end.
+    @discardableResult
+    private func checkBoth(owner: [EditCommand], follower: [EditCommand], _ expected: String, refused: Int = 0, line: UInt = #line) throws -> Network {
+        let network = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 2)
+        network.settle()
+        XCTAssertTrue(network.edit(0, owner), line: line)
+        network.owner.flush()
+        XCTAssertTrue(network.edit(1, follower), line: line)
+        network.settle()
+        try checkSame(network, line: line)
+        let text = try XCTUnwrap(network.owner.document.rootElement()).children?.map(\.xmlString).joined().replacingOccurrences(of: "macsvgid=", with: "")
+        XCTAssertEqual(text, expected, line: line)
+        XCTAssertEqual(network.apps[1].refused.count, refused, "\(network.apps[1].refused)", line: line)
+        XCTAssertEqual(network.copies, 2, line: line)
+        return network
+    }
+
+    private func change(_ element: String, _ name: String, _ value: String?) -> EditCommand { .setAttribute(element: element, name: name, value: value) }
+    private func rect(_ id: String, _ parent: String, _ index: Int) -> EditCommand { .insert(Commands.rect(id), at: EditPlace(parent: parent, index: index)) }
+    private func move(_ id: String, _ parent: String, _ index: Int) -> EditCommand { .move(node: .element(id), to: EditPlace(parent: parent, index: index)) }
+    private func remove(_ id: String) -> EditCommand { .remove(node: .element(id)) }
+    private func text(_ index: Int) -> EditNodeReference { .child(EditPlace(parent: "t", index: index)) }
+
+    private let a = "<rect \"a\" x=\"1\"></rect>", b = "<rect \"b\" x=\"1\"></rect>", c = "<circle \"c\"></circle>"
+    private let g = "<g \"g\"><circle \"c\"></circle></g>", t = "<text \"t\">ab<tspan \"ts\">X</tspan>cd</text>"
+    private func added(_ id: String) -> String { "<rect \"\(id)\"></rect>" }
+
+    func testAttributes() throws {
+        try checkBoth(owner: [change("a", "x", "2")], follower: [change("b", "x", "3")], "<rect \"a\" x=\"2\"></rect><rect \"b\" x=\"3\"></rect>" + g + t)
+        try checkBoth(owner: [change("a", "y", "2")], follower: [change("a", "z", "3")], "<rect \"a\" x=\"1\" y=\"2\" z=\"3\"></rect>" + b + g + t)
+        // The last one wins
+        try checkBoth(owner: [change("a", "x", "2")], follower: [change("a", "x", "3")], "<rect \"a\" x=\"3\"></rect>" + b + g + t)
+        try checkBoth(owner: [change("a", "x", nil)], follower: [change("a", "x", "3")], "<rect \"a\" x=\"3\"></rect>" + b + g + t)
+        try checkBoth(owner: [.setName(element: "a", name: "p")], follower: [.setName(element: "a", name: "q")], "<q \"a\" x=\"1\"></q>" + b + g + t)
+    }
+
+    func testDeletionWins() throws {
+        try checkBoth(owner: [remove("a")], follower: [change("a", "x", "3")], b + g + t, refused: 1)
+        try checkBoth(owner: [change("a", "x", "3")], follower: [remove("a")], b + g + t)
+        try checkBoth(owner: [remove("a")], follower: [change("a", "x", "3"), change("b", "x", "3")], "<rect \"b\" x=\"3\"></rect>" + g + t, refused: 1)
+        try checkBoth(owner: [remove("a")], follower: [remove("a"), remove("b")], g + t)
+        try checkBoth(owner: [remove("g")], follower: [rect("n", "g", 0)], a + b + t, refused: 1)
+        try checkBoth(owner: [remove("g")], follower: [move("a", "g", 0)], a + b + t, refused: 1)
+        try checkBoth(owner: [rect("n", "g", 0)], follower: [remove("g")], a + b + t)
+        // Replaced by a changed element, such as after editing its XML: it must not come back
+        let changed = EditNode(.element(name: "q", namespaces: [], attributes: [EditAttribute(name: "macsvgid", value: "a")], children: []))
+        try checkBoth(owner: [remove("a")], follower: [remove("a"), .insert(changed, at: EditPlace(parent: "root", index: 0))], b + g + t, refused: 1)
+        // It is not lost if the changed one cannot be added
+        try checkBoth(owner: [move("c", "root", 0)], follower: [remove("g"), .insert(Commands.group("g", [Commands.rect("c")]), at: EditPlace(parent: "root", index: 2))],
+                      c + a + b + "<g \"g\"></g>" + t, refused: 1)
+    }
+
+    func testPlaces() throws {
+        try checkBoth(owner: [rect("n", "root", 0)], follower: [rect("m", "root", 1)], added("n") + a + added("m") + b + g + t)
+        try checkBoth(owner: [rect("n", "root", 1)], follower: [rect("m", "root", 1)], a + added("m") + added("n") + b + g + t)
+        try checkBoth(owner: [remove("a")], follower: [rect("m", "root", 1)], added("m") + b + g + t)
+        try checkBoth(owner: [move("t", "root", 0)], follower: [move("a", "g", 1)], t + b + "<g \"g\">" + c + a + "</g>")
+        try checkBoth(owner: [move("a", "g", 0)], follower: [move("a", "root", 3)], b + g + t + a)
+        // Into each other
+        try checkBoth(owner: [.insert(Commands.group("h", []), at: EditPlace(parent: "root", index: 0)), move("g", "h", 0)], follower: [move("b", "g", 1)],
+                      "<g \"h\"><g \"g\">" + c + b + "</g></g>" + a + t)
+        try checkBoth(owner: [move("a", "b", 0)], follower: [move("b", "a", 0)], "<rect \"b\" x=\"1\">" + a + "</rect>" + g + t, refused: 1)
+    }
+
+    func testTexts() throws {
+        try checkBoth(owner: [.setText(node: text(0), text: "1")], follower: [.setText(node: text(0), text: "2")], a + b + g + "<text \"t\">1<tspan \"ts\">X</tspan>cd</text>", refused: 1)
+        try checkBoth(owner: [.setText(node: text(0), text: "1")], follower: [.setText(node: text(2), text: "2")], a + b + g + "<text \"t\">1<tspan \"ts\">X</tspan>2</text>")
+        try checkBoth(owner: [rect("n", "t", 0)], follower: [.setText(node: text(0), text: "2")], a + b + g + "<text \"t\">" + added("n") + "2<tspan \"ts\">X</tspan>cd</text>")
+    }
+
+    /// Adding a shape must not make the page load again only because of an own drag, or the other way round.
+    func testIndependentEditsAreShownAlone() throws {
+        let network = try checkBoth(owner: [rect("n", "root", 0)], follower: [change("a", "x", "3")], added("n") + "<rect \"a\" x=\"3\"></rect>" + b + g + t)
+        XCTAssertEqual(network.apps[1].changes.map(\.count), [1])
+        let other = try checkBoth(owner: [change("a", "x", "3")], follower: [remove("b")], "<rect \"a\" x=\"3\"></rect>" + g + t)
+        XCTAssertEqual(other.apps[1].changes, [[change("a", "x", "3")]])
+    }
+
+    // MARK: - drags
+
+    func testDragIsSmall() throws {
+        let network = Network(try Commands.document(), followers: 1)
+        network.settle()
+        let before = network.sizes.count, step = network.owner.step
+        for index in [0, 1] {
+            for x in 1...50 { XCTAssertTrue(network.edit(index, [change("r", "x", "\(x)"), change("r", "rx", "\(x)")])) }
+            network.run()
+            network.run()
+        }
+        XCTAssertEqual(network.owner.step, step + 2)
+        XCTAssertEqual(network.sizes.count, before + 3)     // the edit of the owner, the one of the follower, and its confirmation
+        XCTAssertLessThan(network.sizes[before...].max()!, 400)
+        network.settle()
+        try checkSame(network)
+        network.undo(1)
+        network.settle()
+        try checkSame(network)
+    }
+
+    func testOthersWaitDuringDrag() throws {
+        for busy in [0, 1] {
+            let network = Network(try Commands.document(), followers: 1)
+            network.settle()
+            network.apps[busy].sharedDocumentIsBusy = true
+            network.edit(1 - busy, [change("r", "x", "7")])
+            for number in 1...9 { network.run(checks: number.isMultiple(of: 3)) }
+            XCTAssertEqual(network.documents[busy]?.elements(withIDs: ["r"])["r"]?.attributeValue("x"), "7")
+
+            network.edit(1 - busy, [rect("n", "root", 0)])
+            network.edit(1 - busy, [change("r", "x", "8")])
+            network.edit(busy, [change("r", "y", "9")])
+            for number in 1...30 { network.run(checks: number.isMultiple(of: 3)) }
+            XCTAssertNil(network.documents[busy]?.elements(withIDs: ["n"])["n"])
+            XCTAssertEqual(network.documents[busy]?.elements(withIDs: ["r"])["r"]?.attributeValue("x"), "7")
+            // The own drag goes on everywhere
+            XCTAssertEqual(network.documents[1 - busy]?.elements(withIDs: ["r"])["r"]?.attributeValue("y"), "9")
+
+            network.apps[busy].sharedDocumentIsBusy = false
+            network.settle()
+            try checkSame(network)
+            XCTAssertNotNil(network.documents[busy]?.elements(withIDs: ["n"])["n"])
+            XCTAssertEqual(network.copies, 1)
+        }
+    }
+
+    // MARK: - people
+
+    func testViewOnly() throws {
+        let network = Network(try Commands.document(), followers: 2, mayEdit: false)
+        network.settle()
+        let before = Commands.text(network.owner.document)
+        network.edit(1, [change("r", "x", "7")])
+        network.edit(1, [remove("g")])
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(Commands.text(network.owner.document), before)
+        XCTAssertFalse(network.apps[1].refused.isEmpty)
+        XCTAssertEqual(network.copies, 2)
+        network.edit(0, [change("r", "x", "8")])
+        network.settle()
+        try checkSame(network)
+    }
+
+    func testJoinLaterAndLeave() throws {
+        let network = Network(try Commands.document(), followers: 1)
+        network.settle()
+        network.edit(0, [change("r", "x", "7")])
+        network.edit(1, [change("r", "y", "7")])
+        network.run()
+        network.addFollower()
+        network.edit(1, [remove("i")])
+        network.settle()
+        try checkSame(network)
+        network.owner.remove("0")
+        network.edit(1, [change("r", "x", "1")])
+        network.edit(2, [change("r", "x", "2")])
+        for number in 1...30 { network.run(checks: number.isMultiple(of: 3)) }
+        XCTAssertEqual(network.owner.document.elements(withIDs: ["r"])["r"]?.attributeValue("x"), "2")
+        XCTAssertEqual(network.documents[1]?.elements(withIDs: ["r"])["r"]?.attributeValue("x"), "1")
+    }
+
+    func testReplacedDocument() throws {
+        let network = Network(try Commands.document(), followers: 2)
+        network.settle()
+        network.edit(1, [change("r", "x", "7")])
+        let other = try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace)
+        network.owner.didReplaceDocument(by: other)
+        network.ownerApp.shown = other.copy() as? XMLDocument
+        network.settle()
+        try checkSame(network)
+        XCTAssertNotNil(network.documents[2]?.elements(withIDs: ["ts"])["ts"])
+    }
+
+    /// Something changes a copy without a command: the fingerprint finds that.
+    func testDifferentCopyIsReplaced() throws {
+        let network = Network(try Commands.document(), followers: 2)
+        network.settle()
+        network.documents[1]?.elements(withIDs: ["r"])["r"]?.attribute(forName: "x")?.stringValue = "wrong"
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(network.copies, 3)
+    }
+
+    /// A program that is not macSVG can send anything.
+    func testWrongMessages() throws {
+        let network = Network(try Commands.document(), followers: 1)
+        network.settle()
+        let before = Commands.text(network.owner.document)
+        let bad: [EditCommand] = [remove("root"), change("r", "a b", "1"), change("r", "macsvgid", "1"), change("r", "x", "\u{1}"), rect("r", "root", 0),
+                                  .insert(Commands.rect(nil), at: EditPlace(parent: "root", index: 0)), .setText(node: .child(EditPlace(parent: "t", index: -5)), text: ""),
+                                  .insert(EditNode(.text("x")), at: EditPlace(parent: nil, index: 0)), .insert(Commands.rect("q"), at: EditPlace(parent: "r", index: -3)),
+                                  .insert(Commands.rect("q"), at: EditPlace(parent: "r", index: 99)), .remove(node: .child(EditPlace(parent: "root", index: 999)))]
+        var number = 0
+        for command in bad {
+            number += 1
+            network.owner.receive(.edit(number: number, SharedEdit([PlacedCommand(command, in: try XMLDocument(xmlString: "<a/>"), index: nil)])), from: "0")
+        }
+        network.owner.receive(.have(step: 1_000_000, needsCopy: false), from: "0")
+        network.owner.receive(.have(step: -7, needsCopy: true), from: "0")
+        network.owner.receive(.edit(number: 1, SharedEdit([PlacedCommand(remove("r"), in: network.owner.document, index: nil)])), from: "stranger")
+        XCTAssertEqual(Commands.text(network.owner.document), before)
+        network.settle()
+        XCTAssertEqual(Commands.text(network.owner.document), before)
+    }
+
+    // MARK: - complete copies
+
+    func testDocumentCopy() throws {
+        let texts = [
+            EditCommandTests.sample,
+            "<svg macsvgid=\"0\"/>",
+            """
+            <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+            <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [ <!ENTITY ns "http://a.b"> ]>
+            <!--before--><?pi q?><svg xmlns="http://www.w3.org/2000/svg" macsvgid="0" a="&ns;">&ns; <g macsvgid="1"> </g> <![CDATA[x<]]>y</svg><!--after-->
+            """,
+        ]
+        for text in texts {
+            let document = try Commands.document(text)
+            // Two texts side by side
+            _ = try EditCommand.insert(EditNode(.text("more")), at: EditPlace(parent: document.rootElement()?.identifier, index: 0)).apply(to: document)
+            _ = try EditCommand.insert(EditNode(.text("text")), at: EditPlace(parent: document.rootElement()?.identifier, index: 0)).apply(to: document)
+            let data = try JSONEncoder().encode(try DocumentCopy(document))
+            let copy = try JSONDecoder().decode(DocumentCopy.self, from: data).makeDocument()
+            XCTAssertEqual(Commands.text(copy), Commands.text(document))
+            XCTAssertEqual(try nodes(copy), try nodes(document))
+            XCTAssertEqual(copy.editFingerprint, document.editFingerprint)
+            XCTAssertEqual(copy.isStandalone, document.isStandalone)
+            XCTAssertEqual(copy.characterEncoding, document.characterEncoding)
+            XCTAssertEqual(copy.dtd?.xmlString, document.dtd?.xmlString)
+        }
+    }
+
+    func testFingerprint() throws {
+        let document = try Commands.document()
+        let before = document.editFingerprint
+        for command: EditCommand in [change("r", "x", "9"), change("r", "x", nil), change("r", "new", ""), .setName(element: "r", name: "g"), remove("g"),
+                                     rect("n", "root", 0), move("r", "root", 0), .insert(EditNode(.text("")), at: EditPlace(parent: "root", index: 0))] {
+            let inverse = try command.apply(to: document)
+            XCTAssertNotEqual(document.editFingerprint, before, "\(command)")
+            _ = try inverse.apply(to: document)
+            XCTAssertEqual(document.editFingerprint, before, "\(command)")
+        }
+    }
+
+    /// The time matters, because both happen while people draw.
+    func testLargeDocument() throws {
+        let shapes = (0..<3000).map { "<rect macsvgid=\"m\($0)\" id=\"m\($0)\" x=\"\($0)\" y=\"\($0)\" width=\"3\" height=\"3\" fill=\"none\"/>" }.joined()
+        let document = try Commands.document("<svg macsvgid=\"root\">\(shapes)</svg>")
+        var start = Date()
+        for _ in 1...10 { _ = document.editFingerprint }
+        print("TIME fingerprint \(-start.timeIntervalSinceNow * 100) ms")
+        start = Date()
+        let copy = try DocumentCopy(document)
+        let data = try JSONEncoder().encode(copy)
+        print("TIME copy \(-start.timeIntervalSinceNow * 1000) ms, \(data.count) bytes")
+        start = Date()
+        _ = try JSONDecoder().decode(DocumentCopy.self, from: data).makeDocument()
+        print("TIME read copy \(-start.timeIntervalSinceNow * 1000) ms")
+
+        let network = Network(document, followers: 1)
+        network.settle()
+        start = Date()
+        for x in 1...20 {
+            network.edit(1, [change("m5", "x", "\(x)")])
+            network.edit(0, [rect("n\(x)", "root", 0)])
+            network.run()
+        }
+        print("TIME edits of two \(-start.timeIntervalSinceNow * 50) ms")
+        network.settle()
+        try checkSame(network)
+    }
+}

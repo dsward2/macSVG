@@ -56,6 +56,8 @@
 // For a change that applyEditCommands:error: made: inverse is what it returned
 - (void)addUndoStepWithInverse:(MacSVGEditCommandList *)inverse actionName:(NSString *)actionName;
 
+- (IBAction)openFollowingCopy:(id)sender;       // for developers: another window with a copy that shares all edits
+
 - (NSString *) downloadSVGFromURL:(NSString *)svgURLString;
 
 - (BOOL) dropElementsToXmlDocument:(id <NSDraggingInfo>)info 

@@ -352,5 +352,7 @@
 + (NSButton *)transportButtonWithSymbol:(NSString *)symbol toolTip:(NSString *)toolTip target:(id)target action:(SEL)action;
 
 - (void)showChangesByEditCommands:(MacSVGEditCommandList *)commands;    // after they have changed the XML
+- (void)showReplacedDocument;               // after a copy of someone else has replaced the XML
+@property(readonly) BOOL isBusyWithDrag;    // or with drawing a shape
 
 @end

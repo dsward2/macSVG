@@ -1950,7 +1950,18 @@
     }
 }
 
-- (void)showStructureChangesByEditCommands:(MacSVGEditCommandList *)commands
+// Shows another XML document with the same elements. What was selected and expanded in the outline stays so.
+- (void)showReplacedDocument
+{
+    [self showStructureChangesByEditCommands:nil];
+}
+
+- (BOOL)isBusyWithDrag
+{
+    return self.creatingNewElement || (self.svgWebKitController.domMouseEventsController.mouseMode != MOUSE_DISENGAGED);
+}
+
+- (void)showStructureChangesByEditCommands:(MacSVGEditCommandList *)commands      // nil if everything can be different
 {
     XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
     NSXMLDocument * xmlDocument = [self.document svgXmlDocument];
@@ -1979,7 +1990,7 @@
     [self.svgXMLDOMSelectionManager setSelectedXMLElements:@[]];
     [self.xmlOutlineController reloadView];
     [self.xmlAttributesTableController reloadView];
-    if ([self.svgWebKitController showElementsOfEditCommands:commands] == NO)
+    if (commands == nil || [self.svgWebKitController showElementsOfEditCommands:commands] == NO)
     {
         [self.svgWebKitController reloadView];
     }

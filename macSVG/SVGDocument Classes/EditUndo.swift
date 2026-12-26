@@ -17,7 +17,7 @@ final class EditUndoStep: NSObject {
     @objc var inverse: EditCommandList { EditCommandList(inverses: changes.reversed()) }
 
     /// Each command takes back one change. The last change is the last one here.
-    private var changes: [EditInverse] = []
+    private var changes: [PlacedCommand] = []
 
     /// The attributes that the commands at the end of `changes` restore, after one that is not `setAttribute`,
     /// with the index of the last command.
@@ -62,24 +62,32 @@ final class EditUndoStep: NSObject {
     /// Takes back the changes in the XML, except those that something else has changed since.
     @objc(takeBackInXMLDocument:)
     func takeBack(in document: XMLDocument) -> EditUndoResult {
+        takeBack(in: document, sharing: false)
+    }
+
+    /// With `sharing`, the result also has the commands to send to others.
+    @objc(takeBackInXMLDocument:sharing:)
+    func takeBack(in document: XMLDocument, sharing: Bool) -> EditUndoResult {
         let inverses = Array(changes.reversed())
         let index = ElementIndex(document, for: inverses.map(\.command))
-        var applied: [EditCommand] = [], opposite: [EditInverse] = [], conflicts: [String] = []
-        var changedTexts: Set<String?> = []
+        var applied: [EditCommand] = [], opposite: [PlacedCommand] = [], conflicts: [String] = []
+        var changedTexts: Set<String?> = [], shared: [PlacedCommand] = []
 
         for inverse in inverses {
             do {
-                guard let command = try inverse.command(for: document, index: index, changedTexts: &changedTexts) else { continue }
+                guard let command = try inverse.command(for: document, index: index, rule: .undo, changedTexts: &changedTexts) else { continue }
+                let placed = sharing ? PlacedCommand(sharing: command, in: document, index: index) : nil
                 let next = try command.apply(to: document, index: index)
-                opposite.append(EditInverse(next, in: document, index: index))
+                opposite.append(PlacedCommand(next, in: document, index: index))
                 applied.append(command)
+                if let placed { shared.append(placed) }
             } catch {
-                let text = (error as? EditConflict)?.text ?? EditConflict.notPossible.text
+                let text = (error as? EditConflict ?? .notPossible).text
                 if !conflicts.contains(text) { conflicts.append(text) }
             }
         }
         return EditUndoResult(commands: EditCommandList(applied), inverse: EditCommandList(inverses: opposite.reversed()),
-                              conflicts: conflicts)
+                              conflicts: conflicts, shared: shared)
     }
 }
 
@@ -92,7 +100,11 @@ final class EditUndoResult: NSObject {
     /// What stays as it is because something else has changed it, for a message
     @objc let conflicts: [String]
 
-    fileprivate init(commands: EditCommandList, inverse: EditCommandList, conflicts: [String]) {
+    /// The commands for others, if asked for
+    let shared: [PlacedCommand]
+
+    fileprivate init(commands: EditCommandList, inverse: EditCommandList, conflicts: [String], shared: [PlacedCommand]) {
+        self.shared = shared
         self.commands = commands
         self.inverse = inverse
         self.conflicts = conflicts
@@ -107,7 +119,7 @@ final class EditUndoResult: NSObject {
 }
 
 /// Why a change is not taken back
-private struct EditConflict: Error {
+struct EditConflict: Error {
     let text: String
 
     static let deleted = EditConflict(text: "An element was deleted.")
@@ -140,18 +152,19 @@ private struct EditConflict: Error {
     }
 }
 
-// MARK: - Commands that take back a change
+// MARK: - Commands for a document that others change too
 
-/// A command that takes back a change, and what it finds in the document if nothing else has changed that.
-struct EditInverse {
-    let command: EditCommand
+/// A command, and what it finds in the document if nothing else has changed that. With this, a command can be used
+/// later, or in the copy of another person: for Undo, or to share an edit.
+struct PlacedCommand: Codable, Hashable, Sendable {
+    var command: EditCommand
     fileprivate(set) var found: Found
 
-    struct Found {
+    struct Found: Codable, Hashable, Sendable {
         /// The attribute, the tag name or the text
         fileprivate var value: String?
         /// The `macsvgid` of the elements in the element to remove, and of itself
-        fileprivate var elements: Set<String> = []
+        fileprivate var elements: Set<String>?
         /// Where the node to move, to change or to remove is
         fileprivate var parent: String?
         fileprivate var siblings: Siblings?
@@ -159,7 +172,40 @@ struct EditInverse {
         fileprivate var newSiblings: Siblings?
     }
 
-    /// For a command that can be applied to the document now.
+    private init(command: EditCommand, found: Found) {
+        self.command = command
+        self.found = found
+    }
+
+    /// What happens if something else has changed the same thing
+    enum Rule {
+        /// The other change stays, because Undo only takes back what is still like the step left it.
+        case undo
+        /// The later edit wins, but texts and deleted elements stay as they are.
+        case share
+    }
+
+    /// For a command to share, which can be applied to the document now. Does not hold what `Rule.share` does not need.
+    init(sharing command: EditCommand, in document: XMLDocument, index: ElementIndex?) {
+        /// By its `macsvgid` if it is an element, because its place can change
+        func name(_ reference: EditNodeReference) -> EditNodeReference {
+            let element = (try? document.node(for: reference, index: index)) as? XMLElement
+            return element?.identifier.map(EditNodeReference.element) ?? reference
+        }
+        let command = switch command {
+        case let .remove(node): EditCommand.remove(node: name(node))
+        case let .move(node, place): EditCommand.move(node: name(node), to: place)
+        default: command
+        }
+        switch command {
+        case .setAttribute, .setName, .remove(.element):
+            self.init(command: command, found: Found())
+        default:
+            self.init(command, in: document, index: index)
+        }
+    }
+
+    /// Does not hold a place that is not in the document.
     init(_ command: EditCommand, in document: XMLDocument, index: ElementIndex?) {
         self.command = command
         found = Found()
@@ -173,7 +219,8 @@ struct EditInverse {
         }
         func setNewPlace(_ place: EditPlace, without node: XMLNode?) {
             guard let parent = try? document.parent(for: place, index: index) else { return }
-            found.newSiblings = Siblings(at: place.index, in: ChildNodes(parent, without: node))
+            let nodes = ChildNodes(parent, without: node)
+            if (0...nodes.count).contains(place.index) { found.newSiblings = Siblings(at: place.index, in: nodes) }
         }
         switch command {
         case let .setAttribute(id, name, _, _):
@@ -185,7 +232,7 @@ struct EditInverse {
         case let .insert(_, place):
             setNewPlace(place, without: nil)
         case let .remove(.element(id)):
-            found.elements = document.element(withID: id, index: index)?.elementIDs ?? []
+            found.elements = document.element(withID: id, index: index)?.elementIDs
         case let .remove(reference):
             _ = setNode(reference)
         case let .move(reference, place):
@@ -194,11 +241,11 @@ struct EditInverse {
     }
 
     /// The command with its present places. Nil if there is nothing to do. Throws an `EditConflict` if something else
-    /// has changed what it would change.
+    /// has changed what it would change, see `Rule`. In a document where nothing else has changed, it is the same command.
     ///
     /// `changedTexts` has the `macsvgid` of parents whose texts must stay. One edit can change several texts side by
     /// side, and taking back only some of them would repeat or lose a part.
-    fileprivate func command(for document: XMLDocument, index: ElementIndex?, changedTexts: inout Set<String?>) throws -> EditCommand? {
+    func command(for document: XMLDocument, index: ElementIndex?, rule: Rule, changedTexts: inout Set<String?>) throws -> EditCommand? {
         func element(_ id: String) throws -> XMLElement {
             guard let element = document.element(withID: id, index: index) else { throw EditConflict.deleted }
             return element
@@ -227,14 +274,16 @@ struct EditInverse {
 
         switch command {
         case let .setAttribute(id, name, value, _):
-            let element = try element(id), now = element.attributeValue(name)
+            let element = try element(id)
+            if rule == .share { return command }
+            let now = element.attributeValue(name)
             if now == found.value { return command }
             if now == value { return nil }
             throw EditConflict.attribute(element, name)
 
         case let .setName(id, name):
             let element = try element(id)
-            if element.name == found.value { return command }
+            if rule == .share || element.name == found.value { return command }
             if element.name == name { return nil }
             throw EditConflict.name(element)
 
@@ -247,7 +296,7 @@ struct EditInverse {
 
         case let .remove(.element(id)):
             guard let element = document.element(withID: id, index: index) else { return nil }
-            guard element.elementIDs.isSubset(of: found.elements) else { throw EditConflict.content(element) }
+            guard rule == .share || element.elementIDs.isSubset(of: found.elements ?? []) else { throw EditConflict.content(element) }
             return command
 
         case let .remove(.child(place)):
@@ -255,8 +304,8 @@ struct EditInverse {
 
         case let .move(.element(id), place):
             let element = try element(id)
-            guard (element.parent as? XMLElement)?.identifier == found.parent,
-                  found.siblings?.isStillPlace(of: element) ?? true else { throw EditConflict.moved(element) }
+            guard rule == .share || (element.parent as? XMLElement)?.identifier == found.parent
+                    && found.siblings?.isStillPlace(of: element) ?? true else { throw EditConflict.moved(element) }
             return .move(node: .element(id), to: try newPlace(place, without: element))
 
         case let .move(.child(place), newParent):
@@ -297,7 +346,7 @@ private struct ChildNodes {
 
 /// A place between child nodes, by the nearest elements. A number would be wrong if something else adds or removes
 /// nodes. Only elements have a `macsvgid`, so other nodes in between are counted.
-private struct Siblings: Equatable {
+private struct Siblings: Codable, Hashable {
     /// Nil at the start and at the end
     var previous: String?
     var next: String?
@@ -321,7 +370,7 @@ private struct Siblings: Equatable {
 
     /// The place for a new node: after the same element, or else before the same one.
     func index(in nodes: ChildNodes, before oldIndex: Int) -> Int {
-        if oldIndex <= nodes.count && Siblings(at: oldIndex, in: nodes) == self { return oldIndex }
+        if (0...nodes.count).contains(oldIndex) && Siblings(at: oldIndex, in: nodes) == self { return oldIndex }
         if let start = previous.map({ nodes.index(ofElement: $0) }) ?? -1 {
             var index = start + 1
             while index < nodes.count && index - start - 1 < nodesBefore && !nodes.isElement(at: index) { index += 1 }
@@ -339,7 +388,8 @@ private struct Siblings: Equatable {
     func nodeIndexes(in nodes: ChildNodes) -> [Int] {
         let start = previous.map { nodes.index(ofElement: $0) } ?? -1
         let end = next.map { nodes.index(ofElement: $0) } ?? nodes.count
-        return [start.map { $0 + 1 + nodesBefore }, end.map { $0 - 1 - nodesAfter }].compactMap { $0 }
+        // A number from someone else can be anything
+        return [start.map { $0 + 1 &+ nodesBefore }, end.map { $0 - 1 &- nodesAfter }].compactMap { $0 }
     }
 
     /// False if something else has moved the element among its siblings.
