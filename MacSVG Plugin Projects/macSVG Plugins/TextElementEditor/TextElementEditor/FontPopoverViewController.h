@@ -13,7 +13,7 @@
 
 @interface FontPopoverViewController : NSViewController <NSTableViewDataSource, NSTableViewDelegate, NSOpenSavePanelDelegate, NSTabViewDelegate>
 {
-    IBOutlet TextElementEditor * textElementEditor;
+    __weak IBOutlet TextElementEditor * textElementEditor;
 
     IBOutlet NSPopover * fontPopover;
     IBOutlet WebView * fontPreviewWebView;

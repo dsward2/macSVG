@@ -18,7 +18,7 @@
     IBOutlet NSButton * cancelButton;
 }
 
-@property (strong) IBOutlet PathElementEditor * pathElementEditor;
+@property (weak) IBOutlet PathElementEditor * pathElementEditor;
 
 @property (strong) IBOutlet NSButton * pathLargeArcCheckbox;
 @property (strong) IBOutlet NSButton * pathSweepCheckbox;

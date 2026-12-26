@@ -10,7 +10,7 @@
 
 
 @interface SynchroScrollView : NSScrollView {
-    NSScrollView* synchronizedScrollView; // not retained
+    __weak NSScrollView* synchronizedScrollView; // not retained, two views can watch each other
 }
 @property(assign) BOOL scrollHorizontal;
 

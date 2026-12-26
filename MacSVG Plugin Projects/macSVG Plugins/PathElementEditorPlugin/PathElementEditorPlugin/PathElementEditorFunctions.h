@@ -13,7 +13,7 @@
 
 @interface PathElementEditorFunctions : NSObject
 
-@property (strong) IBOutlet PathElementEditor * pathElementEditor;
+@property (weak) IBOutlet PathElementEditor * pathElementEditor;
 @property (strong) NSPopUpButton * choicePopUpButton;     // takes the place of the first text field
 
 // fourth input row and status line, created on first use

@@ -17,7 +17,7 @@
 @interface XMLAttributesTableController : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSTextFieldDelegate, NSControlTextEditingDelegate,
         MacSVGAttributesTableEditing, MacSVGDocumentObject>
 {
-    MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    __weak MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
 }
 

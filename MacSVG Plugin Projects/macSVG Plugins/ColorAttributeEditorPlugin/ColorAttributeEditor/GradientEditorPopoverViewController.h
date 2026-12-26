@@ -13,7 +13,7 @@
 
 @interface GradientEditorPopoverViewController : NSViewController
 {
-    IBOutlet ColorAttributeEditor * colorAttributeEditor;
+    __weak IBOutlet ColorAttributeEditor * colorAttributeEditor;
     IBOutlet NSPopover * gradientEditorPopover;
 
     IBOutlet NSTableView * gradientElementsTableView;

@@ -16,10 +16,10 @@
 
 @interface AttributeEditorPlugInController : NSObject <MacSVGDocumentObject>
 {
-    EditorUIFrameController * editorUIFrameController;
+    __weak EditorUIFrameController * editorUIFrameController;
     NSView * attributeEditorPlugInView;
     //IBOutlet NSPopUpButton * attributeEditorPlugInPopUpButton;
-    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    __weak SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 }
 
 @property(weak) NSScrollView * pluginHostScrollView;

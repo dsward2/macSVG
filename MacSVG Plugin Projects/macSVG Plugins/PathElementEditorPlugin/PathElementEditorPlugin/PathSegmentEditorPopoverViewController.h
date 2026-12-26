@@ -46,7 +46,7 @@
     IBOutlet NSTextField * absoluteYTextField;
 }
 
-@property (strong) IBOutlet PathElementEditor * pathElementEditor;
+@property (weak) IBOutlet PathElementEditor * pathElementEditor;
 
 @property (strong) IBOutlet NSButton * applyButton;
 @property (strong) IBOutlet NSButton * cancelButton;

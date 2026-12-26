@@ -14,7 +14,7 @@
 
 @interface TextEditorController : NSObject <MacSVGDocumentObject>
 {
-    EditorUIFrameController * editorUIFrameController;
+    __weak EditorUIFrameController * editorUIFrameController;
     NSView * textEditorView;
     NSTextView * textEditorTextView;
 }

@@ -16,8 +16,8 @@
 
 @interface ElementEditorPlugInController : NSObject <MacSVGDocumentObject>
 {
-    SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
-    EditorUIFrameController * editorUIFrameController;
+    __weak SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+    __weak EditorUIFrameController * editorUIFrameController;
     NSView * elementEditorPlugInView;
 }
 

@@ -26,8 +26,8 @@
 @interface XMLOutlineController : NSObject <NSOutlineViewDelegate, NSOutlineViewDataSource, NSMenuDelegate, NSMenuItemValidation, NSTextViewDelegate,
         MacSVGOutlineEditing, MacSVGDocumentObject>
 {
-    DOMSelectionControlsManager * domSelectionControlsManager;
-    id<MacSVGToolSettingsReading> toolSettings;
+    __weak DOMSelectionControlsManager * domSelectionControlsManager;
+    __weak id<MacSVGToolSettingsReading> toolSettings;
 @private
     NSMutableDictionary * iconImagesDictionary;
     BOOL draggingOutlineItems;

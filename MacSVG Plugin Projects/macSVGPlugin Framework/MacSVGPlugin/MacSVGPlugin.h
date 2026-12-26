@@ -35,7 +35,7 @@
 @property(strong) IBOutlet NSView * pluginView;
 @property(strong) IBOutlet NSPanel * panelForMenuPlugIn;    // used only for menu plug-ins
 
-@property(strong) id macSVGDocument;             // the MacSVGDocument host for this plugin
+@property(weak) id macSVGDocument;               // the MacSVGDocument host for this plugin, which owns the plugin
 
 @property(strong) NSXMLDocument * svgXmlDocument;     // the master copy of the data, apply changes here
 @property(strong) NSOutlineView * svgXmlOutlineView;
@@ -71,6 +71,9 @@
 - (BOOL)loadPluginViewInScrollView:(NSScrollView *)scrollView;
 
 - (void)unloadPluginView;
+
+// The document window is closing. Override this to let go of anything that keeps the plug-in in memory.
+- (void)documentWindowIsClosing;
 
 // Override and return a label if this editor is for Plug-Ins menu
 //@property (readonly, copy) NSString *pluginMenuTitle;

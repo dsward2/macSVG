@@ -37,10 +37,10 @@ enum {
 
 @interface DOMMouseEventsController : NSObject <MacSVGDocumentObject>
 {
-    SVGWebView * svgWebView;
-    SVGWebKitController * svgWebKitController;
-    MacSVGDocumentWindowController * macSVGDocumentWindowController;
-    DOMSelectionControlsManager * domSelectionControlsManager;
+    __weak SVGWebView * svgWebView;
+    __weak SVGWebKitController * svgWebKitController;
+    __weak MacSVGDocumentWindowController * macSVGDocumentWindowController;
+    __weak DOMSelectionControlsManager * domSelectionControlsManager;
 
     //DOMNode * clickTarget;
     int mouseMoveCount;
@@ -57,7 +57,7 @@ enum {
     DOMElement * freehandPreviewDOMElement; // temporary rubber-band path shown while drawing
 }
 
-@property (strong) SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
+@property (weak) SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 
 @property (nonatomic, assign) NSInteger mouseMode;
 

@@ -14,7 +14,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface WebColorsTableViewController : NSObject <NSTableViewDelegate, NSTableViewDataSource>
 
-@property(strong) IBOutlet ColorAttributeEditor * colorAttributeEditor;
+@property(weak) IBOutlet ColorAttributeEditor * colorAttributeEditor;
 @property(strong) IBOutlet NSTableView * webColorsTableView;
 @property(strong) NSMutableArray * webColorsArray;
 

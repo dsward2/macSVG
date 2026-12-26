@@ -12,7 +12,7 @@
 
 @interface BezierCircleGeneratorWindowController : NSWindowController
 {
-    IBOutlet BezierCircleGenerator * bezierCircleGenerator;
+    __weak IBOutlet BezierCircleGenerator * bezierCircleGenerator;
     IBOutlet NSTextField * centerXTextField;
     IBOutlet NSTextField * centerYTextField;
     IBOutlet NSTextField * radiusTextField;

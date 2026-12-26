@@ -25,7 +25,7 @@
 @property (readonly, copy) NSArray *selectedXMLElementIDs;
 @property (readonly) NSUInteger selectedElementsCount;
 @property (readonly) NSInteger drawableSelectedElementsCount;
-@property (strong) MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property (weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 @property (nonatomic, strong) MacSVGEditorState * editorState;     // its selectedElementIDs follow this selection
 
 - (NSDictionary *)elementDictionaryAtIndex:(NSUInteger)elementIndex;

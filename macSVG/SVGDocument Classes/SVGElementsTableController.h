@@ -13,7 +13,7 @@
 
 @interface SVGElementsTableController : NSObject <NSTableViewDelegate, NSTableViewDataSource, NSXMLParserDelegate, MacSVGDocumentObject>
 {
-    MacSVGDocumentWindowController * macSVGDocumentWindowController;  
+    __weak MacSVGDocumentWindowController * macSVGDocumentWindowController;  
     NSPopUpButton * elementCategoriesPopUpButton;
     
 	BOOL isElementItem;
