@@ -136,6 +136,41 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
     // The Create New MacSVG Document window can run its modal loop before
     // applicationDidFinishLaunching, and AI apps should be able to connect while it is open
     [self enableMCPServer];
+
+    // not application:openURLs:, because that would also get the files to open
+    [[NSAppleEventManager sharedAppleEventManager] setEventHandler:self andSelector:@selector(openLinkEvent:withReplyEvent:)
+            forEventClass:kInternetEventClass andEventID:kAEGetURL];
+}
+
+//==================================================================================
+//	openLinkEvent:withReplyEvent:
+//==================================================================================
+
+- (void)openLinkEvent:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply
+{
+    NSString * link = [event paramDescriptorForKeyword:keyDirectObject].stringValue;
+    if (link.length == 0)
+    {
+        return;
+    }
+    if (self.createNewDocumentWindow != nil && NSApp.modalWindow == self.createNewDocumentWindow)
+    {
+        // close the Create New MacSVG Document window, as its Cancel button does
+        [NSApp stopModalWithCode:0];
+        [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0
+                timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:NO];
+    }
+    // in the default mode, so after any other modal window is closed
+    [self performSelector:@selector(openInvitation:) withObject:link afterDelay:0 inModes:@[NSDefaultRunLoopMode]];
+}
+
+- (void)openInvitation:(NSString *)link
+{
+    [NSApp activateIgnoringOtherApps:YES];
+    [MacSVGJoinWindow showInvitation:link opener:^id(NSString * title)
+    {
+        return [MacSVGDocument openCopyWithDisplayName:title];
+    }];
 }
 
 //==================================================================================

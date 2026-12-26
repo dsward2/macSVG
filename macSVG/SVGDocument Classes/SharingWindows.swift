@@ -163,10 +163,21 @@ private struct HostView: View {
                 NSPasteboard.general.setString(host.code.text, forType: .string)
             }
             Button("New Code", action: host.makeNewCode)
-                .help("The old code stops working. Those who have joined stay.")
+                .help("The old code stops working, and links with it too. Those who have joined stay.")
+        }
+        let link = SharingInvitation(code: host.code, name: host.announcedName, addresses: LocalAddress.all.map { "\($0.address):\(port)" }).url
+        HStack {
+            Text("Or send a link:")
+            Spacer()
+            ShareLink("Invite…", item: link)
+                .help("Send the link with AirDrop, Messages or Mail")
+            Button("Copy Link") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(link.absoluteString, forType: .string)
+            }
         }
         VStack(alignment: .leading, spacing: 2) {
-            Text("In the list, this Mac is “\(host.name)”.")
+            Text("In the list, this Mac is “\(host.announcedName)”.")
             Text("If the list is empty, or on a VPN, people can type the address:")
             ForEach(LocalAddress.all, id: \.self) {
                 Text("\($0.address):\(String(port))" + ($0.isVPN ? " (VPN)" : "")).textSelection(.enabled)
@@ -194,7 +205,7 @@ private struct PersonView: View {
         } else {
             HStack {
                 Text(person.name).lineLimit(1).truncationMode(.middle)
-                if person.state == .away { Text("connection lost").foregroundStyle(.secondary) }
+                if person.state == .away { Text("Reconnecting…").foregroundStyle(.secondary) }
                 Spacer()
                 Picker("Permission", selection: Binding(get: { person.mayEdit }, set: { host.setMayEdit($0, for: person.id) })) {
                     Text("View Only").tag(false)
@@ -245,8 +256,11 @@ final class JoinWindow: NSObject {
 
     let browser = SharingBrowser()
     var selection: NWEndpoint?
-    var usesAddress = false
+    enum Way { case list, address, link }
+
+    var way = Way.list
     var address = ""
+    var link = ""
     var code = ""
     var name = SharingName.current
     private(set) var guest: SharingGuest?
@@ -264,6 +278,23 @@ final class JoinWindow: NSObject {
         join.window?.makeKeyAndOrderFront(nil)
     }
 
+    /// For someone who has clicked an invitation. The link can come from anywhere, so nothing is connected yet.
+    @objc(showInvitation:opener:)
+    static func show(invitation link: String, opener: @escaping (String) -> SharableDocument?) {
+        guard DocumentSharing.allowsSharedDocuments else {
+            let alert = NSAlert()
+            alert.messageText = "This copy of macSVG cannot join shared documents yet"
+            alert.informativeText = "Sharing documents is still being tested, and it is turned off."
+            alert.runModal()
+            return
+        }
+        show(opener: opener)
+        guard let join = current, join.guest == nil else { return }
+        join.way = .link
+        join.link = link
+        join.problem = nil
+    }
+
     private init(_ opener: @escaping (String) -> SharableDocument?) {
         self.opener = opener
         super.init()
@@ -277,7 +308,7 @@ final class JoinWindow: NSObject {
         observer = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { self?.didClose() }
         }
-        if DocumentSharing.isOnThisMacOnly { usesAddress = true } else { browser.start() }
+        if DocumentSharing.isOnThisMacOnly { way = .address } else { browser.start() }
     }
 
     private func didClose() {
@@ -291,30 +322,45 @@ final class JoinWindow: NSObject {
     /// The selected Mac, if it is still there
     private var selected: SharingBrowser.Found? { browser.found.first { $0.endpoint == selection } }
 
-    private var endpoint: NWEndpoint? {
-        usesAddress ? SharingBrowser.endpoint(address: address) : selected?.endpoint
+    var invitation: SharingInvitation? { SharingInvitation(link: link) }
+
+    var canJoin: Bool {
+        guard guest == nil, !name.allSatisfy(\.isWhitespace) else { return false }
+        return switch way {
+        case .list: selected != nil && !code.isEmpty
+        case .address: SharingNetwork.endpoint(address: address) != nil && !code.isEmpty
+        case .link: invitation != nil
+        }
     }
 
-    var canJoin: Bool { guest == nil && endpoint != nil && !code.isEmpty && !name.allSatisfy(\.isWhitespace) }
-
     func start() {
-        guard canJoin, let endpoint else { return }
-        guard let code = InvitationCode(typed: code) else {
+        guard canJoin else { return }
+        let endpoints: [NWEndpoint], owner: String
+        switch way {
+        case .list:
+            endpoints = selected.map { [$0.endpoint] } ?? []
+            owner = selected?.name ?? ""
+        case .address:
+            endpoints = SharingNetwork.endpoint(address: address).map { [$0] } ?? []
+            owner = address
+        case .link:
+            endpoints = invitation?.endpoints(usesBonjour: !DocumentSharing.isOnThisMacOnly) ?? []
+            owner = invitation.map { SharingNetwork.displayName($0.name) } ?? ""
+        }
+        guard let code = way == .link ? invitation?.code : InvitationCode(typed: code) else {
             problem = "This is not an invitation code. It has 16 letters and digits, such as K7QF-2MXD-9TRA-HW3P."
             return
         }
         SharingName.current = name
         problem = nil
-        let owner = usesAddress ? address : selected?.name ?? ""
-        let guest = SharingGuest(endpoint, code: code, name: name, isOnThisMacOnly: DocumentSharing.isOnThisMacOnly)
+        let guest = SharingGuest(endpoints, code: code, name: name, isOnThisMacOnly: DocumentSharing.isOnThisMacOnly)
         guest.didEnd = { [weak self] in self?.didFail($0) }
         guest.didJoin = { [weak self, weak guest] in
             guard let self, let guest else { return }
             self.isReceiving = true
-            DocumentSharing.follow(guest) { [weak self] _ in
+            DocumentSharing.follow(guest, ownerName: owner) { [weak self] _ in
                 guard let self else { return nil }
                 let document = self.opener(guest.title)
-                document?.windowForSheet?.subtitle = "Shared by \(owner)"
                 self.guest = nil        // the document has it now
                 self.window?.close()
                 return document
@@ -356,19 +402,32 @@ private struct JoinView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Group {
-                Picker("Find the document by", selection: $join.usesAddress) {
-                    Text("List").tag(false)
-                    Text("Address").tag(true)
+                Picker("Find the document by", selection: $join.way) {
+                    Text("List").tag(JoinWindow.Way.list)
+                    Text("Address").tag(JoinWindow.Way.address)
+                    Text("Link").tag(JoinWindow.Way.link)
                 }
                 .pickerStyle(.segmented)
-                if join.usesAddress {
+                switch join.way {
+                case .list: list
+                case .address:
                     LabeledContent("Address:") { TextField("Address", text: $join.address, prompt: Text("192.168.1.20:50123")).labelsHidden() }
-                } else {
-                    list
+                case .link:
+                    LabeledContent("Invitation link:") {
+                        TextField("Invitation link", text: $join.link, prompt: Text("macsvg://join…")).labelsHidden()
+                    }
+                    if let invitation = join.invitation {
+                        Text("“\(SharingNetwork.displayName(invitation.name))” invites you to a shared document. Join only if you know who sent this.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if !join.link.isEmpty {
+                        Text("This is not an invitation link, or a part of it is missing.").foregroundStyle(.red)
+                    }
                 }
-                LabeledContent("Invitation code:") {
-                    TextField("Invitation code", text: $join.code, prompt: Text("XXXX-XXXX-XXXX-XXXX"))
-                        .labelsHidden().font(.body.monospaced())
+                if join.way != .link {
+                    LabeledContent("Invitation code:") {
+                        TextField("Invitation code", text: $join.code, prompt: Text("XXXX-XXXX-XXXX-XXXX"))
+                            .labelsHidden().font(.body.monospaced())
+                    }
                 }
                 LabeledContent("Your name:") { TextField("Your name", text: $join.name).labelsHidden() }
             }
@@ -386,7 +445,8 @@ private struct JoinView: View {
                 if join.guest != nil {
                     Button("Cancel", action: join.cancel).keyboardShortcut(.cancelAction)
                 } else {
-                    Button("Join", action: join.start).keyboardShortcut(.defaultAction).disabled(!join.canJoin)
+                    // Return must not accept a link that a web page has opened
+                    Button("Join", action: join.start).keyboardShortcut(join.way == .link ? nil : .defaultAction).disabled(!join.canJoin)
                 }
             }
         }

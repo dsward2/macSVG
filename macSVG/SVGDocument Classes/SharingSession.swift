@@ -37,6 +37,8 @@ final class SharingHost {
     private(set) var code = InvitationCode()
     private(set) var people: [Person] = []
     let name: String
+    /// The name in the list. It is different if another Mac has the same name.
+    private(set) var announcedName: String
 
     /// What people see after joining
     @ObservationIgnored var title: () -> String = { "" }
@@ -60,6 +62,7 @@ final class SharingHost {
 
     init(name: String, isOnThisMacOnly: Bool = false) {
         self.name = SharingNetwork.displayName(name)
+        announcedName = self.name
         self.isOnThisMacOnly = isOnThisMacOnly
     }
 
@@ -93,6 +96,10 @@ final class SharingHost {
                 default: break
                 }
             }
+        }
+        listener.serviceRegistrationUpdateHandler = { [weak self] change in
+            guard case let .add(.service(name, _, _, _)) = change else { return }
+            MainActor.assumeIsolated { self?.announcedName = name }
         }
         listener.newConnectionHandler = { [weak self, weak listener] connection in
             MainActor.assumeIsolated {
@@ -234,6 +241,7 @@ final class SharingHost {
         connection.allowLargeMessages()
         connection.send(SharingAnswer(result: SharingAnswer.Result.accepted.rawValue, title: title(),
                                       mayEdit: people[index].mayEdit, ticket: tickets[id]))
+        connection.startSignals()
         // It can have changed while the person was away
         if isBack { connection.send(SharingPacket.code(code)) } else { didJoin(people[index]) }
     }
@@ -296,44 +304,91 @@ final class SharingGuest {
     @ObservationIgnored var didReceive: (SharingMessage) -> Void = { _ in }
     /// Not after `leave()`
     @ObservationIgnored var didEnd: (String) -> Void = { _ in }
+    /// The connection was lost, or is back
+    @ObservationIgnored var didChangeConnection: () -> Void = {}
 
     @ObservationIgnored var timeToReturn = 60.0
-    @ObservationIgnored var timeBetweenAttempts = 2.0
+    @ObservationIgnored var timeBetweenAttempts = 1.0
 
-    @ObservationIgnored private let endpoint: NWEndpoint
+    @ObservationIgnored private let endpoints: [NWEndpoint]
     @ObservationIgnored private let name: String
     @ObservationIgnored private let isOnThisMacOnly: Bool
     @ObservationIgnored private var code: InvitationCode
     @ObservationIgnored private var ticket: Data?
     @ObservationIgnored private var connection: SharingConnection?
+    /// One for each endpoint, until the first one is connected
+    @ObservationIgnored private var attempts: [SharingConnection] = []
+    @ObservationIgnored private var problems: [SharingConnection.Problem] = []
     @ObservationIgnored private var lostSince: Date?
 
-    init(_ endpoint: NWEndpoint, code: InvitationCode, name: String, isOnThisMacOnly: Bool = false) {
-        self.endpoint = endpoint
+    /// All endpoints are the same Mac. The first one that answers is used.
+    init(_ endpoints: [NWEndpoint], code: InvitationCode, name: String, isOnThisMacOnly: Bool = false) {
+        self.endpoints = endpoints
         self.code = code
         self.name = name
         self.isOnThisMacOnly = isOnThisMacOnly
     }
 
     func start() {
-        let connection = SharingConnection(NWConnection(to: endpoint, using: SharingNetwork.parameters(code: code, isOnThisMacOnly: isOnThisMacOnly)))
-        connection.didConnect = { [weak self, weak connection] in
-            guard let self, let connection, connection === self.connection else { return }
-            connection.allowLargeMessages()
-            connection.send(SharingRequest(name: self.name, ticket: self.ticket))
-            if self.ticket == nil { self.status = .asking }
+        problems = []
+        attempts = endpoints.map { endpoint in
+            let connection = NWConnection(to: endpoint, using: SharingNetwork.parameters(code: code, isOnThisMacOnly: isOnThisMacOnly))
+            // Someone who comes back should not wait for an attempt that began while there was no network
+            return SharingConnection(connection, timeToConnect: ticket == nil ? 15 : 5)
         }
+        for attempt in attempts {
+            attempt.didConnect = { [weak self, weak attempt] in
+                if let self, let attempt { self.didConnect(attempt) }
+            }
+            attempt.didEnd = { [weak self, weak attempt] problem in
+                guard let self, let attempt, self.attempts.contains(where: { $0 === attempt }) else { return }
+                self.attempts.removeAll { $0 === attempt }
+                self.problems.append(problem)
+                if self.attempts.isEmpty { self.didLose(self.mostUsefulProblem) }
+            }
+            attempt.start()
+        }
+        if attempts.isEmpty { end(Self.text(.unreachable)) }
+    }
+
+    private func didConnect(_ connection: SharingConnection) {
+        guard attempts.contains(where: { $0 === connection }) else { return }
+        for other in attempts where other !== connection { other.close() }
+        attempts = []
+        self.connection = connection
         connection.didReceive = { [weak self] in self?.receiveAnswer($0) }
         connection.didEnd = { [weak self] in self?.didLose($0) }
-        self.connection = connection
-        connection.start()
+        connection.allowLargeMessages()
+        connection.send(SharingRequest(name: name, ticket: ticket))
+        if ticket == nil { status = .asking } else {
+            // The answer to someone who comes back does not need a person
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self, weak connection] in
+                MainActor.assumeIsolated {
+                    guard let self, let connection, connection === self.connection, self.status == .returning else { return }
+                    connection.close()
+                    self.didLose(.lost)
+                }
+            }
+        }
+    }
+
+    /// Another Mac can have one of the addresses, so a wrong code says more than one that is not reachable.
+    private var mostUsefulProblem: SharingConnection.Problem {
+        for problem in [SharingConnection.Problem.wrongCode, .notAllowed, .notSecure] where problems.contains(problem) { return problem }
+        return problems.first ?? .unreachable
     }
 
     func leave() {
         if status == .joined { connection?.send(SharingPacket.goodbye(.left)) }
+        disconnect()
+        status = .ended("")
+    }
+
+    private func disconnect() {
         connection?.close()
         connection = nil
-        status = .ended("")
+        attempts.forEach { $0.close() }
+        attempts = []
     }
 
     func send(_ message: SharingMessage) {
@@ -342,8 +397,7 @@ final class SharingGuest {
     }
 
     private func end(_ reason: String) {
-        connection?.close()
-        connection = nil
+        disconnect()
         if case .ended = status { return }
         status = .ended(reason)
         didEnd(reason)
@@ -361,7 +415,8 @@ final class SharingGuest {
             lostSince = nil
             status = .joined
             connection?.didReceive = { [weak self] in self?.receivePacket($0) }
-            if !isBack { didJoin() }
+            connection?.startSignals()
+            isBack ? didChangeConnection() : didJoin()
         case .declined: end("The owner of the document declined.")
         case .full: end("The largest number of people has joined already.")
         case .ended: end("The document is not shared with you anymore.")
@@ -389,10 +444,13 @@ final class SharingGuest {
         let since = lostSince ?? Date()
         lostSince = since
         guard Date().timeIntervalSince(since) < timeToReturn else { return end(Self.text(.lost)) }
-        status = .returning
+        if status != .returning {
+            status = .returning
+            didChangeConnection()
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + timeBetweenAttempts) { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.status == .returning, self.connection == nil else { return }
+                guard let self, self.status == .returning, self.connection == nil, self.attempts.isEmpty else { return }
                 self.start()
             }
         }
@@ -455,16 +513,5 @@ final class SharingBrowser {
         browser?.cancel()
         browser = nil
         found = []
-    }
-
-    /// Such as `192.168.1.20:50123`, or `[fe80::1%en0]:50123`
-    static func endpoint(address: String) -> NWEndpoint? {
-        let address = address.trimmingCharacters(in: .whitespaces)
-        guard let colon = address.lastIndex(of: ":"), let number = UInt16(address[address.index(after: colon)...]), number > 0,
-              let port = NWEndpoint.Port(rawValue: number) else { return nil }
-        var host = String(address[..<colon])
-        if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) } else if host.contains(":") { return nil }
-        guard !host.isEmpty, !host.contains(where: \.isWhitespace) else { return nil }
-        return .hostPort(host: NWEndpoint.Host(host), port: port)
     }
 }

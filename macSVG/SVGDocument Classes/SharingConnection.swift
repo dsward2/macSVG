@@ -42,6 +42,57 @@ struct InvitationCode: Codable, Hashable, Sendable {
     }
 }
 
+/// Everything that someone needs to join, as a link: `macsvg://join?code=…&name=…&at=192.168.1.20:50123`
+struct SharingInvitation: Hashable, Sendable {
+    static let scheme = "macsvg"
+    private static let largestNumberOfAddresses = 8
+
+    var code: InvitationCode
+    /// The name of the Mac in the list
+    var name: String
+    /// Such as `192.168.1.20:50123`. The first one that answers is used.
+    var addresses: [String]
+
+    init(code: InvitationCode, name: String, addresses: [String]) {
+        self.code = code
+        self.name = name
+        self.addresses = Array(addresses.prefix(Self.largestNumberOfAddresses))
+    }
+
+    /// Nil if it is not an invitation. Any web page can have such a link, so do not connect before the person agrees.
+    init?(link: String) {
+        let link = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard link.utf8.count <= 2000, let parts = URLComponents(string: link), parts.scheme?.lowercased() == Self.scheme,
+              parts.host?.lowercased() == "join", let items = parts.queryItems,
+              let code = items.first(where: { $0.name == "code" })?.value.flatMap(InvitationCode.init(typed:)) else { return nil }
+        let addresses = items.filter { $0.name == "at" }.compactMap(\.value)
+        // Numbers only, because nobody looks at them
+        guard addresses.allSatisfy({ SharingNetwork.endpoint(address: $0, allowsNames: false) != nil }),
+              addresses.count <= Self.largestNumberOfAddresses else { return nil }
+        let name = items.first { $0.name == "name" }?.value ?? ""
+        guard !(name.isEmpty && addresses.isEmpty) else { return nil }
+        self.init(code: code, name: name, addresses: addresses)
+    }
+
+    var url: URL {
+        var parts = URLComponents()
+        parts.scheme = Self.scheme
+        parts.host = "join"
+        parts.queryItems = [URLQueryItem(name: "code", value: code.text), URLQueryItem(name: "name", value: name)]
+            + addresses.map { URLQueryItem(name: "at", value: $0) }
+        // URLComponents leaves + as it is, and some apps make a space of it
+        parts.percentEncodedQuery = parts.percentEncodedQuery?.replacing("+", with: "%2B")
+        return parts.url!
+    }
+
+    /// `usesBonjour` also finds the Mac by its name, such as after its address has changed.
+    func endpoints(usesBonjour: Bool) -> [NWEndpoint] {
+        let named: [NWEndpoint] = usesBonjour && !name.isEmpty && name.utf8.count <= 63
+            ? [.service(name: name, type: SharingNetwork.bonjourType, domain: "local", interface: nil)] : []
+        return named + addresses.compactMap { SharingNetwork.endpoint(address: $0, allowsNames: false) }
+    }
+}
+
 // MARK: - Network settings
 
 enum SharingNetwork {
@@ -92,6 +143,18 @@ enum SharingNetwork {
         return sec_protocol_metadata_get_negotiated_tls_ciphersuite(tls.securityProtocolMetadata).rawValue == cipherSuite
     }
 
+    /// Such as `192.168.1.20:50123`, `[fe80::1%en0]:50123`, or `my-mac.local:50123`
+    static func endpoint(address: String, allowsNames: Bool = true) -> NWEndpoint? {
+        let address = address.trimmingCharacters(in: .whitespaces)
+        guard let colon = address.lastIndex(of: ":"), let number = UInt16(address[address.index(after: colon)...]), number > 0,
+              let port = NWEndpoint.Port(rawValue: number) else { return nil }
+        var host = String(address[..<colon])
+        if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) } else if host.contains(":") { return nil }
+        guard !host.isEmpty, !host.contains(where: \.isWhitespace) else { return nil }
+        guard allowsNames || IPv4Address(host) != nil || IPv6Address(host) != nil else { return nil }
+        return .hostPort(host: NWEndpoint.Host(host), port: port)
+    }
+
     /// Names come from other people, and appear in windows.
     static func displayName(_ name: String) -> String {
         let allowed = name.unicodeScalars.map { scalar -> Character in
@@ -114,7 +177,7 @@ private extension Data {
 /// The first message of the person who wants to join. Newer versions of macSVG must keep the present fields.
 struct SharingRequest: Codable, Hashable, Sendable {
     /// Changes when older versions could not understand the messages anymore
-    static let currentFormat = 1
+    static let currentFormat = 2
 
     var format = currentFormat
     var name: String
@@ -148,6 +211,9 @@ enum SharingPacket: Codable, Sendable {
 // MARK: - Connection
 
 /// Sends and receives JSON messages, each after its length. Calls everything on the main thread.
+///
+/// Those who have joined also send an empty message every two seconds. TCP alone can take minutes to notice that the
+/// other Mac is gone, and after an interruption it waits longer and longer before it sends again.
 final class SharingConnection: @unchecked Sendable {
     enum Problem: Error, Hashable {
         case wrongCode, notAllowed, unreachable, lost, notSecure, badMessage
@@ -161,6 +227,8 @@ final class SharingConnection: @unchecked Sendable {
     /// The largest message from someone who may join, and from someone who may not yet
     static let largestMessage = 100 << 20
     static let largestRequest = 4096
+    static let timeBetweenSignals = 2.0
+    static let longestSilence = 6.0
 
     private let connection: NWConnection
     private let queue = DispatchQueue(label: "com.arkphone.macSVG.sharing")
@@ -168,18 +236,26 @@ final class SharingConnection: @unchecked Sendable {
     private var largest = SharingConnection.largestRequest
     private var isConnected = false
     private var bytesUnsent = 0
+    private var lastReceived = DispatchTime.now()
+    /// The main thread has a message. Nothing else is received until it is done.
+    private var isDelivering = false
+    private var signals: DispatchSourceTimer?
+    private let timeToConnect: Double
     // Only used on the main thread
     @MainActor private var isOver = false
 
-    init(_ connection: NWConnection) {
+    init(_ connection: NWConnection, timeToConnect: Double = 15) {
         self.connection = connection
+        self.timeToConnect = timeToConnect
     }
+
+    deinit { signals?.cancel() }
 
     @MainActor func start() {
         connection.stateUpdateHandler = { [weak self] in self?.stateDidChange($0) }
         connection.start(queue: queue)
         // Also for someone who connects and then says nothing
-        queue.asyncAfter(deadline: .now() + 15) { [weak self] in
+        queue.asyncAfter(deadline: .now() + timeToConnect) { [weak self] in
             guard let self, !isConnected else { return }
             end(.unreachable)
         }
@@ -190,6 +266,27 @@ final class SharingConnection: @unchecked Sendable {
         queue.async { self.largest = Self.largestMessage }
     }
 
+    /// Finds out from now on when the other Mac is silent. Both have to call this.
+    func startSignals() {
+        queue.async { [self] in
+            guard signals == nil else { return }
+            lastReceived = .now()
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.schedule(deadline: .now() + Self.timeBetweenSignals, repeating: Self.timeBetweenSignals)
+            timer.setEventHandler { [weak self] in self?.signal() }
+            signals = timer
+            timer.resume()
+        }
+    }
+
+    private func signal() {
+        if !isDelivering, Double(DispatchTime.now().uptimeNanoseconds - lastReceived.uptimeNanoseconds) / 1e9 > Self.longestSilence {
+            return end(.lost)
+        }
+        // A long message on its way says enough
+        if bytesUnsent == 0 { sendFrame(Data()) }
+    }
+
     /// `canBeLost` is for messages that come again if they are missing. They are left out if the network is too slow.
     func send(_ message: some Encodable & Sendable, canBeLost: Bool = false) {
         queue.async { [self] in
@@ -198,18 +295,23 @@ final class SharingConnection: @unchecked Sendable {
                 NSLog("A message of a shared document is too large.")
                 return
             }
-            var data = withUnsafeBytes(of: UInt32(body.count).bigEndian) { Data($0) }
-            data.append(body)
-            let count = data.count
-            bytesUnsent += count
-            connection.send(content: data, completion: .contentProcessed { [weak self] _ in self?.bytesUnsent -= count })
+            sendFrame(body)
         }
+    }
+
+    private func sendFrame(_ body: Data) {
+        var data = withUnsafeBytes(of: UInt32(body.count).bigEndian) { Data($0) }
+        data.append(body)
+        let count = data.count
+        bytesUnsent += count
+        connection.send(content: data, completion: .contentProcessed { [weak self] _ in self?.bytesUnsent -= count })
     }
 
     /// Sends what is left first. No more messages arrive.
     @MainActor func close() {
         isOver = true
         queue.async { [self] in
+            signals?.cancel()
             connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [connection] _ in
                 connection.cancel()
             })
@@ -245,7 +347,9 @@ final class SharingConnection: @unchecked Sendable {
         connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { [weak self] data, _, _, _ in
             guard let self else { return }
             guard let data, data.count == 4 else { return end(.lost) }
+            lastReceived = .now()
             let length = data.reduce(0) { $0 << 8 | Int($1) }
+            if length == 0, largest == Self.largestMessage { return receiveLength() }     // only a signal
             guard length > 0, length <= largest else { return end(.badMessage) }
             receive(length, after: Data())
         }
@@ -255,18 +359,25 @@ final class SharingConnection: @unchecked Sendable {
         connection.receive(minimumIncompleteLength: 1, maximumLength: min(missing, 1 << 18)) { [weak self] data, _, _, _ in
             guard let self else { return }
             guard let data, !data.isEmpty else { return end(.lost) }
+            lastReceived = .now()
             var body = start
             body.append(data)
             if data.count < missing { return receive(missing - data.count, after: body) }
             // The next one only after this one is done, so that they cannot pile up
+            isDelivering = true
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { if !self.isOver { self.didReceive(body) } }
-                self.queue.async { self.receiveLength() }
+                self.queue.async {
+                    self.isDelivering = false
+                    self.lastReceived = .now()
+                    self.receiveLength()
+                }
             }
         }
     }
 
     private func end(_ problem: Problem) {
+        signals?.cancel()
         connection.cancel()
         onMain {
             $0.isOver = true

@@ -42,6 +42,7 @@ final class DocumentSharing: NSObject {
     /// The connections to other Macs
     private(set) var host: SharingHost?
     private(set) var guest: SharingGuest?
+    private var ownerName = ""
     /// Makes the document when the first copy is here
     private var openDocument: ((XMLDocument) -> SharableDocument?)?
     private var timer: Timer?
@@ -148,7 +149,7 @@ final class DocumentSharing: NSObject {
     }
 
     /// For someone who has just joined. `openDocument` gets the first copy.
-    static func follow(_ guest: SharingGuest, openDocument: @escaping (XMLDocument) -> SharableDocument?) {
+    static func follow(_ guest: SharingGuest, ownerName: String, openDocument: @escaping (XMLDocument) -> SharableDocument?) {
         let sharing = DocumentSharing(nil)
         let follower = SharedDocumentFollower()
         follower.delegate = sharing
@@ -159,7 +160,13 @@ final class DocumentSharing: NSObject {
         // Keeps this object until there is a document
         guest.didReceive = { sharing.follower?.receive($0) }
         guest.didEnd = { [weak sharing] in sharing?.guestDidEnd($0) }
+        guest.didChangeConnection = { [weak sharing] in sharing?.showConnection() }
+        sharing.ownerName = ownerName
         sharing.start()
+    }
+
+    private func showConnection() {
+        document?.windowForSheet?.subtitle = "Shared by \(ownerName)" + (guest?.status == .returning ? " – Reconnecting…" : "")
     }
 
     /// The copy is an ordinary document from now on, and not saved yet.
@@ -277,6 +284,7 @@ extension DocumentSharing: SharedDocumentDelegate {
             document.sharing = self
             document.replaceSvgXmlDocument(byCopy: newDocument)
             guest?.didReceive = { [weak self] in self?.follower?.receive($0) }
+            showConnection()
         }
     }
 
