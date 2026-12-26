@@ -419,6 +419,33 @@ final class SharingSessionTests: XCTestCase {
         await wait("gone") { left == 1 && self.host.people.isEmpty }
     }
 
+    /// The time to return begins again with each loss.
+    func testLosingTwice() async throws {
+        let wire = try Wire(to: port!), wirePort = await wire.start()
+        defer { wire.stop() }
+        var left = 0
+        host.didLeave = { _ in left += 1 }
+        host.timeToReturn = 4
+        let guest = guest("Ann", port: wirePort)
+        guest.timeBetweenAttempts = 0.1
+        await wait("asking") { self.host.people.count == 1 }
+        host.accept(host.people[0].id, mayEdit: true)
+        await wait("joined") { guest.status == .joined }
+        wire.cut(true)
+        await wait("away") { self.host.people[0].state == .away }
+        wire.cut(false)
+        await wait("back") { guest.status == .joined && self.host.people[0].state == .joined }
+        try await Task.sleep(for: .seconds(2))
+        wire.cut(true)
+        await wait("away again") { self.host.people[0].state == .away }
+        // After the end of the time of the first loss, but not of the second one
+        try await Task.sleep(for: .seconds(2.7))
+        XCTAssertEqual(host.people.map(\.state), [.away])
+        wire.cut(false)
+        await wait("back again") { guest.status == .joined }
+        XCTAssertEqual(left, 0)
+    }
+
     // MARK: - people who send something else
 
     /// Has the code, but is not macSVG

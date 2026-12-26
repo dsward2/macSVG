@@ -46,6 +46,8 @@ final class DocumentSharing: NSObject {
     /// Makes the document when the first copy is here
     private var openDocument: ((XMLDocument) -> SharableDocument?)?
     private var timer: Timer?
+    /// Without this, macOS slows down the timers of an app that nobody looks at, and the other Mac takes it for lost.
+    private var activity: NSObjectProtocol?
     private var ticks = 0
 
     /// What could not be kept of the own edits
@@ -185,15 +187,26 @@ final class DocumentSharing: NSObject {
     // MARK: - time
 
     private func start() {
+        if activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Shared document")
+        }
         // Also during a drag, so not in the default mode only
         let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
-                guard let self, self.document != nil || self.openDocument != nil else { return timer.invalidate() }
+                guard let self, self.document != nil || self.openDocument != nil else {
+                    self?.endActivity()
+                    return timer.invalidate()
+                }
                 self.tick()
             }
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+    }
+
+    private func endActivity() {
+        activity.map(ProcessInfo.processInfo.endActivity)
+        activity = nil
     }
 
     private func tick() {
@@ -215,6 +228,7 @@ final class DocumentSharing: NSObject {
 
     /// The copies stay as they are. Each one is an ordinary document then.
     @objc func stop() {
+        endActivity()
         timer?.invalidate()
         timer = nil
         owner = nil

@@ -97,6 +97,9 @@ struct SharingInvitation: Hashable, Sendable {
 
 enum SharingNetwork {
     static let bonjourType = "_macsvg._tcp"
+    /// How long someone whose connection is lost can come back without asking again. A Mac can need more than a minute
+    /// to find its network again.
+    static let timeToReturn = 600.0
 
     /// Both Macs prove that they know the code, without sending it. Each connection has keys of its own (ECDHE), so
     /// someone who learns the code later still cannot read what they recorded. TLS 1.3 has no such codes on macOS.
