@@ -11,6 +11,8 @@
 #import "MacSVGPanelProtocols.h"
 
 @class MacSVGOutlinePaneController;
+@class MacSVGTimelinePaneController;
+@class TimelineLabelsTableViewDelegate;
 @class MacSVGEditCommandList;
 @class FilterGeneratorWindowController;
 @class AnimationHelperWindowController;
@@ -66,10 +68,13 @@
     IBOutlet NSSplitView * leftMiddleRightSplitView;        // elements(left)/webview(middle)/attributes(right)
     IBOutlet NSSplitView * elementsTopBottomSplitView;      // top/bottom
     IBOutlet NSSplitView * attributesTopBottomSplitView;    // top/bottom
-    IBOutlet NSSplitView * timelineLeftRightSplitView;      // left/right
+    NSSplitView * timelineLeftRightSplitView;      // left/right
     
     IBOutlet NSButton * webBrowserPreviewButton;
     MacSVGOutlinePaneController * outlinePane;
+    IBOutlet NSView * timelinePaneContainer;
+    MacSVGTimelinePaneController * timelinePane;
+    TimelineLabelsTableViewDelegate * timelineLabels;
     
     IBOutlet SVGtoCoreGraphicsConverter * svgToCoreGraphicsConverter;
     
@@ -135,7 +140,7 @@
 
 @property(weak) IBOutlet SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
 
-@property(weak) IBOutlet AnimationTimelineView * animationTimelineView;
+@property(weak) AnimationTimelineView * animationTimelineView;
 @property(weak) IBOutlet XMLOutlineController * xmlOutlineController;
 @property(weak) IBOutlet SVGElementsTableController * svgElementsTableController;
 @property(weak) IBOutlet EditorUIFrameController * editorUIFrameController;
@@ -144,9 +149,9 @@
 @property(weak) IBOutlet EmbeddedFontEncoder * embeddedFontEncoder;
 @property(weak) IBOutlet NSTextField * liveCoordinatesTextField;
 //@property(weak) IBOutlet NSTextField * liveInfoTextField;
-@property(weak) IBOutlet NSButton * enableAnimationCheckbox;       // shows animationEnabled
+@property(weak) NSButton * enableAnimationCheckbox;       // shows animationEnabled
 @property(nonatomic, assign) BOOL animationEnabled;                // kept in editorState
-@property(weak) IBOutlet NSButton * pausePlayAnimationButton;
+@property(weak) NSButton * pausePlayAnimationButton;
 
 @property(weak) IBOutlet NSButton * showElementHelpButton;
 

@@ -17,13 +17,13 @@
 {
 }
 
-@property(weak) IBOutlet MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property(weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 @property(weak) IBOutlet AnimationTimescaleView * animationTimescaleView; 
 @property(weak) IBOutlet SynchroScrollView * timelineScrollView;
 @property(weak) IBOutlet SynchroScrollView * timescaleScrollView;
 @property(weak) IBOutlet SynchroScrollView * labelScrollView;
     
-@property(weak) IBOutlet TimelineLabelsTableViewDelegate * timelineLabelsTableViewDelegate;    
+@property(weak) TimelineLabelsTableViewDelegate * timelineLabelsTableViewDelegate;
 
 @property(strong) NSMutableArray * timelineElementsArray;
 @property(assign) float timeValue;
