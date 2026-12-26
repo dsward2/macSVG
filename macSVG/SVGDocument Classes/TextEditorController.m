@@ -32,13 +32,8 @@
 
 - (void)connectToPane:(MacSVGAttributesPaneController *)pane
 {
-    textEditorView = pane.textEditorView;
+    textEditorScrollView = pane.textEditorScrollView;
     textEditorTextView = pane.textEditorTextView;
-
-    pane.textEditorSaveButton.target = self;
-    pane.textEditorSaveButton.action = @selector(saveChangesButtonAction:);
-    pane.textEditorRevertButton.target = self;
-    pane.textEditorRevertButton.action = @selector(revertButtonAction:);
 }
 
 
@@ -164,25 +159,20 @@
 
 -(void)setEnabled:(BOOL)enabled
 {
+    MacSVGEditorArea * editorArea = editorUIFrameController.editorArea;
+    
     if (enabled == YES)
     {
-        if (textEditorView.superview == NULL) 
+        if ([editorArea isShowingEditor:textEditorScrollView] == NO)
         {
-            NSView * attributeEditorFrameView = editorUIFrameController.editorPanelFrameView;
-            NSRect frameRect = attributeEditorFrameView.frame;
-            textEditorView.frame = frameRect;
-            textEditorView.bounds = frameRect;
-            
             textEditorTextView.textStorage.font = [NSFont fontWithName:@"Courier" size:11];
-        
-            [attributeEditorFrameView addSubview:textEditorView];
-            
+            [editorArea showEditor:textEditorScrollView textEditor:self];
             [self reloadData];
         }
     }
     else
     {
-        [textEditorView removeFromSuperview];
+        [editorArea hideEditor:textEditorScrollView];
     }
 }
 

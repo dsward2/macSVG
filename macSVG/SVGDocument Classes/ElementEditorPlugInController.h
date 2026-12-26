@@ -18,7 +18,6 @@
 {
     __weak SVGXMLDOMSelectionManager * svgXMLDOMSelectionManager;
     __weak EditorUIFrameController * editorUIFrameController;
-    NSView * elementEditorPlugInView;
 }
 
 @property(weak) NSScrollView * pluginHostScrollView;

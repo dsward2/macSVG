@@ -25,14 +25,14 @@
 @class ValidAttributesController;
 @class MacSVGPlugin;
 @class MacSVGAttributesPaneController;
+@class MacSVGEditorArea;
 
 @interface EditorUIFrameController : NSObject <MacSVGDocumentObject>
 {
 }
 @property(weak) XMLAttributesTableController * xmlAttributesTableController;
 
-@property(weak) NSView * editorPanelFrameView;
-@property(weak) NSPopUpButton * editorPanelPopUpButton;
+@property(weak) MacSVGEditorArea * editorArea;       // the menu with editors and the place for the editor
 
 @property(weak) MacSVGDocumentWindowController * macSVGDocumentWindowController;
 
@@ -52,8 +52,6 @@
 - (void)connectToPane:(MacSVGAttributesPaneController *)pane;     // called once, before the other methods here. Connects the five editors too.
 
 - (MacSVGPlugin *)currentPlugin;
-
-- (IBAction)setEditorFrameContent:(id)sender;
 
 - (void)setAttributeEditorView;
 - (void)setTextEditorView;

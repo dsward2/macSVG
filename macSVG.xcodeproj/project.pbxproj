@@ -691,6 +691,7 @@
 		0E5C7A672F0A1B2C003D4E51 /* ToolSettingsPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A662F0A1B2C003D4E51 /* ToolSettingsPopover.swift */; };
 		0E5C7A692F0A1B2C003D4E51 /* ToolPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A682F0A1B2C003D4E51 /* ToolPalette.swift */; };
 		0E5C7A6B2F0A1B2C003D4E51 /* PanelHeaderBars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A6A2F0A1B2C003D4E51 /* PanelHeaderBars.swift */; };
+		0E5C7A862F0A1B2C003D4E51 /* EditorArea.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A852F0A1B2C003D4E51 /* EditorArea.swift */; };
 		0E5C7A702F0A1B2C003D4E51 /* OutlinePaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A6F2F0A1B2C003D4E51 /* OutlinePaneController.swift */; };
 		0E5C7A7A2F0A1B2C003D4E51 /* AttributesPaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A792F0A1B2C003D4E51 /* AttributesPaneController.swift */; };
 		0E5C7A7F2F0A1B2C003D4E51 /* CanvasPaneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A7E2F0A1B2C003D4E51 /* CanvasPaneController.swift */; };
@@ -2568,6 +2569,7 @@
 		0E5C7A662F0A1B2C003D4E51 /* ToolSettingsPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolSettingsPopover.swift; sourceTree = "<group>"; };
 		0E5C7A682F0A1B2C003D4E51 /* ToolPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolPalette.swift; sourceTree = "<group>"; };
 		0E5C7A6A2F0A1B2C003D4E51 /* PanelHeaderBars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelHeaderBars.swift; sourceTree = "<group>"; };
+		0E5C7A852F0A1B2C003D4E51 /* EditorArea.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorArea.swift; sourceTree = "<group>"; };
 		0E5C7A6F2F0A1B2C003D4E51 /* OutlinePaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutlinePaneController.swift; sourceTree = "<group>"; };
 		0E5C7A792F0A1B2C003D4E51 /* AttributesPaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttributesPaneController.swift; sourceTree = "<group>"; };
 		0E5C7A7E2F0A1B2C003D4E51 /* CanvasPaneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasPaneController.swift; sourceTree = "<group>"; };
@@ -4751,6 +4753,7 @@
 				0E5C7A662F0A1B2C003D4E51 /* ToolSettingsPopover.swift */,
 				0E5C7A682F0A1B2C003D4E51 /* ToolPalette.swift */,
 				0E5C7A6A2F0A1B2C003D4E51 /* PanelHeaderBars.swift */,
+				0E5C7A852F0A1B2C003D4E51 /* EditorArea.swift */,
 				0E5C7A6F2F0A1B2C003D4E51 /* OutlinePaneController.swift */,
 				0E5C7A792F0A1B2C003D4E51 /* AttributesPaneController.swift */,
 				0E5C7A7E2F0A1B2C003D4E51 /* CanvasPaneController.swift */,
@@ -6857,6 +6860,7 @@
 				0E5C7A672F0A1B2C003D4E51 /* ToolSettingsPopover.swift in Sources */,
 				0E5C7A692F0A1B2C003D4E51 /* ToolPalette.swift in Sources */,
 				0E5C7A6B2F0A1B2C003D4E51 /* PanelHeaderBars.swift in Sources */,
+				0E5C7A862F0A1B2C003D4E51 /* EditorArea.swift in Sources */,
 				0E5C7A702F0A1B2C003D4E51 /* OutlinePaneController.swift in Sources */,
 				0E5C7A7A2F0A1B2C003D4E51 /* AttributesPaneController.swift in Sources */,
 				0E5C7A7F2F0A1B2C003D4E51 /* CanvasPaneController.swift in Sources */,

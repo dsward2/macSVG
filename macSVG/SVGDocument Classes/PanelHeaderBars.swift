@@ -15,7 +15,7 @@ import SwiftUI
 final class PanelHeaderBars: NSObject {
     /// The bar below the XML outline
     @objc static func makeOutlineBar(state: MacSVGEditorState, outline: any MacSVGOutlineEditing) -> NSView {
-        HeaderBarHostingView(rootView: OutlineHeaderBar(state: state) { [weak outline] action, button in
+        FillingHostingView(rootView: OutlineHeaderBar(state: state) { [weak outline] action, button in
             switch action {
             case .add: outline?.addElementAction(nil)
             case .delete: outline?.deleteElementAction(nil)
@@ -31,7 +31,7 @@ final class PanelHeaderBars: NSObject {
     /// The bar below the table of attributes
     @objc static func makeAttributesBar(state: MacSVGEditorState, table: any MacSVGAttributesTableEditing,
                                         window: any MacSVGAttributeHelpShowing) -> NSView {
-        HeaderBarHostingView(rootView: AttributesHeaderBar(
+        FillingHostingView(rootView: AttributesHeaderBar(
             state: state,
             add: { [weak table] in table?.addAttributeAction(nil) },
             delete: { [weak table] in table?.deleteAttributeAction(nil) },
@@ -40,7 +40,7 @@ final class PanelHeaderBars: NSObject {
 
     /// The two buttons above the tool palette, which show the tools or the list of SVG elements
     @objc static func makeToolsAndElementsSwitch(state: MacSVGEditorState, window: any MacSVGElementsPanelShowing) -> NSView {
-        HeaderBarHostingView(rootView: ToolsAndElementsSwitch(state: state) { [weak window] showElements in
+        FillingHostingView(rootView: ToolsAndElementsSwitch(state: state) { [weak window] showElements in
             if showElements {
                 window?.svgElementsButtonClicked(nil)
             } else {
@@ -51,7 +51,7 @@ final class PanelHeaderBars: NSObject {
 }
 
 /// Fills its container, whatever size that has
-private final class HeaderBarHostingView<Content: View>: NSHostingView<Content> {
+final class FillingHostingView<Content: View>: NSHostingView<Content> {
     required init(rootView: Content) {
         super.init(rootView: rootView)
         sizingOptions = []

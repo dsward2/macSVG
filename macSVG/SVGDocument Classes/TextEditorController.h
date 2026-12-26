@@ -8,14 +8,15 @@
 
 #import <Foundation/Foundation.h>
 #import "MacSVGDocumentObjects.h"
+#import "MacSVGPanelProtocols.h"
 
 @class EditorUIFrameController;
 @class MacSVGAttributesPaneController;
 
-@interface TextEditorController : NSObject <MacSVGDocumentObject>
+@interface TextEditorController : NSObject <MacSVGDocumentObject, MacSVGTextEditing>
 {
     __weak EditorUIFrameController * editorUIFrameController;
-    NSView * textEditorView;
+    NSScrollView * textEditorScrollView;
     NSTextView * textEditorTextView;
 }
 
