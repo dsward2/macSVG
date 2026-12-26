@@ -1,0 +1,409 @@
+//
+//  SharingWindows.swift
+//  macSVG
+//
+//  Copyright © 2026 ArkPhone LLC. All rights reserved.
+//
+
+import AppKit
+import Network
+import Observation
+import SwiftUI
+
+/// The name that others see. It starts as the name of the Mac.
+@MainActor
+private enum SharingName {
+    static var current: String {
+        get { UserDefaults.standard.string(forKey: "SharingName") ?? Host.current().localizedName ?? "Mac" }
+        set { UserDefaults.standard.set(newValue, forKey: "SharingName") }
+    }
+}
+
+// MARK: - Share Document
+
+/// The window of the one who shares a document: the invitation code, and who may join.
+@MainActor
+@Observable
+@objc(MacSVGShareWindow)
+final class ShareWindow: NSObject {
+    @ObservationIgnored private static var open: [ShareWindow] = []
+
+    @ObservationIgnored private weak var document: SharableDocument?
+    @ObservationIgnored private var window: NSWindow?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    fileprivate var host: SharingHost?
+    var name = SharingName.current
+
+    @objc(showForDocument:)
+    static func show(for document: SharableDocument) {
+        if document.sharing?.isFollowing ?? false {
+            let alert = NSAlert()
+            alert.messageText = "This document is shared by someone else"
+            alert.informativeText = "To share it yourself, save a copy, and open that."
+            if let window = document.windowForSheet { alert.beginSheetModal(for: window) } else { alert.runModal() }
+            return
+        }
+        let share = open.first { $0.document === document } ?? ShareWindow(document)
+        share.window?.makeKeyAndOrderFront(nil)
+    }
+
+    private init(_ document: SharableDocument) {
+        self.document = document
+        super.init()
+        let window = NSWindow(contentViewController: NSHostingController(rootView: ShareView(share: self)))
+        window.title = "Share “\(document.displayName ?? "")”"
+        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.center()
+        self.window = window
+        Self.open.append(self)
+
+        // Closing this window does not stop sharing. Share Document shows it again.
+        observe(window) { $0.host == nil ? $0.forget() : () }
+        if let documentWindow = document.windowForSheet {
+            observe(documentWindow) {
+                $0.window?.close()
+                $0.forget()
+            }
+        }
+    }
+
+    private func observe(_ window: NSWindow, _ action: @escaping @MainActor (ShareWindow) -> Void) {
+        observers.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { if let self { action(self) } }
+        })
+    }
+
+    private func forget() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        Self.open.removeAll { $0 === self }
+    }
+
+    func start() {
+        guard let document else { return }
+        SharingName.current = name
+        host = DocumentSharing.share(document, name: name)
+        host?.didAsk = { [weak self] _ in
+            // In front, but not the key window: what someone types must not answer the question
+            self?.window?.orderFront(nil)
+            NSApp.requestUserAttention(.criticalRequest)
+            NSSound(named: "Ping")?.play()
+        }
+    }
+
+    func stop() {
+        document?.sharing?.stopHost()
+        host = nil
+    }
+}
+
+private struct ShareView: View {
+    @Bindable var share: ShareWindow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let host = share.host { HostView(host: host, stop: share.stop) } else { start }
+        }
+        .padding(20)
+        .frame(width: 420, alignment: .leading)
+        .fixedSize()
+    }
+
+    @ViewBuilder private var start: some View {
+        Text("Others on the same local network or VPN can join and see your changes as you make them. You decide about each person.")
+            .fixedSize(horizontal: false, vertical: true)
+        LabeledContent("Your name:") { TextField("Your name", text: $share.name).labelsHidden() }
+        Text("Anyone on the network can see this name, but not the name of the document.")
+            .font(.callout).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        HStack {
+            Spacer()
+            Button("Start Sharing", action: share.start)
+                .keyboardShortcut(.defaultAction)
+                .disabled(share.name.allSatisfy(\.isWhitespace))
+        }
+    }
+}
+
+private struct HostView: View {
+    let host: SharingHost
+    let stop: () -> Void
+
+    var body: some View {
+        switch host.status {
+        case .starting: Text("Starting…")
+        case let .failed(reason): Text(reason).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+        case .ended: Text("Not shared")
+        case let .ready(port): invitation(port)
+        }
+        Divider()
+        if host.people.isEmpty {
+            Text("Nobody has joined yet.").foregroundStyle(.secondary)
+        }
+        ForEach(host.people) { PersonView(host: host, person: $0) }
+        Divider()
+        HStack {
+            Text("Everyone keeps a copy when you stop.").font(.callout).foregroundStyle(.secondary)
+            Spacer()
+            Button("Stop Sharing", action: stop)
+        }
+    }
+
+    @ViewBuilder private func invitation(_ port: UInt16) -> some View {
+        Text("Send this invitation code to the people who may ask to join:")
+        HStack {
+            Text(host.code.text).font(.title2.monospaced()).textSelection(.enabled)
+                .accessibilityLabel("Invitation code")
+                .accessibilityValue(host.code.text)
+            Spacer()
+            Button("Copy") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(host.code.text, forType: .string)
+            }
+            Button("New Code", action: host.makeNewCode)
+                .help("The old code stops working. Those who have joined stay.")
+        }
+        VStack(alignment: .leading, spacing: 2) {
+            Text("In the list, this Mac is “\(host.name)”.")
+            Text("If the list is empty, or on a VPN, people can type the address:")
+            ForEach(LocalAddress.all, id: \.self) {
+                Text("\($0.address):\(String(port))" + ($0.isVPN ? " (VPN)" : "")).textSelection(.enabled)
+            }
+        }
+        .font(.callout).foregroundStyle(.secondary)
+    }
+}
+
+private struct PersonView: View {
+    let host: SharingHost
+    let person: SharingHost.Person
+
+    var body: some View {
+        if person.state == .asking {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("“\(person.name)” wants to join.").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("View Only") { host.accept(person.id, mayEdit: false) }
+                    Button("Can Edit") { host.accept(person.id, mayEdit: true) }
+                    Spacer()
+                    Button("Decline") { host.decline(person.id) }
+                }
+            }
+        } else {
+            HStack {
+                Text(person.name).lineLimit(1).truncationMode(.middle)
+                if person.state == .away { Text("connection lost").foregroundStyle(.secondary) }
+                Spacer()
+                Picker("Permission", selection: Binding(get: { person.mayEdit }, set: { host.setMayEdit($0, for: person.id) })) {
+                    Text("View Only").tag(false)
+                    Text("Can Edit").tag(true)
+                }
+                .labelsHidden().fixedSize()
+                Button("Remove") { host.remove(person.id) }
+                    .help("Also makes a new invitation code")
+            }
+        }
+    }
+}
+
+/// An IPv4 address of this Mac that others can type
+private struct LocalAddress: Hashable {
+    var address: String
+    var isVPN: Bool
+
+    @MainActor static var all: [LocalAddress] {
+        if DocumentSharing.isOnThisMacOnly { return [LocalAddress(address: "127.0.0.1", isVPN: false)] }
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return [] }
+        defer { freeifaddrs(list) }
+        var result: [LocalAddress] = []
+        for item in sequence(first: list, next: { $0?.pointee.ifa_next }) {
+            guard let item = item?.pointee, let address = item.ifa_addr, address.pointee.sa_family == UInt8(AF_INET),
+                  item.ifa_flags & UInt32(IFF_UP) != 0 else { continue }
+            let interface = String(cString: item.ifa_name)
+            let isVPN = ["utun", "ipsec", "ppp", "tun", "tap", "wg"].contains { interface.hasPrefix($0) }
+            guard isVPN || interface.hasPrefix("en") else { continue }
+            var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(address, socklen_t(address.pointee.sa_len), &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            let found = LocalAddress(address: String(cString: name), isVPN: isVPN)
+            if !found.address.hasPrefix("169.254."), !result.contains(found) { result.append(found) }
+        }
+        return result.filter { !$0.isVPN } + result.filter(\.isVPN)
+    }
+}
+
+// MARK: - Join Shared Document
+
+/// The window for someone who wants to join
+@MainActor
+@Observable
+@objc(MacSVGJoinWindow)
+final class JoinWindow: NSObject {
+    @ObservationIgnored private static var current: JoinWindow?
+
+    let browser = SharingBrowser()
+    var selection: NWEndpoint?
+    var usesAddress = false
+    var address = ""
+    var code = ""
+    var name = SharingName.current
+    private(set) var guest: SharingGuest?
+    private(set) var isReceiving = false
+    private(set) var problem: String?
+
+    @ObservationIgnored private let opener: (String) -> SharableDocument?
+    @ObservationIgnored private var window: NSWindow?
+    @ObservationIgnored private var observer: NSObjectProtocol?
+
+    @objc(showWithOpener:)
+    static func show(opener: @escaping (String) -> SharableDocument?) {
+        let join = current ?? JoinWindow(opener)
+        current = join
+        join.window?.makeKeyAndOrderFront(nil)
+    }
+
+    private init(_ opener: @escaping (String) -> SharableDocument?) {
+        self.opener = opener
+        super.init()
+        let window = NSWindow(contentViewController: NSHostingController(rootView: JoinView(join: self)))
+        window.title = "Join Shared Document"
+        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.center()
+        self.window = window
+        observer = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.didClose() }
+        }
+        if DocumentSharing.isOnThisMacOnly { usesAddress = true } else { browser.start() }
+    }
+
+    private func didClose() {
+        cancel()
+        browser.stop()
+        observer.map(NotificationCenter.default.removeObserver)
+        observer = nil
+        if Self.current === self { Self.current = nil }
+    }
+
+    /// The selected Mac, if it is still there
+    private var selected: SharingBrowser.Found? { browser.found.first { $0.endpoint == selection } }
+
+    private var endpoint: NWEndpoint? {
+        usesAddress ? SharingBrowser.endpoint(address: address) : selected?.endpoint
+    }
+
+    var canJoin: Bool { guest == nil && endpoint != nil && !code.isEmpty && !name.allSatisfy(\.isWhitespace) }
+
+    func start() {
+        guard canJoin, let endpoint else { return }
+        guard let code = InvitationCode(typed: code) else {
+            problem = "This is not an invitation code. It has 16 letters and digits, such as K7QF-2MXD-9TRA-HW3P."
+            return
+        }
+        SharingName.current = name
+        problem = nil
+        let owner = usesAddress ? address : selected?.name ?? ""
+        let guest = SharingGuest(endpoint, code: code, name: name, isOnThisMacOnly: DocumentSharing.isOnThisMacOnly)
+        guest.didEnd = { [weak self] in self?.didFail($0) }
+        guest.didJoin = { [weak self, weak guest] in
+            guard let self, let guest else { return }
+            self.isReceiving = true
+            DocumentSharing.follow(guest) { [weak self] _ in
+                guard let self else { return nil }
+                let document = self.opener(guest.title)
+                document?.windowForSheet?.subtitle = "Shared by \(owner)"
+                self.guest = nil        // the document has it now
+                self.window?.close()
+                return document
+            }
+            // Until there is a document, a problem belongs in this window
+            let didEnd = guest.didEnd
+            guest.didEnd = { [weak self] reason in
+                didEnd(reason)
+                self?.didFail(reason)
+            }
+        }
+        self.guest = guest
+        guest.start()
+    }
+
+    func cancel() {
+        guest?.leave()
+        guest = nil
+        isReceiving = false
+    }
+
+    private func didFail(_ reason: String) {
+        guard guest != nil else { return }
+        guest = nil
+        isReceiving = false
+        problem = reason
+    }
+
+    var progress: String? {
+        guard let guest else { return nil }
+        if isReceiving { return "Receiving the document…" }
+        return guest.status == .asking ? "Waiting for the owner to let you in…" : "Connecting…"
+    }
+}
+
+private struct JoinView: View {
+    @Bindable var join: JoinWindow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Group {
+                Picker("Find the document by", selection: $join.usesAddress) {
+                    Text("List").tag(false)
+                    Text("Address").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if join.usesAddress {
+                    LabeledContent("Address:") { TextField("Address", text: $join.address, prompt: Text("192.168.1.20:50123")).labelsHidden() }
+                } else {
+                    list
+                }
+                LabeledContent("Invitation code:") {
+                    TextField("Invitation code", text: $join.code, prompt: Text("XXXX-XXXX-XXXX-XXXX"))
+                        .labelsHidden().font(.body.monospaced())
+                }
+                LabeledContent("Your name:") { TextField("Your name", text: $join.name).labelsHidden() }
+            }
+            .disabled(join.guest != nil)
+
+            if let problem = join.problem {
+                Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                if let progress = join.progress {
+                    ProgressView().controlSize(.small)
+                    Text(progress).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if join.guest != nil {
+                    Button("Cancel", action: join.cancel).keyboardShortcut(.cancelAction)
+                } else {
+                    Button("Join", action: join.start).keyboardShortcut(.defaultAction).disabled(!join.canJoin)
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 420, alignment: .leading)
+        .fixedSize()
+    }
+
+    private var list: some View {
+        List(join.browser.found, selection: $join.selection) { Text($0.name).lineLimit(1) }
+            .frame(height: 110)
+            .overlay {
+                if join.browser.found.isEmpty {
+                    Text(join.browser.problem ?? "Looking for Macs that share a document…")
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}

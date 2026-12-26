@@ -184,5 +184,11 @@
 			</dict>
 		</dict>
 	</array>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_macsvg._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>macSVG uses the local network to share open documents with people nearby.</string>
 </dict>
 </plist>

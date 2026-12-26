@@ -1,0 +1,280 @@
+//
+//  SharingConnection.swift
+//  macSVG
+//
+//  Copyright © 2026 ArkPhone LLC. All rights reserved.
+//
+
+import CryptoKit
+import Foundation
+import Network
+
+// MARK: - Invitation
+
+/// The code that a person needs to join a shared document, such as K7QF-2MXD-9TRA-HW3P. It is also the key for the
+/// encrypted connection, so it is long: 80 random bits.
+struct InvitationCode: Codable, Hashable, Sendable {
+    /// Without letters and digits that look alike
+    private static let characters = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+    private static let length = 16
+
+    /// In groups of four
+    let text: String
+
+    init() {
+        self.init(characters: (0..<Self.length).map { _ in Self.characters.randomElement()! })
+    }
+
+    /// Accepts small letters, and any spaces and dashes. Nil if it is not a code.
+    init?(typed: String) {
+        let characters = typed.uppercased().filter { $0.isLetter || $0.isNumber }
+        guard characters.count == Self.length, characters.allSatisfy(Self.characters.contains) else { return nil }
+        self.init(characters: Array(characters))
+    }
+
+    private init(characters: [Character]) {
+        text = stride(from: 0, to: Self.length, by: 4).map { String(characters[$0..<$0 + 4]) }.joined(separator: "-")
+    }
+
+    fileprivate var key: Data {
+        HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: Data(text.utf8)), salt: Data("macSVG sharing".utf8),
+                               info: Data("connection key 1".utf8), outputByteCount: 32).withUnsafeBytes { Data($0) }
+    }
+}
+
+// MARK: - Network settings
+
+enum SharingNetwork {
+    static let bonjourType = "_macsvg._tcp"
+
+    /// Both Macs prove that they know the code, without sending it. Each connection has keys of its own (ECDHE), so
+    /// someone who learns the code later still cannot read what they recorded. TLS 1.3 has no such codes on macOS.
+    private static let cipherSuite: UInt16 = 0xCCAC     // TLS_ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256
+
+    /// `isOnThisMacOnly` is for tests. macOS does not ask for permission then, except for Bonjour.
+    static func parameters(code: InvitationCode, isOnThisMacOnly: Bool) -> NWParameters {
+        let tls = NWProtocolTLS.Options()
+        let options = tls.securityProtocolOptions
+        sec_protocol_options_add_pre_shared_key(options, code.key.dispatchData, Data("macSVG".utf8).dispatchData)
+        if let suite = tls_ciphersuite_t(rawValue: cipherSuite) { sec_protocol_options_append_tls_ciphersuite(options, suite) }
+        sec_protocol_options_set_min_tls_protocol_version(options, .TLSv12)
+        sec_protocol_options_set_max_tls_protocol_version(options, .TLSv12)
+
+        // Finds out within about 15 seconds that the other Mac is gone
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        tcp.enableKeepalive = true
+        tcp.keepaliveIdle = 5
+        tcp.keepaliveInterval = 3
+        tcp.keepaliveCount = 3
+        tcp.connectionTimeout = 10
+
+        let parameters = NWParameters(tls: tls, tcp: tcp)
+        configure(parameters, isOnThisMacOnly: isOnThisMacOnly)
+        return parameters
+    }
+
+    static func browserParameters(isOnThisMacOnly: Bool) -> NWParameters {
+        let parameters = NWParameters.tcp
+        configure(parameters, isOnThisMacOnly: isOnThisMacOnly)
+        return parameters
+    }
+
+    private static func configure(_ parameters: NWParameters, isOnThisMacOnly: Bool) {
+        parameters.includePeerToPeer = false
+        // Not acceptLocalOnly: that would refuse people on a VPN. The code and the owner keep others out.
+        if isOnThisMacOnly { parameters.requiredInterfaceType = .loopback }
+    }
+
+    /// The system could agree on another cipher suite, without the temporary keys or even without a code.
+    fileprivate static func isSecure(_ connection: NWConnection) -> Bool {
+        guard let tls = connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata else { return false }
+        return sec_protocol_metadata_get_negotiated_tls_ciphersuite(tls.securityProtocolMetadata).rawValue == cipherSuite
+    }
+
+    /// Names come from other people, and appear in windows.
+    static func displayName(_ name: String) -> String {
+        let allowed = name.unicodeScalars.map { scalar -> Character in
+            switch scalar.properties.generalCategory {
+            case .control, .format, .lineSeparator, .paragraphSeparator, .surrogate, .unassigned, .privateUse: " "
+            default: Character(scalar)
+            }
+        }
+        let words = String(allowed).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return words.isEmpty ? "Someone" : String(String.UnicodeScalarView(words.unicodeScalars.prefix(60)))
+    }
+}
+
+private extension Data {
+    var dispatchData: __DispatchData { withUnsafeBytes { DispatchData(bytes: $0) } as __DispatchData }
+}
+
+// MARK: - Messages
+
+/// The first message of the person who wants to join. Newer versions of macSVG must keep the present fields.
+struct SharingRequest: Codable, Hashable, Sendable {
+    /// Changes when older versions could not understand the messages anymore
+    static let currentFormat = 1
+
+    var format = currentFormat
+    var name: String
+    /// After a lost connection: what the answer to the first request contained
+    var ticket: Data?
+}
+
+/// The answer. Newer versions of macSVG must keep the present fields.
+struct SharingAnswer: Codable, Hashable, Sendable {
+    enum Result: String, Codable, Sendable { case accepted, declined, full, otherFormat, ended }
+
+    var format = SharingRequest.currentFormat
+    /// A `Result`
+    var result: String
+    var title: String?
+    var mayEdit: Bool?
+    var ticket: Data?
+}
+
+/// Everything after the answer
+enum SharingPacket: Codable, Sendable {
+    case message(SharingMessage)
+    /// There is a new code. It is needed to connect again.
+    case code(InvitationCode)
+    case mayEdit(Bool)
+    case goodbye(Goodbye)
+
+    enum Goodbye: String, Codable, Sendable { case left, removed, ended }
+}
+
+// MARK: - Connection
+
+/// Sends and receives JSON messages, each after its length. Calls everything on the main thread.
+final class SharingConnection: @unchecked Sendable {
+    enum Problem: Error, Hashable {
+        case wrongCode, notAllowed, unreachable, lost, notSecure, badMessage
+    }
+
+    @MainActor var didConnect: () -> Void = {}
+    @MainActor var didReceive: (Data) -> Void = { _ in }
+    /// Only once, and not after `close()`
+    @MainActor var didEnd: (Problem) -> Void = { _ in }
+
+    /// The largest message from someone who may join, and from someone who may not yet
+    static let largestMessage = 100 << 20
+    static let largestRequest = 4096
+
+    private let connection: NWConnection
+    private let queue = DispatchQueue(label: "com.arkphone.macSVG.sharing")
+    // Only used on the queue
+    private var largest = SharingConnection.largestRequest
+    private var isConnected = false
+    private var bytesUnsent = 0
+    // Only used on the main thread
+    @MainActor private var isOver = false
+
+    init(_ connection: NWConnection) {
+        self.connection = connection
+    }
+
+    @MainActor func start() {
+        connection.stateUpdateHandler = { [weak self] in self?.stateDidChange($0) }
+        connection.start(queue: queue)
+        // Also for someone who connects and then says nothing
+        queue.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, !isConnected else { return }
+            end(.unreachable)
+        }
+    }
+
+    /// Allows large messages, after the owner has agreed.
+    func allowLargeMessages() {
+        queue.async { self.largest = Self.largestMessage }
+    }
+
+    /// `canBeLost` is for messages that come again if they are missing. They are left out if the network is too slow.
+    func send(_ message: some Encodable & Sendable, canBeLost: Bool = false) {
+        queue.async { [self] in
+            if canBeLost && bytesUnsent > 1 << 20 { return }
+            guard let body = try? JSONEncoder().encode(message), body.count <= Self.largestMessage else {
+                NSLog("A message of a shared document is too large.")
+                return
+            }
+            var data = withUnsafeBytes(of: UInt32(body.count).bigEndian) { Data($0) }
+            data.append(body)
+            let count = data.count
+            bytesUnsent += count
+            connection.send(content: data, completion: .contentProcessed { [weak self] _ in self?.bytesUnsent -= count })
+        }
+    }
+
+    /// Sends what is left first. No more messages arrive.
+    @MainActor func close() {
+        isOver = true
+        queue.async { [self] in
+            connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [connection] _ in
+                connection.cancel()
+            })
+            // The other Mac could be gone
+            queue.asyncAfter(deadline: .now() + 5) { [connection] in connection.cancel() }
+        }
+    }
+
+    // MARK: on the queue
+
+    private func stateDidChange(_ state: NWConnection.State) {
+        switch state {
+        case .ready:
+            guard SharingNetwork.isSecure(connection) else { return end(.notSecure) }
+            isConnected = true
+            onMain { $0.didConnect() }
+            receiveLength()
+        case let .waiting(error), let .failed(error):
+            if isConnected { return end(.lost) }
+            switch error {
+            case .tls: end(.wrongCode)
+            case _ where connection.currentPath?.unsatisfiedReason == .localNetworkDenied: end(.notAllowed)
+            // It can still work, such as after someone has answered the question of macOS about the local network
+            case .posix(.ENETDOWN), .posix(.ENETUNREACH), .posix(.EHOSTUNREACH), .dns: if case .failed = state { end(.unreachable) }
+            default: end(.unreachable)
+            }
+        default:
+            break
+        }
+    }
+
+    private func receiveLength() {
+        connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { [weak self] data, _, _, _ in
+            guard let self else { return }
+            guard let data, data.count == 4 else { return end(.lost) }
+            let length = data.reduce(0) { $0 << 8 | Int($1) }
+            guard length > 0, length <= largest else { return end(.badMessage) }
+            receive(length, after: Data())
+        }
+    }
+
+    private func receive(_ missing: Int, after start: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: min(missing, 1 << 18)) { [weak self] data, _, _, _ in
+            guard let self else { return }
+            guard let data, !data.isEmpty else { return end(.lost) }
+            var body = start
+            body.append(data)
+            if data.count < missing { return receive(missing - data.count, after: body) }
+            // The next one only after this one is done, so that they cannot pile up
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { if !self.isOver { self.didReceive(body) } }
+                self.queue.async { self.receiveLength() }
+            }
+        }
+    }
+
+    private func end(_ problem: Problem) {
+        connection.cancel()
+        onMain {
+            $0.isOver = true
+            $0.didEnd(problem)
+        }
+    }
+
+    private func onMain(_ action: @escaping @MainActor (SharingConnection) -> Void) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { if !self.isOver { action(self) } } }
+    }
+}

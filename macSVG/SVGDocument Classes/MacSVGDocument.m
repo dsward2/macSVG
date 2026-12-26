@@ -29,11 +29,12 @@
 @property(strong) MacSVGEditUndoStep * lastUndoStep;
 @property(strong) id gestureOfLastUndoStep;     // nil if nothing more can be added to that step
 @property(strong) MacSVGEditCommandCheck * editCommandCheck;    // nil for normal use
-@property(strong) MacSVGDocumentSharing * sharing;      // nil if the document is not shared
 
 @end
 
 @implementation MacSVGDocument
+
+@synthesize sharing = _sharing;      // nil if the document is not shared
 
 //==================================================================================
 //	dealloc
@@ -1822,12 +1823,31 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         self.sharing = [MacSVGDocumentSharing sharingOfDocument:self];
     }
     
+    MacSVGDocument * copy = [MacSVGDocument openCopyWithDisplayName:[self.displayName stringByAppendingString:@" (following)"]];
+    copy.sharing = [self.sharing addFollower:copy mayEdit:YES];
+}
+
+//==================================================================================
+//	openCopyWithDisplayName:
+//==================================================================================
+
++ (MacSVGDocument *)openCopyWithDisplayName:(NSString *)displayName
+{
     MacSVGDocument * copy = [[MacSVGDocument alloc] init];
     [[NSDocumentController sharedDocumentController] addDocument:copy];
     [copy makeWindowControllers];
     [copy showWindows];
-    copy.displayName = [self.displayName stringByAppendingString:@" (following)"];
-    copy.sharing = [self.sharing addFollower:copy mayEdit:YES];
+    copy.displayName = displayName;
+    return copy;
+}
+
+//==================================================================================
+//	shareDocument:
+//==================================================================================
+
+- (IBAction)shareDocument:(id)sender
+{
+    [MacSVGShareWindow showForDocument:self];
 }
 
 //==================================================================================
