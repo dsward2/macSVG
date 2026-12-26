@@ -46,7 +46,6 @@
 - (void)editPolyline;
 
 - (void)updateActivePolylineInDOM;
-- (void)updateSelectedPolylineInDOM;
 
 - (void) handleMouseHoverEventForPolyline:(DOMEvent *)event;
 

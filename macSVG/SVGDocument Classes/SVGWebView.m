@@ -250,38 +250,15 @@
 }
 
 //==================================================================================
-//	setSVGZoomStyleWithFloat:
+//	styleWithZoomForRootElement:
 //==================================================================================
 
-// The zoom is kept in the style of the root element, where the page gets it when it is loaded. It only changes how the
-// drawing is shown, so this makes no Undo step and does not mark the document as edited.
-- (void)setSVGZoomStyleWithFloat:(float)zoomFactor
+// The page gets the zoom from the style of its root element. The document does not have it, because it only changes how
+// the drawing is shown in this window.
+- (NSString *)styleWithZoomForRootElement:(NSXMLElement *)rootElement
 {
-    self.zoomFactor = zoomFactor;
-    NSString * zoomFactorString = [self allocFloatString:zoomFactor];
-
-    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
-    NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-    NSXMLElement * rootElement = [svgXmlDocument rootElement];
-    if (rootElement == nil)
-    {
-        return;
-    }
-
-    XMLOutlineController * xmlOutlineController = self.macSVGDocumentWindowController.xmlOutlineController;
-    NSString * newStyleAttributeString = [xmlOutlineController addCSSStyleName:@"zoom" styleValue:zoomFactorString toXMLElement:rootElement];
-    if ([newStyleAttributeString isEqualToString:[rootElement attributeForName:@"style"].stringValue])
-    {
-        return;
-    }
-
-    NSError * error = nil;
-    MacSVGEditCommandList * commands = [[MacSVGEditCommandList alloc] initWithElement:rootElement attribute:@"style"
-            value:newStyleAttributeString];
-    if ([commands applyToXMLDocument:svgXmlDocument error:&error] == nil)
-    {
-        NSLog(@"setSVGZoomStyleWithFloat failed: %@", error);
-    }
+    return [self.macSVGDocumentWindowController.xmlOutlineController addCSSStyleName:@"zoom"
+            styleValue:[self allocFloatString:self.zoomFactor] toXMLElement:rootElement];
 }
 
 //==================================================================================

@@ -33,10 +33,7 @@
 
 - (NSXMLElement *)xmlElementForMacsvgid:(NSString *)macsvgid;
 
-- (void) addElement:(NSXMLElement *)aElement insertAtMacsvgid:(NSString *)macsvgid;
 
-- (void) setAttributesForXMLElement:(NSMutableDictionary *)attributesDictionary;
-- (void) setAttributes:(NSMutableDictionary *)newAttributesDictionary forElement:(NSXMLElement *)aElement;
 
 - (NSInteger)countAllXMLElements;
 

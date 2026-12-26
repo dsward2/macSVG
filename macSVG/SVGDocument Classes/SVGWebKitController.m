@@ -404,7 +404,7 @@ static NSString * pageClockControlScript(void)
 }
 
 //==================================================================================
-//	dataByNamingInlineScripts:
+//	nameInlineScriptsInDocument:
 //==================================================================================
 
 // The WebKit Inspector cannot show this drawing's own source: it is loaded from memory with no
@@ -438,19 +438,13 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
             || [type hasSuffix:@"/x-javascript"] || [type hasSuffix:@"/x-ecmascript"];
 }
 
-- (NSData *)dataByNamingInlineScripts:(NSData *)xmlData
+- (void)nameInlineScriptsInDocument:(NSXMLDocument *)tempDocument
 {
     NSError * xmlError = NULL;
-    NSXMLDocument * tempDocument = [[NSXMLDocument alloc] initWithData:xmlData options:0 error:&xmlError];
-    if (tempDocument == NULL)
-    {
-        return xmlData;
-    }
-
     NSArray * scriptElements = [tempDocument nodesForXPath:@"//*[local-name()='script']" error:&xmlError];
     if (scriptElements.count == 0)
     {
-        return xmlData;     // no scripts: nothing for the pause control to manage
+        return;     // no scripts: nothing for the pause control to manage
     }
 
     // The pause control runs before the drawing's own scripts, in the web view's copy only
@@ -464,7 +458,7 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 
     if (self.debugNamesForScripts == NO)
     {
-        return tempDocument.XMLData;
+        return;
     }
 
     NSInteger scriptIndex = 0;
@@ -504,8 +498,6 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
         scriptElement.stringValue = [NSString stringWithFormat:
                 @"%@(%@ + \"\\n//# sourceURL=macsvg-%@.js\");", kRunNamedScript, literal, safeName];
     }
-
-    return tempDocument.XMLData;
 }
 
 //==================================================================================
@@ -539,67 +531,74 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 }
 
 //==================================================================================
-//	reloadXML
+//	dataForPageWithAnimation:topGroup:
 //==================================================================================
 
-- (void)reloadXML
+// The page shows a copy of the document. What only belongs to this window, such as the zoom and the handles, is added
+// to the copy, so that it is never in the document.
+- (NSData *)dataForPageWithAnimation:(BOOL)animationEnabled topGroup:(NSXMLElement *)topGroupElement
 {
-    //NSLog(@"reloadXML");
-
-    // Load even if an earlier load is still in progress (a remote image can make one slow), as
-    // reloadXMLWithoutAnimation does. Skipping it left the canvas without the animation elements.
-    NSURL * baseURL = NULL;
-    
     MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-    
-    NSString * fileName = macSVGDocument.lastComponentOfFileName;
-    
-    NSString * fileTypeExtension = fileName.pathExtension;
-    
-    NSString * fileType = @"svg";
-    if (fileTypeExtension != NULL)
-    {
-        if ([fileTypeExtension isEqualToString:@"svg"] == YES)
-        {
-            fileType = @"svg";
-        }
-        if ([fileTypeExtension isEqualToString:@"xhtml"] == YES)
-        {
-            fileType = @"xhtml";
-        }
-    }
-    
     NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-    
-    // Undo, or an edit of the style, can bring back an older zoom
-    [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
 
-    // the web view, like Undo, cannot read a namespace that is declared twice
+    // the web view cannot read a namespace that is declared twice
     [macSVGDocument removeDuplicateNamespaceAttributesAtElement:[svgXmlDocument rootElement]];
 
-    NSData * xmlData = [self dataByNamingInlineScripts:svgXmlDocument.XMLData];
+    NSData * xmlData = svgXmlDocument.XMLData;
+    NSError * xmlError = nil;
+    NSXMLDocument * pageDocument = [[NSXMLDocument alloc] initWithData:xmlData options:0 error:&xmlError];
+    NSXMLElement * rootElement = [pageDocument rootElement];
+    if (rootElement == nil)
+    {
+        NSLog(@"dataForPageWithAnimation failed: %@", xmlError);
+        return xmlData;
+    }
 
-    BOOL getXmlString = NO;
-    
+    if (animationEnabled == NO)
+    {
+        [self removeXMLAnimationElements:rootElement];
+    }
+
+    NSXMLNode * styleAttribute = [NSXMLNode attributeWithName:@"style"
+            stringValue:[self.svgWebView styleWithZoomForRootElement:rootElement]];
+    [rootElement removeAttributeForName:@"style"];
+    [rootElement addAttribute:styleAttribute];
+
+    if (topGroupElement != nil)
+    {
+        [rootElement addChild:topGroupElement];
+    }
+
+    [self nameInlineScriptsInDocument:pageDocument];
+
+    return pageDocument.XMLData;
+}
+
+//==================================================================================
+//	loadPageWithAnimation:topGroup:
+//==================================================================================
+
+- (void)loadPageWithAnimation:(BOOL)animationEnabled topGroup:(NSXMLElement *)topGroupElement
+{
+    // Load even if an earlier load is still in progress: a remote image can make one slow. Skipping it left the canvas
+    // without the animation elements.
+    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
+
     NSString * mimeType = @"image/svg+xml";
-    if ([fileType isEqualToString:@"xhtml"] == YES)
+    if ([macSVGDocument.lastComponentOfFileName.pathExtension isEqualToString:@"xhtml"] == YES)
     {
         mimeType = @"application/xhtml+xml";
     }
+
+    NSData * xmlData = [self dataForPageWithAnimation:animationEnabled topGroup:topGroupElement];
 
     [self updateNetworkPolicy];
     [self rememberScrollPositionForReload];
     [(self.svgWebView).mainFrame loadData:xmlData
             MIMEType:mimeType
             textEncodingName:@"UTF-8"
-            baseURL:baseURL];
+            baseURL:NULL];
 
-    if (getXmlString == YES)
-    {
-        NSString * xmlString = [[NSString alloc] initWithData:xmlData encoding:NSUTF8StringEncoding];   // test
-        NSLog(@"reloadXML stringData = %@", xmlString);
-    }
-    
     [self.svgWebView setEditable:NO];
 }
 
@@ -644,68 +643,6 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 }
 
 //==================================================================================
-//	reloadXMLWithoutAnimation
-//==================================================================================
-
-- (void)reloadXMLWithoutAnimation
-{
-    //NSLog(@"reloadXMLWithoutAnimation");
-
-    NSURL * baseURL = NULL;
-    
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-    
-    NSString * fileName = macSVGDocument.lastComponentOfFileName;
-    
-    NSString * fileTypeExtension = fileName.pathExtension;
-    
-    NSString * fileType = @"svg";
-    if (fileTypeExtension != NULL)
-    {
-        if ([fileTypeExtension isEqualToString:@"svg"] == YES)
-        {
-            fileType = @"svg";
-        }
-        if ([fileTypeExtension isEqualToString:@"xhtml"] == YES)
-        {
-            fileType = @"xhtml";
-        }
-    }
-    
-    NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-    
-    // Undo, or an edit of the style, can bring back an older zoom
-    [self.svgWebView setSVGZoomStyleWithFloat:self.svgWebView.zoomFactor];
-
-    // the web view, like Undo, cannot read a namespace that is declared twice
-    [macSVGDocument removeDuplicateNamespaceAttributesAtElement:[svgXmlDocument rootElement]];
-
-    NSData * originalXmlData = [[NSData alloc] initWithData:svgXmlDocument.XMLData];
-    
-    NSError * xmlError;
-    NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:originalXmlData options:0 error:&xmlError];
-    
-    [self removeXMLAnimationElements:[tempXMLDocument rootElement]];
-
-    NSData * finalXmlData = [self dataByNamingInlineScripts:tempXMLDocument.XMLData];    // the svg document with animation elements filtered out
-
-    NSString * mimeType = @"image/svg+xml";
-    if ([fileType isEqualToString:@"xhtml"] == YES)
-    {
-        mimeType = @"application/xhtml+xml";
-    }
-
-    [self updateNetworkPolicy];
-    [self rememberScrollPositionForReload];
-    [(self.svgWebView).mainFrame loadData:finalXmlData
-            MIMEType:mimeType
-            textEncodingName:@"UTF-8"
-            baseURL:baseURL];
-
-    [self.svgWebView setEditable:NO];
-}
-
-//==================================================================================
 //	rememberScrollPositionForReload
 //==================================================================================
 
@@ -736,18 +673,14 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 
 - (void)reloadView
 {
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-    NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-    NSXMLElement * xmlSvgElement = [svgXmlDocument rootElement];
-    
-    NSXMLElement * macSVGTopGroupElement = [self copyDOMElementsToXML:@"_macsvg_top_group"];  // temporary copy of selection rects to XML
-    [xmlSvgElement addChild:macSVGTopGroupElement];
+    // the new page shows the same selection rects and handles
+    NSXMLElement * macSVGTopGroupElement = [self copyDOMElementsToXML:@"_macsvg_top_group"];
     
     BOOL animationEnabled = self.macSVGDocumentWindowController.animationEnabled;
 
     if (animationEnabled != 0)
     {
-        [self reloadXML];
+        [self loadPageWithAnimation:YES topGroup:macSVGTopGroupElement];
     }
     else
     {
@@ -768,16 +701,13 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
             }
         }
         
-        [self reloadXMLWithoutAnimation];
+        [self loadPageWithAnimation:NO topGroup:macSVGTopGroupElement];
         
         [self.macSVGDocumentWindowController.animationTimelineView setPlayHeadPosition:0.0];
 
         NSImage * buttonImage = [MacSVGDocumentWindowController playPauseButtonImageShowingPause:NO];
         (self.macSVGDocumentWindowController.pausePlayAnimationButton).image = buttonImage;
     }
-    
-    // remove temporary copy of selection rects from XML
-    [self removeXMLElements:@"_macsvg_top_group"];
     
     [self.svgXMLDOMSelectionManager resyncDOMElementsInSelectedElementsArray];
     
@@ -796,39 +726,6 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 {
     [self.macSVGDocumentWindowController.verticalRulerView createRulerWebView];
     [self.macSVGDocumentWindowController.horizontalRulerView createRulerWebView];
-}
-
-//==================================================================================
-//	removeXMLElements:
-//==================================================================================
-
-- (void)removeXMLElements:(NSString *)elementID
-{
-    // delete specified elements from top level svg element
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-    NSXMLDocument * svgXmlDocument = macSVGDocument.svgXmlDocument;
-    NSXMLElement * xmlSvgElement = [svgXmlDocument rootElement];
-
-    NSArray * parentChildren = xmlSvgElement.children;
-    NSInteger childCount = parentChildren.count;
-    for (NSInteger i = 0; i < childCount; i++)
-    {
-        NSXMLNode * childNode = parentChildren[i];
-        if (childNode.kind == NSXMLElementKind)
-        {
-            NSXMLElement * childElement = (NSXMLElement *)childNode;
-            NSXMLNode * childIDNode = [childElement attributeForName:@"id"];
-            if (childIDNode != NULL)
-            {
-                NSString * childIDString = childIDNode.stringValue;
-                if ([childIDString isEqualToString:elementID] == YES)
-                {
-                    [xmlSvgElement removeChildAtIndex:i];
-                    break;
-                }
-            }
-        }
-    }
 }
 
 //==================================================================================

@@ -2867,16 +2867,7 @@
                 pathSegmentsArray:self.pathSegmentsArray updatePathLength:updatePathLength];
     }
     
-    if (macSVGDocumentWindowController.currentToolMode == toolModePath)
-    {
-        [domMouseEventsController updateDocumentWhileDrawing];
-    }
-    else
-    {
-        [svgXMLDOMSelectionManager syncSelectedDOMElementsToXMLDocument];
-        
-        [macSVGDocumentWindowController reloadAttributesTableData];
-    }
+    [domMouseEventsController updateDocumentWhileDrawing];
 }
 
 //==================================================================================

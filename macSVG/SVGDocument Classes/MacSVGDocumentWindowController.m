@@ -4330,7 +4330,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         scrollToPoint = NSMakePoint(newMidX, newMidY);
     }
     
-    [self.svgWebKitController.svgWebView setSVGZoomStyleWithFloat:zoomFactor];
+    self.svgWebKitController.svgWebView.zoomFactor = zoomFactor;
 
     [self.svgWebKitController setScrollToPoint:scrollToPoint];
     
@@ -4355,7 +4355,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     CGFloat newMidY = (documentVisibleRect.origin.y * scaleFactor) - ((documentVisibleRect.size.height * scaleFactor) / 2.0f);
     NSPoint scrollToPoint = NSMakePoint(newMidX, newMidY);
     
-    [self.svgWebKitController.svgWebView setSVGZoomStyleWithFloat:zoomFactor];
+    self.svgWebKitController.svgWebView.zoomFactor = zoomFactor;
 
     [self.svgWebKitController setScrollToPoint:scrollToPoint];
 
@@ -4397,7 +4397,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     if (scrollToPoint.x < 0) scrollToPoint.x = 0;
     if (scrollToPoint.y < 0) scrollToPoint.y = 0;
     
-    [svgWebView setSVGZoomStyleWithFloat:newZoom];
+    svgWebView.zoomFactor = newZoom;
 
     [self.svgWebKitController setScrollToPoint:scrollToPoint];
 
@@ -4410,7 +4410,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)resetZoom:(id)sender
 {
-    [self.svgWebKitController.svgWebView setSVGZoomStyleWithFloat:1.0f];
+    self.svgWebKitController.svgWebView.zoomFactor = 1.0f;
 
     [self.svgWebKitController setScrollToPoint:NSZeroPoint];    // back to the origin, not the old pan
 

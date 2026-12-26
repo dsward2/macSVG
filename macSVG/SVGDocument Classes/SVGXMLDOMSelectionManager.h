@@ -48,7 +48,6 @@
 - (void) selectXMLElement:(NSXMLElement *)aElement;
 -(void) selectXMLElementAndChildNodes:(NSXMLElement *)aXMLElement;
 - (void) setSelectedXMLElements:(NSArray *)selectedXMLElements;
-- (void) syncSelectedDOMElementsToXMLDocument;
 - (void) recursiveBuildDOMElementsDictionary:(NSMutableDictionary *)domElementsDictionary
         parent:(DOMElement *)parent depth:(unsigned int)depth;
 - (void) resyncDOMElementsInSelectedElementsArray;
