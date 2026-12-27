@@ -2301,7 +2301,22 @@ function deltaTransformPoint(matrix, x, y) {
             }
         }
     }
-    return YES;
+    
+    // Copies of an image, made with <use>
+    NSMutableArray<DOMElement *> * images = [NSMutableArray array];
+    BOOL aspectRatioIsChanged = NO;
+    for (NSString * macsvgid in elements)
+    {
+        NSSet<NSString *> * names = attributeNames[macsvgid];
+        if ([elements[macsvgid].localName isEqualToString:@"image"]
+                && [names intersectsSet:[NSSet setWithObjects:@"href", @"xlink:href", @"preserveAspectRatio", nil]])
+        {
+            [images addObject:domElements[macsvgid]];
+            aspectRatioIsChanged |= [names containsObject:@"preserveAspectRatio"];
+        }
+    }
+    return images.count == 0 || [MacSVGCanvasStructure showImagesAgain:images withChangedAspectRatio:aspectRatioIsChanged
+            inPage:self.svgWebView.mainFrame.DOMDocument];
 }
 
 - (BOOL)showAttribute:(NSString *)attributeName ofXMLElement:(NSXMLElement *)element domElement:(DOMElement *)domElement
