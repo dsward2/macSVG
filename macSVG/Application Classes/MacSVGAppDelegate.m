@@ -153,20 +153,14 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
     {
         return;
     }
-    if (self.createNewDocumentWindow != nil && NSApp.modalWindow == self.createNewDocumentWindow)
-    {
-        // close the Create New MacSVG Document window, as its Cancel button does
-        [NSApp stopModalWithCode:0];
-        [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0
-                timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:NO];
-    }
-    // in the default mode, so after any other modal window is closed
+    // in the default mode, so after any modal window is closed
     [self performSelector:@selector(openInvitation:) withObject:link afterDelay:0 inModes:@[NSDefaultRunLoopMode]];
 }
 
 - (void)openInvitation:(NSString *)link
 {
     [NSApp activateIgnoringOtherApps:YES];
+    [self.createNewDocumentWindow close];
     [MacSVGJoinWindow showInvitation:link opener:^id(NSString * title)
     {
         return [MacSVGDocument openCopyWithDisplayName:title isJoined:YES];
@@ -2440,13 +2434,25 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 
 - (void)openRecentFromNewDocumentWindow:(id)sender
 {
-    self.recentDocumentURLToOpen = ((NSMenuItem *)sender).representedObject;
-    [NSApp stopModalWithCode:2];
+    // the window closes when the document is open
+    [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:((NSMenuItem *)sender).representedObject
+            display:YES completionHandler:^(NSDocument * document, BOOL documentWasAlreadyOpen, NSError * error)
+    {
+        if (document == NULL)
+        {
+            NSLog(@"Open Recent failed: %@", error);
+            if (error != NULL)
+            {
+                [NSApp presentError:error];
+            }
+        }
+    }];
 }
 
 - (void)openOtherFromNewDocumentWindow:(id)sender
 {
-    [NSApp stopModalWithCode:3];
+    // the window closes when a document is open, and stays if the person cancels
+    [[NSDocumentController sharedDocumentController] openDocument:self];
 }
 
 //==================================================================================
@@ -2665,7 +2671,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
         if (source != NULL)
         {
             self.starterLibrarySource = source;
-            [NSApp stopModalWithCode:1];
+            [self createDocumentFromNewDocumentWindow];
             return;
         }
 
@@ -2685,7 +2691,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
         }
         if ([alert runModal] == NSAlertFirstButtonReturn && !isWrongFile)
         {
-            [NSApp stopModalWithCode:1];
+            [self createDocumentFromNewDocumentWindow];
         }
     }];
     [self updateLibraryControls:NULL];
@@ -2724,109 +2730,106 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 //	createNewMacSVGDocument:
 //==================================================================================
 
+// An ordinary window, not a modal one: Quit, Open, Join and the other windows work while it is open.
 - (IBAction)createNewMacSVGDocument:(id)sender
 {
+    NSWindow * window = self.createNewDocumentWindow;
+    if (window.isVisible || window.isMiniaturized)
+    {
+        [window makeKeyAndOrderFront:self];
+        return;
+    }
+
     [self configureLibraryControlsInNewDocumentWindow];
     [self configureOpenRecentPopUpInNewDocumentWindow];
-    self.recentDocumentURLToOpen = NULL;
     self.starterLibrarySource = NULL;
     [self updateLibraryControls:NULL];
 
-    NSModalSession modalSession = [NSApp beginModalSessionForWindow:self.createNewDocumentWindow];
-    NSInteger resultCode = [NSApp runModalForWindow: self.createNewDocumentWindow];
-    
-    [NSApp endModalSession:modalSession];
-    [self.createNewDocumentWindow orderOut: self];
+    window.styleMask |= NSWindowStyleMaskClosable;
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:NSWindowWillCloseNotification object:window];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(newDocumentWindowWillClose:)
+            name:NSWindowWillCloseNotification object:window];
 
+    [window center];
+    [window makeKeyAndOrderFront:self];
+}
+
+- (void)newDocumentWindowWillClose:(NSNotification *)notification
+{
     [self.starterLibraryDownload cancel];
     self.starterLibraryDownload = NULL;
+}
+
+// Any document takes the place of the Create New MacSVG Document window, but not while that makes a document itself
+- (void)didOpenDocument
+{
+    if (self.starterLibraryDownload == NULL)
+    {
+        [self.createNewDocumentWindow close];
+    }
+}
+
+- (void)createDocumentFromNewDocumentWindow
+{
+    [self.createNewDocumentWindow close];
 
     NSString * documentKindString = (self.documentKindPopUpButton).titleOfSelectedItem;
-    
-    if (resultCode == 2)
+
+    if ([documentKindString isEqualToString:@"SVG XML"] == YES)
     {
-        // a document chosen from the Open Recent button of the new document window
-        NSURL * urlToOpen = self.recentDocumentURLToOpen;
-        self.recentDocumentURLToOpen = NULL;
-        if (urlToOpen != NULL)
+        NSError * docError = NULL;
+        
+        self.svgDocumentPrototypeName = @"Untitled";
+        self.svgDocumentPrototypeExtension = @"svg";
+        
+        MacSVGDocumentController * svgDocumentController = [NSDocumentController sharedDocumentController];
+        
+        // the library choice applies to this new document only
+        NSString * libraryTitle = self.starterLibraryPopUpButton.titleOfSelectedItem;
+        self.starterLibraryName = [libraryTitle isEqualToString:@"None"] ? NULL : libraryTitle;
+
+        MacSVGDocument * macSVGDocument = [svgDocumentController
+                openUntitledDocumentAndDisplay:YES error:&docError];
+
+        self.starterLibraryName = NULL;
+        self.starterLibrarySource = NULL;
+
+        if (macSVGDocument == NULL)
         {
-            [[NSDocumentController sharedDocumentController] openDocumentWithContentsOfURL:urlToOpen display:YES
-                    completionHandler:^(NSDocument * document, BOOL documentWasAlreadyOpen, NSError * error)
-            {
-                if (document == NULL)
-                {
-                    NSLog(@"Open Recent failed: %@", error);
-                    if (error != NULL)
-                    {
-                        [NSApp presentError:error];
-                    }
-                }
-            }];
+            NSLog(@"createNewMacSVGDocument SVG failed");
+        }
+        else
+        {
+            NSWindow * newDocumentWindow = macSVGDocument.macSVGDocumentWindowController.window;
+
+            [macSVGDocument.macSVGDocumentWindowController showWindow:self];
+
+            [newDocumentWindow makeKeyWindow];
+            [newDocumentWindow makeMainWindow];
         }
     }
-    else if (resultCode == 3)
+    else if ([documentKindString isEqualToString:@"XHTML"] == YES)
     {
-        // Open... from the new document window
-        [[NSDocumentController sharedDocumentController] openDocument:self];
-    }
-    else if (resultCode == 1)
-    {
-        if ([documentKindString isEqualToString:@"SVG XML"] == YES)
+        NSError * docError = NULL;
+
+        self.svgDocumentPrototypeName = @"Untitled";
+        self.svgDocumentPrototypeExtension = @"xhtml";
+        
+        MacSVGDocument * macSVGDocument = [[NSDocumentController sharedDocumentController]
+                openUntitledDocumentAndDisplay:YES error:&docError];
+
+        if (macSVGDocument == NULL)
         {
-            NSError * docError = NULL;
-            
-            self.svgDocumentPrototypeName = @"Untitled";
-            self.svgDocumentPrototypeExtension = @"svg";
-            
-            MacSVGDocumentController * svgDocumentController = [NSDocumentController sharedDocumentController];
-            
-            // the library choice applies to this new document only
-            NSString * libraryTitle = self.starterLibraryPopUpButton.titleOfSelectedItem;
-            self.starterLibraryName = [libraryTitle isEqualToString:@"None"] ? NULL : libraryTitle;
-
-            MacSVGDocument * macSVGDocument = [svgDocumentController
-                    openUntitledDocumentAndDisplay:YES error:&docError];
-
-            self.starterLibraryName = NULL;
-            self.starterLibrarySource = NULL;
-
-            if (macSVGDocument == NULL)
-            {
-                NSLog(@"createNewMacSVGDocument SVG failed");
-            }
-            else
-            {
-                NSWindow * newDocumentWindow = macSVGDocument.macSVGDocumentWindowController.window;
-
-                [macSVGDocument.macSVGDocumentWindowController showWindow:self];
-
-                [newDocumentWindow makeKeyWindow];
-                [newDocumentWindow makeMainWindow];
-            }
+            NSLog(@"createNewMacSVGDocument XHTML failed");
         }
-        else if ([documentKindString isEqualToString:@"XHTML"] == YES)
+        else
         {
-            NSError * docError = NULL;
+            NSWindow * newDocumentWindow = macSVGDocument.macSVGDocumentWindowController.window;
 
-            self.svgDocumentPrototypeName = @"Untitled";
-            self.svgDocumentPrototypeExtension = @"xhtml";
-            
-            MacSVGDocument * macSVGDocument = [[NSDocumentController sharedDocumentController]
-                    openUntitledDocumentAndDisplay:YES error:&docError];
+            [macSVGDocument.macSVGDocumentWindowController showWindow:self];
 
-            if (macSVGDocument == NULL)
-            {
-                NSLog(@"createNewMacSVGDocument XHTML failed");
-            }
-            else
-            {
-                NSWindow * newDocumentWindow = macSVGDocument.macSVGDocumentWindowController.window;
-
-                [macSVGDocument.macSVGDocumentWindowController showWindow:self];
-
-                [newDocumentWindow makeKeyWindow];
-                [newDocumentWindow makeMainWindow];
-            }
+            [newDocumentWindow makeKeyWindow];
+            [newDocumentWindow makeMainWindow];
         }
     }
 }
@@ -3112,7 +3115,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 
 - (IBAction)cancelCreateNewDocumentButtonAction:(id)sender
 {
-    [NSApp stopModalWithCode:0];
+    [self.createNewDocumentWindow close];
 }
 
 //==================================================================================
@@ -3133,7 +3136,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
         }
     }
 
-    [NSApp stopModalWithCode:1];
+    [self createDocumentFromNewDocumentWindow];
 }
 
 //==================================================================================

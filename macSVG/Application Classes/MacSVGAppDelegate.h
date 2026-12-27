@@ -81,7 +81,6 @@
 
 @property (weak) IBOutlet NSWindow * createNewDocumentWindow;
 @property (strong) NSPopUpButton * openRecentPopUpButton;      // added in code, Open Recent in the new document window
-@property (strong) NSURL * recentDocumentURLToOpen;
 @property (strong) NSPopUpButton * starterLibraryPopUpButton;   // added in code, animation library choice in the new document window
 @property (strong) NSString * starterLibraryName;               // library chosen for the document being created, else NULL
 @property (strong) NSString * starterLibrarySource;             // its code, if a copy is embedded, else NULL
@@ -148,6 +147,7 @@
 - (IBAction)svgExamplePopUpButtonAction:(id)sender;
 
 - (IBAction)createNewMacSVGDocument:(id)sender;
+- (void)didOpenDocument;
 - (IBAction)cancelCreateNewDocumentButtonAction:(id)sender;
 - (IBAction)createNewDocumentButtonAction:(id)sender;
 - (void)openRecentFromNewDocumentWindow:(id)sender;

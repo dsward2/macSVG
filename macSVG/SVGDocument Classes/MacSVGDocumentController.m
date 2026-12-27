@@ -10,6 +10,7 @@
 #import "MacSVGDocument.h"
 #import "TextDocument.h"
 #import "MacSVGDocumentWindowController.h"
+#import "MacSVGAppDelegate.h"
 
 /*
 
@@ -59,6 +60,30 @@ defaults write com.apple.LaunchServices LSHandlers -array '{ LSHandlerContentTyp
 - (IBAction)openDocument:(id)sender
 {
     [super openDocument:sender];
+}
+
+// ================================================================
+
+- (void)addDocument:(NSDocument *)document
+{
+    [super addDocument:document];
+    [(MacSVGAppDelegate *)NSApp.delegate didOpenDocument];
+}
+
+// ================================================================
+
+- (void)openDocumentWithContentsOfURL:(NSURL *)url display:(BOOL)displayDocument
+        completionHandler:(void (^)(NSDocument * document, BOOL documentWasAlreadyOpen, NSError * error))completionHandler
+{
+    [super openDocumentWithContentsOfURL:url display:displayDocument
+            completionHandler:^(NSDocument * document, BOOL documentWasAlreadyOpen, NSError * error)
+    {
+        if (document != NULL)
+        {
+            [(MacSVGAppDelegate *)NSApp.delegate didOpenDocument];      // also if it was open already
+        }
+        completionHandler(document, documentWasAlreadyOpen, error);
+    }];
 }
 
 // ================================================================
