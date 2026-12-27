@@ -615,6 +615,7 @@
     }
 
     self.editorState.isViewOnly = isViewOnly;
+    [self updateMCPIndicator:nil];
 
     attributesPane.editorArea.isViewOnly = isViewOnly;
     // The settings and the preview below the tools stay
@@ -1791,6 +1792,11 @@
     {
         mcpIndicatorButton.title = @"AI access: not running";
         mcpIndicatorButton.toolTip = @"The server could not start. Another app may be using its port.";
+    }
+    else if (self.editorState.isViewOnly)
+    {
+        mcpIndicatorButton.title = @"AI access: view only";
+        mcpIndicatorButton.toolTip = @"AI apps can view this document. Its owner lets nobody here change it. Click for settings.";
     }
     else
     {

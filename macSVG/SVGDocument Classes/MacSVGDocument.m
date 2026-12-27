@@ -1867,9 +1867,10 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     MacSVGDocument * copy = [[MacSVGDocument alloc] init];
     copy.isJoinedCopy = isJoined;
     [[NSDocumentController sharedDocumentController] addDocument:copy];
+    // First, because a window that is open already would keep its title
+    copy.displayName = displayName;
     [copy makeWindowControllers];
     [copy showWindows];
-    copy.displayName = displayName;
     return copy;
 }
 

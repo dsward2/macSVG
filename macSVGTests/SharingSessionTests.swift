@@ -663,4 +663,75 @@ final class SharingSessionTests: XCTestCase {
         XCTAssertFalse(document.xmlString.contains("x=\"200199\""), "The third one may only watch")
         XCTAssertTrue(document.xmlString.contains("x=\"100199\"") || document.xmlString.contains("x=\"199\""), "One of the two last edits")
     }
+
+    /// The largest number of viewers: one on a slow line, one who is lost for a while, and one who comes during the edits
+    func testFiveViewersAtOnce() async throws {
+        let shapes = (0..<3000).map { "<rect macsvgid=\"r\($0)\" x=\"\($0)\" y=\"5\" width=\"10\" height=\"10\" style=\"fill:red;stroke:black\"/>" }.joined()
+        let document = try XMLDocument(xmlString: "<svg macsvgid=\"root\">\(shapes)</svg>")
+        let size = try JSONEncoder().encode(DocumentCopy(document)).count
+        let slowWire = try Wire(to: port!, toGuestPerSecond: size / 3), slowPort = await slowWire.start()
+        let lostWire = try Wire(to: port!), lostPort = await lostWire.start()
+        defer { slowWire.stop(); lostWire.stop() }
+
+        let owner = SharedDocumentOwner(document)
+        var left: [String] = [], joins = 0
+        owner.send = { [host] message, name in MainActor.assumeIsolated { host!.send(message, to: name) } }
+        host.didJoin = { joins += 1; owner.add($0.id, mayEdit: $0.mayEdit) }
+        host.didLeave = { left.append($0.name); owner.remove($0.id) }
+        host.didReceive = { owner.receive($0, from: $1) }
+
+        var viewers: [SharingGuest] = [], followers: [SharedDocumentFollower] = []
+        func add(_ port: UInt16?) {
+            let guest = guest("Viewer \(viewers.count + 1)", port: port), follower = SharedDocumentFollower()
+            follower.send = { [weak guest] message in MainActor.assumeIsolated { guest?.send(message) } }
+            follower.isReceiving = { [weak guest] in MainActor.assumeIsolated { guest?.isReceivingLargeMessage ?? false } }
+            guest.didReceive = { follower.receive($0) }
+            viewers.append(guest)
+            followers.append(follower)
+        }
+        // Four ask at the same time, and the owner answers them one after the other
+        for port in [nil, nil, slowPort, lostPort] { add(port) }
+        await wait("asking") { self.host.people.filter { $0.state == .asking }.count == 4 }
+        for person in host.people { host.accept(person.id, mayEdit: false) }
+        await wait("joined") { viewers.allSatisfy { $0.status == .joined } }
+
+        var turn = 0
+        func run(_ turns: Int, edits: Bool) async throws {
+            for _ in 0..<turns {
+                turn += 1
+                if edits {
+                    let command = EditCommand.setAttribute(element: "r\(turn % 50)", name: "x", value: "\(turn)", position: nil)
+                    var placed: [PlacedCommand] = []
+                    _ = try EditCommand.apply([command], to: document) { placed.append(PlacedCommand(sharing: $0, in: document, index: $1)) }
+                    owner.didEdit(placed)
+                }
+                if turn.isMultiple(of: 20) { owner.check(); followers.forEach { $0.check() } } else { owner.flush(); followers.forEach { $0.flush() } }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        try await run(50, edits: true)
+        XCTAssertNotNil(followers[0].document, "Nobody has to wait for the slow one")
+        XCTAssertNotNil(followers[1].document, "Nobody has to wait for the slow one")
+        XCTAssertNil(followers[2].document, "Slow enough to be a test")
+
+        lostWire.cut(true)
+        await wait("lost") { viewers[3].status == .returning }
+        add(nil)
+        await wait("asking") { self.host.people.last?.state == .asking && self.host.people.count == 5 }
+        host.accept(host.people.last!.id, mayEdit: false)
+        try await run(100, edits: true)
+        XCTAssertNotEqual(followers[3].document?.editFingerprint, document.editFingerprint, "Lost, so it cannot have the edits")
+        lostWire.cut(false)
+        await wait("back") { viewers.allSatisfy { $0.status == .joined } }
+        try await run(100, edits: true)
+
+        let end = Date(timeIntervalSinceNow: 20)
+        while Date() < end, !followers.allSatisfy({ $0.document?.editFingerprint == document.editFingerprint }) { try await run(20, edits: false) }
+        for (index, follower) in followers.enumerated() {
+            XCTAssertEqual(follower.document?.editFingerprint, document.editFingerprint, "Viewer \(index + 1)")
+        }
+        XCTAssertEqual(joins, 5, "The owner is asked once about each person")
+        XCTAssertEqual(left, [])
+        XCTAssertEqual(host.people.filter { $0.state == .joined && !$0.mayEdit }.count, 5)
+    }
 }
