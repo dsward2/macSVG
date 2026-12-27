@@ -94,4 +94,38 @@ final class ContentPermissionTests: XCTestCase {
             XCTAssertEqual(EditCommandList([command]).canChangeScripts, can, "\(command)")
         }
     }
+
+    func testOwnerKeepsWhatWasThere() throws {
+        let before = try content("<script>a()</script><image href=\"https://a.example/b.png\"/>")
+        let permission = ContentPermission(allOf: before)
+        XCTAssertTrue(permission.covers(before))
+
+        // Someone else adds a picture: it is off, and the script works on
+        let theirs = try content("<script>a()</script><image href=\"https://a.example/b.png\"/><image href=\"https://t.example/c.png\"/>")
+        let refused = permission.addressesOff(in: theirs)
+        XCTAssertEqual(refused, ["https://t.example/c.png"])
+        XCTAssertTrue(permission.coversScripts(of: theirs))
+
+        // Then the owner adds one
+        let both = try content("<image href=\"https://t.example/c.png\"/><image href=\"https://o.example/d.png\"/>")
+        let more = permission.addingAddresses(of: both, except: refused)
+        XCTAssertTrue(more.allowsURL(URL(string: "https://o.example/d.png")!) && more.allowsURL(URL(string: "https://a.example/b.png")!))
+        XCTAssertFalse(more.allowsURL(URL(string: "https://t.example/c.png")!))
+        XCTAssertTrue(more.coversScripts(of: before))
+    }
+
+    func testNoticesCommandsThatCanAddLinks() throws {
+        let place = EditPlace(parent: "a", index: 0)
+        func shape(_ name: String, _ value: String) -> EditNode {
+            EditNode(.element(name: "g", namespaces: [], attributes: [], children: [
+                EditNode(.element(name: name, namespaces: [], attributes: [EditAttribute(name: "a", value: value)], children: []))]))
+        }
+        for (command, can): (EditCommand, Bool) in [
+            (.setAttribute(element: "a", name: "x", value: "1"), false), (.setAttribute(element: "a", name: "href", value: nil), false),
+            (.setAttribute(element: "a", name: "fill", value: "url(https://a.example/b#c)"), true), (.insert(shape("rect", "1"), at: place), false),
+            (.insert(shape("image", "https://a.example/"), at: place), true), (.insert(shape("style", "1"), at: place), true),
+            (.setText(node: .element("a"), text: "@import 'https://a.example/'"), true), (.remove(node: .element("a")), false)] {
+            XCTAssertEqual(EditCommandList([command]).canAddLinks, can, "\(command)")
+        }
+    }
 }

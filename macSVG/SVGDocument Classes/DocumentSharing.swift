@@ -26,6 +26,10 @@ protocol SharableDocument: AnyObject {
     var sharingStatus: String! { get set }
     /// Whether the window lets the person only look at the document
     var isViewOnly: Bool { get set }
+    /// Right before someone else may change the document of the owner: scripts and links that others add do not work
+    func protectFromOthers()
+    /// False until the protection works. Edits of others wait then.
+    var isReadyForEditsOfOthers: Bool { get }
 }
 
 /// Connects an open document with the copies of others. All edits of the document go through this while it is shared.
@@ -135,10 +139,14 @@ final class DocumentSharing: NSObject {
         let host = SharingHost(name: name, isOnThisMacOnly: Self.isOnThisMacOnly)
         host.title = { [weak self] in self?.document?.displayName ?? "" }
         host.didJoin = { [weak self] in
+            if $0.mayEdit { self?.document?.protectFromOthers() }
             self?.owner?.add($0.id, mayEdit: $0.mayEdit)
             self?.owner?.flush()
         }
-        host.didChange = { [weak self] in self?.owner?.setMayEdit($0.mayEdit, for: $0.id) }
+        host.didChange = { [weak self] in
+            if $0.mayEdit { self?.document?.protectFromOthers() }
+            self?.owner?.setMayEdit($0.mayEdit, for: $0.id)
+        }
         host.didLeave = { [weak self] in self?.owner?.remove($0.id) }
         host.didReceive = { [weak self] in self?.owner?.receive($0, from: $1) }
         self.host = host
@@ -324,5 +332,9 @@ extension DocumentSharing: SharedDocumentDelegate {
 
     nonisolated var sharedDocumentIsBusy: Bool {
         MainActor.assumeIsolated { document?.isBusyWithDrag ?? false }
+    }
+
+    nonisolated var sharedDocumentTakesEdits: Bool {
+        MainActor.assumeIsolated { document?.isReadyForEditsOfOthers ?? false }
     }
 }

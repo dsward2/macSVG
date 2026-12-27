@@ -103,6 +103,7 @@ final class SharedDocumentTests: XCTestCase {
         var changes: [[EditCommand]] = []
         var steps: [EditUndoStep] = []
         var sharedDocumentIsBusy = false
+        var sharedDocumentTakesEdits = true
 
         init(_ document: XMLDocument?) { shown = document?.copy() as? XMLDocument }
 
@@ -384,6 +385,22 @@ final class SharedDocumentTests: XCTestCase {
             XCTAssertNotNil(network.documents[busy]?.elements(withIDs: ["n"])["n"])
             XCTAssertEqual(network.copies, 1)
         }
+    }
+
+    func testEditsWaitUntilOwnerIsProtected() throws {
+        let network = Network(try Commands.document(), followers: 1)
+        network.settle()
+        network.ownerApp.sharedDocumentTakesEdits = false
+        network.edit(1, [change("r", "onclick", "a()")])
+        network.edit(0, [change("r", "y", "9")])
+        network.settle()
+        XCTAssertNil(network.owner.document.elements(withIDs: ["r"])["r"]?.attributeValue("onclick"))
+        XCTAssertEqual(network.documents[1]?.elements(withIDs: ["r"])["r"]?.attributeValue("y"), "9")
+        network.ownerApp.sharedDocumentTakesEdits = true
+        network.settle()
+        XCTAssertEqual(network.owner.document.elements(withIDs: ["r"])["r"]?.attributeValue("onclick"), "a()")
+        try checkSame(network)
+        XCTAssertEqual(network.apps[1].refused, [])
     }
 
     // MARK: - people

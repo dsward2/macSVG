@@ -8,27 +8,48 @@
 import AppKit
 import SwiftUI
 
-/// Asks whether the scripts and internet links of a document that someone else shares may work.
+@objc(MacSVGContentQuestionReason)
+enum ContentQuestionReason: Int {
+    /// The person has chosen the menu command
+    case request
+    /// Someone else has added or changed a script
+    case changedScript
+    /// Someone else has added a link to the internet. Only the new ones are asked about.
+    case newLinks
+}
+
+/// Asks whether the scripts and internet links of a document that others can change may work.
 @MainActor
 @objc(MacSVGContentPermissionQuestion)
 final class ContentPermissionQuestion: NSObject {
-    /// The answer is for the content as it is now. nil if everything stays off.
-    @objc(askAboutContent:afterChange:window:completion:)
-    static func ask(about content: SwitchedOffContent, afterChange: Bool, in window: NSWindow, completion: @escaping (ContentPermission?) -> Void) {
-        let choice = SiteChoice(content)
+    /// The answer is for the content as it is now. nil if everything stays as it is. `present` is what is allowed already.
+    @objc(askAboutContent:reason:isOwner:present:window:completion:)
+    static func ask(about content: SwitchedOffContent, reason: ContentQuestionReason, isOwner: Bool, present: ContentPermission?,
+                    in window: NSWindow, completion: @escaping (ContentPermission?) -> Void) {
+        let onlyLinks = reason == .newLinks
+        let choice = SiteChoice(content, addresses: onlyLinks ? present?.addressesOff(in: content) ?? content.addresses : content.addresses)
+        let hasScripts = content.hasScripts && !onlyLinks
         let alert = NSAlert()
-        if afterChange {
-            alert.messageText = "Allow the changed scripts in this document?"
-        } else {
-            alert.messageText = content.hasScripts ? "Allow the scripts in this document?" : "Load internet links in this document?"
+        alert.messageText = switch reason {
+        case .changedScript: "Allow the changed scripts in this document?"
+        case .newLinks: "Load the new internet links in this document?"
+        case .request: hasScripts ? "Allow the scripts in this document?" : "Load internet links in this document?"
         }
-        var text = afterChange ? "Someone else has added or changed a script, so scripts and internet links are off again. " : ""
-        if content.hasScripts {
-            text += "This document comes from someone else. Its scripts are programs that run in this window, and in videos and pictures you export. Allow them only if you trust everyone who can change the document."
-        } else {
-            text += "This document comes from someone else. The servers it loads from can see your internet address, and when you look at the document."
+        var text = switch reason {
+        case .changedScript: "Someone else has added or changed a script, so scripts and internet links are off \(isOwner ? "now" : "again"). "
+        case .newLinks: "Someone else has added a link to the internet. "
+        case .request: isOwner ? "Other people can change this document. " : "This document comes from someone else. "
         }
-        if !choice.sites.isEmpty && content.hasScripts {
+        if hasScripts {
+            if reason == .changedScript && !isOwner { text += "This document comes from someone else. " }
+            text += (reason == .changedScript && isOwner ? "Scripts" : "Its scripts") + " are programs that run in this window, and in videos and pictures you export. Allow them only if you trust everyone who can change the document."
+        } else {
+            text += "The servers it loads from can see your internet address, and when you look at the document."
+        }
+        if isOwner && hasScripts {
+            text += "\n\nThe scripts are saved with the document, and can run when it is opened again."
+        }
+        if !choice.sites.isEmpty && hasScripts {
             text += "\n\nThe document loads files from these servers, which then get your internet address. Turn off those you do not want:"
         }
         text += choice.sites.isEmpty ? "\n\nThis is for this document only, until you close it." : ""
@@ -41,7 +62,13 @@ final class ContentPermissionQuestion: NSObject {
         alert.addButton(withTitle: "Keep Off")
         alert.addButton(withTitle: "Allow")
         alert.beginSheetModal(for: window) {
-            completion($0 == .alertSecondButtonReturn ? ContentPermission(content, sites: choice.allowed) : nil)
+            guard $0 == .alertSecondButtonReturn else { return completion(nil) }
+            if onlyLinks, let present {
+                let refused = content.addresses.filter { !choice.allowed.contains(SwitchedOffContent.site(of: $0)) }
+                completion(present.addingAddresses(of: content, except: refused))
+            } else {
+                completion(ContentPermission(content, sites: choice.allowed))
+            }
         }
     }
 }
@@ -57,8 +84,8 @@ private final class SiteChoice: ObservableObject {
     let sites: [Site]
     @Published var allowed: Set<String>
 
-    init(_ content: SwitchedOffContent) {
-        sites = Dictionary(grouping: content.addresses, by: SwitchedOffContent.site).map {
+    init(_ content: SwitchedOffContent, addresses: Set<String>) {
+        sites = Dictionary(grouping: addresses, by: SwitchedOffContent.site).map {
             Site(id: $0, addresses: $1.sorted(), hasScripts: !content.scriptAddresses.isDisjoint(with: $1))
         }.sorted { ($0.hasScripts ? 0 : 1, $0.name) < ($1.hasScripts ? 0 : 1, $1.name) }
         allowed = Set(sites.map(\.id))

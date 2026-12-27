@@ -568,8 +568,7 @@ static NSString * ExampleArmMarkup(BOOL animated)
     self.previewView.wantsLayer = YES;
     self.previewView.layer.borderWidth = 1;
     self.previewView.layer.borderColor = NSColor.separatorColor.CGColor;
-    [self.previewView loadHTMLString:((MacSVGDocument *)self.documentWindowController.document).isJoinedCopy
-            ? [SafePage safeHTML:PreviewPageHTML] : PreviewPageHTML baseURL:nil];
+    [self loadPreviewPage];
 
     self.pivotPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     self.pivotPopup.controlSize = NSControlSizeSmall;
@@ -2351,6 +2350,22 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
     }];
     // common modes, so the time keeps running while a slider or marker is being dragged
     [NSRunLoop.mainRunLoop addTimer:self.timeTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)loadPreviewPage
+{
+    [self.previewView loadHTMLString:((MacSVGDocument *)self.documentWindowController.document).isProtected
+            ? [SafePage safeHTML:PreviewPageHTML] : PreviewPageHTML baseURL:nil];
+}
+
+// When others may change the document from now on. The page shows the artwork again after it has loaded.
+- (void)reloadPreviewPage
+{
+    if (self.previewView != nil)
+    {
+        previewLoaded = NO;
+        [self loadPreviewPage];
+    }
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation

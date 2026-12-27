@@ -1138,12 +1138,12 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
     if ([imageReferenceOptionString isEqualToString:@"Link to Image"] == YES)
     {
-        if (self.documentIsJoinedCopy && [NSURL URLWithString:imageURLTextFieldString].isFileURL == NO)
+        if (self.documentIsProtected && [NSURL URLWithString:imageURLTextFieldString].isFileURL == NO)
         {
             // the size of the image is only known after loading it
             NSAlert * alert = [[NSAlert alloc] init];
             alert.messageText = @"This image cannot be linked here";
-            alert.informativeText = @"Someone else shares this document, so macSVG loads nothing from the internet for it. "
+            alert.informativeText = @"Other people can change this shared document, so macSVG does not load the image from the internet here. "
                     @"You can embed the image instead: open it from a file, or paste it.";
             [alert runModal];
         }

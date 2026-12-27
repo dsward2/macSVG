@@ -76,7 +76,7 @@
 - (void)documentWindowIsClosing;
 
 // YES for a document that someone else shares
-- (BOOL)documentIsJoinedCopy;
+- (BOOL)documentIsProtected;
 
 // Override and return a label if this editor is for Plug-Ins menu
 //@property (readonly, copy) NSString *pluginMenuTitle;
