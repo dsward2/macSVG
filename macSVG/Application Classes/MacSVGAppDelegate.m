@@ -2620,6 +2620,47 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
     return NULL;
 }
 
+- (void)updateCreateNewDocumentButton
+{
+    self.createNewDocumentButton.enabled = (self.starterLibraryDownload == NULL)
+            && (self.widthTextField.floatValue > 0) && (self.heightTextField.floatValue > 0);
+}
+
+// Keeps only numbers in the width and height of a new document, also when other text is pasted
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+    NSTextField * field = notification.object;
+    NSText * editor = field.currentEditor;
+    if ((field != self.widthTextField && field != self.heightTextField) || editor == NULL)
+    {
+        return;
+    }
+
+    NSString * text = editor.string;
+    NSUInteger insertionPoint = editor.selectedRange.location;
+    NSUInteger newInsertionPoint = 0;
+    BOOL hasPoint = NO;
+    NSMutableString * number = [NSMutableString string];
+    for (NSUInteger index = 0; index < text.length; index++)
+    {
+        unichar character = [text characterAtIndex:index];
+        BOOL isFirstPoint = (character == '.') && !hasPoint;
+        if ((character >= '0' && character <= '9') || isFirstPoint)
+        {
+            hasPoint |= isFirstPoint;
+            [number appendFormat:@"%C", character];
+            newInsertionPoint += (index < insertionPoint) ? 1 : 0;
+        }
+    }
+    if ([number isEqualToString:text] == NO)
+    {
+        editor.string = number;
+        editor.selectedRange = NSMakeRange(newInsertionPoint, 0);
+        NSBeep();
+    }
+    [self updateCreateNewDocumentButton];
+}
+
 - (void)updateLibraryControls:(id)sender
 {
     NSDictionary * library = [self starterLibraryNamed:self.starterLibraryPopUpButton.titleOfSelectedItem];
@@ -2631,7 +2672,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
         [[NSUserDefaults standardUserDefaults] setBool:embeds forKey:kEmbedStarterLibraryKey];
     }
 
-    self.createNewDocumentButton.enabled = !isDownloading;
+    [self updateCreateNewDocumentButton];
     self.documentKindPopUpButton.enabled = !isDownloading;
     self.starterLibraryPopUpButton.enabled = !isDownloading;
     self.embedStarterLibraryCheckBox.enabled = (library != NULL) && !isDownloading;
@@ -2740,6 +2781,8 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
         return;
     }
 
+    self.widthTextField.delegate = self;
+    self.heightTextField.delegate = self;
     [self configureLibraryControlsInNewDocumentWindow];
     [self configureOpenRecentPopUpInNewDocumentWindow];
     self.starterLibrarySource = NULL;
@@ -2839,6 +2882,9 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 {
     float widthFloat = (self.widthTextField).floatValue;
     float heightFloat = (self.heightTextField).floatValue;
+    // AI apps can make a document while a field is empty
+    widthFloat = (widthFloat > 0) ? widthFloat : 480;
+    heightFloat = (heightFloat > 0) ? heightFloat : 360;
     BOOL includeBackgroundRect = (self.includeBackgroundRectCheckBoxButton).state;
     
     NSString * widthPxString = [self allocPxString:widthFloat];
@@ -3156,6 +3202,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
     
     self.widthTextField.stringValue = widthString;
     self.heightTextField.stringValue = heightString;
+    [self updateCreateNewDocumentButton];
 }
 
 @end
