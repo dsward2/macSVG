@@ -84,12 +84,12 @@
                                   requestClass:[GCDWebServerDataRequest class]
                                   processBlock:^GCDWebServerDataResponse *(GCDWebServerRequest* request) {
           
-          BOOL isJoinedCopy = NO;
+          BOOL isProtected = NO;
           GCDWebServerDataResponse * response = [GCDWebServerDataResponse responseWithData:
-                  [weakSelf svgDataIsJoinedCopy:&isJoinedCopy] contentType:@"image/svg+xml"];
-          if (isJoinedCopy)
+                  [weakSelf svgDataIsProtected:&isProtected] contentType:@"image/svg+xml"];
+          if (isProtected)
           {
-              // a document of someone else has no scripts or internet links in the browser either
+              // a document that others can change has no scripts or internet links in the browser either
               [response setValue:[SafePage.contentSecurityPolicy stringByAppendingString:@"; sandbox"]
                       forAdditionalHeader:@"Content-Security-Policy"];
           }
@@ -131,10 +131,10 @@
 }
 
 //==================================================================================
-//    svgDataIsJoinedCopy:
+//    svgDataIsProtected:
 //==================================================================================
 
-- (NSData *)svgDataIsJoinedCopy:(BOOL *)isJoinedCopy
+- (NSData *)svgDataIsProtected:(BOOL *)isProtected
 {
     // FIXME TODO response header needs Content-Type image/svg+xml
 
@@ -146,7 +146,7 @@
         MacSVGDocument * macSVGDocument = [self findFrontmostMacSVGDocument];
 
         svgData = macSVGDocument.svgXmlDocument.XMLData;
-        *isJoinedCopy = macSVGDocument.isJoinedCopy;
+        *isProtected = macSVGDocument.isProtected;
     });
 
     return svgData;

@@ -18,4 +18,6 @@
 // shows the window and refreshes what it knows about the selection
 - (void)showAnimationHelper;
 
+- (void)reloadPreviewPage;      // when the document is protected from now on
+
 @end

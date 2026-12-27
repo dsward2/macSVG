@@ -553,8 +553,7 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     self.previewView.wantsLayer = YES;
     self.previewView.layer.borderWidth = 1;
     self.previewView.layer.borderColor = NSColor.separatorColor.CGColor;
-    [self.previewView loadHTMLString:((MacSVGDocument *)self.documentWindowController.document).isJoinedCopy
-            ? [SafePage safeHTML:PreviewPageHTML] : PreviewPageHTML baseURL:nil];
+    [self loadPreviewPage];
 
     self.scrubSlider = [NSSlider sliderWithValue:0 minValue:0 maxValue:1 target:self action:@selector(scrubChanged:)];
     self.scrubSlider.controlSize = NSControlSizeSmall;
@@ -2229,6 +2228,22 @@ static void SetAttributeText(NSXMLElement * element, NSString * name, NSString *
     }];
     // common modes, so the time keeps running while a slider or marker is being dragged
     [NSRunLoop.mainRunLoop addTimer:self.timeTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)loadPreviewPage
+{
+    [self.previewView loadHTMLString:((MacSVGDocument *)self.documentWindowController.document).isProtected
+            ? [SafePage safeHTML:PreviewPageHTML] : PreviewPageHTML baseURL:nil];
+}
+
+// When others may change the document from now on. The page shows the artwork again after it has loaded.
+- (void)reloadPreviewPage
+{
+    if (self.previewView != nil)
+    {
+        previewLoaded = NO;
+        [self loadPreviewPage];
+    }
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation

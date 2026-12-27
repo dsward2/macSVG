@@ -824,12 +824,12 @@
 
 
 //==================================================================================
-//	documentIsJoinedCopy
+//	documentIsProtected
 //==================================================================================
 
-- (BOOL)documentIsJoinedCopy
+- (BOOL)documentIsProtected
 {
-    return [[self.macSVGDocument valueForKey:@"isJoinedCopy"] boolValue];
+    return [[self.macSVGDocument valueForKey:@"isProtected"] boolValue];
 }
 
 @end
@@ -867,7 +867,7 @@
     BOOL isFile = url.isFileURL && (url.host.length == 0 || [url.host isEqualToString:@"localhost"]);
     BOOL isPicture = [url.absoluteString rangeOfString:@"^data:image/(png|jpeg|jpg|gif|webp)[;,]"
             options:NSRegularExpressionSearch | NSCaseInsensitiveSearch].location != NSNotFound;
-    if (plugin.documentIsJoinedCopy == NO)
+    if (plugin.documentIsProtected == NO)
     {
         [self loadRequest:request];
     }

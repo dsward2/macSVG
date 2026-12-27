@@ -931,8 +931,8 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     status[@"last_proposal"] = [[self scriptProposalStates] objectForKey:document] ?: @"none";
     status[@"javascript"] = controller.javaScriptIsDisabled ? @"off" : @"on";
     ScriptNetworkPolicy * policy = controller.networkPolicy;
-    status[@"network"] = document.isJoinedCopy ? (document.contentPermission != nil
-            ? @"only what the user allowed in this document of someone else" : @"off, because someone else shares this document")
+    status[@"network"] = document.isProtected ? (document.contentPermission != nil
+            ? @"only what the user allowed in this document, which others can change" : @"off, because others can change this document")
             : (policy.limitsNetwork ? @"limited" : @"not limited");
     if (policy.limitsNetwork)
     {
@@ -1097,9 +1097,9 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         }
     }
 
-    if (document.isJoinedCopy)
+    if (document.isProtected)
     {
-        refusal = @"This document is shared by someone else, so AI apps cannot add scripts to it.";
+        refusal = @"Other people can change this shared document, so AI apps cannot add scripts to it.";
     }
 
     NSMutableOrderedSet * addresses = [NSMutableOrderedSet orderedSet];
@@ -1796,10 +1796,10 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
     BOOL runScripts = [arguments[@"run_scripts"] isKindOfClass:[NSNumber class]] && [arguments[@"run_scripts"] boolValue];
     if (runScripts)
     {
-        if (target.isJoinedCopy || target.macSVGDocumentWindowController.svgWebKitController.javaScriptIsDisabled)
+        if (target.isProtected || target.macSVGDocumentWindowController.svgWebKitController.javaScriptIsDisabled)
         {
-            completion([self textContent:target.isJoinedCopy
-                    ? @"This document is shared by someone else, and AI apps cannot run the scripts in it."
+            completion([self textContent:target.isProtected
+                    ? @"Other people can change this shared document, so AI apps cannot run the scripts in it."
                     : @"JavaScript is off in this document's window, so its scripts may not run. "
                     @"The user can turn it on with Enable JavaScript in macSVG's menus."], YES);
             return;

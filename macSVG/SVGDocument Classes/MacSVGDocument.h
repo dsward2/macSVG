@@ -64,11 +64,14 @@
 + (MacSVGDocument *)openCopyWithDisplayName:(NSString *)displayName isJoined:(BOOL)isJoined;
 
 // YES for a copy of a document that someone else shares, also after the sharing has ended. The scripts in it do not
-// run, and it loads nothing from the internet, until the person allows it. All web views that show its content must use
-// loadSafePage.
+// run, and it loads nothing from the internet, until the person allows it.
 @property (readonly) BOOL isJoinedCopy;
+// YES for a joined copy, and for the owner's document as soon as someone else may change it, until it is closed. Scripts
+// and links that others add do not work until the person allows them. What the owner's document has before that works on.
+// All web views that show its content must use loadSafePage.
+@property (readonly) BOOL isProtected;
 @property (readonly) NSXMLNodeOptions xmlReadingOptions;        // add these to read a copy of its XML
-// Returns NO, and does nothing, if the document is the user's own. Then load the page as usual.
+// Returns NO, and does nothing, if only the user can change the document. Then load the page as usual.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 - (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame;
@@ -76,7 +79,7 @@
 // those that macSVG has added to the page.
 - (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame ownScripts:(NSArray *)ownScripts;
 #pragma clang diagnostic pop
-// For a joined copy. nil if everything is off, as at first and after someone else has changed a script.
+// For a protected document. nil if everything is off, as at first and after someone else has changed a script.
 @property (strong, readonly) MacSVGContentPermission * contentPermission;
 - (void)askForContentPermission;
 - (void)withdrawContentPermission;

@@ -8,7 +8,7 @@
 import CryptoKit
 import Foundation
 
-/// What does not run or load in a document that someone else shares, until the person allows it.
+/// What does not run or load in a document that others can change, until the person allows it.
 @objc(MacSVGSwitchedOffContent)
 final class SwitchedOffContent: NSObject {
     /// Of the code inside the document, as a content security policy has them
@@ -138,9 +138,26 @@ extension EditCommandList {
             }
         }
     }
+
+    /// False for changes without a new link to the internet, such as moving a shape. Only for the question about it and
+    /// for the owner's own links: WebKit does not load other links in any case.
+    @objc var canAddLinks: Bool {
+        func hasLink(_ node: EditNode) -> Bool {
+            guard case let .element(name, _, attributes, children, _) = node.content else { return false }
+            return name.lowercased().hasSuffix("style") || attributes.contains { $0.value.contains("//") } || children.contains(where: hasLink)
+        }
+        return commands.contains {
+            switch $0 {
+            case let .setAttribute(_, _, value, _): value?.contains("//") ?? false
+            case let .insert(node, _): if case .element = node.content { hasLink(node) } else { true }
+            case .setName, .setText: true
+            case .remove, .move: false
+            }
+        }
+    }
 }
 
-/// What the person has allowed in a document that someone else shares: exactly the scripts and addresses that were in it
+/// What the person has allowed in a document that others can change: exactly the scripts and addresses that were in it
 /// then. It is not saved, so it ends when the document is closed.
 @objc(MacSVGContentPermission)
 final class ContentPermission: NSObject, MacSVGPagePermission {
@@ -164,7 +181,17 @@ final class ContentPermission: NSObject, MacSVGPagePermission {
         self.init(content.codeHashes, content.hasHandlers, content.scriptLinks, content.scriptAddresses.intersection(addresses), addresses)
     }
 
+    /// For the owner, whose document works on when others may change it
+    @objc(initWithAllOfContent:)
+    convenience init(allOf content: SwitchedOffContent) {
+        self.init(content, sites: Set(content.addresses.map(SwitchedOffContent.site)))
+    }
+
     @objc var hasScripts: Bool { !codeHashes.isEmpty || !scriptLinks.isEmpty }
+
+    /// What could be allowed too
+    @objc(addressesOffInContent:)
+    func addressesOff(in content: SwitchedOffContent) -> Set<String> { content.addresses.subtracting(addresses) }
 
     /// False if there is a script that the person was not asked about. More links are no reason to ask: they do not load.
     @objc(coversScriptsOfContent:)
@@ -183,6 +210,14 @@ final class ContentPermission: NSObject, MacSVGPagePermission {
     func addingCode(of content: SwitchedOffContent) -> ContentPermission {
         ContentPermission(codeHashes.union(content.codeHashes), hasHandlers || content.hasHandlers,
                           scriptLinks.union(content.scriptLinks), scriptAddresses, addresses)
+    }
+
+    /// Also for links that the person has added since, or has allowed
+    @objc(permissionAddingAddressesOfContent:except:)
+    func addingAddresses(of content: SwitchedOffContent, except refused: Set<String>) -> ContentPermission {
+        let new = content.addresses.subtracting(refused)
+        return ContentPermission(codeHashes, hasHandlers, scriptLinks, scriptAddresses.union(content.scriptAddresses.intersection(new)),
+                                 addresses.union(new))
     }
 
     // MARK: - of the page

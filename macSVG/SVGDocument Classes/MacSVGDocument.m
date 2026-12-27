@@ -23,12 +23,17 @@
 #import "SVGWebView.h"
 #import "DOMMouseEventsController.h"
 #import "XMLAttributesTableController.h"
+#import "AnimationHelperWindowController.h"
+#import "FilterGeneratorWindowController.h"
 #import "macSVG-Swift.h"
 
 @interface MacSVGDocument () <MacSVGSharableDocument>
 
 @property(assign) BOOL isJoinedCopy;
 @property(strong) MacSVGContentPermission * contentPermission;
+@property(assign) BOOL othersMayEdit;           // of the owner's document. Stays YES until it is closed
+@property(copy) NSSet<NSString *> * refusedAddresses;       // of others, in the owner's document
+@property(assign) BOOL didAskAboutLinks;
 @property(strong) MacSVGEditUndoStep * lastUndoStep;
 @property(strong) id gestureOfLastUndoStep;     // nil if nothing more can be added to that step
 @property(strong) MacSVGEditCommandCheck * editCommandCheck;    // nil for normal use
@@ -152,6 +157,7 @@
     }
     
     [self.macSVGDocumentWindowController reloadAllViews];
+    [self checkContentPermission];      // others can have added something that was saved
 
     NSInteger elementCount = [self countAllXMLElements];
     if (elementCount <= 100)
@@ -1683,7 +1689,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         [self.editCommandCheck didApply:commands];
         [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
-        if (commands.canChangeScripts)
+        if (commands.canChangeScripts || (self.othersMayEdit && commands.canAddLinks))
         {
             [self extendContentPermission];
         }
@@ -1780,7 +1786,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         [self.editCommandCheck didApply:result.commands];
         [self.macSVGDocumentWindowController showChangesByEditCommands:result.commands];
-        if (result.commands.canChangeScripts)
+        if (result.commands.canChangeScripts || (self.othersMayEdit && result.commands.canAddLinks))
         {
             [self extendContentPermission];
         }
@@ -1820,7 +1826,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 {
     [self.editCommandCheck didApply:commands];
     [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
-    if (commands.canChangeScripts)
+    if (commands.canChangeScripts || (self.othersMayEdit && commands.canAddLinks))
     {
         [self checkContentPermission];
     }
@@ -1875,17 +1881,53 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 }
 
 //==================================================================================
-//	isJoinedCopy
+//	isProtected
 //==================================================================================
+
+- (BOOL)isProtected
+{
+    return self.isJoinedCopy || self.othersMayEdit;
+}
+
+// For the owner, before someone else may change the document. Then WebKit itself runs only the scripts, and loads only
+// the addresses, that are in it now, whatever others add. So it does not matter if macSVG misses something.
+- (void)protectFromOthers
+{
+    if (self.isProtected)
+    {
+        return;
+    }
+    SVGWebKitController * canvas = self.macSVGDocumentWindowController.svgWebKitController;
+    if (canvas.javaScriptIsDisabled == NO)
+    {
+        self.contentPermission = [[MacSVGContentPermission alloc] initWithAllOfContent:[self switchedOffContent]];
+    }
+    self.refusedAddresses = [NSSet set];
+    self.othersMayEdit = YES;
+    [canvas reloadView];
+    [self.macSVGDocumentWindowController.animationHelperWindowController reloadPreviewPage];
+    [self.macSVGDocumentWindowController.filterGeneratorWindowController reloadPreviewPage];
+}
+
+// NO while the canvas still shows the page from before protectFromOthers. The edits of others wait then.
+- (BOOL)isReadyForEditsOfOthers
+{
+    if (self.othersMayEdit == NO)
+    {
+        return YES;
+    }
+    WebView * webView = self.macSVGDocumentWindowController.svgWebKitController.svgWebView;
+    return [webView.mainFrame.dataSource.request.URL.scheme isEqualToString:SafePage.scheme];
+}
 
 - (NSXMLNodeOptions)xmlReadingOptions
 {
-    return self.isJoinedCopy ? NSXMLNodeLoadExternalEntitiesNever : 0;
+    return self.isProtected ? NSXMLNodeLoadExternalEntitiesNever : 0;
 }
 
 - (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame
 {
-    if (self.isJoinedCopy == NO)
+    if (self.isProtected == NO)
     {
         return NO;
     }
@@ -1895,7 +1937,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame ownScripts:(NSArray *)ownScripts
 {
-    if (self.isJoinedCopy == NO)
+    if (self.isProtected == NO)
     {
         return NO;
     }
@@ -1914,23 +1956,24 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (void)askForContentPermission
 {
-    [self askForContentPermissionAfterChange:NO];
+    [self askForContentPermission:MacSVGContentQuestionReasonRequest];
 }
 
-- (void)askForContentPermissionAfterChange:(BOOL)isAfterChange
+- (void)askForContentPermission:(MacSVGContentQuestionReason)reason
 {
     NSWindow * window = self.windowForSheet;
     MacSVGSwitchedOffContent * content = [self switchedOffContent];
-    if (self.isJoinedCopy == NO || window == nil || window.attachedSheet != nil || content.canBeAllowed == NO)
+    if (self.isProtected == NO || window == nil || window.attachedSheet != nil || content.canBeAllowed == NO)
     {
         return;
     }
     __weak MacSVGDocument * weakSelf = self;
-    [MacSVGContentPermissionQuestion askAboutContent:content afterChange:isAfterChange window:window
-            completion:^(MacSVGContentPermission * permission) {
+    [MacSVGContentPermissionQuestion askAboutContent:content reason:reason isOwner:self.othersMayEdit
+            present:self.contentPermission window:window completion:^(MacSVGContentPermission * permission) {
         if (permission != nil)
         {
             weakSelf.contentPermission = permission;
+            weakSelf.refusedAddresses = [permission addressesOffInContent:content];
             [weakSelf.macSVGDocumentWindowController.svgWebKitController reloadView];
             // others can have changed something during the question
             [weakSelf checkContentPermission];
@@ -1945,24 +1988,46 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 }
 
 // After a change by someone else. A script that is new does not run in any case, but those that were allowed may work
-// with it, so all of them stop.
+// with it, so all of them stop. A new link does not load, and the rest works on.
 - (void)checkContentPermission
 {
-    if (self.contentPermission == nil || [self.contentPermission coversScriptsOfContent:[self switchedOffContent]])
+    if (self.contentPermission == nil)
     {
         return;
     }
-    [self withdrawContentPermission];
+    MacSVGSwitchedOffContent * content = [self switchedOffContent];
+    MacSVGContentQuestionReason reason = MacSVGContentQuestionReasonChangedScript;
+    if ([self.contentPermission coversScriptsOfContent:content] == NO)
+    {
+        [self withdrawContentPermission];
+    }
+    else if (self.othersMayEdit)
+    {
+        NSSet * refused = [self.contentPermission addressesOffInContent:content];
+        BOOL isNew = ([refused isSubsetOfSet:self.refusedAddresses] == NO);
+        self.refusedAddresses = [self.refusedAddresses setByAddingObjectsFromSet:refused];
+        [self showSharingStatus];
+        if (isNew == NO || self.didAskAboutLinks || self.windowForSheet.attachedSheet != nil)
+        {
+            return;
+        }
+        self.didAskAboutLinks = YES;        // once, because every new picture of someone else can have a link
+        reason = MacSVGContentQuestionReasonNewLinks;
+    }
+    else
+    {
+        return;
+    }
     __weak MacSVGDocument * weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (weakSelf.contentPermission == nil)
+        if ((weakSelf.contentPermission == nil) == (reason == MacSVGContentQuestionReasonChangedScript))
         {
-            [weakSelf askForContentPermissionAfterChange:YES];
+            [weakSelf askForContentPermission:reason];
         }
     });
 }
 
-// After a change by this person, whose own scripts need no question
+// After a change by this person, whose own scripts need no question. In the owner's document, the own links neither.
 - (void)extendContentPermission
 {
     if (self.contentPermission == nil)
@@ -1970,9 +2035,16 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         return;
     }
     MacSVGSwitchedOffContent * content = [self switchedOffContent];
-    if ([self.contentPermission coversScriptsOfContent:content] == NO)
+    MacSVGContentPermission * permission = [self.contentPermission permissionAddingCodeOfContent:content];
+    BOOL hasNewLinks = NO;
+    if (self.othersMayEdit)
     {
-        self.contentPermission = [self.contentPermission permissionAddingCodeOfContent:content];
+        hasNewLinks = ([[self.contentPermission addressesOffInContent:content] isSubsetOfSet:self.refusedAddresses] == NO);
+        permission = [permission permissionAddingAddressesOfContent:content except:self.refusedAddresses];
+    }
+    if (hasNewLinks || [self.contentPermission coversScriptsOfContent:content] == NO)
+    {
+        self.contentPermission = permission;
         [self.macSVGDocumentWindowController.svgWebKitController reloadView];
     }
 }
@@ -1985,7 +2057,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (void)showSharingStatus
 {
-    if (self.isJoinedCopy == NO)
+    if (self.isProtected == NO)
     {
         return;
     }

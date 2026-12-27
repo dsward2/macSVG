@@ -467,7 +467,7 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     [tempDocument.rootElement insertChild:shimElement atIndex:0];
 
     // In a document of someone else, only the scripts as they are in the document can run
-    if (self.debugNamesForScripts == NO || ((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy)
+    if (self.debugNamesForScripts == NO || ((MacSVGDocument *)self.macSVGDocumentWindowController.document).isProtected)
     {
         return;
     }
@@ -606,7 +606,7 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 
     [self updateNetworkPolicy];
     [self rememberScrollPositionForReload];
-    if (macSVGDocument.isJoinedCopy)
+    if (macSVGDocument.isProtected)
     {
         // The page needs JavaScript for macSVG's own calls. The setting that all other documents have may be off.
         if ([self.svgWebView.preferences.identifier isEqualToString:kJoinedPreferences] == NO)
@@ -1295,7 +1295,7 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
         ignoreRequest = YES;
     }
     // a document of someone else stays on its own page
-    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy
+    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isProtected
             && [@[SafePage.scheme, @"about"] containsObject:request.URL.scheme.lowercaseString ?: @""] == NO)
     {
         ignoreRequest = YES;
@@ -2809,7 +2809,7 @@ function deltaTransformPoint(matrix, x, y) {
 - (IBAction)disableJavaScriptAction:(id)sender
 {
     MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
-    if (macSVGDocument.isJoinedCopy)
+    if (macSVGDocument.isProtected)
     {
         // JavaScript itself is always on there, for macSVG's own calls
         if (macSVGDocument.contentPermission != nil)
@@ -3030,7 +3030,7 @@ function deltaTransformPoint(matrix, x, y) {
 - (BOOL)javaScriptIsDisabled
 {
     MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
-    return macSVGDocument.isJoinedCopy ? (macSVGDocument.contentPermission == nil) : _javaScriptIsDisabled;
+    return macSVGDocument.isProtected ? (macSVGDocument.contentPermission == nil) : _javaScriptIsDisabled;
 }
 
 //==================================================================================
@@ -3039,7 +3039,7 @@ function deltaTransformPoint(matrix, x, y) {
 
 - (void)enableJavaScript
 {
-    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy)
+    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isProtected)
     {
         return;
     }
@@ -3057,7 +3057,7 @@ function deltaTransformPoint(matrix, x, y) {
 
 - (void)disableJavaScript
 {
-    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy)
+    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isProtected)
     {
         return;     // they never run, and macSVG's own calls need it
     }

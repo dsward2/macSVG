@@ -144,7 +144,7 @@ static const NSUInteger kMaxBlockedRequests = 20;
 
 + (instancetype)policyForDocument:(MacSVGDocument *)document xmlDocument:(NSXMLDocument *)xmlDocument
 {
-    if (document.isJoinedCopy == NO)
+    if (document.isProtected == NO)
     {
         return [self policyForXMLDocument:xmlDocument];
     }

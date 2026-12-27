@@ -2335,9 +2335,9 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
         MacSVGDocumentWindowController * frontmost = [self findFrontmostMacSVGWindowController];
         MacSVGDocument * document = frontmost.document;
         menuItem.title = frontmost.svgWebKitController.javaScriptIsDisabled ? @"Enable JavaScript" : @"Disable JavaScript";
-        if (document.isJoinedCopy)
+        if (document.isProtected)
         {
-            // of someone else, so macSVG asks first
+            // others can change it, so macSVG asks first
             if (document.contentPermission != nil)
             {
                 menuItem.title = document.contentPermission.hasScripts ? @"Disable JavaScript" : @"Turn Off Internet Links";

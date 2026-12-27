@@ -48,6 +48,12 @@ protocol SharedDocumentDelegate: AnyObject {
     func sharedDocumentDidRefuse(_ reasons: [String])
     /// True while a drag goes on that the change of anything but attributes would interrupt
     var sharedDocumentIsBusy: Bool { get }
+    /// For the one in charge: false while edits of others have to wait, until the document is protected
+    var sharedDocumentTakesEdits: Bool { get }
+}
+
+extension SharedDocumentDelegate {
+    var sharedDocumentTakesEdits: Bool { true }
 }
 
 // MARK: - In charge
@@ -158,6 +164,7 @@ final class SharedDocumentOwner {
     private func applyWaiting(from name: String) {
         while let person = people[name], let edit = person.waiting[person.lastEdit + 1] {
             if person.mayEdit && !edit.changesOnlyAttributes && delegate?.sharedDocumentIsBusy ?? false { return }
+            if person.mayEdit && !(delegate?.sharedDocumentTakesEdits ?? true) { return }
             closeEdit()
             let number = person.lastEdit + 1
             people[name]?.lastEdit = number
