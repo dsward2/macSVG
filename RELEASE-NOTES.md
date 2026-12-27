@@ -1,15 +1,34 @@
 # macSVG Release Notes
 
-## Next release (not published yet)
+## macSVG v2.0 beta 1 - December 2026
+
+This is a test version. It adds sharing a drawing live with other people, who can watch but not edit. Much of the app was also rebuilt inside, so please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0).
 
 ### New
 
-* **Share a drawing with others while you work on it.** File > Share Document… makes an invitation code and a link for people on the same local network or VPN. You decide about each person, and up to five can watch at the same time. They choose File > Join Shared Document…, or click the link. They can look and copy, but not edit. The connection is encrypted. macOS asks once whether macSVG may use the local network.
+* **Share a drawing with others while you work on it.** File > Share Document… makes an invitation code and a link for people on the same local network or VPN. You decide about each person, and up to five can watch at the same time. They choose File > Join Shared Document…, or click the link. They can look and copy, but not edit. The connection is encrypted. After a lost connection, macSVG keeps trying for up to 10 minutes. Everyone needs this version of macSVG. See [Sharing a Document Live](https://macsvg.org/user-guide/sharing-documents/).
 * In a joined document, scripts do not run and nothing loads from the internet, until you allow it with Enable JavaScript… or Load Internet Links…. Linked video, sound and frames stay off.
+
+### Changed
+
+* Undo and Redo take back only what a step changed, instead of replacing the whole document. Path functions, script changes and saving in the attribute and text editors are now Undo steps with their own names.
+* Adding, deleting, moving and grouping ordinary shapes no longer loads the canvas again, so animations keep running.
+* Drawings with thousands of elements are much faster to edit. With 6,000 elements and the whole outline open, adding one took about 30 seconds and now takes less than one.
+* A closed document is released from memory. Before, each one kept about 27 MB until you quit. Its Animation Helper and Filter Generator windows now close with it.
+* Option-arrow in the outline can be undone, also moves polylines, polygons and `<use>` elements, and follows the direction on the canvas in rotated or scaled groups.
+* The window's zoom is no longer saved in the drawing.
+* In the Transform editor, the center of rotation is shown as a circle with a crosshair.
+* When you drag from the start point of a new path, its first segment shows at once.
 
 ### Fixed
 
+* Opening a file that is empty or not an SVG drawing could crash macSVG. Now a message says why it cannot be opened.
+* SFTP and SSH: `localhost`, `.local` names and ports other than 22 work, messages give the reason when a connection fails, and a server that does not answer is given up after 10 seconds.
+* Path data with repeated points after `M`, arc flags without spaces, or a capital `E` in numbers was read wrongly, and could change when edited.
+* Save in the plain Attribute Editor and the Text Content Editor did not mark the document as changed, so it could close without asking to save.
+* Edit XML Text accepts elements with `xlink:href`, such as `<use>`.
 * The Create New MacSVG Document window no longer blocks the rest of macSVG. Quit (Command-Q), Open, Join Shared Document and the other windows work while it is open. It closes when any document opens, and has a close button.
+* Width and height of a new document accept only numbers. Before, letters gave an empty canvas.
 * The JavaScript Utilities window shows the whole description of a utility. Before, long ones were cut off after two lines.
 * In the JavaScript Utilities window, the line numbers no longer cover the first letter of each line of code in utilities with 100 or more lines.
 
