@@ -9,6 +9,7 @@
 
 ### Fixed
 
+* The Create New MacSVG Document window no longer blocks the rest of macSVG. Quit (Command-Q), Open, Join Shared Document and the other windows work while it is open. It closes when any document opens, and has a close button.
 * The JavaScript Utilities window shows the whole description of a utility. Before, long ones were cut off after two lines.
 * In the JavaScript Utilities window, the line numbers no longer cover the first letter of each line of code in utilities with 100 or more lines.
 
