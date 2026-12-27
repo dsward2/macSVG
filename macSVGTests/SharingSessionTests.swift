@@ -254,8 +254,10 @@ final class SharingSessionTests: XCTestCase {
         /// Connections from before a freeze never work again.
         private var frozen: Set<ObjectIdentifier> = []
         private var bytes = Data()
+        private let toGuestPerSecond: Int?
 
-        init(to port: UInt16) throws {
+        init(to port: UInt16, toGuestPerSecond: Int? = nil) throws {
+            self.toGuestPerSecond = toGuestPerSecond
             let parameters = NWParameters.tcp
             parameters.requiredInterfaceType = .loopback
             listener = try NWListener(using: parameters)
@@ -287,7 +289,10 @@ final class SharingSessionTests: XCTestCase {
                     if !isFrozen && !isFrozenToGuest { other.cancel() }
                     return
                 }
-                pass(from: one, to: other, isToGuest: isToGuest)
+                // Nothing else is read meanwhile, so the sender has to wait too
+                let delay = isToGuest ? toGuestPerSecond.map { Double(data?.count ?? 0) / Double($0) } ?? 0 : 0
+                if delay == 0 { return pass(from: one, to: other, isToGuest: isToGuest) }
+                queue.asyncAfter(deadline: .now() + delay) { self.pass(from: one, to: other, isToGuest: isToGuest) }
             }
         }
 
@@ -311,6 +316,68 @@ final class SharingSessionTests: XCTestCase {
 
         var sent: Data { queue.sync { bytes } }
         func stop() { cut(true); listener.cancel() }
+    }
+
+    /// A copy that takes much longer than the time between checks is sent once, and the edits made meanwhile arrive too.
+    func testSlowConnection() async throws {
+        let shapes = (0..<8000).map { "<rect macsvgid=\"r\($0)\" x=\"\($0)\" y=\"5\" width=\"10\" height=\"10\" style=\"fill:red;stroke:black\"/>" }.joined()
+        let document = try XMLDocument(xmlString: "<svg macsvgid=\"root\">\(shapes)</svg>")
+        let size = try JSONEncoder().encode(DocumentCopy(document)).count
+        let wire = try Wire(to: port!, toGuestPerSecond: size / 9), wirePort = await wire.start()
+        defer { wire.stop() }
+
+        let owner = SharedDocumentOwner(document), follower = SharedDocumentFollower()
+        var copiesSent = 0, copiesReceived = 0, changes = 0
+        owner.send = { [host] message, name in
+            if case .copy = message { copiesSent += 1 }
+            MainActor.assumeIsolated { host!.send(message, to: name) }
+        }
+        host.didJoin = { owner.add($0.id, mayEdit: false) }
+        host.didReceive = { owner.receive($0, from: $1) }
+        let guest = guest("Ann", port: wirePort)
+        guest.didChangeConnection = { changes += 1 }
+        guest.didReceive = {
+            if case .copy = $0 { copiesReceived += 1 }
+            follower.receive($0)
+        }
+        follower.send = { [weak guest] message in MainActor.assumeIsolated { guest?.send(message) } }
+        follower.isReceiving = { [weak guest] in MainActor.assumeIsolated { guest?.isReceivingLargeMessage ?? false } }
+        await wait("asking") { self.host.people.count == 1 }
+        host.accept(host.people[0].id, mayEdit: false)
+        await wait("joined") { guest.status == .joined }
+
+        let start = Date()
+        var turn = 0, arrival: TimeInterval?
+        while Date().timeIntervalSince(start) < 40, arrival == nil || Date().timeIntervalSince(start) < arrival! + 5 {
+            turn += 1
+            if turn.isMultiple(of: 10), arrival == nil {
+                let command = EditCommand.setAttribute(element: "r7", name: "x", value: "\(turn)", position: nil)
+                var placed: [PlacedCommand] = []
+                _ = try EditCommand.apply([command], to: document) { placed.append(PlacedCommand(sharing: $0, in: document, index: $1)) }
+                owner.didEdit(placed)
+            }
+            if turn.isMultiple(of: 20) { owner.check(); follower.check() } else { owner.flush(); follower.flush() }
+            if arrival == nil, follower.document != nil { arrival = Date().timeIntervalSince(start) }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        print("TIME slow copy of \(size) bytes: \(arrival ?? -1) s, sent \(copiesSent), received \(copiesReceived)")
+        XCTAssertGreaterThan(arrival ?? 0, 6, "Slow enough to be a test")
+        XCTAssertEqual([copiesSent, copiesReceived, changes], [1, 1, 0])
+        XCTAssertEqual(follower.document?.editFingerprint, document.editFingerprint)
+    }
+
+    func testTooLargeDocument() async throws {
+        let ann = await joined("Ann"), ben = await joined("Ben")
+        let document = try XMLDocument(xmlString: "<svg macsvgid=\"root\"/>")
+        document.rootElement()!.setAttributesWith(["d": String(repeating: "M", count: SharingConnection.largestMessage)])
+        host.send(.copy(try DocumentCopy(document), step: 0, lastEdit: 0), to: host.people[0].id)
+        await wait("told", seconds: 30) { self.reason(ann) == "The document is too large to share." }
+        XCTAssertEqual(host.people.map(\.name), ["Ben"])
+        XCTAssertEqual(host.problem, "The document is too large for “Ann” to receive it.")
+        XCTAssertEqual(ben.status, .joined)
+        _ = guest("Eve")
+        await wait("asking") { self.host.people.count == 2 }
+        XCTAssertNil(host.problem, "Not forever")
     }
 
     func testReturningAfterALostConnection() async throws {

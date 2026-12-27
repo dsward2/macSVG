@@ -36,6 +36,8 @@ final class SharingHost {
     private(set) var status = Status.starting
     private(set) var code = InvitationCode()
     private(set) var people: [Person] = []
+    /// Why someone could not stay, for the owner
+    private(set) var problem: String?
     let name: String
     /// The name in the list. It is different if another Mac has the same name.
     private(set) var announcedName: String
@@ -168,6 +170,7 @@ final class SharingHost {
             return join(id, connection)
         }
         guard people.count < Self.largestNumberOfPeople else { return refuse(.full) }
+        problem = nil
         let person = Person(id: UUID().uuidString, name: SharingNetwork.displayName(request.name))
         people.append(person)
         connections[person.id] = connection
@@ -241,6 +244,11 @@ final class SharingHost {
             guard let self, let connection, connection === self.connections[id] else { return }
             if problem == .badMessage { self.remove(id, .removed) } else { self.didLose(id) }
         }
+        connection.didRefuseToSend = { [weak self, weak connection] in
+            guard let self, let connection, connection === self.connections[id], let person = self.person(id) else { return }
+            self.remove(id, .tooLarge)
+            self.problem = "The document is too large for “\(person.name)” to receive it."
+        }
         connection.allowLargeMessages()
         connection.send(SharingAnswer(result: SharingAnswer.Result.accepted.rawValue, title: title(),
                                       mayEdit: people[index].mayEdit, ticket: tickets[id]))
@@ -303,6 +311,7 @@ final class SharingGuest {
     private(set) var status = Status.connecting
     private(set) var mayEdit = false
     private(set) var title = ""
+    var isReceivingLargeMessage: Bool { connection?.isReceivingLargeMessage ?? false }
 
     /// Only the first time
     @ObservationIgnored var didJoin: () -> Void = {}
@@ -441,6 +450,7 @@ final class SharingGuest {
             self.mayEdit = mayEdit
             didChangeConnection()
         case .goodbye(.removed): end("The owner of the document has removed you.")
+        case .goodbye(.tooLarge): end("The document is too large to share.")
         case .goodbye: end("The owner has stopped sharing the document.")
         }
     }

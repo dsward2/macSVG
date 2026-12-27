@@ -30,10 +30,10 @@ protocol SharableDocument: AnyObject {
 
 /// Connects an open document with the copies of others. All edits of the document go through this while it is shared.
 ///
-/// The copies are on other Macs, or in the same app, to test this without a network. Both are for developers so far:
-/// - With `-SharedDocuments YES`, the File menu has Share Document and Join Shared Document. `-SharingOnThisMacOnly YES`
-///   uses no network, for two copies of the app on one Mac. They find each other by address, because macOS asks for
-///   permission for Bonjour.
+/// The copies are on other Macs, or in the same app, to test this without a network. For developers:
+/// - With `-SharedEditing YES`, the owner can let others edit too. Without it, others can only watch.
+/// - `-SharingOnThisMacOnly YES` uses no network, for two copies of the app on one Mac. They find each other by address,
+///   because macOS asks for permission for Bonjour.
 /// - With `-FollowingCopies YES`, it has Open Following Copy. `-FollowingCopyDelay 0.5` makes messages up to that many
 ///   seconds late, and `-FollowingCopyLoss 0.2` loses that part of them.
 @MainActor
@@ -117,7 +117,8 @@ final class DocumentSharing: NSObject {
 
     // MARK: - other Macs
 
-    @objc static var allowsSharedDocuments: Bool { UserDefaults.standard.bool(forKey: "SharedDocuments") }
+    /// Not ready for everyone yet
+    static var allowsSharedEditing: Bool { UserDefaults.standard.bool(forKey: "SharedEditing") }
     static var isOnThisMacOnly: Bool { UserDefaults.standard.bool(forKey: "SharingOnThisMacOnly") }
 
     /// True for the copy of a document that someone else shares
@@ -160,6 +161,7 @@ final class DocumentSharing: NSObject {
         let follower = SharedDocumentFollower()
         follower.delegate = sharing
         follower.send = { [weak guest] message in MainActor.assumeIsolated { guest?.send(message) } }
+        follower.isReceiving = { [weak guest] in MainActor.assumeIsolated { guest?.isReceivingLargeMessage ?? false } }
         sharing.follower = follower
         sharing.guest = guest
         sharing.openDocument = openDocument
