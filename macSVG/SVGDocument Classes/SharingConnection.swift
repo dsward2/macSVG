@@ -208,7 +208,7 @@ enum SharingPacket: Codable, Sendable {
     case mayEdit(Bool)
     case goodbye(Goodbye)
 
-    enum Goodbye: String, Codable, Sendable { case left, removed, ended }
+    enum Goodbye: String, Codable, Sendable { case left, removed, ended, tooLarge }
 }
 
 // MARK: - Connection
@@ -226,10 +226,14 @@ final class SharingConnection: @unchecked Sendable {
     @MainActor var didReceive: (Data) -> Void = { _ in }
     /// Only once, and not after `close()`
     @MainActor var didEnd: (Problem) -> Void = { _ in }
+    /// A message was not sent, because it is larger than `largestMessage`.
+    @MainActor var didRefuseToSend: () -> Void = {}
 
     /// The largest message from someone who may join, and from someone who may not yet
     static let largestMessage = 100 << 20
     static let largestRequest = 4096
+    /// A message of this size can take a while on a slow network.
+    static let largeMessage = 1 << 14
     static let timeBetweenSignals = 2.0
     static let longestSilence = 6.0
 
@@ -246,6 +250,8 @@ final class SharingConnection: @unchecked Sendable {
     private let timeToConnect: Double
     // Only used on the main thread
     @MainActor private var isOver = false
+    /// Part of a large message is here, or the receiver has not seen it yet.
+    @MainActor private(set) var isReceivingLargeMessage = false
 
     init(_ connection: NWConnection, timeToConnect: Double = 15) {
         self.connection = connection
@@ -296,7 +302,7 @@ final class SharingConnection: @unchecked Sendable {
             if canBeLost && bytesUnsent > 1 << 20 { return }
             guard let body = try? JSONEncoder().encode(message), body.count <= Self.largestMessage else {
                 NSLog("A message of a shared document is too large.")
-                return
+                return onMain { $0.didRefuseToSend() }
             }
             sendFrame(body)
         }
@@ -354,6 +360,7 @@ final class SharingConnection: @unchecked Sendable {
             let length = data.reduce(0) { $0 << 8 | Int($1) }
             if length == 0, largest == Self.largestMessage { return receiveLength() }     // only a signal
             guard length > 0, length <= largest else { return end(.badMessage) }
+            if length >= Self.largeMessage { onMain { $0.isReceivingLargeMessage = true } }
             receive(length, after: Data())
         }
     }
@@ -369,7 +376,10 @@ final class SharingConnection: @unchecked Sendable {
             // The next one only after this one is done, so that they cannot pile up
             isDelivering = true
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { if !self.isOver { self.didReceive(body) } }
+                MainActor.assumeIsolated {
+                    if !self.isOver { self.didReceive(body) }
+                    self.isReceivingLargeMessage = false
+                }
                 self.queue.async {
                     self.isDelivering = false
                     self.lastReceived = .now()

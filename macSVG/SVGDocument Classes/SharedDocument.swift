@@ -239,6 +239,8 @@ final class SharedDocumentFollower {
     weak var delegate: SharedDocumentDelegate?
     /// Sends a message to the one in charge. It is fine if that fails.
     var send: (SharingMessage) -> Void = { _ in }
+    /// Whether a part of a large message is here already
+    var isReceiving: () -> Bool = { false }
 
     /// The last step that is in the document
     private(set) var step = -1
@@ -311,6 +313,8 @@ final class SharedDocumentFollower {
 
     /// Finds lost messages.
     func check() {
+        // What seems to be missing may be behind a large message, such as a copy on a slow network
+        if isReceiving() { return flush() }
         for index in unconfirmed.indices where unconfirmed[index].isSent {
             unconfirmed[index].checksSinceSent += 1
             if unconfirmed[index].checksSinceSent > 1 { send(.edit(number: unconfirmed[index].number, unconfirmed[index].edit)) }

@@ -234,6 +234,19 @@
                                     <action selector="revealInFinder:" target="-1" id="rvF-nd-a01"/>
                                 </connections>
                             </menuItem>
+                            <menuItem isSeparatorItem="YES" id="shD-oc-s01"/>
+                            <menuItem title="Share Document…" id="shD-oc-m01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="shareDocument:" target="-1" id="shD-oc-a01"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Join Shared Document…" id="shD-oc-m02">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="joinSharedDocument:" target="-1" id="shD-oc-a02"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="74">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

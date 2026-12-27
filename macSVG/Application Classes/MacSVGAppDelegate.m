@@ -186,13 +186,6 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
         NSMenu * fileMenu = [NSApp.mainMenu itemAtIndex:1].submenu;
         [fileMenu addItemWithTitle:@"Open Following Copy" action:@selector(openFollowingCopy:) keyEquivalent:@""];
     }
-    if (MacSVGDocumentSharing.allowsSharedDocuments == YES)     // not ready for everyone yet
-    {
-        NSMenu * fileMenu = [NSApp.mainMenu itemAtIndex:1].submenu;
-        [fileMenu addItem:[NSMenuItem separatorItem]];
-        [fileMenu addItemWithTitle:@"Share Document…" action:@selector(shareDocument:) keyEquivalent:@""];
-        [fileMenu addItemWithTitle:@"Join Shared Document…" action:@selector(joinSharedDocument:) keyEquivalent:@""];
-    }
 
     //NSString * localizedName = [[NSHost currentHost] localizedName];
     [self enableHTTPServer];

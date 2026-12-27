@@ -143,6 +143,7 @@ private struct HostView: View {
             Text("Nobody has joined yet.").foregroundStyle(.secondary)
         }
         ForEach(host.people) { PersonView(host: host, person: $0) }
+        if let problem = host.problem { Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
         Divider()
         HStack {
             Text("Everyone keeps a copy when you stop.").font(.callout).foregroundStyle(.secondary)
@@ -197,7 +198,9 @@ private struct PersonView: View {
                 Text("“\(person.name)” wants to join.").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("View Only") { host.accept(person.id, mayEdit: false) }
-                    Button("Can Edit") { host.accept(person.id, mayEdit: true) }
+                    if DocumentSharing.allowsSharedEditing {
+                        Button("Can Edit") { host.accept(person.id, mayEdit: true) }
+                    }
                     Spacer()
                     Button("Decline") { host.decline(person.id) }
                 }
@@ -207,11 +210,15 @@ private struct PersonView: View {
                 Text(person.name).lineLimit(1).truncationMode(.middle)
                 if person.state == .away { Text("Reconnecting…").foregroundStyle(.secondary) }
                 Spacer()
-                Picker("Permission", selection: Binding(get: { person.mayEdit }, set: { host.setMayEdit($0, for: person.id) })) {
-                    Text("View Only").tag(false)
-                    Text("Can Edit").tag(true)
+                if DocumentSharing.allowsSharedEditing {
+                    Picker("Permission", selection: Binding(get: { person.mayEdit }, set: { host.setMayEdit($0, for: person.id) })) {
+                        Text("View Only").tag(false)
+                        Text("Can Edit").tag(true)
+                    }
+                    .labelsHidden().fixedSize()
+                } else {
+                    Text("View Only").foregroundStyle(.secondary)
                 }
-                .labelsHidden().fixedSize()
                 Button("Remove") { host.remove(person.id) }
                     .help("Also makes a new invitation code")
             }
@@ -281,13 +288,6 @@ final class JoinWindow: NSObject {
     /// For someone who has clicked an invitation. The link can come from anywhere, so nothing is connected yet.
     @objc(showInvitation:opener:)
     static func show(invitation link: String, opener: @escaping (String) -> SharableDocument?) {
-        guard DocumentSharing.allowsSharedDocuments else {
-            let alert = NSAlert()
-            alert.messageText = "This copy of macSVG cannot join shared documents yet"
-            alert.informativeText = "Sharing documents is still being tested, and it is turned off."
-            alert.runModal()
-            return
-        }
         show(opener: opener)
         guard let join = current, join.guest == nil else { return }
         join.way = .link

@@ -2,6 +2,11 @@
 
 ## Next release (not published yet)
 
+### New
+
+* **Share a drawing with others while you work on it.** File > Share Document… makes an invitation code and a link for people on the same local network or VPN. You decide about each person, and up to five can watch at the same time. They choose File > Join Shared Document…, or click the link. They can look and copy, but not edit. The connection is encrypted. macOS asks once whether macSVG may use the local network.
+* In a joined document, scripts do not run and nothing loads from the internet, until you allow it with Enable JavaScript… or Load Internet Links…. Linked video, sound and frames stay off.
+
 ### Fixed
 
 * The JavaScript Utilities window shows the whole description of a utility. Before, long ones were cut off after two lines.
