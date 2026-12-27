@@ -2540,7 +2540,7 @@ static NSString * ValueAttributes(NSString * from, NSString * to, BOOL reverse, 
         [self setStatus:@"The document has been closed."];
         return;
     }
-    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    NSString * busy = [MCPDocumentEditor reasonAgainstEditingDocument:document];
     if (busy != nil)
     {
         [self setStatus:busy];

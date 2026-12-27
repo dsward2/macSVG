@@ -74,6 +74,10 @@
 // Below the title of the window: who shares the document, and if parts of it are off. nil if it is not shared anymore.
 @property (copy, nonatomic) NSString * sharingStatus;
 - (void)showSharingStatus;
+// YES while the owner of a shared document lets this person only look at it. The window then shows no editing tools,
+// and no edit command is applied, except those of others.
+@property (assign, nonatomic) BOOL isViewOnly;
+@property (class, readonly) NSString * viewOnlyExplanation;     // for the person, or an AI app
 
 - (NSString *) downloadSVGFromURL:(NSString *)svgURLString;
 

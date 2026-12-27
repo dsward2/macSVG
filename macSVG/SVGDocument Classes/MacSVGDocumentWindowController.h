@@ -100,6 +100,11 @@
 @property(nonatomic, readonly) MacSVGEditorState * editorState;   // the editing state of this window
 @property(nonatomic, assign) NSUInteger currentToolMode;           // kept in editorState
 @property(assign) BOOL creatingNewElement;
+
+// For the document, see its isViewOnly
+- (void)changeToViewOnly:(BOOL)isViewOnly;
+// Beeps and returns YES if the document can only be viewed. For the start of each editing command.
+- (BOOL)refusesEditing;
 @property(assign) BOOL pastingFromCanvasMenu;
 
 @property(strong) NSMutableArray * pluginsArray;
@@ -112,6 +117,8 @@
 @property(strong) AnimationHelperWindowController * animationHelperWindowController;
 @property(strong) NSTextField * exportLengthStatusLabel;
 @property(strong) NSTextField * exportLengthTextField;
+@property(strong) NSButton * setExportLengthButton;
+@property(strong) NSButton * clearExportLengthButton;
 @property(strong) NSButton * useLoopLengthButton;
 @property(strong) NSSlider * timelineZoomSlider;
 @property(strong) NSButton * removeAllBreakpointsButton;

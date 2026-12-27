@@ -110,7 +110,7 @@
 
     //NSLog(@"draggingEntered");
     
-    return NSDragOperationEvery;  
+    return self.macSVGDocumentWindowController.editorState.isViewOnly ? NSDragOperationNone : NSDragOperationEvery;
 }
 
 

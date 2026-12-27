@@ -3066,7 +3066,7 @@ static void RemoveReferences(NSXMLElement * element)
         [self setStatus:@"Add at least one effect first. A filter without any would hide the elements that use it."];
         return;
     }
-    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    NSString * busy = [MCPDocumentEditor reasonAgainstEditingDocument:document];
     if (busy != nil)
     {
         [self setStatus:busy];
@@ -3152,7 +3152,7 @@ static void RemoveReferences(NSXMLElement * element)
         [self setStatus:@"Add at least one effect first."];
         return;
     }
-    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    NSString * busy = [MCPDocumentEditor reasonAgainstEditingDocument:document];
     if (busy != nil)
     {
         [self setStatus:busy];

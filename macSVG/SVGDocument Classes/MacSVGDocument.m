@@ -1666,6 +1666,15 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (MacSVGEditCommandList *)applyEditCommands:(MacSVGEditCommandList *)commands error:(NSError **)error
 {
+    if (self.isViewOnly)
+    {
+        if (error != NULL)
+        {
+            *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteNoPermissionError
+                    userInfo:@{NSLocalizedDescriptionKey: MacSVGDocument.viewOnlyExplanation}];
+        }
+        return nil;
+    }
     [self.editCommandCheck look];
     MacSVGEditCommandList * inverse = (self.sharing != nil) ? [self.sharing applyEditCommands:commands error:error] :
             [commands applyToXMLDocument:self.svgXmlDocument error:error];
@@ -1750,6 +1759,11 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (void)undoEditStep:(MacSVGEditUndoStep *)step     // also for Redo
 {
+    if (self.isViewOnly)
+    {
+        NSBeep();
+        return;
+    }
     [self.macSVGDocumentWindowController beginArrowToolMode];
     self.gestureOfLastUndoStep = nil;
     
@@ -1886,6 +1900,28 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         [parts addObject:@"Scripts and internet links are off"];
     }
     self.windowForSheet.subtitle = [parts componentsJoinedByString:@" – "];
+}
+
+//==================================================================================
+//	isViewOnly
+//==================================================================================
+
+- (BOOL)isViewOnly
+{
+    return self.macSVGDocumentWindowController.editorState.isViewOnly;
+}
+
+- (void)setIsViewOnly:(BOOL)isViewOnly
+{
+    if (isViewOnly != self.isViewOnly)
+    {
+        [self.macSVGDocumentWindowController changeToViewOnly:isViewOnly];
+    }
+}
+
++ (NSString *)viewOnlyExplanation
+{
+    return @"The owner of this shared document allows only viewing, so it cannot be changed here.";
 }
 
 //==================================================================================

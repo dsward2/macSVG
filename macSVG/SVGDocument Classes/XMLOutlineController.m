@@ -429,6 +429,10 @@
 
 - (IBAction)addElementAction:(id)sender
 {
+    if ([self.macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
 
     //NSArray * selectedElementIDs = [macSVGDocumentWindowController.svgXMLDOMSelectionManager selectedElementIDs];
@@ -1267,6 +1271,10 @@
 
 - (void)deleteSelectedNodesWithActionName:(NSString *)actionName
 {
+    if ([self.macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
     
     NSMutableArray<NSXMLNode *> * nodes = [NSMutableArray array];
@@ -1308,6 +1316,10 @@
 
 - (IBAction)duplicateElementAction:(id)sender
 {
+    if ([self.macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
 
     NSArray * selectedElementIDs = [self selectedElementIDs];
@@ -1375,6 +1387,10 @@
 
 - (IBAction)addGroupElementAction:(id)sender
 {
+    if ([self.macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
     
     NSXMLElement * rootElement = [macSVGDocument.svgXmlDocument rootElement];
@@ -1536,6 +1552,10 @@
 
 - (IBAction)editXMLTextAction:(id)sender
 {
+    if ([self.macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     NSArray * selectedItems = [self.xmlOutlineView selectedItemsFlat];
     
     NSInteger selectedItemsCount = selectedItems.count;
@@ -1816,7 +1836,8 @@
         if (commands == nil)
         {
             NSLog(@"applyEditXMLText: %@", commandError);
-            (self.editErrorTextField).stringValue = @"Error: This change is not possible.";
+            (self.editErrorTextField).stringValue = macSVGDocument.isViewOnly ? MacSVGDocument.viewOnlyExplanation :
+                    @"Error: This change is not possible.";
             NSBeep();
             return;
         }
@@ -1865,6 +1886,10 @@
 
 - (IBAction)visibilityCheckboxAction:(id)sender
 {
+    if ([self.macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     NSButton * senderButton = sender;
     
     NSTableColumn * aTableColumn = [self.xmlOutlineView tableColumnWithIdentifier:COLUMNID_IS_VISIBLE];
@@ -1930,6 +1955,21 @@
                 }
             }
         }
+    }
+}
+
+//==================================================================================
+//	reloadVisibilityCheckboxes
+//==================================================================================
+
+- (void)reloadVisibilityCheckboxes
+{
+    NSInteger column = [self.xmlOutlineView columnWithIdentifier:COLUMNID_IS_VISIBLE];
+    if (column >= 0)
+    {
+        NSRange rows = NSMakeRange(0, self.xmlOutlineView.numberOfRows);
+        [self.xmlOutlineView reloadDataForRowIndexes:[NSIndexSet indexSetWithIndexesInRange:rows]
+                columnIndexes:[NSIndexSet indexSetWithIndex:column]];
     }
 }
 
@@ -2109,6 +2149,7 @@
         checkboxButton.refusesFirstResponder = YES;
         [checkboxButton setTarget:self];
         [checkboxButton setAction:@selector(visibilityCheckboxAction:)];
+        checkboxButton.enabled = (self.macSVGDocumentWindowController.editorState.isViewOnly == NO);
         
         [checkboxButton setIntValue:[resultValue intValue]];
     }
@@ -2584,6 +2625,11 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
         proposedItem:(id)item proposedChildIndex:(NSInteger)childIndex
 {
     // Returns NSDragOperationNone if proposed drop is not valid.
+    
+    if (self.macSVGDocumentWindowController.editorState.isViewOnly)
+    {
+        return NSDragOperationNone;
+    }
     
     validatingDrop = YES;
     

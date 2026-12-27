@@ -31,6 +31,9 @@ final class EditorArea: NSObject {
     /// The editor whose text can be saved and reverted, while it is shown
     fileprivate private(set) weak var textEditor: (any MacSVGTextEditing)?
 
+    /// Shows a note in place of the editors
+    @objc var isViewOnly = false
+
     /// Called when someone chooses an editor in the menu
     @ObservationIgnored @objc var editorWasChosen: (() -> Void)?
     @ObservationIgnored fileprivate let editorFrame = EditorFrameView()
@@ -109,11 +112,16 @@ private struct EditorAreaView: View {
     let area: EditorArea
 
     var body: some View {
-        VStack(spacing: 0) {
-            EditorMenu(area: area)
-            EditorFrame(view: area.editorFrame)
-            if let textEditor = area.textEditor {
-                SaveAndRevertButtons(textEditor: textEditor)
+        if area.isViewOnly {
+            ContentUnavailableView("View Only", systemImage: "eye",
+                                   description: Text("The owner of this document lets you look at it, but not change it."))
+        } else {
+            VStack(spacing: 0) {
+                EditorMenu(area: area)
+                EditorFrame(view: area.editorFrame)
+                if let textEditor = area.textEditor {
+                    SaveAndRevertButtons(textEditor: textEditor)
+                }
             }
         }
     }

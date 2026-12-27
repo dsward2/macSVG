@@ -162,8 +162,13 @@ final class SharingSessionTests: XCTestCase {
         guest.send(.have(step: 7, needsCopy: true))
         await wait("received") { !received.isEmpty }
         XCTAssertEqual(received, [.have(step: 7, needsCopy: true)])
+        var told: [Bool] = []
+        guest.didChangeConnection = { told.append(guest.mayEdit) }
         host.setMayEdit(true, for: host.people[0].id)
         await wait("allowed to edit") { guest.mayEdit }
+        host.setMayEdit(false, for: host.people[0].id)
+        await wait("only allowed to view") { !guest.mayEdit }
+        XCTAssertEqual(told, [true, false], "The window has to know at once")
     }
 
     func testWrongCodeNeverReachesTheOwner() async {

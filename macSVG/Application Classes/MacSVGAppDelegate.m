@@ -2350,6 +2350,11 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
         return !((MacSVGDocument *)frontmost.document).isJoinedCopy;
     }
 
+    if (action == @selector(showElementIDTools:))
+    {
+        return !((MacSVGDocument *)[self findFrontmostMacSVGWindowController].document).isViewOnly;
+    }
+
     BOOL isExportLengthCommand = (action == @selector(setExportLength:)) ||
             (action == @selector(setExportLengthToEstimatedLoop:)) || (action == @selector(clearExportLength:));
     if (isExportLengthCommand == NO)
@@ -2359,7 +2364,7 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 
     MacSVGDocumentWindowController * windowController = [self findFrontmostMacSVGWindowController];
     MacSVGDocument * document = windowController.document;
-    if (document == nil)
+    if (document == nil || document.isViewOnly)
     {
         return NO;
     }

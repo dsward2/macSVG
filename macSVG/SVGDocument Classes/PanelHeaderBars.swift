@@ -100,7 +100,7 @@ private struct OutlineHeaderBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Action.allCases, id: \.self) { action in
+            ForEach(state.isViewOnly ? [.info] : Action.allCases, id: \.self) { action in
                 HeaderBarButton(title: action.title, name: action.name, width: 30) { perform(action, infoAnchor.view) }
                     .background { if action == .info { PopoverAnchorView(anchor: infoAnchor) } }
                     // without a selection, a new group goes at the end of the drawing
@@ -120,8 +120,10 @@ private struct AttributesHeaderBar: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            HeaderBarButton(title: "+", name: "Add Attribute", width: 32, action: add)
-            HeaderBarButton(title: "-", name: "Delete Attribute", width: 32, action: delete)
+            if !state.isViewOnly {
+                HeaderBarButton(title: "+", name: "Add Attribute", width: 32, action: add)
+                HeaderBarButton(title: "-", name: "Delete Attribute", width: 32, action: delete)
+            }
             Spacer(minLength: 0)
             Button(action: showHelp) {
                 Text("Help").frame(maxWidth: .infinity)
@@ -142,7 +144,7 @@ private struct ToolsAndElementsSwitch: View {
     var body: some View {
         HStack(spacing: 0) {
             button("Tools", showsElements: false)
-            button("Elements", showsElements: true)
+            if !state.isViewOnly { button("Elements", showsElements: true) }
         }
     }
 

@@ -58,6 +58,7 @@
 #import "NSOutlineView_Extensions.h"
 #import "XMLOutlineController.h"
 #import "DOMMouseEventsController.h"
+#import "macSVG-Swift.h"
 #import "SVGXMLDOMSelectionManager.h"
 #import "SVGWebKitController.h"
 #import "SVGPolylineEditor.h"
@@ -292,7 +293,8 @@
         }
     }
 
-    BOOL canPaste = [[NSPasteboard generalPasteboard] canReadObjectForClasses:@[[NSString class]] options:@{}];
+    BOOL canEdit = (windowController.editorState.isViewOnly == NO);
+    BOOL canPaste = canEdit && [[NSPasteboard generalPasteboard] canReadObjectForClasses:@[[NSString class]] options:@{}];
 
     NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Element"];
     menu.autoenablesItems = NO;
@@ -304,13 +306,13 @@
         menuItem.enabled = enabled;
     };
 
-    addItem(@"Cut", @selector(cut:), windowController, hasSelection && !includesRoot);
+    addItem(@"Cut", @selector(cut:), windowController, canEdit && hasSelection && !includesRoot);
     addItem(@"Copy", @selector(copy:), windowController, hasSelection);
     addItem(@"Paste", @selector(paste:), windowController, canPaste);
     [menu addItem:[NSMenuItem separatorItem]];
-    addItem(@"Duplicate", @selector(duplicateElementAction:), xmlOutlineController, isSingleSubtree && !includesRoot);
-    addItem(@"Group", @selector(addGroupElementAction:), xmlOutlineController, firstIsElement && !includesRoot);
-    addItem(@"Delete", @selector(deleteElementAction:), xmlOutlineController, hasSelection && !includesRoot);
+    addItem(@"Duplicate", @selector(duplicateElementAction:), xmlOutlineController, canEdit && isSingleSubtree && !includesRoot);
+    addItem(@"Group", @selector(addGroupElementAction:), xmlOutlineController, canEdit && firstIsElement && !includesRoot);
+    addItem(@"Delete", @selector(deleteElementAction:), xmlOutlineController, canEdit && hasSelection && !includesRoot);
     // jump to elements referred to by the clicked element, or by the clicked attribute
     if (clickedRow != -1)
     {

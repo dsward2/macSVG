@@ -29,6 +29,8 @@
 - (void)connectToPane:(MacSVGAttributesPaneController *)pane;     // called once, before the other methods here
 
 - (void)reloadView;
+- (void)reloadForEditingChange;     // after a change of isViewOnly
+- (void)abortEditing;
 - (void)reloadData;
 
 - (IBAction)tableCellChanged:(id)sender;

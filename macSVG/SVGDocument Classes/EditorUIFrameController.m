@@ -314,6 +314,11 @@
 
 - (void) handlePluginEvent:(DOMEvent *)event
 {
+    if (self.macSVGDocumentWindowController.editorState.isViewOnly)
+    {
+        return;     // no editor is shown
+    }
+
     //NSString * eventType = objc_msgSend(event, sel_getUid("type"));
     //#pragma unused(eventType)
 
@@ -374,6 +379,11 @@
 
 - (void)loadEditor:(NSString *)newCurrentEditor kind:(NSString *)editorKind
 {
+    if (self.macSVGDocumentWindowController.editorState.isViewOnly)
+    {
+        editorKind = @"disable";
+    }
+
     self.macSVGDocumentWindowController.editorState.attributeHelpEnabled = NO;
 
     NSString * currentEditor = self.editorArea.titleOfSelectedItem;
@@ -530,7 +540,7 @@
 {
     //NSLog(@"setValidEditorsForXMLNode:%@ elementName:%@ attributeName:%@ context:%@", node, aElementName, aAttributeName, aContext);
     
-    BOOL disableEditors = NO;
+    BOOL disableEditors = self.macSVGDocumentWindowController.editorState.isViewOnly;
     
     if (node == NULL)
     {
