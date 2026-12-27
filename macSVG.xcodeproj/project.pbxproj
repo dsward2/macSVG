@@ -68,6 +68,10 @@
 		5D0C5B1D9E0000000000B002 /* MCPPrompts.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000000A003 /* MCPPrompts.m */; };
 		5D0C5B1D9E0000000000B0F2 /* MCPPreviewPanel.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000000A0F2 /* MCPPreviewPanel.m */; };
 		0E5C7AA62F0A1B2C003D4E51 /* SafePage.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AA52F0A1B2C003D4E51 /* SafePage.m */; };
+		0E5C7AAE2F0A1B2C003D4E51 /* ContentPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AAA2F0A1B2C003D4E51 /* ContentPermission.swift */; };
+		0E5C7AAF2F0A1B2C003D4E51 /* ContentPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AAA2F0A1B2C003D4E51 /* ContentPermission.swift */; };
+		0E5C7AB02F0A1B2C003D4E51 /* ContentPermissionQuestion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AAB2F0A1B2C003D4E51 /* ContentPermissionQuestion.swift */; };
+		0E5C7AB12F0A1B2C003D4E51 /* ContentPermissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AAC2F0A1B2C003D4E51 /* ContentPermissionTests.swift */; };
 		5D0C5B1D9E0000000000B0F6 /* ScriptNetworkPolicy.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000000A0F6 /* ScriptNetworkPolicy.m */; };
 		5D0C5B1D9E0000000000B0F8 /* ApprovedScriptsList.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000000A0F8 /* ApprovedScriptsList.m */; };
 		5D0C5B1D9E0000000000B0FA /* MCPScriptedPreview.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D0C5B1D9E0000000000A0FA /* MCPScriptedPreview.m */; };
@@ -1899,6 +1903,10 @@
 		5D0C5B1D9E0000000000A0F2 /* MCPPreviewPanel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MCPPreviewPanel.m; sourceTree = "<group>"; };
 		0E5C7AA42F0A1B2C003D4E51 /* SafePage.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SafePage.h; sourceTree = "<group>"; };
 		0E5C7AA52F0A1B2C003D4E51 /* SafePage.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = SafePage.m; sourceTree = "<group>"; };
+		0E5C7AAA2F0A1B2C003D4E51 /* ContentPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentPermission.swift; sourceTree = "<group>"; };
+		0E5C7AAB2F0A1B2C003D4E51 /* ContentPermissionQuestion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentPermissionQuestion.swift; sourceTree = "<group>"; };
+		0E5C7AAC2F0A1B2C003D4E51 /* ContentPermissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentPermissionTests.swift; sourceTree = "<group>"; };
+		0E5C7AAD2F0A1B2C003D4E51 /* PagePermission.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PagePermission.h; sourceTree = "<group>"; };
 		5D0C5B1D9E0000000000A0F5 /* ScriptNetworkPolicy.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ScriptNetworkPolicy.h; sourceTree = "<group>"; };
 		5D0C5B1D9E0000000000A0F6 /* ScriptNetworkPolicy.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ScriptNetworkPolicy.m; sourceTree = "<group>"; };
 		5D0C5B1D9E0000000000A0F7 /* ApprovedScriptsList.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ApprovedScriptsList.h; sourceTree = "<group>"; };
@@ -4694,6 +4702,9 @@
 				0E1F13BD1436BE610068BC62 /* SVGWebView.m */,
 				0E5C7AA42F0A1B2C003D4E51 /* SafePage.h */,
 				0E5C7AA52F0A1B2C003D4E51 /* SafePage.m */,
+				0E5C7AAD2F0A1B2C003D4E51 /* PagePermission.h */,
+				0E5C7AAA2F0A1B2C003D4E51 /* ContentPermission.swift */,
+				0E5C7AAB2F0A1B2C003D4E51 /* ContentPermissionQuestion.swift */,
 				5D0C5B1D9E0000000000A0F5 /* ScriptNetworkPolicy.h */,
 				5D0C5B1D9E0000000000A0F6 /* ScriptNetworkPolicy.m */,
 				5D0C5B1D9E0000000001C001 /* DNSPrefetchBlocker.c */,
@@ -6270,6 +6281,7 @@
 				0E5C7A2B2F0A1B2C003D4E51 /* PathTests.m */,
 				0E5C7A2C2F0A1B2C003D4E51 /* AnimationLoopTests.m */,
 				0E5C7AA72F0A1B2C003D4E51 /* SafePageTests.m */,
+				0E5C7AAC2F0A1B2C003D4E51 /* ContentPermissionTests.swift */,
 				0E5C7A2D2F0A1B2C003D4E51 /* EditorStateTests.swift */,
 				0E5C7A3F2F0A1B2C003D4E51 /* EditCommandTests.swift */,
 				0E5C7A482F0A1B2C003D4E51 /* EditUndoTests.swift */,
@@ -6843,6 +6855,8 @@
 				5D0C5B1D9E0000000000B002 /* MCPPrompts.m in Sources */,
 				5D0C5B1D9E0000000000B0F2 /* MCPPreviewPanel.m in Sources */,
 				0E5C7AA62F0A1B2C003D4E51 /* SafePage.m in Sources */,
+				0E5C7AAE2F0A1B2C003D4E51 /* ContentPermission.swift in Sources */,
+				0E5C7AB02F0A1B2C003D4E51 /* ContentPermissionQuestion.swift in Sources */,
 				5D0C5B1D9E0000000000B0F6 /* ScriptNetworkPolicy.m in Sources */,
 				5D0C5B1D9E0000000000B0F8 /* ApprovedScriptsList.m in Sources */,
 				5D0C5B1D9E0000000000B0FA /* MCPScriptedPreview.m in Sources */,
@@ -6977,6 +6991,8 @@
 				0E5C7A302F0A1B2C003D4E51 /* AnimationLoopTests.m in Sources */,
 				0E5C7AA82F0A1B2C003D4E51 /* SafePageTests.m in Sources */,
 				0E5C7AA92F0A1B2C003D4E51 /* SafePage.m in Sources */,
+				0E5C7AAF2F0A1B2C003D4E51 /* ContentPermission.swift in Sources */,
+				0E5C7AB12F0A1B2C003D4E51 /* ContentPermissionTests.swift in Sources */,
 				0E5C7A312F0A1B2C003D4E51 /* EditorStateTests.swift in Sources */,
 				0E5C7A322F0A1B2C003D4E51 /* PathFunctions.m in Sources */,
 				0E5C7A332F0A1B2C003D4E51 /* PathSegment.m in Sources */,

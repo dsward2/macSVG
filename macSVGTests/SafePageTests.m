@@ -13,6 +13,26 @@
 @end
 
 
+@interface SafePageTestPermission : NSObject <MacSVGPagePermission>
+@end
+
+
+@implementation SafePageTestPermission
+
+// the hashes of window.a=1 and window.b=1
+- (NSString *)contentSecurityPolicyWithOwnScripts:(NSArray<NSString *> *)ownScripts
+{
+    return @"default-src 'none'; script-src 'unsafe-eval' 'unsafe-hashes' 'sha256-WpNQcWxgTJamkluTtRGYllok20MyGquJpWh9YXWGA4E=' 'sha256-dqBTv/MrHEdjuFSsl3L94pGfvhP4FCIot+g43f3xtlo='";
+}
+
+- (BOOL)allowsURL:(NSURL *)url
+{
+    return NO;
+}
+
+@end
+
+
 @implementation SafePageTests
 
 - (BOOL)leavesOut:(NSString *)content
@@ -48,6 +68,32 @@
     NSString * policy = [NSString stringWithFormat:@"script-src 'nonce-%@'\"></head>", nonce];
     XCTAssertTrue([html containsString:policy]);
     XCTAssertFalse([html containsString:@"<script>"]);
+}
+
+- (NSString *)resultOfPage:(NSString *)page permission:(id <MacSVGPagePermission>)permission script:(NSString *)script
+{
+    WebView * view = [[WebView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    [SafePage loadData:[page dataUsingEncoding:NSUTF8StringEncoding] MIMEType:@"image/svg+xml" inFrame:view.mainFrame
+            permission:permission ownScripts:nil];
+    NSDate * end = [NSDate dateWithTimeIntervalSinceNow:10];
+    while (view.isLoading && end.timeIntervalSinceNow > 0)
+    {
+        [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    }
+    return [view stringByEvaluatingJavaScriptFromString:script];
+}
+
+- (void)testOnlyAllowedCodeRuns
+{
+    // onload is in the policy, onclick is not
+    NSString * page = @"<svg xmlns='http://www.w3.org/2000/svg' onload='window.a=1'><script>window.b=1</script>"
+            "<script>window.c=1</script><rect id='r' onclick='window.d=1'/></svg>";
+    id permission = [[SafePageTestPermission alloc] init];
+    NSString * script = @"document.getElementById('r').dispatchEvent(new Event('click'));"
+            "var s=document.createElementNS('http://www.w3.org/2000/svg','script');s.textContent='window.e=1';"
+            "document.documentElement.appendChild(s);[window.a,window.b,window.c,window.d,window.e].join()";
+    XCTAssertEqualObjects([self resultOfPage:page permission:permission script:script], @"1,1,,,");
+    XCTAssertEqualObjects([self resultOfPage:page permission:nil script:script], @",,,,");
 }
 
 - (void)testScriptsDoNotRunButCallsWork

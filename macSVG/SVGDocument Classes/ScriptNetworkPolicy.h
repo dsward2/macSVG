@@ -20,6 +20,8 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
+@class MacSVGDocument;
+
 @interface ScriptNetworkPolicy : NSObject <WebResourceLoadDelegate, WebFrameLoadDelegate>
 
 @property (readonly) BOOL limitsNetwork;
@@ -29,6 +31,10 @@
 
 // keeps the document, to notice links that the user adds later
 + (instancetype)policyForXMLDocument:(NSXMLDocument *)xmlDocument;
+
+// Always limits a document that someone else shares, to what the person has allowed. SafePage does that too, but is not
+// asked about redirects, and web sockets have to be kept away here.
++ (instancetype)policyForDocument:(MacSVGDocument *)document xmlDocument:(NSXMLDocument *)xmlDocument;
 
 // Always limits, also a document whose scripts are not from an AI app
 + (instancetype)previewPolicyForXMLDocument:(NSXMLDocument *)xmlDocument;

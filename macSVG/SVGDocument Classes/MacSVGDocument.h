@@ -8,6 +8,7 @@
 
 #import <Cocoa/Cocoa.h>
 
+@class MacSVGContentPermission;
 @class SimpleTreeNode;
 @class MacSVGDocumentWindowController;
 @class WebFrame;
@@ -63,14 +64,22 @@
 + (MacSVGDocument *)openCopyWithDisplayName:(NSString *)displayName isJoined:(BOOL)isJoined;
 
 // YES for a copy of a document that someone else shares, also after the sharing has ended. The scripts in it do not
-// run, and it loads nothing from the internet. All web views that show its content must use loadSafePage.
+// run, and it loads nothing from the internet, until the person allows it. All web views that show its content must use
+// loadSafePage.
 @property (readonly) BOOL isJoinedCopy;
 @property (readonly) NSXMLNodeOptions xmlReadingOptions;        // add these to read a copy of its XML
 // Returns NO, and does nothing, if the document is the user's own. Then load the page as usual.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 - (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame;
+// The same, for the canvas and for exports, where the scripts and links work that the person has allowed. ownScripts are
+// those that macSVG has added to the page.
+- (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame ownScripts:(NSArray *)ownScripts;
 #pragma clang diagnostic pop
+// For a joined copy. nil if everything is off, as at first and after someone else has changed a script.
+@property (strong, readonly) MacSVGContentPermission * contentPermission;
+- (void)askForContentPermission;
+- (void)withdrawContentPermission;
 // Below the title of the window: who shares the document, and if parts of it are off. nil if it is not shared anymore.
 @property (copy, nonatomic) NSString * sharingStatus;
 - (void)showSharingStatus;

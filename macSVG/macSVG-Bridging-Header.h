@@ -10,3 +10,4 @@
 #import "MacSVGIconButton.h"
 #import "MacSVGPanelProtocols.h"
 #import "MacSVGToolModes.h"
+#import "PagePermission.h"

@@ -443,6 +443,13 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
             || [type hasSuffix:@"/x-javascript"] || [type hasSuffix:@"/x-ecmascript"];
 }
 
+- (NSString *)pageClockScript
+{
+    return self.pageClockPaused ?
+            [pageClockControlScript() stringByAppendingString:@"\nwindow.setTimeout(function () { document.documentElement.macsvgControl('pause'); }, 80);\n"] :
+            pageClockControlScript();
+}
+
 - (void)nameInlineScriptsInDocument:(NSXMLDocument *)tempDocument
 {
     NSError * xmlError = NULL;
@@ -455,13 +462,12 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     // The pause control runs before the drawing's own scripts, in the web view's copy only
     NSXMLElement * shimElement = [NSXMLElement elementWithName:@"script"];
     NSXMLNode * shimText = [[NSXMLNode alloc] initWithKind:NSXMLTextKind options:NSXMLNodeIsCDATA];
-    shimText.stringValue = self.pageClockPaused ?
-            [pageClockControlScript() stringByAppendingString:@"\nwindow.setTimeout(function () { document.documentElement.macsvgControl('pause'); }, 80);\n"] :
-            pageClockControlScript();
+    shimText.stringValue = [self pageClockScript];
     [shimElement addChild:shimText];
     [tempDocument.rootElement insertChild:shimElement atIndex:0];
 
-    if (self.debugNamesForScripts == NO)
+    // In a document of someone else, only the scripts as they are in the document can run
+    if (self.debugNamesForScripts == NO || ((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy)
     {
         return;
     }
@@ -513,7 +519,7 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 - (void)updateNetworkPolicy
 {
     MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-    ScriptNetworkPolicy * policy = [ScriptNetworkPolicy policyForXMLDocument:macSVGDocument.svgXmlDocument];
+    ScriptNetworkPolicy * policy = [ScriptNetworkPolicy policyForDocument:macSVGDocument xmlDocument:macSVGDocument.svgXmlDocument];
 
     // show blocked requests with the script errors, in the Script Element Editor plug-in
     __weak SVGWebKitController * weakSelf = self;
@@ -612,7 +618,8 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
             preferences.plugInsEnabled = NO;
             self.svgWebView.preferences = preferences;
         }
-        [macSVGDocument loadSafePage:xmlData MIMEType:mimeType inFrame:self.svgWebView.mainFrame];
+        [macSVGDocument loadSafePage:xmlData MIMEType:mimeType inFrame:self.svgWebView.mainFrame
+                ownScripts:@[[self pageClockScript]]];
         [macSVGDocument showSharingStatus];
     }
     else
@@ -2786,9 +2793,19 @@ function deltaTransformPoint(matrix, x, y) {
 
 - (IBAction)disableJavaScriptAction:(id)sender
 {
-    if (((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy)
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    if (macSVGDocument.isJoinedCopy)
     {
-        return;     // the scripts of someone else stay off
+        // JavaScript itself is always on there, for macSVG's own calls
+        if (macSVGDocument.contentPermission != nil)
+        {
+            [macSVGDocument withdrawContentPermission];
+        }
+        else
+        {
+            [macSVGDocument askForContentPermission];
+        }
+        return;
     }
     if (self.javaScriptIsDisabled == YES)
     {
@@ -2997,7 +3014,8 @@ function deltaTransformPoint(matrix, x, y) {
 
 - (BOOL)javaScriptIsDisabled
 {
-    return _javaScriptIsDisabled || ((MacSVGDocument *)self.macSVGDocumentWindowController.document).isJoinedCopy;
+    MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
+    return macSVGDocument.isJoinedCopy ? (macSVGDocument.contentPermission == nil) : _javaScriptIsDisabled;
 }
 
 //==================================================================================

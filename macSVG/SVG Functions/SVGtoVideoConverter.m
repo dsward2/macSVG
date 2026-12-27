@@ -136,11 +136,11 @@
     NSString * mimeType = @"image/svg+xml";
 
     // the web view does not retain its delegates
-    self.networkPolicy = [ScriptNetworkPolicy policyForXMLDocument:
+    self.networkPolicy = [ScriptNetworkPolicy policyForDocument:self.document xmlDocument:
             [[NSXMLDocument alloc] initWithData:xmlData options:self.document.xmlReadingOptions error:NULL]];
     self.clock = [[HiddenPageClock alloc] initWithWebView:self.hiddenWebView networkPolicy:self.networkPolicy];
 
-    if ([self.document loadSafePage:xmlData MIMEType:mimeType inFrame:self.hiddenWebView.mainFrame] == NO)
+    if ([self.document loadSafePage:xmlData MIMEType:mimeType inFrame:self.hiddenWebView.mainFrame ownScripts:nil] == NO)
     {
         [(self.hiddenWebView).mainFrame loadData:xmlData
                 MIMEType:mimeType

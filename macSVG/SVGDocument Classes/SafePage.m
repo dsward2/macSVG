@@ -46,7 +46,7 @@ static NSString * const kSources = @"default-src 'none'; img-src data: blob:; me
 
 @implementation SafePage
 
-// address: @[data, MIME type], until the web view has asked for it. WebKit asks on a thread of its own.
+// address: @[data, MIME type, policy], until the web view has asked for it. WebKit asks on a thread of its own.
 static NSMutableDictionary * waitingPages(void)
 {
     static NSMutableDictionary * pages = nil;
@@ -55,6 +55,17 @@ static NSMutableDictionary * waitingPages(void)
         pages = [NSMutableDictionary dictionary];
     });
     return pages;
+}
+
+// host: permission. Each page has a host of its own that nobody can guess: its scripts can change the rest of its address.
+static NSMapTable * permissions(void)
+{
+    static NSMapTable * table = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        table = [NSMapTable strongToWeakObjectsMapTable];
+    });
+    return table;
 }
 
 + (NSString *)scheme
@@ -73,8 +84,13 @@ static NSMutableDictionary * waitingPages(void)
 
 + (void)loadData:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame
 {
+    [self loadData:data MIMEType:mimeType inFrame:frame permission:nil ownScripts:nil];
+}
+
++ (void)loadData:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame
+        permission:(id <MacSVGPagePermission>)permission ownScripts:(NSArray *)ownScripts
+{
     static SafePageNavigation * navigation = nil;
-    static NSUInteger pageCount = 0;
     if (navigation == nil)
     {
         navigation = [[SafePageNavigation alloc] init];
@@ -88,12 +104,21 @@ static NSMutableDictionary * waitingPages(void)
         webView.policyDelegate = navigation;
     }
 
-    pageCount += 1;
-    NSString * address = [NSString stringWithFormat:@"%@://document/%lu", kScheme, (unsigned long)pageCount];
+    NSString * host = [NSUUID UUID].UUIDString.lowercaseString;
+    NSString * address = [NSString stringWithFormat:@"%@://%@/", kScheme, host];
+    if (permission != nil)
+    {
+        NSMapTable * table = permissions();
+        @synchronized (table)
+        {
+            [table setObject:permission forKey:host];
+        }
+    }
+    NSString * policy = [permission contentSecurityPolicyWithOwnScripts:ownScripts ?: @[]] ?: self.contentSecurityPolicy;
     NSMutableDictionary * pages = waitingPages();
     @synchronized (pages)
     {
-        pages[address] = @[data ?: [NSData data], mimeType];
+        pages[address] = @[data ?: [NSData data], mimeType, policy];
     }
     [frame loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:address]]];
 }
@@ -147,11 +172,25 @@ static NSMutableDictionary * waitingPages(void)
     return [url.scheme.lowercaseString isEqualToString:kScheme];
 }
 
-// Also what a safe page asks for although its policy does not allow it, to refuse it here
+// Also what a safe page asks for although it is not allowed, to refuse it here
 + (BOOL)canInitWithRequest:(NSURLRequest *)request
 {
-    return [self isSafePage:request.URL] || ([self isSafePage:request.mainDocumentURL]
-            && [@[@"http", @"https", @"ftp", @"file"] containsObject:request.URL.scheme.lowercaseString ?: @""]);
+    if ([self isSafePage:request.URL])
+    {
+        return YES;
+    }
+    if ([self isSafePage:request.mainDocumentURL] == NO
+            || [@[@"http", @"https", @"ftp", @"file"] containsObject:request.URL.scheme.lowercaseString ?: @""] == NO)
+    {
+        return NO;
+    }
+    id <MacSVGPagePermission> permission = nil;
+    NSMapTable * table = permissions();
+    @synchronized (table)
+    {
+        permission = [table objectForKey:request.mainDocumentURL.host.lowercaseString ?: @""];
+    }
+    return !([request.HTTPMethod isEqualToString:@"GET"] && [permission allowsURL:request.URL]);
 }
 
 + (NSURLRequest *)canonicalRequestForRequest:(NSURLRequest *)request
@@ -180,7 +219,7 @@ static NSMutableDictionary * waitingPages(void)
     }
 
     NSDictionary * headers = @{@"Content-Type": [page[1] stringByAppendingString:@"; charset=utf-8"],
-            @"Content-Security-Policy": SafePage.contentSecurityPolicy, @"X-DNS-Prefetch-Control": @"off"};
+            @"Content-Security-Policy": page[2], @"X-DNS-Prefetch-Control": @"off"};
     NSURLResponse * response = [[NSHTTPURLResponse alloc] initWithURL:self.request.URL statusCode:200
             HTTPVersion:@"HTTP/1.1" headerFields:headers];
     [self.client URLProtocol:self didReceiveResponse:response cacheStoragePolicy:NSURLCacheStorageNotAllowed];

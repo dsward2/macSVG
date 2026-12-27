@@ -5,6 +5,8 @@
 
 #import "ScriptNetworkPolicy.h"
 #import "SafePage.h"
+#import "MacSVGDocument.h"
+#import "macSVG-Swift.h"
 #import <CommonCrypto/CommonDigest.h>
 
 #pragma clang diagnostic push
@@ -23,6 +25,8 @@ static const NSUInteger kMaxBlockedRequests = 20;
 @property (strong) NSMutableSet * redirectedAddresses;  // where those led
 @property (assign) CFAbsoluteTime linksReadTime;
 @property (strong) NSMutableOrderedSet * blocked;
+@property (assign) BOOL isForJoinedCopy;
+@property (weak) MacSVGContentPermission * contentPermission;    // of a joined copy, gone when the person withdraws it
 @end
 
 
@@ -135,6 +139,18 @@ static const NSUInteger kMaxBlockedRequests = 20;
         }
     }
     policy.scriptIdentifiers = identifiers;
+    return policy;
+}
+
++ (instancetype)policyForDocument:(MacSVGDocument *)document xmlDocument:(NSXMLDocument *)xmlDocument
+{
+    if (document.isJoinedCopy == NO)
+    {
+        return [self policyForXMLDocument:xmlDocument];
+    }
+    ScriptNetworkPolicy * policy = [self previewPolicyForXMLDocument:xmlDocument];
+    policy.isForJoinedCopy = YES;
+    policy.contentPermission = document.contentPermission;
     return policy;
 }
 
@@ -343,7 +359,15 @@ static const NSUInteger kMaxBlockedRequests = 20;
         return YES;     // nothing leaves the page
     }
 
-    if ([request.HTTPMethod isEqualToString:@"GET"])
+    if (self.isForJoinedCopy)
+    {
+        if ([request.HTTPMethod isEqualToString:@"GET"]
+                && [self joinedCopyAllowsURL:url redirectedFrom:redirectResponse.URL])
+        {
+            return YES;
+        }
+    }
+    else if ([request.HTTPMethod isEqualToString:@"GET"])
     {
         NSString * address = [ScriptNetworkPolicy addressOfURL:url];
         if ([self approvedAddressesIncludeURL:url] || [self documentLinksToAddress:address])
@@ -373,6 +397,29 @@ static const NSUInteger kMaxBlockedRequests = 20;
         }
     }
     return NO;
+}
+
+// An allowed address may lead to another one on the same server, which learns nothing new by that
+- (BOOL)joinedCopyAllowsURL:(NSURL *)url redirectedFrom:(NSURL *)redirectURL
+{
+    MacSVGContentPermission * permission = self.contentPermission;
+    if ([permission allowsURL:url])
+    {
+        return YES;
+    }
+    if (permission == nil || redirectURL == nil || url.user != nil || url.password != nil
+            || [url.scheme isEqualToString:redirectURL.scheme] == NO || [url.host isEqualToString:redirectURL.host] == NO
+            || (url.port != redirectURL.port && [url.port isEqual:redirectURL.port] == NO))
+    {
+        return NO;
+    }
+    if ([permission allowsURL:redirectURL] == NO
+            && [self.redirectedAddresses containsObject:[ScriptNetworkPolicy addressOfURL:redirectURL]] == NO)
+    {
+        return NO;
+    }
+    [self.redirectedAddresses addObject:[ScriptNetworkPolicy addressOfURL:url]];
+    return YES;
 }
 
 - (NSArray *)blockedRequests
