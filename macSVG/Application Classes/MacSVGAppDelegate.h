@@ -16,7 +16,7 @@
 @class WebView;
 @class MacSVGDocumentController;
 
-@interface MacSVGAppDelegate : NSObject <NSApplicationDelegate, NSTableViewDelegate, NSTableViewDataSource, NSWindowDelegate, NSMenuDelegate>
+@interface MacSVGAppDelegate : NSObject <NSApplicationDelegate, NSTableViewDelegate, NSTableViewDataSource, NSWindowDelegate, NSMenuDelegate, NSTextFieldDelegate>
 {
     WebKitInterface * webKitInterface;
     IBOutlet NetworkConnectionManager * networkConnectionManager;
