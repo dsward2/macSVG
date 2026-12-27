@@ -24,6 +24,8 @@ protocol SharableDocument: AnyObject {
     var sharing: DocumentSharing? { get set }
     /// Below the title of the window, for the copy of a document that someone else shares
     var sharingStatus: String! { get set }
+    /// Whether the window lets the person only look at the document
+    var isViewOnly: Bool { get set }
 }
 
 /// Connects an open document with the copies of others. All edits of the document go through this while it is shared.
@@ -170,20 +172,27 @@ final class DocumentSharing: NSObject {
     }
 
     private func showConnection() {
-        document?.sharingStatus = "Shared by \(ownerName)" + (guest?.status == .returning ? " – Reconnecting…" : "")
+        guard let guest else { return }
+        document?.isViewOnly = !guest.mayEdit
+        document?.sharingStatus = "Shared by \(ownerName)" + (guest.mayEdit ? "" : " – View Only")
+            + (guest.status == .returning ? " – Reconnecting…" : "")
     }
 
     /// The copy is an ordinary document from now on, and not saved yet.
     private func guestDidEnd(_ reason: String) {
-        let document = document
-        stop()
-        document?.sharing = nil
-        document?.sharingStatus = nil
+        makeOrdinary()
         guard let window = document?.windowForSheet else { return }
         let alert = NSAlert()
         alert.messageText = "This document is not shared anymore"
         alert.informativeText = reason + "\n\nYou can keep this copy: it has not been saved yet. Your changes to it are not sent to anyone."
         alert.beginSheetModal(for: window)
+    }
+
+    private func makeOrdinary() {
+        stop()
+        document?.sharing = nil
+        document?.sharingStatus = nil
+        document?.isViewOnly = false
     }
 
     // MARK: - time
@@ -276,7 +285,7 @@ final class DocumentSharing: NSObject {
     /// follows cannot do that, so it stops.
     @objc func didReplaceDocument() {
         guard let xml = document?.svgXmlDocument else { return }
-        if let owner { owner.didReplaceDocument(by: xml) } else { stop() }
+        if let owner { owner.didReplaceDocument(by: xml) } else { makeOrdinary() }
     }
 }
 

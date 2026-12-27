@@ -37,6 +37,9 @@ private struct ToolPaletteTool: Identifiable {
 
     var id: String { name }
 
+    /// Whether it changes nothing, so that it is also there in a window that is only for viewing
+    var isForViewing: Bool { mode.map(MacSVGIsViewingToolMode) ?? false }
+
     init(_ name: String, _ mode: Int32?, icon: Int, hint: String? = nil) {
         self.name = name
         self.mode = mode.map { UInt($0) }
@@ -71,12 +74,17 @@ private struct ToolPaletteView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(ToolPaletteTool.rows, id: \.first!.id) { row in
+            ForEach(rows, id: \.first!.id) { row in
                 HStack(spacing: 0) {
                     ForEach(row) { tool in button(for: tool) }
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: state.isViewOnly ? .topLeading : .center)
+    }
+
+    private var rows: [[ToolPaletteTool]] {
+        state.isViewOnly ? [ToolPaletteTool.rows.joined().filter(\.isForViewing)] : ToolPaletteTool.rows
     }
 
     private func button(for tool: ToolPaletteTool) -> some View {

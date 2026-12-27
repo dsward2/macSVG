@@ -6,6 +6,8 @@
 //  button's position in the window controller's toolButtonsArray.
 //
 
+#import <Foundation/Foundation.h>
+
 #define toolModeNone 0
 #define toolModeArrowCursor 1
 #define toolModeRect 2
@@ -23,3 +25,9 @@
 #define toolModeHand 14
 #define toolModeFreehand 15
 #define toolModeTransform 16    // palette button only; while active, currentToolMode is toolModePlugin
+
+// The tools that change nothing. The others are not there while someone can only view a document.
+static inline BOOL MacSVGIsViewingToolMode(NSUInteger toolMode)
+{
+    return (toolMode == toolModeArrowCursor) || (toolMode == toolModeMagnifier) || (toolMode == toolModeHand);
+}

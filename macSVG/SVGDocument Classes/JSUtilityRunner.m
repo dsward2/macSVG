@@ -659,7 +659,7 @@ static NSString * attributeValueString(id value)
     {
         return @"The document was closed.";
     }
-    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    NSString * busy = [MCPDocumentEditor reasonAgainstEditingDocument:document];
     if (busy != nil)
     {
         return busy;

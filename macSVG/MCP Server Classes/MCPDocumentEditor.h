@@ -17,6 +17,8 @@
 
 // why the document cannot be edited just now
 + (NSString *)busyReasonForDocument:(MacSVGDocument *)document;
+// the same, also if the person can only view the document
++ (NSString *)reasonAgainstEditingDocument:(MacSVGDocument *)document;
 
 + (NSString *)addSVG:(NSString *)svg toParent:(NSXMLElement *)parent atPosition:(NSNumber *)position
         document:(MacSVGDocument *)document added:(NSMutableArray *)added notes:(NSMutableArray *)notes;

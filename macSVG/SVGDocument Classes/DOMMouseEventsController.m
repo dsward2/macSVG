@@ -2469,6 +2469,10 @@
 // Option and an arrow key. Holding the key down makes one Undo step.
 - (void)nudgeSelectedElementsByPageDelta:(NSPoint)pageDelta keyIsRepeating:(BOOL)keyIsRepeating
 {
+    if ([macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     if (self.mouseMode != MOUSE_DISENGAGED)
     {
         return;     // a shape is being drawn or dragged
@@ -2877,6 +2881,11 @@
 
     [event preventDefault];
     [event stopPropagation];
+
+    if (macSVGDocumentWindowController.editorState.isViewOnly)
+    {
+        return;
+    }
 
     mouseMoveCount++;
 

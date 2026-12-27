@@ -635,7 +635,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         completion([self textContent:refusal], YES);
         return;
     }
-    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    NSString * busy = [MCPDocumentEditor reasonAgainstEditingDocument:document];
     if (busy != nil)
     {
         completion([self textContent:busy], YES);
@@ -1055,7 +1055,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         refusal = @"Proposing scripts is turned off. The user can turn on \"Allow AI apps to propose scripts\" in "
                 @"macSVG's settings, or paste the code into the Script Element Editor.";
     }
-    refusal = refusal ?: [MCPDocumentEditor busyReasonForDocument:document];
+    refusal = refusal ?: [MCPDocumentEditor reasonAgainstEditingDocument:document];
     if (refusal == nil && self.afterSaving != nil)
     {
         refusal = @"macSVG is still saving a document. Try again in a moment.";
@@ -1248,7 +1248,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         return;
     }
 
-    NSString * busy = [MCPDocumentEditor busyReasonForDocument:document];
+    NSString * busy = [MCPDocumentEditor reasonAgainstEditingDocument:document];
     if (busy != nil)
     {
         completion([self textContent:busy], YES);
@@ -1468,7 +1468,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 - (void)runUtilityWithArguments:(NSDictionary *)arguments document:(MacSVGDocument *)document
         completion:(void (^)(NSArray * content, BOOL isError))completion
 {
-    NSString * problem = [self editingRefusal] ?: [MCPDocumentEditor busyReasonForDocument:document];
+    NSString * problem = [self editingRefusal] ?: [MCPDocumentEditor reasonAgainstEditingDocument:document];
 
     NSString * name = [arguments[@"utility"] isKindOfClass:[NSString class]] ? arguments[@"utility"] : @"";
     NSDictionary * utility = nil;

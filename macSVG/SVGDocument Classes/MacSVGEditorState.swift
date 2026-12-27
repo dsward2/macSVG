@@ -32,6 +32,10 @@ final class MacSVGEditorState: NSObject {
     /// What the Transform tool does: 1 to 5 for translate, scale, rotate, skewX and skewY.
     @objc var transformToolMode = 1
 
+    /// Whether the person can only look at the document: a shared one whose owner allows no changes.
+    /// Set it with the document's `isViewOnly`, which also ends what is being edited.
+    @objc var isViewOnly = false
+
     /// Whether the panel above the outline shows the list of SVG elements instead of the tools
     @objc var elementsPanelShown = false
 

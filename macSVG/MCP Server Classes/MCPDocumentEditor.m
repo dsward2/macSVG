@@ -41,6 +41,11 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     return nil;
 }
 
++ (NSString *)reasonAgainstEditingDocument:(MacSVGDocument *)document
+{
+    return document.isViewOnly ? MacSVGDocument.viewOnlyExplanation : [self busyReasonForDocument:document];
+}
+
 #pragma mark - applying changes
 
 // Requests do not arrive as events, so the undo manager's per-event group would stay open
@@ -63,6 +68,11 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
 + (NSString *)changeDocument:(MacSVGDocument *)document actionName:(NSString *)actionName
         commands:(MacSVGEditCommandList * (^)(NSError ** error))makeCommands
 {
+    if (document.isViewOnly)
+    {
+        return MacSVGDocument.viewOnlyExplanation;
+    }
+
     // end any path or shape editing in progress, as Undo does
     [document.macSVGDocumentWindowController beginArrowToolMode];
 

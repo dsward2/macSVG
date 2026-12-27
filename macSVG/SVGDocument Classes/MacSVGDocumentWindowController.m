@@ -207,7 +207,8 @@
 
 - (void)setCurrentToolMode:(NSUInteger)newToolMode
 {
-    self.editorState.toolMode = newToolMode;
+    BOOL isPossible = MacSVGIsViewingToolMode(newToolMode) || (self.editorState.isViewOnly == NO);
+    self.editorState.toolMode = isPossible ? newToolMode : toolModeArrowCursor;
 }
 
 - (NSString *)selectedPathMode
@@ -446,6 +447,14 @@
     NSMenuItem * newPluginMenuItem = [plugInsMenu addItemWithTitle:itemTitle action:NULL keyEquivalent:@""];
     [newPluginMenuItem setEnabled:NO];
 
+    for (NSMenuItem * menuItem in plugInsMenu.itemArray)
+    {
+        if ((menuItem.action == @selector(showFilterGenerator:)) || (menuItem.action == @selector(showAnimationHelper:)))
+        {
+            menuItem.enabled = YES;     // see updateUtilitiesMenuItems
+        }
+    }
+
     [self showWebBrowserPreviewURL];
 }
 
@@ -546,7 +555,97 @@
             newPluginMenuItem.target = self;
         }
     }
+    [self updateUtilitiesMenuItems];
 }
+
+// Their menu does not enable its items automatically
+- (void)updateUtilitiesMenuItems
+{
+    BOOL canEdit = (self.editorState.isViewOnly == NO);
+    for (NSMenuItem * menuItem in [NSApp.mainMenu itemWithTitle:@"Utilities"].submenu.itemArray)
+    {
+        if ((menuItem.action == @selector(showFilterGenerator:)) || (menuItem.action == @selector(showAnimationHelper:)) ||
+                (menuItem.action == @selector(beginMenuPlugIn:)))
+        {
+            menuItem.enabled = canEdit;
+        }
+    }
+}
+
+//==================================================================================
+//	viewing only
+//==================================================================================
+
+- (BOOL)refusesEditing
+{
+    if (self.editorState.isViewOnly)
+    {
+        NSBeep();
+    }
+    return self.editorState.isViewOnly;
+}
+
+// Cut and Paste also work in a text field, such as the search field
+- (BOOL)canEditOrTypes
+{
+    NSResponder * firstResponder = self.window.firstResponder;
+    return (self.editorState.isViewOnly == NO) ||
+            ([firstResponder isKindOfClass:[NSText class]] && ((NSText *)firstResponder).editable);
+}
+
+- (void)changeToViewOnly:(BOOL)isViewOnly
+{
+    DOMMouseEventsController * mouseEventsController = self.svgWebKitController.domMouseEventsController;
+    if (isViewOnly)
+    {
+        // While changes are still possible here, to finish a shape as another tool would. The owner refuses what
+        // comes too late, and then it is taken back.
+        [self.xmlAttributesTableController abortEditing];
+        if ((self.currentToolMode == toolModeArrowCursor) || (MacSVGIsViewingToolMode(self.currentToolMode) == NO))
+        {
+            [self setToolMode:toolModeArrowCursor];
+        }
+        [mouseEventsController removeFreehandPreview];
+        if (self.editorState.elementsPanelShown)
+        {
+            [self svgToolsButtonClicked:self];
+        }
+        // The owner would refuse to take back earlier changes
+        [self.window.undoManager removeAllActions];
+    }
+
+    self.editorState.isViewOnly = isViewOnly;
+
+    attributesPane.editorArea.isViewOnly = isViewOnly;
+    // The settings and the preview below the tools stay
+    self.strokeColorWell.hidden = isViewOnly;
+    self.strokeCheckboxButton.hidden = isViewOnly;
+    self.strokeWidthTextField.hidden = isViewOnly;
+    self.strokeWidthUnitPopUpButton.hidden = isViewOnly;
+    self.fillColorWell.hidden = isViewOnly;
+    self.fillCheckboxButton.hidden = isViewOnly;
+
+    if (isViewOnly)
+    {
+        [mouseEventsController.svgPathEditor removePathHandles];
+        [mouseEventsController.svgPolylineEditor removePolylineHandles];
+        [mouseEventsController.svgLineEditor removeLineHandles];
+    }
+    [self.xmlAttributesTableController reloadForEditingChange];
+    [self.xmlOutlineController reloadVisibilityCheckboxes];
+    [self.svgWebKitController updateSelections];
+    [self.animationTimelineView setNeedsDisplay:YES];
+    if (self.timelinePopover.shown)
+    {
+        [self refreshTimelinePopover];
+    }
+    if (self.window.mainWindow)
+    {
+        [self updateCutAndCopyMenuItems];
+        [self updateUtilitiesMenuItems];
+    }
+}
+
 //==================================================================================
 //	enableEditMenuItems
 //==================================================================================
@@ -559,6 +658,8 @@
     NSMenuItem * editMenuItem = [mainMenu itemAtIndex:editMenuIndex];
     NSMenu * editMenu = editMenuItem.submenu;
 
+    [editMenu itemWithTitle:@"Paste"].enabled = [self canEditOrTypes];
+
     NSArray * selectedItems = [self selectedItemsInOutlineView];
     if (selectedItems.count > 0)
     {
@@ -566,7 +667,7 @@
         NSMenuItem * cutElementMenuItem = [editMenu itemWithTitle:@"Cut"];
         cutElementMenuItem.target = self;
         cutElementMenuItem.action = @selector(cut:);
-        cutElementMenuItem.enabled = YES;
+        cutElementMenuItem.enabled = [self canEditOrTypes];
 
         NSMenuItem * copyElementMenuItem = [editMenu itemWithTitle:@"Copy"];
         copyElementMenuItem.target = self;
@@ -634,6 +735,10 @@
         
         if ((firstResponder == self.xmlOutlineController.xmlOutlineView) || (firstResponder == self.svgWebKitController.svgWebView))
         {
+            if ([self refusesEditing])
+            {
+                return;
+            }
             [self.window makeFirstResponder:self.xmlOutlineController.xmlOutlineView];
         
             [self copyXMLElements:sender];
@@ -847,6 +952,10 @@
 
 - (IBAction)paste:(id)sender
 {
+    if ([self refusesEditing])
+    {
+        return;
+    }
     MacSVGDocument * macSVGDocument = self.document;
     XMLOutlineController * xmlOutlineController = self.xmlOutlineController;
     XMLOutlineView * xmlOutlineView = xmlOutlineController.xmlOutlineView;
@@ -1140,6 +1249,10 @@
 
 - (IBAction)beginMenuPlugIn:(id)caller
 {
+    if ([self refusesEditing])
+    {
+        return;
+    }
     NSMenu * mainMenu = NSApp.mainMenu;
     NSUInteger plugInsMenuIndex = [mainMenu indexOfItemWithTitle:@"Utilities"];
     NSMenuItem * plugInsMenuItem = [mainMenu itemAtIndex:plugInsMenuIndex];
@@ -1403,6 +1516,10 @@
 
 - (IBAction)svgElementsButtonClicked:(id)sender
 {
+    if ([self refusesEditing])
+    {
+        return;     // the list is for adding elements
+    }
     self.editorState.elementsPanelShown = YES;
     [self showSVGElementsPanel];
     [self resetToolsPanel];
@@ -2376,12 +2493,13 @@
 
     NSArray * nodesArray = [self currentSelectionNodes];
     BOOL hasSelection = (nodesArray.count > 0);
-    BOOL canRemove = hasSelection && ([nodesArray indexOfObjectIdenticalTo:rootElement] == NSNotFound);
+    BOOL canEdit = (self.editorState.isViewOnly == NO);
+    BOOL canRemove = canEdit && hasSelection && ([nodesArray indexOfObjectIdenticalTo:rootElement] == NSNotFound);
 
     return @[
         [self canvasMenuItemWithTitle:@"Cut" action:@selector(cutFromCanvasMenu:) enabled:canRemove],
         [self canvasMenuItemWithTitle:@"Copy" action:@selector(copyFromCanvasMenu:) enabled:hasSelection],
-        [self canvasMenuItemWithTitle:@"Paste" action:@selector(pasteFromCanvasMenu:) enabled:[self pasteboardContainsElements]],
+        [self canvasMenuItemWithTitle:@"Paste" action:@selector(pasteFromCanvasMenu:) enabled:canEdit && [self pasteboardContainsElements]],
         [self canvasMenuItemWithTitle:@"Delete" action:@selector(deleteFromCanvasMenu:) enabled:canRemove],
         [self canvasMenuItemWithTitle:@"Duplicate" action:@selector(duplicateFromCanvasMenu:) enabled:canRemove],
         [NSMenuItem separatorItem],
@@ -2403,6 +2521,10 @@
 
 - (IBAction)cutFromCanvasMenu:(id)sender
 {
+    if ([self refusesEditing])
+    {
+        return;
+    }
     [self prepareOutlineForCanvasMenuCommand];
     [self copyXMLElements:sender];
     [self.xmlOutlineController deleteSelectedNodesWithActionName:@"Cut"];
@@ -2519,7 +2641,8 @@
 
 - (void)setToolMode:(NSUInteger)newToolMode
 {
-    if ((newToolMode < toolModeArrowCursor) || (newToolMode > toolModeFreehand))
+    if ((newToolMode < toolModeArrowCursor) || (newToolMode > toolModeFreehand) ||
+            (self.editorState.isViewOnly && MacSVGIsViewingToolMode(newToolMode) == NO))
     {
         newToolMode = toolModeArrowCursor;
     }
@@ -2728,6 +2851,10 @@
 
 - (IBAction)transformToolButtonAction:(id)sender
 {
+    if ([self refusesEditing])
+    {
+        return;
+    }
     // clicking the tool while it is active steps to the next transform mode
     MacSVGPlugin * activeTransformPlugin = [self transformAttributeEditorPlugin];
     if ((activeTransformPlugin != NULL) && (self.currentToolMode == toolModePlugin))
@@ -3094,6 +3221,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     self.exportLengthTextField.target = self;
     self.exportLengthTextField.action = @selector(timelinePopoverSetExportLength:);
     [self.exportLengthTextField.widthAnchor constraintEqualToConstant:60].active = YES;
+    self.setExportLengthButton = button(@"Set", @selector(timelinePopoverSetExportLength:));
+    self.clearExportLengthButton = button(@"Clear", @selector(clearExportLength:));
     self.useLoopLengthButton = button(@"Use Loop Length", @selector(setExportLengthToEstimatedLoop:));
 
     self.timelineZoomSlider = [NSSlider sliderWithValue:2.0 minValue:1.0 maxValue:log10(400.0)
@@ -3119,8 +3248,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         row(@[self.framesPerSecondTextField, label(@"frames per second (1 to 50)", smallFont)]),
         label(@"Export length", headingFont),
         self.exportLengthStatusLabel,
-        row(@[self.exportLengthTextField, label(@"seconds", smallFont), button(@"Set", @selector(timelinePopoverSetExportLength:)),
-                button(@"Clear", @selector(clearExportLength:))]),
+        row(@[self.exportLengthTextField, label(@"seconds", smallFont), self.setExportLengthButton, self.clearExportLengthButton]),
         self.useLoopLengthButton,
         loopCheckbox,
         label(@"Timeline zoom", headingFont),
@@ -3150,6 +3278,10 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)showAnimationHelper:(id)sender
 {
+    if ([self refusesEditing])
+    {
+        return;
+    }
     if (self.animationHelperWindowController == NULL)
     {
         self.animationHelperWindowController = [[AnimationHelperWindowController alloc] initWithDocumentWindowController:self];
@@ -3159,6 +3291,10 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)showFilterGenerator:(id)sender
 {
+    if ([self refusesEditing])
+    {
+        return;
+    }
     if (self.filterGeneratorWindowController == NULL)
     {
         self.filterGeneratorWindowController = [[FilterGeneratorWindowController alloc] initWithDocumentWindowController:self];
@@ -3195,7 +3331,11 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     self.useLoopLengthButton.title = (estimate.seconds > 0) ?
             [NSString stringWithFormat:@"Use %@ Loop Length (%@ s)", estimate.seamless ? @"Seamless" : @"Estimated",
                     [AnimationLoopEstimator stringForSeconds:estimate.seconds]] : @"Use Loop Length";
-    self.useLoopLengthButton.enabled = (estimate.seconds > 0);
+    BOOL canEdit = (self.editorState.isViewOnly == NO);
+    self.useLoopLengthButton.enabled = canEdit && (estimate.seconds > 0);
+    self.exportLengthTextField.enabled = canEdit;
+    self.setExportLengthButton.enabled = canEdit;
+    self.clearExportLengthButton.enabled = canEdit;
 
     NSUInteger breakpointCount = self.animationTimelineView.breakpoints.count;
     self.removeAllBreakpointsButton.title = (breakpointCount > 0) ?
@@ -4720,6 +4860,10 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)showElementIDTools:(id)sender
 {
+    if ([self refusesEditing])
+    {
+        return;
+    }
     [ElementIDController showSheetForWindowController:self];
 }
 

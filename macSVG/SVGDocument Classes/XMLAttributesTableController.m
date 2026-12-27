@@ -473,13 +473,15 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
             if ([textFieldIdentifier isEqualToString:@"AttributeColumnTextField"] == YES)
             {
                 //resultView.delegate = self;
-                resultView.editable = YES;
+                resultView.editable = (macSVGDocumentWindowController.editorState.isViewOnly == NO);
+                resultView.selectable = YES;    // to copy it
                 resultString = attributeRecordDictionary[@"name"];
             }
             else if ([textFieldIdentifier isEqualToString:@"ValueColumnTextField"] == YES)
             {
                 //resultView.delegate = self;
-                resultView.editable = YES;
+                resultView.editable = (macSVGDocumentWindowController.editorState.isViewOnly == NO);
+                resultView.selectable = YES;    // to copy it
                 resultString = attributeRecordDictionary[@"value"];
             }
         }
@@ -642,33 +644,7 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 
 		//[self buildAttributesTableForElement];
 		[self reloadData];
-        
-        EditorUIFrameController * editorUIFrameController =
-                macSVGDocumentWindowController.editorUIFrameController;
-                
-        NSString * elementName = @"";
-        NSString * attributeName = @"";
-        
-        if (self.currentXmlElementForAttributesTable != NULL)
-        {
-            elementName = (self.currentXmlElementForAttributesTable).name;
-        
-            if (rowIndex != -1)
-            {
-                NSMutableDictionary * attributeRecordDictionary =
-                        (self.xmlAttributesArray)[rowIndex];
-                
-                attributeName = attributeRecordDictionary[@"name"];
-            }
-        }
-        
-        if (macSVGDocumentWindowController.creatingNewElement == NO)
-        {
-            [editorUIFrameController
-                    setValidEditorsForXMLNode:self.currentXmlElementForAttributesTable
-                    elementName:elementName
-                    attributeName:attributeName context:@"attribute"];
-        }
+        [self showEditorsForRow:rowIndex];
 
         //NSIndexSet * xmlAttributesSelectedRowIndexes = [NSIndexSet indexSetWithIndex:rowIndex];
         //[self.xmlAttributesTableView selectRowIndexes:xmlAttributesSelectedRowIndexes byExtendingSelection:NO];
@@ -678,11 +654,56 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 }
 
 //==================================================================================
+//	showEditorsForRow:
+//==================================================================================
+
+- (void)showEditorsForRow:(NSInteger)rowIndex      // -1 for the element
+{
+    EditorUIFrameController * editorUIFrameController =
+            macSVGDocumentWindowController.editorUIFrameController;
+            
+    NSString * elementName = @"";
+    NSString * attributeName = @"";
+    
+    if (self.currentXmlElementForAttributesTable != NULL)
+    {
+        elementName = (self.currentXmlElementForAttributesTable).name;
+    
+        if (rowIndex != -1)
+        {
+            NSMutableDictionary * attributeRecordDictionary =
+                    (self.xmlAttributesArray)[rowIndex];
+            
+            attributeName = attributeRecordDictionary[@"name"];
+        }
+    }
+    
+    if (macSVGDocumentWindowController.creatingNewElement == NO)
+    {
+        [editorUIFrameController
+                setValidEditorsForXMLNode:self.currentXmlElementForAttributesTable
+                elementName:elementName
+                attributeName:attributeName context:@"attribute"];
+    }
+}
+
+// The table and the editors are different when the document can only be viewed
+- (void)reloadForEditingChange
+{
+    [self reloadView];
+    [self showEditorsForRow:self.xmlAttributesTableView.selectedRow];
+}
+
+//==================================================================================
 //	addAttributeAction:
 //==================================================================================
 
 - (IBAction)addAttributeAction:(id)sender
 {
+    if ([macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     [self abortEditing];
 
     int index = 1;
@@ -794,6 +815,10 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 
 - (IBAction)deleteAttributeAction:(id)sender
 {
+    if ([macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     [self abortEditing];
     
     NSString * attributeName = [self selectedAttributeName];    // the table allows only one selected row

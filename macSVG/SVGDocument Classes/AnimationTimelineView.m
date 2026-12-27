@@ -1639,6 +1639,10 @@ static const CGFloat kBreakpointGrab = 6.0;
 
 - (void)commitExportSeconds:(double)seconds
 {
+    if ([self.macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
     NSXMLElement * root = macSVGDocument.svgXmlDocument.rootElement;
     double old = [AnimationLoopEstimator storedExportSecondsForRootElement:root];
@@ -1681,7 +1685,7 @@ static const CGFloat kBreakpointGrab = 6.0;
         return;
     }
     double markerSeconds = [self exportMarkerSeconds];
-    if ([self point:clickPoint isOnExportMarker:markerSeconds])
+    if ([self point:clickPoint isOnExportMarker:markerSeconds] && (self.macSVGDocumentWindowController.editorState.isViewOnly == NO))
     {
         self.exportMarkerDragging = YES;
         self.exportMarkerDragSeconds = markerSeconds;
@@ -1832,6 +1836,7 @@ static const CGFloat kBreakpointGrab = 6.0;
 {
     NSMenu * menu = [[NSMenu alloc] initWithTitle:@"Timeline"];
     menu.autoenablesItems = NO;
+    BOOL canEdit = (self.macSVGDocumentWindowController.editorState.isViewOnly == NO);
 
     if (rowIndex >= 0)
     {
@@ -1861,7 +1866,7 @@ static const CGFloat kBreakpointGrab = 6.0;
                 action:@selector(timelineAssignID:) keyEquivalent:@""];
         item.target = self;
         item.representedObject = timelineElement;
-        item.enabled = (timelineElement.elementID.length == 0);
+        item.enabled = canEdit && (timelineElement.elementID.length == 0);
 
         if (timelineElement.parentMacsvgid.length > 0)
         {
@@ -1870,7 +1875,7 @@ static const CGFloat kBreakpointGrab = 6.0;
                     action:@selector(timelineAssignTargetID:) keyEquivalent:@""];
             item.target = self;
             item.representedObject = timelineElement;
-            item.enabled = (targetHasID == NO);
+            item.enabled = canEdit && (targetHasID == NO);
         }
 
         [menu addItem:[NSMenuItem separatorItem]];
@@ -1908,7 +1913,7 @@ static const CGFloat kBreakpointGrab = 6.0;
                 action:@selector(timelineSetExportLength:) keyEquivalent:@""];
         item.target = self;
         item.representedObject = @(clickSeconds);
-        item.enabled = YES;
+        item.enabled = canEdit;
     }
 
     if (estimate.seconds > 0)
@@ -1920,17 +1925,17 @@ static const CGFloat kBreakpointGrab = 6.0;
         item.target = self;
         item.representedObject = @(estimate.seconds);
         item.toolTip = estimate.explanation;
-        item.enabled = YES;
+        item.enabled = canEdit;
     }
 
     item = [menu addItemWithTitle:@"Set Export Length…" action:@selector(timelinePromptExportLength:) keyEquivalent:@""];
     item.target = self;
-    item.enabled = YES;
+    item.enabled = canEdit;
 
     item = [menu addItemWithTitle:@"Clear Export Length" action:@selector(timelineSetExportLength:) keyEquivalent:@""];
     item.target = self;
     item.representedObject = @0;
-    item.enabled = (stored > 0);
+    item.enabled = canEdit && (stored > 0);
 
     return menu;
 }
@@ -1977,6 +1982,10 @@ static const CGFloat kBreakpointGrab = 6.0;
 
 - (void)timelinePromptExportLength:(id)sender
 {
+    if ([self.macSVGDocumentWindowController refusesEditing])
+    {
+        return;
+    }
     MacSVGDocument * macSVGDocument = self.macSVGDocumentWindowController.document;
     double current = [AnimationLoopEstimator defaultExportSecondsForDocument:macSVGDocument note:NULL];
 

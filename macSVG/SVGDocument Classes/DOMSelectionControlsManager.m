@@ -1226,6 +1226,12 @@ static const float PluginHandleStrokeWidth = 1.25f;
 
 -(void) makeDOMSelectionHandles:(DOMElement *)aDomElement
 {
+    if (macSVGDocumentWindowController.editorState.isViewOnly)
+    {
+        [self removeMacsvgTopGroupChildByID:@"_macsvg_selectionHandlesGroup"];
+        return;
+    }
+
     //NSLog(@"enter makeDOMSelectionHandles");
     DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;
     

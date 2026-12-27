@@ -309,7 +309,7 @@ final class SharingGuest {
     @ObservationIgnored var didReceive: (SharingMessage) -> Void = { _ in }
     /// Not after `leave()`
     @ObservationIgnored var didEnd: (String) -> Void = { _ in }
-    /// The connection was lost, or is back
+    /// The connection was lost, or is back, or `mayEdit` has changed
     @ObservationIgnored var didChangeConnection: () -> Void = {}
 
     @ObservationIgnored var timeToReturn = SharingNetwork.timeToReturn
@@ -437,7 +437,9 @@ final class SharingGuest {
         switch packet {
         case let .message(message): didReceive(message)
         case let .code(code): self.code = code
-        case let .mayEdit(mayEdit): self.mayEdit = mayEdit
+        case let .mayEdit(mayEdit):
+            self.mayEdit = mayEdit
+            didChangeConnection()
         case .goodbye(.removed): end("The owner of the document has removed you.")
         case .goodbye: end("The owner has stopped sharing the document.")
         }
