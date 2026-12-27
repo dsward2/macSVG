@@ -3258,6 +3258,23 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
 }
 
 //==================================================================================
+//	showFirstPathSegment
+//==================================================================================
+
+// Shows the first segment as extendPath adds it when the mouse is released, without keeping it.
+- (void)showFirstPathSegment
+{
+    [self extendPath];
+    
+    if (self.pathSegmentsArray.count > 1)
+    {
+        [self.pathSegmentsArray removeLastObject];
+    }
+    self.pathSegmentIndex = 0;
+    self.selectedPathElement = NULL;
+}
+
+//==================================================================================
 //	modifyPath
 //==================================================================================
 
@@ -3267,6 +3284,14 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
     
     NSString * selectedPathMode = macSVGDocumentWindowController.selectedPathMode;
     NSString * oldPathString = [self buildPathStringWithPathSegmentsArray:self.pathSegmentsArray];
+
+    // Dragging from the start point of a new path, which is selected when the first segment is added
+    if (self.pathSegmentsArray.count == 1 && self.selectedPathElement == NULL
+            && [selectedPathMode isEqualToString:@"Freestyle Path"] == NO)
+    {
+        [self showFirstPathSegment];
+        return;
+    }
 
     if (self.pathSegmentIndex < 0)
     {
