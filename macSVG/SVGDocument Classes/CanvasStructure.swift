@@ -25,6 +25,7 @@ final class CanvasStructure: NSObject {
     ]
     /// Shapes can be added to these. In others, such as `<defs>` or `<clipPath>`, they have an effect elsewhere.
     private static let containers: Set<String> = ["svg", "g", "a"]
+    private static let linkNames = ["href", "xlink:href"]
     private static let animations: Set<String> = ["animate", "animateColor", "animateMotion", "animateTransform", "set"]
 
     /// Shows the elements that the commands have added to `document`, removed from it or moved in it.
@@ -41,6 +42,15 @@ final class CanvasStructure: NSObject {
         return structure.remove(changes.removed)
             && structure.add(elements)
             && !structure.hasReferencesToChangedElements()
+    }
+
+    /// Shows changed images also where `<use>` elements repeat them. WebKit does not do that by itself for
+    /// `preserveAspectRatio`, and on macOS 14 also not for another picture.
+    /// Returns false if the page has to be loaded again.
+    @objc(showImagesAgain:withChangedAspectRatio:inPage:)
+    static func showAgain(_ images: [DOMElement], withChangedAspectRatio: Bool, in page: DOMDocument) -> Bool {
+        let structure = CanvasStructure(page: page, withAnimations: true)
+        return structure.showAgain(images, withChangedAspectRatio: withChangedAspectRatio)
     }
 
     private let page: DOMDocument
@@ -180,6 +190,45 @@ final class CanvasStructure: NSObject {
         return element
     }
 
+    // MARK: Images
+
+    private func showAgain(_ images: [DOMElement], withChangedAspectRatio: Bool) -> Bool {
+        if withChangedAspectRatio && images.contains(where: isInPatternOrMask) { return false }
+
+        var uses = elements("use")
+        var changed = images
+        while let element = changed.popLast() {
+            // A <use> can also show a group with the image, or another <use>
+            for case let shown as DOMElement in sequence(first: element as DOMNode, next: \.parent) {
+                guard let id = shown.getAttribute("id"), !id.isEmpty else { continue }
+                if elements("feImage").contains(where: { Self.link(of: $0, isTo: id) }) { return false }
+                let found = uses.filter { Self.link(of: $0, isTo: id) }
+                uses.removeAll { Self.link(of: $0, isTo: id) }
+                found.forEach(setLinkAgain)
+                changed += found
+            }
+        }
+        return true
+    }
+
+    private func isInPatternOrMask(_ element: DOMElement) -> Bool {
+        sequence(first: element as DOMNode, next: \.parent).contains { ["pattern", "mask"].contains($0.nodeName) }
+    }
+
+    private static func link(of element: DOMElement, isTo id: String) -> Bool {
+        linkNames.contains { element.getAttribute($0) == "#\(id)" }
+    }
+
+    /// Setting the same value has no effect, so this removes it first.
+    private func setLinkAgain(of element: DOMElement) {
+        for name in Self.linkNames {
+            guard let attribute = element.getAttributeNode(name), let value = attribute.value else { continue }
+            let uri = attribute.namespaceURI
+            element.removeAttribute(name)
+            element.setAttributeNS(uri, qualifiedName: name, value: value)
+        }
+    }
+
     // MARK: References
 
     /// The page follows a `<use>` by itself, but not text on a path or an image in a filter.
@@ -187,7 +236,7 @@ final class CanvasStructure: NSObject {
     private func hasReferencesToChangedElements() -> Bool {
         guard !changedIDs.isEmpty else { return false }
         return elements("textPath, mpath, feImage, animate, animateColor, animateMotion, animateTransform, set").contains { element in
-            for name in ["href", "xlink:href"] {
+            for name in Self.linkNames {
                 if let link = element.getAttribute(name), link.hasPrefix("#"), changedIDs.contains(String(link.dropFirst())) { return true }
             }
             return ["begin", "end"].contains { name in
