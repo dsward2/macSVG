@@ -2346,8 +2346,20 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
     {
         // each window has its own setting, which an approved AI script can also change
         MacSVGDocumentWindowController * frontmost = [self findFrontmostMacSVGWindowController];
+        MacSVGDocument * document = frontmost.document;
         menuItem.title = frontmost.svgWebKitController.javaScriptIsDisabled ? @"Enable JavaScript" : @"Disable JavaScript";
-        return !((MacSVGDocument *)frontmost.document).isJoinedCopy;
+        if (document.isJoinedCopy)
+        {
+            // of someone else, so macSVG asks first
+            if (document.contentPermission != nil)
+            {
+                menuItem.title = document.contentPermission.hasScripts ? @"Disable JavaScript" : @"Turn Off Internet Links";
+                return YES;
+            }
+            MacSVGSwitchedOffContent * content = [[MacSVGSwitchedOffContent alloc] initWithXMLDocument:document.svgXmlDocument];
+            menuItem.title = (content.hasScripts || content.canBeAllowed == NO) ? @"Enable JavaScript…" : @"Load Internet Links…";
+            return content.canBeAllowed && (frontmost.window.attachedSheet == nil);
+        }
     }
 
     if (action == @selector(showElementIDTools:))

@@ -28,6 +28,7 @@
 @interface MacSVGDocument () <MacSVGSharableDocument>
 
 @property(assign) BOOL isJoinedCopy;
+@property(strong) MacSVGContentPermission * contentPermission;
 @property(strong) MacSVGEditUndoStep * lastUndoStep;
 @property(strong) id gestureOfLastUndoStep;     // nil if nothing more can be added to that step
 @property(strong) MacSVGEditCommandCheck * editCommandCheck;    // nil for normal use
@@ -1682,6 +1683,10 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         [self.editCommandCheck didApply:commands];
         [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+        if (commands.canChangeScripts)
+        {
+            [self extendContentPermission];
+        }
     }
     return inverse;
 }
@@ -1775,6 +1780,10 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         [self.editCommandCheck didApply:result.commands];
         [self.macSVGDocumentWindowController showChangesByEditCommands:result.commands];
+        if (result.commands.canChangeScripts)
+        {
+            [self extendContentPermission];
+        }
         
         MacSVGEditUndoStep * oppositeStep = [[MacSVGEditUndoStep alloc] initWithInverse:result.inverse];
         [[undoManager prepareWithInvocationTarget:self] undoEditStep:oppositeStep];
@@ -1811,6 +1820,10 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 {
     [self.editCommandCheck didApply:commands];
     [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+    if (commands.canChangeScripts)
+    {
+        [self checkContentPermission];
+    }
     [self updateChangeCount:NSChangeDone];
 }
 
@@ -1819,6 +1832,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     self.svgXmlDocument = xmlDocument;
     self.gestureOfLastUndoStep = nil;
     [self.macSVGDocumentWindowController showReplacedDocument];
+    [self checkContentPermission];
     [self updateChangeCount:NSChangeDone];
 }
 
@@ -1878,6 +1892,90 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     return YES;
 }
 
+- (BOOL)loadSafePage:(NSData *)data MIMEType:(NSString *)mimeType inFrame:(WebFrame *)frame ownScripts:(NSArray *)ownScripts
+{
+    if (self.isJoinedCopy == NO)
+    {
+        return NO;
+    }
+    [SafePage loadData:data MIMEType:mimeType inFrame:frame permission:self.contentPermission ownScripts:ownScripts];
+    return YES;
+}
+
+//==================================================================================
+//	contentPermission
+//==================================================================================
+
+- (MacSVGSwitchedOffContent *)switchedOffContent
+{
+    return [[MacSVGSwitchedOffContent alloc] initWithXMLDocument:self.svgXmlDocument];
+}
+
+- (void)askForContentPermission
+{
+    [self askForContentPermissionAfterChange:NO];
+}
+
+- (void)askForContentPermissionAfterChange:(BOOL)isAfterChange
+{
+    NSWindow * window = self.windowForSheet;
+    MacSVGSwitchedOffContent * content = [self switchedOffContent];
+    if (self.isJoinedCopy == NO || window == nil || window.attachedSheet != nil || content.canBeAllowed == NO)
+    {
+        return;
+    }
+    __weak MacSVGDocument * weakSelf = self;
+    [MacSVGContentPermissionQuestion askAboutContent:content afterChange:isAfterChange window:window
+            completion:^(MacSVGContentPermission * permission) {
+        if (permission != nil)
+        {
+            weakSelf.contentPermission = permission;
+            [weakSelf.macSVGDocumentWindowController.svgWebKitController reloadView];
+            // others can have changed something during the question
+            [weakSelf checkContentPermission];
+        }
+    }];
+}
+
+- (void)withdrawContentPermission
+{
+    self.contentPermission = nil;
+    [self.macSVGDocumentWindowController.svgWebKitController reloadView];
+}
+
+// After a change by someone else. A script that is new does not run in any case, but those that were allowed may work
+// with it, so all of them stop.
+- (void)checkContentPermission
+{
+    if (self.contentPermission == nil || [self.contentPermission coversScriptsOfContent:[self switchedOffContent]])
+    {
+        return;
+    }
+    [self withdrawContentPermission];
+    __weak MacSVGDocument * weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (weakSelf.contentPermission == nil)
+        {
+            [weakSelf askForContentPermissionAfterChange:YES];
+        }
+    });
+}
+
+// After a change by this person, whose own scripts need no question
+- (void)extendContentPermission
+{
+    if (self.contentPermission == nil)
+    {
+        return;
+    }
+    MacSVGSwitchedOffContent * content = [self switchedOffContent];
+    if ([self.contentPermission coversScriptsOfContent:content] == NO)
+    {
+        self.contentPermission = [self.contentPermission permissionAddingCodeOfContent:content];
+        [self.macSVGDocumentWindowController.svgWebKitController reloadView];
+    }
+}
+
 - (void)setSharingStatus:(NSString *)sharingStatus
 {
     _sharingStatus = [sharingStatus copy];
@@ -1895,7 +1993,14 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         [parts addObject:self.sharingStatus];
     }
-    if ([SafePage leavesOutPartOfDocument:self.svgXmlDocument])
+    if (self.contentPermission != nil)
+    {
+        if ([self.contentPermission coversContent:[self switchedOffContent]] == NO)
+        {
+            [parts addObject:@"Some internet links are off"];
+        }
+    }
+    else if ([SafePage leavesOutPartOfDocument:self.svgXmlDocument])
     {
         [parts addObject:@"Scripts and internet links are off"];
     }
