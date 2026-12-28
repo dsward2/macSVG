@@ -1847,6 +1847,11 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [self updateChangeCount:NSChangeDone];
 }
 
+- (void)showRefusals:(NSArray<NSString *> *)reasons texts:(NSArray<NSString *> *)texts
+{
+    [self.macSVGDocumentWindowController.editorUIFrameController.editorArea showRefusals:reasons texts:texts];
+}
+
 // For plug-ins, see MacSVGPlugin
 - (BOOL)keepTypedValue
 {

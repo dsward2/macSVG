@@ -288,10 +288,13 @@ extension EditNode {
         return children.reduce(into: Set([identifier].compactMap { $0 })) { $0.formUnion($1.elementIDs) }
     }
 
-    var isText: Bool {
+    var isText: Bool { text != nil }
+
+    /// Nil if this is not a text
+    var text: String? {
         switch content {
-        case .text, .cdata: true
-        default: false
+        case let .text(text), let .cdata(text): text
+        default: nil
         }
     }
 

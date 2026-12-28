@@ -43,6 +43,12 @@ final class EditorArea: NSObject {
         let typedText: String?
     }
 
+    /// Another line, about own edits that were not kept
+    fileprivate private(set) var refusal: Notice?
+    @ObservationIgnored private var refusedReasons: [String] = []
+    @ObservationIgnored private var refusedTexts: [String] = []
+    @ObservationIgnored private var refusalEnd: DispatchWorkItem?
+
     /// Called when someone chooses an editor in the menu
     @ObservationIgnored @objc var editorWasChosen: (() -> Void)?
     @ObservationIgnored fileprivate let editorFrame = EditorFrameView()
@@ -99,6 +105,10 @@ final class EditorArea: NSObject {
     @objc func showNotice(_ text: String, typedText: String?) {
         guard notice?.text != text || notice?.typedText != typedText else { return }
         notice = Notice(text: text, typedText: typedText)
+        announce(text)
+    }
+
+    private func announce(_ text: String) {
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue
         ])
@@ -111,13 +121,47 @@ final class EditorArea: NSObject {
 
     @objc var noticeText: String? { notice?.text }
 
-    @objc func copyTypedText() {
-        guard let text = notice?.typedText else { return }
+    @objc func copyTypedText() { copy(notice?.typedText) }
+
+    private func copy(_ text: String?) {
+        guard let text else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }
 
     @objc func closeNotice() { notice = nil }
+
+    // MARK: Edits that were not kept
+
+    /// Says why own edits were not kept. Many at once are one line. It goes away after a while, unless there are
+    /// `texts`, which someone may want to copy.
+    @objc func showRefusals(_ reasons: [String], texts: [String]) {
+        for reason in reasons where !refusedReasons.contains(reason) { refusedReasons.append(reason) }
+        refusedTexts += texts.filter { !$0.isEmpty && !refusedTexts.contains($0) }
+        guard !refusedReasons.isEmpty else { return }
+
+        let more = refusedReasons.count - 2
+        let text = "Your change was not kept. " + refusedReasons.prefix(2).joined(separator: " ") + (more > 0 ? " And \(more) more." : "")
+        if refusal?.text != text { announce(text) }
+        refusal = Notice(text: text, typedText: refusedTexts.isEmpty ? nil : refusedTexts.joined(separator: "\n"))
+
+        refusalEnd?.cancel()
+        guard refusedTexts.isEmpty else { return }
+        let end = DispatchWorkItem { [weak self] in self?.closeRefusal() }
+        refusalEnd = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: end)
+    }
+
+    @objc var refusalText: String? { refusal?.text }
+
+    @objc func copyRefusedText() { copy(refusal?.typedText) }
+
+    @objc func closeRefusal() {
+        refusalEnd?.cancel()
+        refusal = nil
+        refusedReasons = []
+        refusedTexts = []
+    }
 
     func makeView() -> NSView {
         FillingHostingView(rootView: EditorAreaView(area: self))
@@ -158,7 +202,10 @@ private struct EditorAreaView: View {
                     SaveAndRevertButtons(textEditor: textEditor)
                 }
                 if let notice = area.notice {
-                    NoticeLine(area: area, notice: notice)
+                    NoticeLine(notice: notice, copy: area.copyTypedText, close: area.closeNotice)
+                }
+                if let refusal = area.refusal {
+                    NoticeLine(notice: refusal, copy: area.copyRefusedText, close: area.closeRefusal)
                 }
             }
         }
@@ -166,17 +213,18 @@ private struct EditorAreaView: View {
 }
 
 private struct NoticeLine: View {
-    let area: EditorArea
     let notice: EditorArea.Notice
+    let copy: () -> Void
+    let close: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "person.2.fill").foregroundStyle(.secondary).accessibilityHidden(true)
             Text(notice.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if let typedText = notice.typedText {
-                Button("Copy My Text") { area.copyTypedText() }.help(typedText)
+                Button("Copy My Text", action: copy).help(typedText)
             }
-            Button { area.closeNotice() } label: { Image(systemName: "xmark") }
+            Button(action: close) { Image(systemName: "xmark") }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Close")
         }

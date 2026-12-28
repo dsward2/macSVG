@@ -19,6 +19,9 @@ final class EditUndoStep: NSObject {
     /// Each command takes back one change. The last change is the last one here.
     private var changes: [PlacedCommand] = []
 
+    /// For the changes in a document that someone else shares, by their index in `changes`
+    private var origins: [Int: (origin: SharedEditOrigin, target: EditTarget)] = [:]
+
     /// The attributes that the commands at the end of `changes` restore, after one that is not `setAttribute`,
     /// with the index of the last command.
     private var restored: [Attribute: Int] = [:]
@@ -39,11 +42,19 @@ final class EditUndoStep: NSObject {
     /// Adds what takes back a later change. Values from the middle of a drag are left out.
     @objc(addInverse:)
     func add(_ inverse: EditCommandList) {
+        var targets = inverse.origin?.targets ?? []
+        func append(_ change: PlacedCommand) {
+            // Only the first change of something in an edit restores what was there before the edit
+            if let origin = inverse.origin?.edit, let target = EditTarget(change.command), targets.remove(target) != nil {
+                origins[changes.count] = (origin, target)
+            }
+            changes.append(change)
+        }
         for change in inverse.inverses.reversed() {
             guard case let .setAttribute(element, name, value, position) = change.command else {
                 restored = [:]
                 if case let .remove(node: .element(id)) = change.command { added.insert(id) }
-                changes.append(change)
+                append(change)
                 continue
             }
             if added.contains(element) { continue }
@@ -55,7 +66,15 @@ final class EditUndoStep: NSObject {
                 continue
             }
             restored[attribute] = changes.count
-            changes.append(change)
+            append(change)
+        }
+    }
+
+    /// The last change first. Nil in place of a change that someone else had made already.
+    private var presentInverses: [PlacedCommand?] {
+        changes.indices.reversed().map { index in
+            guard let (origin, target) = origins[index] else { return changes[index] }
+            return origin.present(changes[index], target)
         }
     }
 
@@ -68,13 +87,14 @@ final class EditUndoStep: NSObject {
     /// With `sharing`, the result also has the commands to send to others.
     @objc(takeBackInXMLDocument:sharing:)
     func takeBack(in document: XMLDocument, sharing: Bool) -> EditUndoResult {
-        let inverses = Array(changes.reversed())
-        let index = ElementIndex(document, for: inverses.map(\.command))
+        let inverses = presentInverses
+        let index = ElementIndex(document, for: inverses.compactMap { $0?.command })
         var applied: [EditCommand] = [], opposite: [PlacedCommand] = [], conflicts: [String] = []
         var changedTexts: Set<String?> = [], shared: [PlacedCommand] = []
 
         for inverse in inverses {
             do {
+                guard let inverse else { throw EditConflict.deletedBefore }
                 guard let command = try inverse.command(for: document, index: index, rule: .undo, changedTexts: &changedTexts) else { continue }
                 let placed = sharing ? PlacedCommand(sharing: command, in: document, index: index) : nil
                 let next = try command.apply(to: document, index: index)
@@ -123,6 +143,7 @@ struct EditConflict: Error {
     let text: String
 
     static let deleted = EditConflict(text: "An element was deleted.")
+    static let deletedBefore = EditConflict(text: "Someone else had already deleted an element.")
     static let notPossible = EditConflict(text: "A change could not be taken back.")
 
     static func attribute(_ element: XMLElement, _ name: String) -> EditConflict {
@@ -175,6 +196,11 @@ struct PlacedCommand: Codable, Hashable, Sendable {
     private init(command: EditCommand, found: Found) {
         self.command = command
         self.found = found
+    }
+
+    /// The same change, with what `other` finds
+    func finding(_ other: PlacedCommand) -> PlacedCommand {
+        PlacedCommand(command: command, found: other.found)
     }
 
     /// What happens if something else has changed the same thing

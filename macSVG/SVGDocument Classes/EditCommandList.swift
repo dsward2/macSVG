@@ -16,6 +16,12 @@ final class EditCommandList: NSObject {
     /// For a list that changes something back: the commands with what they find. Otherwise empty.
     let inverses: [PlacedCommand]
 
+    /// For a list that changes back an edit of a document that someone else shares
+    var origin: Origin?
+
+    /// The edit, and what this list was the first to change in it
+    typealias Origin = (edit: SharedEditOrigin, targets: Set<EditTarget>)
+
     init(_ commands: [EditCommand]) {
         self.commands = commands
         inverses = []
