@@ -24,10 +24,10 @@
 			<string>Editor</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.arkphone.macsvg.svg</string>
+				<string>public.svg-image</string>
 			</array>
-			<key>LSRankHandler</key>
-			<string>Owner</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
 			<key>LSTypeIsPackage</key>
 			<integer>0</integer>
 			<key>NSDocumentClass</key>
@@ -121,27 +121,6 @@
 	<true/>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
-		<dict>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.svg-image</string>
-			</array>
-			<key>UTTypeDescription</key>
-			<string>SVG Document</string>
-			<key>UTTypeIconFile</key>
-			<string>svg-logo-v</string>
-			<key>UTTypeIdentifier</key>
-			<string>com.arkphone.macsvg.svg</string>
-			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>com.apple.ostype</key>
-				<array/>
-				<key>public.filename-extension</key>
-				<array>
-					<string>svg</string>
-				</array>
-			</dict>
-		</dict>
 		<dict>
 			<key>UTTypeConformsTo</key>
 			<array>
