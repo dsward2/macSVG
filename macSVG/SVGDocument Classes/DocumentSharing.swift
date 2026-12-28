@@ -19,6 +19,12 @@ protocol SharableDocument: AnyObject {
     func replaceSvgXmlDocument(byCopy document: XMLDocument)
     /// A line that says why own edits were not kept
     func showRefusals(_ reasons: [String], texts: [String])
+    /// The canvas shows again what the XML has: a drag changes the canvas first, but someone else holds the element.
+    func showUnchangedElements(of commands: EditCommandList)
+    /// The `macsvgid` of the selected elements
+    var selectedElementIDs: [String] { get }
+    /// A WebView
+    var canvasView: NSView? { get }
     /// True during a drag, or while a shape is being drawn
     var isBusyWithDrag: Bool { get }
     var displayName: String! { get }
@@ -53,6 +59,17 @@ final class DocumentSharing: NSObject {
     private(set) var host: SharingHost?
     private(set) var guest: SharingGuest?
     private var ownerName = ""
+
+    /// Everyone who has the document open
+    private var people: SharedPeople?
+    private var display: OthersDisplay?
+    /// What the present drag has changed
+    private var dragged: Set<String> = []
+    /// The present drag began on something that someone else holds. It does nothing until its end.
+    private var isDragRefused = false
+    /// An element whose XML text is open
+    private var elementInTextEditor: String?
+    private var lastSelection: [String] = []
     /// Makes the document when the first copy is here
     private var openDocument: ((XMLDocument) -> SharableDocument?)?
     private var timer: Timer?
@@ -77,18 +94,25 @@ final class DocumentSharing: NSObject {
 
     /// For the one in charge
     @objc(sharingOfDocument:)
-    static func sharing(of document: SharableDocument) -> DocumentSharing {
+    static func sharing(of document: SharableDocument) -> DocumentSharing { sharing(of: document, name: SharingName.current) }
+
+    private static func sharing(of document: SharableDocument, name: String) -> DocumentSharing {
         let sharing = DocumentSharing(document)
         let owner = SharedDocumentOwner(document.svgXmlDocument)
         owner.delegate = sharing
-        owner.send = { [weak sharing] message, name in
+        let people = SharedPeopleOwner(name: SharingNetwork.displayName(name)) { [weak owner] in owner?.document }
+        let send = { [weak sharing] (message: SharingMessage, name: String) in
             MainActor.assumeIsolated {
                 guard let sharing else { return }
                 if sharing.others[name] == nil { return sharing.host?.send(message, to: name) ?? () }
-                sharing.deliver(message) { [weak sharing] in sharing?.others[name]?.follower?.receive($0) }
+                sharing.deliver(message) { [weak sharing] in sharing?.others[name]?.receive($0) }
             }
         }
+        owner.send = send
+        owner.reasonToRefuse = { [weak people] in people?.reasonToRefuse($0, from: $1) }
+        people.send = send
         sharing.owner = owner
+        sharing.people = people
         sharing.start()
         return sharing
     }
@@ -100,16 +124,36 @@ final class DocumentSharing: NSObject {
         let sharing = DocumentSharing(document)
         let follower = SharedDocumentFollower()
         follower.delegate = sharing
-        follower.send = { [weak self, weak sharing] message in
-            MainActor.assumeIsolated { sharing?.deliver(message) { self?.owner?.receive($0, from: name) } }
+        let people = SharedPeopleFollower()
+        let send = { [weak self, weak sharing] (message: SharingMessage) -> Void in
+            MainActor.assumeIsolated { sharing?.deliver(message) { self?.receive($0, from: name) } }
         }
+        follower.send = send
+        people.send = send
         sharing.follower = follower
+        sharing.people = people
         others[name] = sharing
         owner?.add(name, mayEdit: mayEdit)
+        ownPeople?.add(name, name: "Copy \(others.count)", mayEdit: mayEdit)
         owner?.flush()
         sharing.start()
         return sharing
     }
+
+    private var ownPeople: SharedPeopleOwner? { people as? SharedPeopleOwner }
+
+    /// For the one in charge
+    private func receive(_ message: SharingMessage, from id: String) {
+        if case .activity = message { ownPeople?.receive(message, from: id) } else { owner?.receive(message, from: id) }
+    }
+
+    /// From the one in charge
+    private func receive(_ message: SharingMessage) {
+        if case .people = message { (people as? SharedPeopleFollower)?.receive(message) } else { follower?.receive(message) }
+    }
+
+    /// For the one in charge: the color of someone who has joined
+    func color(of id: String) -> Int? { ownPeople?.color(of: id) }
 
     /// Sends a message as a network would: as data, later, and perhaps not at all.
     private func deliver(_ message: SharingMessage, to receive: @escaping @MainActor (SharingMessage) -> Void) {
@@ -132,7 +176,7 @@ final class DocumentSharing: NSObject {
 
     /// Announces the document on the local network. The host asks before it lets anyone in.
     static func share(_ document: SharableDocument, name: String) -> SharingHost? {
-        if document.sharing?.owner == nil { document.sharing = sharing(of: document) }
+        if document.sharing?.owner == nil { document.sharing = sharing(of: document, name: name) }
         return document.sharing?.startHost(name: name)
     }
 
@@ -143,14 +187,19 @@ final class DocumentSharing: NSObject {
         host.didJoin = { [weak self] in
             if $0.mayEdit { self?.document?.protectFromOthers() }
             self?.owner?.add($0.id, mayEdit: $0.mayEdit)
+            self?.ownPeople?.add($0.id, name: $0.name, mayEdit: $0.mayEdit)
             self?.owner?.flush()
         }
         host.didChange = { [weak self] in
             if $0.mayEdit { self?.document?.protectFromOthers() }
             self?.owner?.setMayEdit($0.mayEdit, for: $0.id)
+            self?.ownPeople?.setMayEdit($0.mayEdit, for: $0.id)
         }
-        host.didLeave = { [weak self] in self?.owner?.remove($0.id) }
-        host.didReceive = { [weak self] in self?.owner?.receive($0, from: $1) }
+        host.didLeave = { [weak self] in
+            self?.owner?.remove($0.id)
+            self?.ownPeople?.remove($0.id)
+        }
+        host.didReceive = { [weak self] in self?.receive($0, from: $1) }
         self.host = host
         host.isAnnounced = !Self.isOnThisMacOnly
         host.start()
@@ -170,13 +219,16 @@ final class DocumentSharing: NSObject {
         let sharing = DocumentSharing(nil)
         let follower = SharedDocumentFollower()
         follower.delegate = sharing
+        let people = SharedPeopleFollower()
         follower.send = { [weak guest] message in MainActor.assumeIsolated { guest?.send(message) } }
+        people.send = follower.send
         follower.isReceiving = { [weak guest] in MainActor.assumeIsolated { guest?.isReceivingLargeMessage ?? false } }
         sharing.follower = follower
+        sharing.people = people
         sharing.guest = guest
         sharing.openDocument = openDocument
         // Keeps this object until there is a document
-        guest.didReceive = { sharing.follower?.receive($0) }
+        guest.didReceive = { sharing.receive($0) }
         guest.didEnd = { [weak sharing] in sharing?.guestDidEnd($0) }
         guest.didChangeConnection = { [weak sharing] in sharing?.showConnection() }
         sharing.ownerName = ownerName
@@ -239,14 +291,91 @@ final class DocumentSharing: NSObject {
         for (name, other) in others where other.document == nil || other.timer == nil {
             others[name] = nil
             owner?.remove(name)
+            ownPeople?.remove(name)
         }
+        updateOwnActivity()
+        people?.flush()     // before the edits of a drag
         if ticks.isMultiple(of: 20) {
             owner?.check()
             follower?.check()
+            people?.check()
         } else {
             owner?.flush()
             follower?.flush()
         }
+        showOthers()
+    }
+
+    // MARK: - what each person does
+
+    private func updateOwnActivity() {
+        guard let document, let people else { return }
+        if !document.isBusyWithDrag {
+            dragged = []
+            isDragRefused = false
+        }
+        guard let xml = document.svgXmlDocument else { return }
+        if ticks.isMultiple(of: 5) {
+            let selection = document.selectedElementIDs
+            if selection != lastSelection {
+                lastSelection = selection
+                people.own.selection = Array(ElementHolds.outermost(selection, in: xml).prefix(SharedActivity.largestCount))
+            }
+        }
+        let held = ElementHolds.limited(dragged.union([elementInTextEditor].compactMap { $0 }), in: xml)
+        if held != people.own.held { people.own.held = held }
+    }
+
+    private func showOthers() {
+        guard let people, let document else { return }
+        if people.others.isEmpty {
+            display?.remove()
+            display = nil
+            return
+        }
+        if display == nil, let canvas = document.canvasView, let window = document.windowForSheet {
+            display = OthersDisplay(canvas, window: window)
+        }
+        display?.show(people.others, ownColor: people.color)
+        display?.update()
+    }
+
+    private func checkHolds(_ commands: [EditCommand], in xml: XMLDocument) throws {
+        guard let document, let people else { return }
+        let isDrag = document.isBusyWithDrag
+        guard let error = ElementHolds.error(for: commands, people: people.others, in: xml) else {
+            if isDrag && isDragRefused { throw CocoaError(.userCancelled) }
+            if isDrag { dragged.formUnion(ElementHolds.elementsChanged(by: commands)) }
+            return
+        }
+        if isDrag {
+            isDragRefused = true
+            dragged = []
+        }
+        document.showRefusals([error.localizedDescription], texts: [])
+        throw error
+    }
+
+    /// Nobody else can change the element until `endEditingText()`. Returns why it is not possible, or nil.
+    @objc(beginEditingTextOfElement:)
+    func beginEditingText(of id: String) -> String? {
+        guard let people, let xml = document?.svgXmlDocument else { return nil }
+        if let error = ElementHolds.error(for: [.remove(node: .element(id))], people: people.others, in: xml) { return error.localizedDescription }
+        elementInTextEditor = id
+        updateOwnActivity()
+        people.flush()
+        return nil
+    }
+
+    @objc func endEditingText() { elementInTextEditor = nil }
+
+    /// Whether Undo has to wait, because someone else holds an element. Says so in the window.
+    @objc(isUndoStepHeld:)
+    func isHeld(_ step: EditUndoStep) -> Bool {
+        guard let xml = document?.svgXmlDocument, let people,
+              let error = ElementHolds.error(for: step.commands, people: people.others, in: xml) else { return false }
+        document?.showRefusals([error.localizedDescription], texts: [])
+        return true
     }
 
     /// The copies stay as they are. Each one is an ordinary document then.
@@ -256,6 +385,9 @@ final class DocumentSharing: NSObject {
         timer = nil
         owner = nil
         follower = nil
+        people = nil
+        display?.remove()
+        display = nil
         others = [:]
         openDocument = nil
         host?.end()
@@ -271,6 +403,11 @@ final class DocumentSharing: NSObject {
     @objc(applyEditCommands:error:)
     func apply(_ commands: EditCommandList) throws -> EditCommandList {
         guard let xml = document?.svgXmlDocument else { throw EditCommandError.noSuchNode }
+        do { try checkHolds(commands.commands, in: xml) } catch {
+            // A drag has changed the canvas already
+            if document?.isBusyWithDrag ?? false { document?.showUnchangedElements(of: commands) }
+            throw error
+        }
         var shared: [PlacedCommand] = []
         let inverse = EditCommandList(inverses: try EditCommand.apply(commands.commands, to: xml) { command, index in
             shared.append(PlacedCommand(sharing: command, in: xml, index: index))
@@ -320,7 +457,7 @@ extension DocumentSharing: SharedDocumentDelegate {
             guard let document else { return stop() }
             document.sharing = self
             document.replaceSvgXmlDocument(byCopy: newDocument)
-            guest?.didReceive = { [weak self] in self?.follower?.receive($0) }
+            guest?.didReceive = { [weak self] in self?.receive($0) }
             showConnection()
         }
     }

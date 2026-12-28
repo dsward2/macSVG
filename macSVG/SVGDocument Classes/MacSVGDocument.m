@@ -1776,10 +1776,21 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         NSBeep();
         return;
     }
+    NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
+    if ([self.sharing isUndoStepHeld:step])
+    {
+        // Undo has taken the step off its list already. The opposite puts it back, so that it can be used later.
+        BOOL isRedoing = undoManager.isRedoing;
+        [[undoManager prepareWithInvocationTarget:self] putBackEditStep:step];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            isRedoing ? [undoManager undo] : [undoManager redo];
+        });
+        NSBeep();
+        return;
+    }
     [self.macSVGDocumentWindowController beginArrowToolMode];
     self.gestureOfLastUndoStep = nil;
     
-    NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
     [self.editCommandCheck look];
     MacSVGEditUndoResult * result = (self.sharing != nil) ? [self.sharing takeBackEditStep:step] :
             [step takeBackInXMLDocument:self.svgXmlDocument];
@@ -1799,6 +1810,11 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         [self showUndoConflicts:result.message whileRedoing:undoManager.isRedoing];
     }
+}
+
+- (void)putBackEditStep:(MacSVGEditUndoStep *)step
+{
+    [[self.macSVGDocumentWindowController.window.undoManager prepareWithInvocationTarget:self] undoEditStep:step];
 }
 
 // Something else has changed the document after the step, so a part of it stays as it is
@@ -1850,6 +1866,39 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 - (void)showRefusals:(NSArray<NSString *> *)reasons texts:(NSArray<NSString *> *)texts
 {
     [self.macSVGDocumentWindowController.editorUIFrameController.editorArea showRefusals:reasons texts:texts];
+}
+
+- (BOOL)beginEditingTextOfElement:(NSString *)macsvgid
+{
+    NSString * problem = [self.sharing beginEditingTextOfElement:macsvgid];
+    if (problem != nil)
+    {
+        [self showRefusals:@[problem] texts:@[]];
+    }
+    return (problem == nil);
+}
+
+- (void)endEditingText
+{
+    [self.sharing endEditingText];
+}
+
+- (void)showUnchangedElementsOf:(MacSVGEditCommandList *)commands
+{
+    if (commands.changedAttributes != nil)
+    {
+        [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+    }
+}
+
+- (NSArray<NSString *> *)selectedElementIDs
+{
+    return self.macSVGDocumentWindowController.editorState.selectedElementIDs;
+}
+
+- (NSView *)canvasView
+{
+    return self.macSVGDocumentWindowController.svgWebKitController.svgWebView;
 }
 
 // For plug-ins, see MacSVGPlugin

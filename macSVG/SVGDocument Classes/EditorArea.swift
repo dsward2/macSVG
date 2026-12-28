@@ -137,8 +137,8 @@ final class EditorArea: NSObject {
     /// `texts`, which someone may want to copy.
     @objc func showRefusals(_ reasons: [String], texts: [String]) {
         for reason in reasons where !refusedReasons.contains(reason) { refusedReasons.append(reason) }
-        refusedTexts += texts.filter { !$0.isEmpty && !refusedTexts.contains($0) }
         guard !refusedReasons.isEmpty else { return }
+        refusedTexts += texts.filter { !$0.isEmpty && !refusedTexts.contains($0) }
 
         let more = refusedReasons.count - 2
         let text = "Your change was not kept. " + refusedReasons.prefix(2).joined(separator: " ") + (more > 0 ? " And \(more) more." : "")

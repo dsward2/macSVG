@@ -14,6 +14,8 @@ enum SharingMessage: Codable, Hashable, Sendable {
     case edit(number: Int, SharedEdit)
     /// The number of the last step that the sender has, or -1
     case have(step: Int, needsCopy: Bool)
+    /// What the sender does now, see `SharedPeople`. `number` counts these messages.
+    case activity(number: Int, SharedActivity)
 
     // From the one in charge
     case step(SharingStep)
@@ -21,6 +23,8 @@ enum SharingMessage: Codable, Hashable, Sendable {
     case copy(DocumentCopy, step: Int, lastEdit: Int)
     /// How the document is after this step
     case state(step: Int, fingerprint: Data)
+    /// Everyone but the receiver, whose color is `color`
+    case people(number: Int, color: Int, [SharedPerson])
 }
 
 /// An edit in the order that is the same for everyone.
@@ -32,8 +36,8 @@ struct SharingStep: Codable, Hashable, Sendable {
         case edit(SharedEdit)
         /// An edit of the receiver, by its number. It still has the commands.
         case own(edit: Int)
-        /// An edit of the receiver that does not count
-        case refused(edit: Int)
+        /// An edit of the receiver that does not count, with the reason for the person
+        case refused(edit: Int, reason: String)
     }
 }
 
@@ -68,6 +72,9 @@ final class SharedDocumentOwner {
     /// Sends a message to a person. It is fine if that fails.
     var send: (SharingMessage, _ to: String) -> Void = { _, _ in }
 
+    /// Why someone cannot make an edit now, such as while someone else drags the element. Nil if it is possible.
+    var reasonToRefuse: (SharedEdit, _ from: String) -> String? = { _, _ in nil }
+
     /// The number of the last step
     private(set) var step = 0
 
@@ -85,7 +92,8 @@ final class SharedDocumentOwner {
         var edit: SharedEdit
         var author: String?
         var editNumber = 0
-        var isRefused = false
+        /// Why it does not count
+        var refusal: String?
     }
 
     private struct Person {
@@ -156,7 +164,7 @@ final class SharedDocumentOwner {
             if !isCopyUnderway { person.sentStep = needsCopy ? -1 : min(person.sentStep, received) }
             people[name] = person
 
-        case .step, .copy, .state:
+        case .step, .copy, .state, .activity, .people:
             return
         }
     }
@@ -170,8 +178,9 @@ final class SharedDocumentOwner {
             let number = person.lastEdit + 1
             people[name]?.lastEdit = number
             people[name]?.waiting[number] = nil
-            addStep(Step(edit: edit, author: name, editNumber: number, isRefused: !person.mayEdit))
-            guard person.mayEdit else { continue }
+            let refusal = person.mayEdit ? reasonToRefuse(edit, name) : "The owner of the document does not allow changes."
+            addStep(Step(edit: edit, author: name, editNumber: number, refusal: refusal))
+            guard refusal == nil else { continue }
             delegate?.sharedDocumentWillChange()
             let result = edit.apply(to: document)
             if !result.commands.isEmpty { delegate?.sharedDocumentDidChange(result.commands) }
@@ -196,8 +205,8 @@ final class SharedDocumentOwner {
                 for number in person.sentStep + 1 ... step {
                     let step = steps[number - firstKept]
                     let kind: SharingStep.Kind = step.author == name
-                        ? step.isRefused ? .refused(edit: step.editNumber) : .own(edit: step.editNumber)
-                        : .edit(step.isRefused ? SharedEdit() : step.edit)
+                        ? step.refusal.map { .refused(edit: step.editNumber, reason: $0) } ?? .own(edit: step.editNumber)
+                        : .edit(step.refusal == nil ? step.edit : SharedEdit())
                     send(.step(SharingStep(number: number, kind: kind)), name)
                 }
             }
@@ -310,7 +319,7 @@ final class SharedDocumentFollower {
                 requestCopy()
             }
 
-        case .edit, .have:
+        case .edit, .have, .activity, .people:
             return
         }
     }
@@ -373,11 +382,11 @@ final class SharedDocumentFollower {
             unconfirmed.removeFirst()
             if !own.conflicts.isEmpty { delegate?.sharedDocumentDidRefuse(own.conflicts, texts: own.edit.texts) }
 
-        case let .refused(number):
+        case let .refused(number, reason):
             guard let own = unconfirmed.first, own.number == number else { requestCopy(); return true }
             guard !isBusy || unconfirmed.allSatisfy(\.edit.changesOnlyAttributes) else { return false }
             change(document) { unconfirmed.removeFirst(); return [] }
-            delegate?.sharedDocumentDidRefuse(["The owner of the document does not allow changes."], texts: own.edit.texts)
+            delegate?.sharedDocumentDidRefuse([String(reason.prefix(300))], texts: own.edit.texts)
 
         case let .edit(edit):
             guard !edit.commands.isEmpty else { return true }

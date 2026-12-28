@@ -70,6 +70,9 @@ final class EditUndoStep: NSObject {
         }
     }
 
+    /// What Undo would do if nothing else has changed
+    var commands: [EditCommand] { presentInverses.compactMap { $0?.command } }
+
     /// The last change first. Nil in place of a change that someone else had made already.
     private var presentInverses: [PlacedCommand?] {
         changes.indices.reversed().map { index in
@@ -167,7 +170,7 @@ struct EditConflict: Error {
         EditConflict(text: "\(name(of: element)) contains new elements now.")
     }
 
-    private static func name(of element: XMLElement) -> String {
+    static func name(of element: XMLElement) -> String {
         let id = element.attribute(forName: "id")?.stringValue ?? ""
         return id.isEmpty ? "<\(element.name ?? "")>" : "<\(element.name ?? "") id=\"\(id)\">"
     }

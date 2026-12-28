@@ -683,8 +683,14 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
     {
         return NO;
     }
-    return [self.documentChanging changeWithEditCommands:
+    BOOL changed = [self.documentChanging changeWithEditCommands:
             [[MacSVGEditCommandList alloc] initWithElement:element attribute:name value:value] actionName:actionName];
+    if (changed == NO && value != nil)
+    {
+        // If the window says that someone else holds the element, the typed value can be copied there
+        [macSVGDocumentWindowController.editorUIFrameController.editorArea showRefusals:@[] texts:@[value]];
+    }
+    return changed;
 }
 
 - (BOOL)renameAttribute:(NSString *)name to:(NSString *)newName
