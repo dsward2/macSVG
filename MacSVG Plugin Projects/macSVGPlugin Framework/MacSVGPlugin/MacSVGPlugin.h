@@ -78,6 +78,10 @@
 // YES for a document that someone else shares
 - (BOOL)documentIsProtected;
 
+// For attributesDidChange. Call this if a control has a value that was typed but not applied yet, and the document has
+// another one now. If the result is YES, someone else made that change: leave the control alone. macSVG shows a notice.
+- (BOOL)keepsTypedValue;
+
 // Override and return a label if this editor is for Plug-Ins menu
 //@property (readonly, copy) NSString *pluginMenuTitle;
 - (NSString *)pluginMenuTitle;

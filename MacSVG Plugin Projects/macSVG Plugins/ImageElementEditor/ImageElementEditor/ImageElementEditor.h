@@ -28,6 +28,7 @@
     float webViewUnitSquareScale;
 
     NSArray * loadedAttributes;     // what the panel was made from
+    NSString * shownImageURL;       // the address without a change that is not applied yet
 }
 
 @property(strong) NSMutableDictionary * imageDictionary;

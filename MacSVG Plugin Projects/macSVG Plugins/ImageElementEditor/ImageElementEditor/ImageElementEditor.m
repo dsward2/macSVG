@@ -345,6 +345,7 @@
                 }
             }
 
+            shownImageURL = [self.imageURLTextField.stringValue copy];
             [self getImageFromURLButtonAction:self];
         }
     }
@@ -393,7 +394,14 @@
     if ((targetElement != NULL) && ([[self imageAttributesOfElement:targetElement] isEqual:loadedAttributes] == NO))
     {
         self.pluginTargetXMLElement = targetElement;
+        // macSVG itself keeps the text of a field that is being edited
+        NSString * imageURL = self.imageURLTextField.stringValue;
+        BOOL isTyped = (self.imageURLTextField.currentEditor == NULL) && ([imageURL isEqualToString:shownImageURL] == NO);
         [self loadImageSettings];
+        if (isTyped && [self keepsTypedValue])
+        {
+            self.imageURLTextField.stringValue = imageURL;
+        }
     }
 }
 

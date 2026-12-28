@@ -219,6 +219,7 @@
         
         NSString * valueAndUnitString = [NSString stringWithFormat:@"%@%@",
                 attributeValueString, attributeUnitString];
+        shownValueString = [self valueStringOfFields];
         // attributesDidChange shows the new value
         [self.macSVGPluginCallbacks setAttribute:self.activeAttributeName value:valueAndUnitString
                 ofElement:targetElement actionName:@"Set Attribute" gesture:self.mouseGesture];
@@ -258,11 +259,25 @@
     {
         self.pluginTargetXMLElement = targetElement;
         loadedValueString = [valueString copy];
+        // macSVG itself keeps the text of a field that is being edited
+        if ((attributeValueComboBox.currentEditor == NULL) &&
+                ([[self valueStringOfFields] isEqualToString:shownValueString] == NO) && [self keepsTypedValue])
+        {
+            return;
+        }
         [self setComboBoxAndUnit:valueString attributeName:self.activeAttributeName];
         [self itemTextFieldUpdated:self];
     }
 }
 
+//==================================================================================
+//	valueStringOfFields
+//==================================================================================
+
+- (NSString *)valueStringOfFields
+{
+    return [attributeValueComboBox.stringValue stringByAppendingString:attributeUnitPopUpButton.titleOfSelectedItem ?: @""];
+}
 
 //==================================================================================
 //	setComboBoxAndUnit:
@@ -299,6 +314,7 @@
     }
 
     attributeValueComboBox.stringValue = textFieldValue;
+    shownValueString = [self valueStringOfFields];
 }
 
 //==================================================================================

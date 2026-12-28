@@ -21,6 +21,7 @@
     IBOutlet NSTextField * highlightStrokeWidthTextField;
 
     NSString * loadedPointsString;     // the attribute that the rows were made from
+    NSArray * loadedPointsArray;       // the rows without changes that are not applied yet
 }
 @property (strong) NSMutableArray * pointsArray;
 

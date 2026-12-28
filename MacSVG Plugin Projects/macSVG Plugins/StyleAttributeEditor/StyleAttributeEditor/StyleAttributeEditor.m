@@ -188,6 +188,8 @@
         [stylePropertiesTableView reloadData];
     }
 
+    loadedStylePropertiesArray = [[NSArray alloc] initWithArray:self.stylePropertiesArray copyItems:YES];
+
     // Apply Changes copies the name and value fields to the selected row, so they must not show old values
     [self refreshSelectedRow];
 }
@@ -769,6 +771,7 @@
     }
 
     loadedStyleString = (styleString.length > 0) ? [styleString copy] : NULL;
+    loadedStylePropertiesArray = [[NSArray alloc] initWithArray:self.stylePropertiesArray copyItems:YES];
     [self.macSVGPluginCallbacks setAttribute:@"style" value:loadedStyleString
             ofElement:[self targetElement] actionName:@"Edit Style" gesture:NULL];
     
@@ -819,8 +822,39 @@
     if ((targetElement != NULL) && (styleString != loadedStyleString) && ([styleString isEqualToString:loadedStyleString] == NO))
     {
         self.pluginTargetXMLElement = targetElement;
+        if ([self hasUnappliedChanges] && [self keepsTypedValue])
+        {
+            loadedStyleString = [styleString copy];
+            return;
+        }
         [self loadStylePropertiesData];
     }
+}
+
+//==================================================================================
+//	hasUnappliedChanges
+//==================================================================================
+
+// Changes of the rows, or of the name and value fields that Apply Changes copies to the selected row. macSVG itself keeps
+// the text of a field that is being edited.
+- (BOOL)hasUnappliedChanges
+{
+    if ([self.stylePropertiesArray isEqualToArray:loadedStylePropertiesArray] == NO)
+    {
+        return YES;
+    }
+
+    NSInteger selectedRow = stylePropertiesTableView.selectedRow;
+    if ((selectedRow < 0) || (selectedRow >= (NSInteger)self.stylePropertiesArray.count))
+    {
+        return NO;
+    }
+    NSDictionary * property = self.stylePropertiesArray[selectedRow];
+    BOOL nameIsTyped = (propertyNameComboBox.currentEditor == NULL) &&
+            ([propertyNameComboBox.stringValue isEqualToString:property[@"property"] ?: @""] == NO);
+    BOOL valueIsTyped = (propertyValueComboBox.currentEditor == NULL) &&
+            ([propertyValueComboBox.stringValue isEqualToString:property[@"value"] ?: @""] == NO);
+    return nameIsTyped || valueIsTyped;
 }
 
 //==================================================================================

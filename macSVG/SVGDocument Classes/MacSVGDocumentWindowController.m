@@ -2004,7 +2004,14 @@
     NSXMLElement * elementInTable = self.xmlAttributesTableController.xmlElementForAttributesTable;
     if (elementInTable != nil && [changedElements containsObject:elementInTable])
     {
-        [self.xmlAttributesTableController reloadView];
+        if (self.editorUIFrameController.isShowingChangesOfOthers)
+        {
+            [self.xmlAttributesTableController showChangesOfOthersInElement:elementInTable];
+        }
+        else
+        {
+            [self.xmlAttributesTableController reloadView];
+        }
         [self.editorUIFrameController.attributeEditorController attributesDidChange];
     }
     // The color editor also shows the gradients, which are not in the table
@@ -2084,6 +2091,16 @@
     return self.creatingNewElement || (self.svgWebKitController.domMouseEventsController.mouseMode != MOUSE_DISENGAGED);
 }
 
+// The element in the attributes table, if it is still the selected one. Not the same object if there is a new document.
+- (NSXMLElement *)elementInTableOfSelectedNodes:(NSArray *)selectedNodes
+{
+    NSString * macsvgid = [self.xmlAttributesTableController.xmlElementForAttributesTable attributeForName:@"macsvgid"].stringValue;
+    NSXMLNode * node = selectedNodes.firstObject;
+    NSXMLElement * element = (NSXMLElement *)((node.kind == NSXMLElementKind) ? node : node.parent);
+    return (macsvgid != nil && element.kind == NSXMLElementKind &&
+            [macsvgid isEqualToString:[element attributeForName:@"macsvgid"].stringValue]) ? element : nil;
+}
+
 - (void)showStructureChangesByEditCommands:(MacSVGEditCommandList *)commands      // nil if everything can be different
 {
     XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
@@ -2110,6 +2127,12 @@
     
     [self keepNodes:selectedNodes andNodes:expandedNodes inXMLDocument:xmlDocument];
     
+    NSXMLElement * keptElement = self.editorUIFrameController.isShowingChangesOfOthers ?
+            [self elementInTableOfSelectedNodes:selectedNodes] : nil;
+    self.xmlAttributesTableController.isKeepingElement = (keptElement != nil);
+    // Loading and expanding the rows selects others for a moment. For the editors, that is not another selection.
+    self.xmlOutlineController.keepCurrentEditorDisplayed = (keptElement != nil);
+    
     [self.svgXMLDOMSelectionManager setSelectedXMLElements:@[]];
     [self.xmlOutlineController reloadView];
     [self.xmlAttributesTableController reloadView];
@@ -2124,8 +2147,20 @@
         [outlineView expandItem:node];
     }
     [outlineView setSelectedItems:selectedNodes];
+    if (keptElement != nil)
+    {
+        self.xmlOutlineController.keepCurrentEditorDisplayed = NO;
+        [self.xmlOutlineController updateRowIcons];
+    }
     [self.svgXMLDOMSelectionManager setSelectedXMLElements:selectedNodes];
     [self updateSelections];
+
+    if (keptElement != nil)
+    {
+        self.xmlAttributesTableController.isKeepingElement = NO;
+        [self.xmlAttributesTableController showChangesOfOthersInElement:keptElement];
+        [self.editorUIFrameController.textEditorController textDidChangeByOthers];
+    }
 
     // The table keeps its selection if it shows the same element, so the editors would not notice
     [self.editorUIFrameController.attributeEditorPlugInController attributesDidChange];

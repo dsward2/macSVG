@@ -16,6 +16,11 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
+// a method of MacSVGDocument
+@protocol MacSVGTypingDocument
+- (BOOL)keepTypedValue;
+@end
+
 @implementation MacSVGPlugin
 {
     id currentMouseGesture;
@@ -830,6 +835,15 @@
 - (BOOL)documentIsProtected
 {
     return [[self.macSVGDocument valueForKey:@"isProtected"] boolValue];
+}
+
+//==================================================================================
+//	keepsTypedValue
+//==================================================================================
+
+- (BOOL)keepsTypedValue
+{
+    return [(id<MacSVGTypingDocument>)self.macSVGDocument keepTypedValue];
 }
 
 @end

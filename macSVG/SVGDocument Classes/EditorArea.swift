@@ -34,6 +34,15 @@ final class EditorArea: NSObject {
     /// Shows a note in place of the editors
     @objc var isViewOnly = false
 
+    /// A line below the editor
+    fileprivate private(set) var notice: Notice?
+
+    fileprivate struct Notice {
+        let text: String
+        /// What was typed for something that is gone
+        let typedText: String?
+    }
+
     /// Called when someone chooses an editor in the menu
     @ObservationIgnored @objc var editorWasChosen: (() -> Void)?
     @ObservationIgnored fileprivate let editorFrame = EditorFrameView()
@@ -84,6 +93,32 @@ final class EditorArea: NSObject {
         editorFrame.editor = nil
     }
 
+    // MARK: The notice
+
+    /// Pass what was typed if it has no place anymore, to offer to copy it.
+    @objc func showNotice(_ text: String, typedText: String?) {
+        guard notice?.text != text || notice?.typedText != typedText else { return }
+        notice = Notice(text: text, typedText: typedText)
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue
+        ])
+    }
+
+    /// Typed text that can only be copied stays until someone closes the notice.
+    @objc func hideNoticeAboutValue() {
+        if notice?.typedText == nil { notice = nil }
+    }
+
+    @objc var noticeText: String? { notice?.text }
+
+    @objc func copyTypedText() {
+        guard let text = notice?.typedText else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    @objc func closeNotice() { notice = nil }
+
     func makeView() -> NSView {
         FillingHostingView(rootView: EditorAreaView(area: self))
     }
@@ -122,8 +157,34 @@ private struct EditorAreaView: View {
                 if let textEditor = area.textEditor {
                     SaveAndRevertButtons(textEditor: textEditor)
                 }
+                if let notice = area.notice {
+                    NoticeLine(area: area, notice: notice)
+                }
             }
         }
+    }
+}
+
+private struct NoticeLine: View {
+    let area: EditorArea
+    let notice: EditorArea.Notice
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "person.2.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(notice.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            if let typedText = notice.typedText {
+                Button("Copy My Text") { area.copyTypedText() }.help(typedText)
+            }
+            Button { area.closeNotice() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Close")
+        }
+        .font(.callout)
+        .controlSize(.small)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.yellow.opacity(0.18))
     }
 }
 
