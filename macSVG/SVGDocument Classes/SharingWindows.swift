@@ -203,9 +203,7 @@ private struct PersonView: View {
                 Text("“\(person.name)” wants to join.").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("View Only") { host.accept(person.id, mayEdit: false) }
-                    if DocumentSharing.allowsSharedEditing {
-                        Button("Can Edit") { host.accept(person.id, mayEdit: true) }
-                    }
+                    Button("Can Edit") { host.accept(person.id, mayEdit: true) }
                     Spacer()
                     Button("Decline") { host.decline(person.id) }
                 }
@@ -216,15 +214,11 @@ private struct PersonView: View {
                 Text(person.name).lineLimit(1).truncationMode(.middle)
                 if person.state == .away { Text("Reconnecting…").foregroundStyle(.secondary) }
                 Spacer()
-                if DocumentSharing.allowsSharedEditing {
-                    Picker("Permission", selection: Binding(get: { person.mayEdit }, set: { host.setMayEdit($0, for: person.id) })) {
-                        Text("View Only").tag(false)
-                        Text("Can Edit").tag(true)
-                    }
-                    .labelsHidden().fixedSize()
-                } else {
-                    Text("View Only").foregroundStyle(.secondary)
+                Picker("Permission", selection: Binding(get: { person.mayEdit }, set: { host.setMayEdit($0, for: person.id) })) {
+                    Text("View Only").tag(false)
+                    Text("Can Edit").tag(true)
                 }
+                .labelsHidden().fixedSize()
                 Button("Remove") { host.remove(person.id) }
                     .help("Also makes a new invitation code")
             }

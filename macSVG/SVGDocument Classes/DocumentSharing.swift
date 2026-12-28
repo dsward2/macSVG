@@ -43,7 +43,6 @@ protocol SharableDocument: AnyObject {
 /// Connects an open document with the copies of others. All edits of the document go through this while it is shared.
 ///
 /// The copies are on other Macs, or in the same app, to test this without a network. For developers:
-/// - With `-SharedEditing YES`, the owner can let others edit too. Without it, others can only watch.
 /// - `-SharingOnThisMacOnly YES` uses no network, for two copies of the app on one Mac. They find each other by address,
 ///   because macOS asks for permission for Bonjour.
 /// - With `-FollowingCopies YES`, it has Open Following Copy. `-FollowingCopyDelay 0.5` makes messages up to that many
@@ -167,8 +166,6 @@ final class DocumentSharing: NSObject {
 
     // MARK: - other Macs
 
-    /// Not ready for everyone yet
-    static var allowsSharedEditing: Bool { UserDefaults.standard.bool(forKey: "SharedEditing") }
     static var isOnThisMacOnly: Bool { UserDefaults.standard.bool(forKey: "SharingOnThisMacOnly") }
 
     /// True for the copy of a document that someone else shares
