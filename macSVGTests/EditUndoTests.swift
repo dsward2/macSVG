@@ -264,6 +264,86 @@ final class EditUndoTests: XCTestCase {
         try checkOthers(removal, others: [.setText(node: text(0), text: "abZcd")], undone: start + "<text \"t\">abZcd<tspan \"ts\">X</tspan></text>", conflicts: 1)
     }
 
+    // MARK: - going back past a change of others
+
+    /// Like `checkOthers`, but goes back past the changes of others where that is possible.
+    private func checkGoBack(_ mine: [EditCommand], others: [EditCommand], undone: String, isWhole: Bool = true, conflicts: Int = 0, line: UInt = #line) throws {
+        let document = try XMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace)
+        let step = EditUndoStep(inverse: try EditCommandList(mine).apply(to: document))
+        _ = try EditCommandList(others).apply(to: document)
+        let before = Commands.text(document)
+        let question = try XCTUnwrap(step.question(in: document), line: line)
+        XCTAssertEqual(Commands.text(document), before, "the question changes nothing", line: line)
+        XCTAssertEqual(question.isWhole, isWhole, line: line)
+        XCTAssertFalse(question.conflicts.isEmpty, line: line)
+
+        step.answer = .goBack
+        XCTAssertNil(step.question(in: document), line: line)
+        let result = step.takeBack(in: document)
+        let short = try XCTUnwrap(document.rootElement()).children?.map { $0.xmlString(options: .nodePreserveCDATA) }.joined().replacingOccurrences(of: "macsvgid=", with: "")
+        XCTAssertEqual(short, undone, line: line)
+        XCTAssertEqual(result.conflicts.count, conflicts, "\(result.conflicts)", line: line)
+        // Redo brings back the change of the other person too
+        let redo = EditUndoStep(inverse: result.inverse)
+        XCTAssertNil(redo.question(in: document), line: line)
+        XCTAssertEqual(redo.takeBack(in: document).conflicts, [], line: line)
+        XCTAssertEqual(Commands.text(document), before, "redo", line: line)
+    }
+
+    func testGoBack() throws {
+        let start = defs + a + b + comment + g + t, rest = b + comment + g + t
+        try checkGoBack([change("a", "x", "2")], others: [change("a", "x", "9")], undone: start)
+        try checkGoBack([change("a", "x", "2")], others: [change("a", "x", nil)], undone: start)
+        try checkGoBack([change("a", "x", "2"), change("b", "y", "2")], others: [change("a", "x", "9"), change("b", "z", "3")],
+                        undone: defs + a + "<rect \"b\" x=\"1\" z=\"3\"></rect>" + comment + g + t, isWhole: false)
+        try checkGoBack([.setName(element: "a", name: "q")], others: [.setName(element: "a", name: "z")], undone: start)
+        try checkGoBack([move("a", "g", 1)], others: [move("a", "root", 3)], undone: start)
+        // A deleted element does not come back, but the rest does
+        try checkGoBack([change("a", "x", "2"), change("b", "x", "2")], others: [remove("a"), change("b", "x", "9")], undone: defs + rest, conflicts: 1)
+        let text = EditNodeReference.child(EditPlace(parent: "ts", index: 0))
+        try checkGoBack([.setText(node: text, text: "Y")], others: [.setText(node: text, text: "Z")], undone: start)
+    }
+
+    func testNoQuestion() throws {
+        func question(_ mine: [EditCommand], _ others: [EditCommand]) throws -> EditUndoQuestion? {
+            let document = try XMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace)
+            let step = EditUndoStep(inverse: try EditCommandList(mine).apply(to: document))
+            _ = try EditCommandList(others).apply(to: document)
+            return step.question(in: document)
+        }
+        XCTAssertNil(try question([change("a", "x", "2")], []))
+        XCTAssertNil(try question([change("a", "x", "2")], [change("a", "y", "9")]))
+        XCTAssertNil(try question([change("a", "x", "2")], [change("a", "x", "1")]))
+        // Going back is not possible, or would delete something of someone else
+        XCTAssertNil(try question([change("a", "x", "2")], [remove("a")]))
+        XCTAssertNil(try question([rect("n", "root", 0)], [move("a", "n", 0)]))
+        // It cannot be moved into itself
+        XCTAssertNil(try question([move("c", "root", 0)], [move("g", "c", 0)]))
+        // Not clear which text it was
+        XCTAssertNil(try question([.setText(node: text(0), text: "AB")], [.setText(node: text(0), text: "9")]))
+    }
+
+    /// Two people change the same attribute in turn, and one of them goes back to the start.
+    func testTakingTurns() throws {
+        let document = try Commands.document()
+        func x() -> String? { document.elements(withIDs: ["r"])["r"]?.attribute(forName: "x")?.stringValue }
+        let start = x()
+        let first = EditUndoStep(inverse: try set("x", "1").apply(to: document))
+        let other = EditUndoStep(inverse: try set("x", "2").apply(to: document))
+        let second = EditUndoStep(inverse: try set("x", "3").apply(to: document))
+        XCTAssertNil(second.question(in: document))
+        _ = second.takeBack(in: document)
+        XCTAssertEqual(x(), "2")
+        XCTAssertNotNil(first.question(in: document))
+        // The other person takes the change back: nothing to ask anymore
+        let redo = EditUndoStep(inverse: other.takeBack(in: document).inverse)
+        XCTAssertNil(first.question(in: document))
+        _ = redo.takeBack(in: document)
+        first.answer = .goBack
+        XCTAssertEqual(first.takeBack(in: document).conflicts, [])
+        XCTAssertEqual(x(), start)
+    }
+
     /// Random steps, and in between, others add elements and attributes. Undo of all steps must leave those, and
     /// everything that was there at the start as it was.
     func testManyChangesOfOthers() throws {

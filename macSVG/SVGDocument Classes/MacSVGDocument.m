@@ -37,6 +37,8 @@
 @property(assign) BOOL didAskAboutLinks;
 @property(strong) MacSVGEditUndoStep * lastUndoStep;
 @property(strong) id gestureOfLastUndoStep;     // nil if nothing more can be added to that step
+@property(assign) NSUInteger countOfUndoSteps;
+@property(assign) BOOL hasChangesOfOthers;      // stays YES until the document is closed
 @property(strong) MacSVGEditCommandCheck * editCommandCheck;    // nil for normal use
 
 @end
@@ -1739,6 +1741,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [undoManager setActionName:actionName];
     
     self.lastUndoStep = step;
+    self.countOfUndoSteps += 1;
     self.gestureOfLastUndoStep = nil;
 }
 
@@ -1779,13 +1782,18 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
     if ([self.sharing isUndoStepHeld:step])
     {
-        // Undo has taken the step off its list already. The opposite puts it back, so that it can be used later.
-        BOOL isRedoing = undoManager.isRedoing;
-        [[undoManager prepareWithInvocationTarget:self] putBackEditStep:step];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            isRedoing ? [undoManager undo] : [undoManager redo];
-        });
+        step.answer = MacSVGEditUndoAnswerNone;
+        [self keepEditStep:step completionHandler:nil];
         NSBeep();
+        return;
+    }
+    MacSVGEditUndoQuestion * question = self.hasChangesOfOthers ? [step questionInXMLDocument:self.svgXmlDocument] : nil;
+    if (question != nil)
+    {
+        BOOL isRedoing = undoManager.isRedoing;
+        [self keepEditStep:step completionHandler:^{
+            [self askQuestion:question aboutEditStep:step whileRedoing:isRedoing];
+        }];
         return;
     }
     [self.macSVGDocumentWindowController beginArrowToolMode];
@@ -1794,6 +1802,8 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [self.editCommandCheck look];
     MacSVGEditUndoResult * result = (self.sharing != nil) ? [self.sharing takeBackEditStep:step] :
             [step takeBackInXMLDocument:self.svgXmlDocument];
+    BOOL didAskAboutRest = (step.answer == MacSVGEditUndoAnswerRest);      // the question has listed the conflicts
+    step.answer = MacSVGEditUndoAnswerNone;
     if (result.commands.isEmpty == NO)
     {
         [self.editCommandCheck didApply:result.commands];
@@ -1806,10 +1816,42 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         MacSVGEditUndoStep * oppositeStep = [[MacSVGEditUndoStep alloc] initWithInverse:result.inverse];
         [[undoManager prepareWithInvocationTarget:self] undoEditStep:oppositeStep];
     }
-    if (result.conflicts.count > 0)
+    if (result.conflicts.count > 0 && didAskAboutRest == NO)
     {
         [self showUndoConflicts:result.message whileRedoing:undoManager.isRedoing];
     }
+}
+
+// Undo has taken the step off its list already. The opposite puts it back, so that it can be used later.
+- (void)keepEditStep:(MacSVGEditUndoStep *)step completionHandler:(void (^)(void))completionHandler
+{
+    NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
+    BOOL isRedoing = undoManager.isRedoing;
+    [[undoManager prepareWithInvocationTarget:self] putBackEditStep:step];
+    dispatch_async(dispatch_get_main_queue(), ^{    // after Undo is finished
+        isRedoing ? [undoManager undo] : [undoManager redo];
+        if (completionHandler != nil) completionHandler();
+    });
+}
+
+// Someone else has changed the same thing after the step, which is still on its list
+- (void)askQuestion:(MacSVGEditUndoQuestion *)question aboutEditStep:(MacSVGEditUndoStep *)step whileRedoing:(BOOL)isRedoing
+{
+    NSWindow * window = self.macSVGDocumentWindowController.window;
+    NSUInteger countOfUndoSteps = self.countOfUndoSteps;
+    NSAlert * alert = [question alertForRedo:isRedoing name:self.sharing.nameOfOnlyOther];
+    [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
+        if (response != NSAlertSecondButtonReturn && response != NSAlertThirdButtonReturn) return;
+        [alert.window orderOut:nil];
+        if (self.countOfUndoSteps != countOfUndoSteps)
+        {
+            // An AI app has changed the document meanwhile, so Undo would take back that
+            NSBeep();
+            return;
+        }
+        step.answer = (response == NSAlertSecondButtonReturn) ? MacSVGEditUndoAnswerGoBack : MacSVGEditUndoAnswerRest;
+        isRedoing ? [window.undoManager redo] : [window.undoManager undo];
+    }];
 }
 
 - (void)putBackEditStep:(MacSVGEditUndoStep *)step
@@ -1842,6 +1884,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 - (void)showEditCommandsOfOthers:(MacSVGEditCommandList *)commands
 {
     [self.editCommandCheck didApply:commands];
+    self.hasChangesOfOthers = YES;
     [self.macSVGDocumentWindowController.editorUIFrameController showChangesOfOthers:^{
         [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
     }];
@@ -1856,6 +1899,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 {
     self.svgXmlDocument = xmlDocument;
     self.gestureOfLastUndoStep = nil;
+    self.hasChangesOfOthers = YES;
     [self.macSVGDocumentWindowController.editorUIFrameController showChangesOfOthers:^{
         [self.macSVGDocumentWindowController showReplacedDocument];
     }];
