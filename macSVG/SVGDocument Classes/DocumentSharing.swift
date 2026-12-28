@@ -17,6 +17,8 @@ protocol SharableDocument: AnyObject {
     /// Updates the window, and marks the document as edited. There is no Undo step.
     func showEditCommandsOfOthers(_ commands: EditCommandList)
     func replaceSvgXmlDocument(byCopy document: XMLDocument)
+    /// A line that says why own edits were not kept
+    func showRefusals(_ reasons: [String], texts: [String])
     /// True during a drag, or while a shape is being drawn
     var isBusyWithDrag: Bool { get }
     var displayName: String! { get }
@@ -288,7 +290,7 @@ final class DocumentSharing: NSObject {
 
     private func didEdit(_ commands: [PlacedCommand], _ inverse: EditCommandList) {
         owner?.didEdit(commands)
-        follower?.didEdit(commands, inverse: inverse.commands)
+        inverse.origin = follower?.didEdit(commands, inverse: inverse.commands)
     }
 
     /// For another XML document in the shared document, such as after reverting to the saved file. A document that
@@ -323,9 +325,10 @@ extension DocumentSharing: SharedDocumentDelegate {
         }
     }
 
-    nonisolated func sharedDocumentDidRefuse(_ reasons: [String]) {
+    nonisolated func sharedDocumentDidRefuse(_ reasons: [String], texts: [String]) {
         MainActor.assumeIsolated {
             refusals += reasons
+            document?.showRefusals(reasons, texts: texts)
             NSLog("Shared document: %@", reasons.joined(separator: " "))
         }
     }

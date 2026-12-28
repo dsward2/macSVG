@@ -45,7 +45,8 @@ protocol SharedDocumentDelegate: AnyObject {
     /// A complete copy replaces the document.
     func sharedDocumentWasReplaced(by document: XMLDocument)
     /// Own changes that are not in the document anymore, or a part of them, because of edits of others
-    func sharedDocumentDidRefuse(_ reasons: [String])
+    /// `texts` are the texts of the edit, because someone may have typed them
+    func sharedDocumentDidRefuse(_ reasons: [String], texts: [String])
     /// True while a drag goes on that the change of anything but attributes would interrupt
     var sharedDocumentIsBusy: Bool { get }
     /// For the one in charge: false while edits of others have to wait, until the document is protected
@@ -269,20 +270,25 @@ final class SharedDocumentFollower {
         var conflicts: [String] = []
         var isSent = false
         var checksSinceSent = 0
+        /// For Undo
+        let origin = SharedEditOrigin()
     }
 
     /// Call this after an own edit has changed the document. `inverse` has the commands that take it back, in the
-    /// order to apply them.
-    func didEdit(_ commands: [PlacedCommand], inverse: [EditCommand]) {
-        guard !commands.isEmpty else { return }
+    /// order to apply them. The result is the `origin` for the Undo step.
+    @discardableResult
+    func didEdit(_ commands: [PlacedCommand], inverse: [EditCommand]) -> EditCommandList.Origin? {
+        guard !commands.isEmpty else { return nil }
         let edit = SharedEdit(commands)
         if var last = unconfirmed.last, !last.isSent, last.conflicts.isEmpty,
            last.edit.merge(edit, inverse: &last.inverse, otherInverse: inverse) {
             unconfirmed[unconfirmed.count - 1] = last
-            return
+            return (last.origin, last.origin.add(inverse))
         }
         lastEdit += 1
-        unconfirmed.append(OwnEdit(number: lastEdit, edit: edit, inverse: inverse))
+        let own = OwnEdit(number: lastEdit, edit: edit, inverse: inverse)
+        unconfirmed.append(own)
+        return (own.origin, own.origin.add(inverse))
     }
 
     func receive(_ message: SharingMessage) {
@@ -365,13 +371,13 @@ final class SharedDocumentFollower {
             // The document has this edit already
             guard let own = unconfirmed.first, own.number == number else { requestCopy(); return true }
             unconfirmed.removeFirst()
-            if !own.conflicts.isEmpty { delegate?.sharedDocumentDidRefuse(own.conflicts) }
+            if !own.conflicts.isEmpty { delegate?.sharedDocumentDidRefuse(own.conflicts, texts: own.edit.texts) }
 
         case let .refused(number):
             guard let own = unconfirmed.first, own.number == number else { requestCopy(); return true }
             guard !isBusy || unconfirmed.allSatisfy(\.edit.changesOnlyAttributes) else { return false }
             change(document) { unconfirmed.removeFirst(); return [] }
-            delegate?.sharedDocumentDidRefuse(["The owner of the document does not allow changes."])
+            delegate?.sharedDocumentDidRefuse(["The owner of the document does not allow changes."], texts: own.edit.texts)
 
         case let .edit(edit):
             guard !edit.commands.isEmpty else { return true }
@@ -412,8 +418,9 @@ final class SharedDocumentFollower {
     }
 
     private func applyAgain(_ index: Int, to document: XMLDocument) -> [EditCommand] {
-        let result = unconfirmed[index].edit.apply(to: document)
+        let result = unconfirmed[index].edit.apply(to: document, placingInverse: true)
         unconfirmed[index].inverse = result.inverse
+        unconfirmed[index].origin.didApplyAgain(inverse: result.placedInverse)
         unconfirmed[index].conflicts = result.conflicts
         return result.commands
     }

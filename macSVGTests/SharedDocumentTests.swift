@@ -79,27 +79,33 @@ final class SharedDocumentTests: XCTestCase {
                 placed.append(PlacedCommand(sharing: command, in: document, index: elements))
             }) else { return false }
             apps[index].didApply(commands)
-            apps[index].steps.append(EditUndoStep(inverse: EditCommandList(inverses: inverse)))
-            didEdit(index, placed, inverse.map(\.command))
+            let list = EditCommandList(inverses: inverse)
+            didEdit(index, placed, list)
+            apps[index].steps.append(EditUndoStep(inverse: list))
             return true
         }
 
-        func undo(_ index: Int) {
-            guard let document = documents[index], let step = apps[index].steps.popLast() else { return }
+        /// Returns the step for Redo, and what stays.
+        @discardableResult
+        func undo(_ index: Int, _ step: EditUndoStep? = nil) -> (redo: EditUndoStep, conflicts: [String])? {
+            guard let document = documents[index], let step = step ?? apps[index].steps.popLast() else { return nil }
             let result = step.takeBack(in: document, sharing: true)
             apps[index].didApply(result.commands.commands)
-            didEdit(index, result.shared, result.inverse.commands)
+            didEdit(index, result.shared, result.inverse)
+            return (EditUndoStep(inverse: result.inverse), result.conflicts)
         }
 
-        private func didEdit(_ index: Int, _ placed: [PlacedCommand], _ inverse: [EditCommand]) {
-            if index == 0 { owner.didEdit(placed) } else { followers[index - 1].follower.didEdit(placed, inverse: inverse) }
+        private func didEdit(_ index: Int, _ placed: [PlacedCommand], _ inverse: EditCommandList) {
+            if index == 0 { owner.didEdit(placed) } else {
+                inverse.origin = followers[index - 1].follower.didEdit(placed, inverse: inverse.commands)
+            }
         }
     }
 
     /// Stands in for a window. It keeps its own copy of the document, and changes it only with the commands it is told.
     private final class App: SharedDocumentDelegate {
         var shown: XMLDocument?
-        var refused: [String] = []
+        var refused: [String] = [], refusedTexts: [String] = []
         var changes: [[EditCommand]] = []
         var steps: [EditUndoStep] = []
         var sharedDocumentIsBusy = false
@@ -114,7 +120,7 @@ final class SharedDocumentTests: XCTestCase {
         func sharedDocumentWillChange() {}
         func sharedDocumentDidChange(_ commands: [EditCommand]) { changes.append(commands); didApply(commands) }
         func sharedDocumentWasReplaced(by document: XMLDocument) { shown = document.copy() as? XMLDocument }
-        func sharedDocumentDidRefuse(_ reasons: [String]) { refused += reasons }
+        func sharedDocumentDidRefuse(_ reasons: [String], texts: [String]) { refused += reasons; refusedTexts += texts }
     }
 
     /// The nodes, because the same text can have other nodes
@@ -330,6 +336,80 @@ final class SharedDocumentTests: XCTestCase {
         try checkBoth(owner: [.setText(node: text(0), text: "1")], follower: [.setText(node: text(0), text: "2")], a + b + g + "<text \"t\">1<tspan \"ts\">X</tspan>cd</text>", refused: 1)
         try checkBoth(owner: [.setText(node: text(0), text: "1")], follower: [.setText(node: text(2), text: "2")], a + b + g + "<text \"t\">1<tspan \"ts\">X</tspan>2</text>")
         try checkBoth(owner: [rect("n", "t", 0)], follower: [.setText(node: text(0), text: "2")], a + b + g + "<text \"t\">" + added("n") + "2<tspan \"ts\">X</tspan>cd</text>")
+    }
+
+    func testRefusedTextIsNotLost() throws {
+        let network = try checkBoth(owner: [.setText(node: text(0), text: "1")], follower: [change("a", "x", "1"), .setText(node: text(0), text: "2")],
+                                    a + b + g + "<text \"t\">1<tspan \"ts\">X</tspan>cd</text>", refused: 1)
+        XCTAssertEqual(network.apps[1].refusedTexts, ["2"])
+    }
+
+    // MARK: - Undo
+
+    /// The owner makes its edit first, but the follower does not know yet, and takes back its own edit later. That gives
+    /// what the owner made, and Redo gives what both made.
+    private func checkUndo(owner: [EditCommand], follower: [EditCommand], _ both: String, conflicts: Int = 0, line: UInt = #line) throws {
+        let alone = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 1)
+        alone.settle()
+        XCTAssertTrue(alone.edit(0, owner), line: line)
+
+        let network = try checkBoth(owner: owner, follower: follower, both, line: line)
+        let text = try nodes(network.owner.document)
+        let undone = try XCTUnwrap(network.undo(1))
+        XCTAssertEqual(undone.conflicts.count, conflicts, "\(undone.conflicts)", line: line)
+        network.settle()
+        try checkSame(network, line: line)
+        XCTAssertEqual(try nodes(network.owner.document), try nodes(alone.owner.document), line: line)
+        let redone = try XCTUnwrap(network.undo(1, undone.redo))
+        XCTAssertEqual(redone.conflicts, [], line: line)
+        network.settle()
+        try checkSame(network, line: line)
+        XCTAssertEqual(try nodes(network.owner.document), text, line: line)
+        XCTAssertEqual(network.copies, 2, line: line)
+    }
+
+    func testUndoKeepsWhatCameBefore() throws {
+        let ax2 = "<rect \"a\" x=\"2\"></rect>", ax3 = "<rect \"a\" x=\"3\"></rect>"
+        try checkUndo(owner: [change("a", "x", "2")], follower: [change("a", "x", "3")], ax3 + b + g + t)
+        try checkUndo(owner: [change("a", "x", nil)], follower: [change("a", "x", "3")], ax3 + b + g + t)
+        try checkUndo(owner: [change("a", "x", "2")], follower: [change("a", "x", nil)], "<rect \"a\"></rect>" + b + g + t)
+        try checkUndo(owner: [change("a", "y", "2")], follower: [change("a", "y", "3")], "<rect \"a\" x=\"1\" y=\"3\"></rect>" + b + g + t)
+        try checkUndo(owner: [change("a", "x", "2")], follower: [change("a", "x", "3"), change("a", "x", "4")], "<rect \"a\" x=\"4\"></rect>" + b + g + t)
+        try checkUndo(owner: [change("b", "x", "2")], follower: [change("a", "x", "2")], ax2 + "<rect \"b\" x=\"2\"></rect>" + g + t)
+        try checkUndo(owner: [.setName(element: "a", name: "p")], follower: [.setName(element: "a", name: "q")], "<q \"a\" x=\"1\"></q>" + b + g + t)
+        // An element comes back as the other person left it
+        try checkUndo(owner: [change("a", "x", "2")], follower: [remove("a")], b + g + t)
+        try checkUndo(owner: [rect("n", "g", 0)], follower: [remove("g")], a + b + t)
+        try checkUndo(owner: [move("a", "g", 0)], follower: [remove("g")], b + t)
+        // Deleted by both: it stays deleted
+        try checkUndo(owner: [remove("a")], follower: [remove("a")], b + g + t, conflicts: 1)
+        try checkUndo(owner: [remove("a")], follower: [remove("a"), remove("b")], g + t, conflicts: 1)
+        // To the place where the other person moved it
+        try checkUndo(owner: [move("a", "g", 0)], follower: [move("a", "root", 3)], b + g + t + a)
+    }
+
+    /// Some Undo steps can be sent as one edit, and one drag as many.
+    func testUndoOfManySteps() throws {
+        for isSentAtOnce in [true, false] {
+            let network = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 1)
+            network.settle()
+            network.edit(0, [change("a", "x", "20"), change("a", "y", "20")])
+            for x in ["30", "1", "31"] {
+                network.edit(1, [change("a", "x", x)])
+                if !isSentAtOnce { network.followers[0].follower.flush() }
+            }
+            network.edit(1, [change("a", "y", "31")])
+            network.settle()
+            var seen: [String?] = []
+            for _ in 1...4 {
+                XCTAssertEqual(network.undo(1)?.conflicts, [])
+                network.settle()
+                let element = network.owner.document.element(withID: "a", index: nil)
+                seen.append("\(element?.attributeValue("x") ?? "-") \(element?.attributeValue("y") ?? "-")")
+            }
+            XCTAssertEqual(seen, ["31 20", "1 20", "30 20", "20 20"])
+            try checkSame(network)
+        }
     }
 
     /// Adding a shape must not make the page load again only because of an own drag, or the other way round.

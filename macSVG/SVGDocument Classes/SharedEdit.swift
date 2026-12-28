@@ -23,12 +23,14 @@ struct SharedEdit: Codable, Hashable, Sendable {
         var commands: [EditCommand] = []
         /// The commands that change the document back, in the order to apply them
         var inverse: [EditCommand] = []
+        /// The same with what they find, if asked for
+        var placedInverse: [PlacedCommand] = []
         /// What was left out, for a message
         var conflicts: [String] = []
     }
 
     /// Changes the document. Never fails: what someone else sent can be wrong.
-    func apply(to document: XMLDocument) -> Result {
+    func apply(to document: XMLDocument, placingInverse: Bool = false) -> Result {
         let index = ElementIndex(document, for: commands.map(\.command))
         var result = Result()
         var changedTexts: Set<String?> = [], deleted: Set<String> = []
@@ -40,7 +42,9 @@ struct SharedEdit: Codable, Hashable, Sendable {
                     if case let .remove(.element(id)) = placed.command { deleted.insert(id) }
                     continue
                 }
-                result.inverse.append(try command.apply(to: document, index: index))
+                let inverse = try command.apply(to: document, index: index)
+                result.inverse.append(inverse)
+                if placingInverse { result.placedInverse.append(PlacedCommand(inverse, in: document, index: index)) }
                 result.commands.append(command)
             } catch {
                 let text = (error as? EditConflict ?? .notPossible).text
@@ -53,7 +57,19 @@ struct SharedEdit: Codable, Hashable, Sendable {
             }
         }
         result.inverse.reverse()
+        result.placedInverse.reverse()
         return result
+    }
+
+    /// The texts that the edit writes, not those in new elements
+    var texts: [String] {
+        commands.compactMap {
+            switch $0.command {
+            case let .setText(_, text): text
+            case let .insert(node, _): node.text
+            default: nil
+            }
+        }
     }
 
     // MARK: - drags
@@ -194,5 +210,66 @@ extension XMLDocument {
         children?.forEach(add)
         hash.update(data: bytes)
         return Data(hash.finalize())
+    }
+}
+
+// MARK: - Undo of a shared edit
+
+/// What a command that changes something back restores. Not for texts, which have no name.
+enum EditTarget: Hashable {
+    case attribute(element: String, name: String)
+    case name(String)
+    case place(String)
+    /// An element that was removed, with everything in it
+    case removed(String)
+
+    init?(_ inverse: EditCommand) {
+        switch inverse {
+        case let .setAttribute(element, name, _, _): self = .attribute(element: element, name: name)
+        case let .setName(element, _): self = .name(element)
+        case let .move(.element(id), _): self = .place(id)
+        case let .insert(node, _):
+            guard let id = node.identifier else { return nil }
+            self = .removed(id)
+        default: return nil
+        }
+    }
+}
+
+/// An edit that someone made in the document of someone else.
+///
+/// Undo goes back to what was there right before the edit. While the edit is on its way to the owner, an edit of
+/// another person can come before it. Then that is not what it was when the edit was made.
+final class SharedEditOrigin {
+    private var targets: Set<EditTarget> = []
+    /// What changes the edit back, since it was applied again after an edit of someone else
+    private var inverses: [EditTarget: PlacedCommand]?
+
+    /// Adds a change to the edit. Returns what the edit did not change before.
+    func add(_ inverse: [EditCommand]) -> Set<EditTarget> {
+        let new = Set(inverse.compactMap(EditTarget.init)).subtracting(targets)
+        targets.formUnion(new)
+        return new
+    }
+
+    func didApplyAgain(inverse: [PlacedCommand]) {
+        // The last change is first, so the first change of the same thing stays
+        inverses = inverse.reduce(into: [:]) { result, command in
+            if let target = EditTarget(command.command) { result[target] = command }
+        }
+    }
+
+    /// The change to make for Undo. Nil if someone else had deleted the element before the edit did.
+    func present(_ change: PlacedCommand, _ target: EditTarget) -> PlacedCommand? {
+        guard let inverses else { return change }
+        guard let inverse = inverses[target] else {
+            if case .removed = target { return nil }
+            return change
+        }
+        switch target {
+        // The step can have changed the value again since
+        case .attribute, .name: return inverse.finding(change)
+        case .place, .removed: return inverse
+        }
     }
 }

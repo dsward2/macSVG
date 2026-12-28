@@ -2101,6 +2101,33 @@
             [macsvgid isEqualToString:[element attributeForName:@"macsvgid"].stringValue]) ? element : nil;
 }
 
+// The elements that are selected with everything that the outline shows in them, as a click in the outline selects them
+- (NSMutableArray<NSXMLNode *> *)nodesSelectedWithContents
+{
+    XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
+    NSMutableArray<NSXMLNode *> * result = [NSMutableArray array];
+    [outlineView.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger row, BOOL * stop)
+    {
+        NSIndexSet * rows = [self rowsInsideRow:row];
+        if (rows.count > 0 && [outlineView.selectedRowIndexes containsIndexes:rows])
+        {
+            [result addObject:[outlineView itemAtRow:row]];
+        }
+    }];
+    return result;
+}
+
+- (NSIndexSet *)rowsInsideRow:(NSInteger)row
+{
+    XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
+    NSInteger end = row + 1;
+    while (end < outlineView.numberOfRows && [outlineView levelForRow:end] > [outlineView levelForRow:row])
+    {
+        end++;
+    }
+    return [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(row + 1, end - row - 1)];
+}
+
 - (void)showStructureChangesByEditCommands:(MacSVGEditCommandList *)commands      // nil if everything can be different
 {
     XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
@@ -2125,9 +2152,13 @@
         }
     }
     
+    BOOL isChangeOfOthers = self.editorUIFrameController.isShowingChangesOfOthers;
+    NSMutableArray * nodesWithContents = isChangeOfOthers ? [self nodesSelectedWithContents] : [NSMutableArray array];
+
     [self keepNodes:selectedNodes andNodes:expandedNodes inXMLDocument:xmlDocument];
+    [self keepNodes:nodesWithContents andNodes:[NSMutableArray array] inXMLDocument:xmlDocument];
     
-    NSXMLElement * keptElement = self.editorUIFrameController.isShowingChangesOfOthers ?
+    NSXMLElement * keptElement = isChangeOfOthers ?
             [self elementInTableOfSelectedNodes:selectedNodes] : nil;
     self.xmlAttributesTableController.isKeepingElement = (keptElement != nil);
     // Loading and expanding the rows selects others for a moment. For the editors, that is not another selection.
@@ -2145,6 +2176,19 @@
     for (NSXMLNode * node in expandedNodes)
     {
         [outlineView expandItem:node];
+    }
+    // What someone else added to a selected group belongs to the selection
+    for (NSXMLNode * node in nodesWithContents)
+    {
+        NSInteger row = [outlineView rowForItem:node];
+        [((row >= 0) ? [self rowsInsideRow:row] : [NSIndexSet indexSet]) enumerateIndexesUsingBlock:^(NSUInteger index, BOOL * stop)
+        {
+            NSXMLNode * innerNode = [outlineView itemAtRow:index];
+            if ([selectedNodes indexOfObjectIdenticalTo:innerNode] == NSNotFound)
+            {
+                [selectedNodes addObject:innerNode];
+            }
+        }];
     }
     [outlineView setSelectedItems:selectedNodes];
     if (keptElement != nil)
