@@ -50,6 +50,7 @@
 @interface XMLOutlineController ()
 @property (weak, readwrite) XMLOutlineView * xmlOutlineView;
 @property (strong) MacSVGSelectedElementsInfoPopover * selectedElementsInfoPopover;    // made when first shown
+@property (copy) NSString * textBeforeEditing;      // the XML text of editElement, as the sheet showed it first
 @end
 
 
@@ -1632,14 +1633,20 @@
             NSString * macsvgid = MacsvgidNode.stringValue;
 
             MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
+            if ([macSVGDocument beginEditingTextOfElement:macsvgid] == NO)
+            {
+                NSBeep();
+                return;
+            }
             self.editElement = [macSVGDocument xmlElementForMacsvgid:macsvgid];
+            self.textBeforeEditing = [self xmlStringForEditing:self.editElement];
             
-            (self.xmlTextEditView).string = [self xmlStringForEditing:self.editElement];
+            (self.xmlTextEditView).string = self.textBeforeEditing;
+            (self.editErrorTextField).stringValue = @"";
             
             [hostWindow beginSheet:self.xmlTextEditSheet  completionHandler:^(NSModalResponse returnCode)
             {
-            
-            
+                [macSVGDocument endEditingText];
             }];            
         }
         else
@@ -1806,6 +1813,20 @@
         MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
         NSString * macsvgid = [self.editElement attributeForName:@"macsvgid"].stringValue;
 
+        // Another person or app can have changed it since the text was opened
+        NSXMLElement * presentElement = [macSVGDocument xmlElementForMacsvgid:macsvgid];
+        NSString * presentText = (presentElement != nil) ? [self xmlStringForEditing:presentElement] : nil;
+        if ([presentText isEqualToString:self.textBeforeEditing] == NO)
+        {
+            (self.editErrorTextField).stringValue = (presentElement != nil) ?
+                    @"This element was changed after you opened its text. Click Apply again to replace it with your text." :
+                    @"This element was deleted. You can copy your text.";
+            self.textBeforeEditing = presentText;
+            NSBeep();
+            return;
+        }
+        self.editElement = presentElement;
+
         // The element stays the same one, whatever the text says
         NSXMLNode * macsvgidNode = [xmlElement attributeForName:@"macsvgid"];
         if (macsvgidNode != nil)
@@ -1837,7 +1858,8 @@
         if (commands == nil)
         {
             NSLog(@"applyEditXMLText: %@", commandError);
-            (self.editErrorTextField).stringValue = macSVGDocument.isViewOnly ? MacSVGDocument.viewOnlyExplanation :
+            BOOL hasReason = macSVGDocument.isViewOnly || [commandError.domain hasSuffix:@"ElementIsHeldError"];
+            (self.editErrorTextField).stringValue = hasReason ? commandError.localizedDescription :
                     @"Error: This change is not possible.";
             NSBeep();
             return;

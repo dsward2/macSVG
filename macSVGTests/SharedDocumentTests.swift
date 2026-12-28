@@ -155,15 +155,25 @@ final class SharedDocumentTests: XCTestCase {
     /// Returns how many complete copies were sent, and how many edits were made.
     @discardableResult
     private func runRandomEdits(seed: Int, people: Int, loss: Double, twice: Double, delay: Int, stepsKept: Int = 2000,
-                                document: XMLDocument? = nil) throws -> (copies: Int, edits: Int) {
+                                document: XMLDocument? = nil, holds: Bool = false) throws -> (copies: Int, edits: Int) {
         let network = Network(try document ?? Commands.document(), followers: people, seed: seed, stepsKept: stepsKept)
         network.settle()
         XCTAssertEqual(network.copies, people)
         (network.loss, network.twice, network.delay) = (loss, twice, delay)
         var random = Generator(state: UInt64(seed + 1000)), edits = 0
+        let holders = SharedPeopleOwner(name: "0") { network.owner.document }
+        for index in 1...people { holders.add("\(index - 1)", name: "\(index)", mayEdit: true) }
+        if holds { network.owner.reasonToRefuse = { holders.reasonToRefuse($0, from: $1) } }
         for number in 1...120 {
             for index in 0...people {
                 guard let document = network.documents[index] else { continue }
+                if holds && Int.random(in: 0..<8, using: &random) == 0 {
+                    let elements = try document.nodes(forXPath: "//*").compactMap { ($0 as? XMLElement)?.identifier }
+                    let held = Bool.random(using: &random) ? [elements.randomElement(using: &random)].compactMap { $0 } : []
+                    if index == 0 { holders.own.held = held } else {
+                        holders.receive(.activity(number: number, SharedActivity(held: held)), from: "\(index - 1)")
+                    }
+                }
                 switch Int.random(in: 0..<10, using: &random) {
                 case 0...3:
                     // Two at once are one edit
@@ -217,6 +227,16 @@ final class SharedDocumentTests: XCTestCase {
     }
 
     /// Someone falls so far behind that the owner does not have the steps anymore.
+    /// The owner refuses some of the edits, because someone else holds the element.
+    func testRandomHolds() throws {
+        var copies = 0
+        for seed in seeds(201...215) {
+            copies += try runRandomEdits(seed: seed, people: 2 + seed % 2, loss: 0, twice: 0.1, delay: 4, holds: true).copies
+        }
+        XCTAssertEqual(copies, 0)
+        for seed in seeds(216...225) { try runRandomEdits(seed: seed, people: 3, loss: 0.3, twice: 0.1, delay: 4, holds: true) }
+    }
+
     func testFewStepsKept() throws {
         var copies = 0
         for seed in seeds(141...150) {
@@ -410,6 +430,226 @@ final class SharedDocumentTests: XCTestCase {
             XCTAssertEqual(seen, ["31 20", "1 20", "30 20", "20 20"])
             try checkSame(network)
         }
+    }
+
+    // MARK: - people
+
+    /// One owner and some others, whose messages arrive when the test says so
+    private final class People {
+        let document: XMLDocument
+        let owner: SharedPeopleOwner
+        var followers: [SharedPeopleFollower] = []
+        private var messages: [(Data, (SharingMessage) -> Void)] = []
+
+        init(_ document: XMLDocument, _ names: [String], mayEdit: Bool = true) {
+            self.document = document
+            owner = SharedPeopleOwner(name: "Owner") { document }
+            owner.send = { [unowned self] message, id in post(message) { [unowned self] in followers[Int(id)!].receive($0) } }
+            for name in names { add(name, mayEdit: mayEdit) }
+        }
+
+        func add(_ name: String, mayEdit: Bool = true) {
+            let id = "\(followers.count)", follower = SharedPeopleFollower()
+            follower.send = { [unowned self] message in post(message) { [unowned self] in owner.receive($0, from: id) } }
+            followers.append(follower)
+            owner.add(id, name: name, mayEdit: mayEdit)
+        }
+
+        private func post(_ message: SharingMessage, _ deliver: @escaping (SharingMessage) -> Void) {
+            messages.append((try! JSONEncoder().encode(message), deliver))
+        }
+
+        func deliver() {
+            while !messages.isEmpty {
+                let (data, deliver) = messages.removeFirst()
+                deliver(try! JSONDecoder().decode(SharingMessage.self, from: data))
+            }
+        }
+        func lose() { messages = [] }
+
+        func settle() {
+            for _ in 0..<3 {
+                for follower in followers { follower.flush() }
+                deliver()
+                owner.flush()
+                deliver()
+            }
+        }
+
+        func check(silent: Set<Int> = []) {
+            owner.check()
+            for (index, follower) in followers.enumerated() {
+                follower.check()
+                if silent.contains(index) { messages.removeLast() }
+            }
+            deliver()
+        }
+
+        /// Whom a person sees hold something
+        func holders(_ viewer: Int?) -> [String] {
+            (viewer.map { followers[$0].others } ?? owner.others).filter { !$0.activity.held.isEmpty }.map(\.name)
+        }
+        func canChange(_ viewer: Int?, _ commands: [EditCommand]) -> Bool {
+            ElementHolds.error(for: commands, people: viewer.map { followers[$0].others } ?? owner.others, in: document) == nil
+        }
+    }
+
+    private func people(_ names: String..., mayEdit: Bool = true) throws -> People {
+        People(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), names, mayEdit: mayEdit)
+    }
+
+    func testNamesColorsAndSelections() throws {
+        let people = try people("Ann", "Bob\u{202E}\nX")
+        people.owner.own.selection = ["a"]
+        people.followers[0].own.selection = ["b", "g"]
+        people.settle()
+        XCTAssertEqual(people.owner.others.map(\.color), [1, 2])
+        XCTAssertEqual(people.owner.others.first?.activity.selection, ["b", "g"])
+        XCTAssertEqual(people.followers.map(\.color), [1, 2])
+        XCTAssertEqual(people.followers[0].others.map(\.name), ["Owner", "Bob X"])
+        XCTAssertEqual(people.followers[1].others.map(\.name), ["Owner", "Ann"])
+        XCTAssertEqual(people.followers[1].others.map(\.activity.selection), [["a"], ["b", "g"]])
+        // The color of someone who left can be used again, and the others keep theirs
+        people.owner.remove("0")
+        people.add("Cat")
+        people.settle()
+        XCTAssertEqual(people.owner.others.map(\.name), ["Cat", "Bob\u{202E}\nX"])
+        XCTAssertEqual(people.followers[1].others.map(\.color), [0, 1])
+
+        people.followers[2].own.selection = (0..<5000).map(String.init)
+        people.settle()
+        XCTAssertEqual(people.followers[1].others.last?.activity.selection.count, SharedActivity.largestCount)
+    }
+
+    func testHoldsOfTheFirstOne() throws {
+        let people = try people("Ann", "Bob")
+        people.settle()
+        // Both begin before they know of each other
+        people.followers[0].own.held = ["g"]
+        people.followers[1].own.held = ["c"]
+        people.settle()
+        XCTAssertEqual([people.holders(nil), people.holders(0), people.holders(1)], [["Ann"], [], ["Ann"]])
+        XCTAssertTrue(people.canChange(0, [change("c", "r", "1")]))
+        XCTAssertFalse(people.canChange(1, [change("c", "r", "1")]))
+        XCTAssertFalse(people.canChange(nil, [change("g", "x", "1")]))
+
+        // Ann is done. The drag of Bob still does not count, but the next one does.
+        people.followers[0].own.held = []
+        people.settle()
+        people.check()
+        XCTAssertEqual(people.holders(nil), [])
+        people.followers[1].own.held = []
+        people.settle()
+        people.followers[1].own.held = ["c"]
+        people.settle()
+        XCTAssertEqual([people.holders(nil), people.holders(0), people.holders(1)], [["Bob"], ["Bob"], []])
+
+        // The owner was first
+        people.owner.own.held = ["a"]
+        people.followers[0].own.held = ["a"]
+        people.settle()
+        XCTAssertEqual([people.holders(nil), people.holders(0), people.holders(1)], [["Bob"], ["Owner", "Bob"], ["Owner"]])
+    }
+
+    /// The first edit of a drag can be on its way when someone else begins to drag the same element.
+    func testRefusesEditsOfWhatOthersHold() throws {
+        let network = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 2)
+        network.settle()
+        let people = SharedPeopleOwner(name: "Owner") { network.owner.document }
+        for id in ["0", "1"] { people.add(id, name: "Ann\(id)", mayEdit: true) }
+        network.owner.reasonToRefuse = { people.reasonToRefuse($0, from: $1) }
+        people.own.held = ["a"]
+        people.receive(.activity(number: 1, SharedActivity(held: ["b"])), from: "0")
+
+        network.edit(0, [change("a", "x", "5")])
+        network.edit(1, [change("b", "x", "6")])
+        network.followers[0].follower.flush()
+        network.edit(1, [change("a", "x", "7")])
+        network.settle()
+        network.edit(2, [change("b", "x", "8")])
+        network.followers[1].follower.flush()
+        network.edit(2, [change("c", "r", "9")])
+        network.settle()
+        try checkSame(network)
+        let text = try XCTUnwrap(network.owner.document.rootElement()).children?.prefix(3).map(\.xmlString).joined().replacingOccurrences(of: "macsvgid=", with: "")
+        XCTAssertEqual(text, "<rect \"a\" x=\"5\"></rect><rect \"b\" x=\"6\"></rect><g \"g\"><circle \"c\" r=\"9\"></circle></g>")
+        XCTAssertEqual(network.apps[1].refused, ["Owner is changing <rect> now. Try again in a moment."])
+        XCTAssertEqual(network.apps[2].refused, ["Ann0 is changing <rect> now. Try again in a moment."])
+        XCTAssertEqual(network.copies, 2)
+    }
+
+    func testHoldsEnd() throws {
+        let people = try people("Ann", "Bob")
+        func hold() {
+            people.followers[0].own = SharedActivity(selection: ["a"], held: ["a"])
+            people.settle()
+            XCTAssertEqual([people.holders(nil), people.holders(1)], [["Ann"], ["Ann"]])
+        }
+        hold()
+        // Ann is silent. Bob sees it when the owner does.
+        for _ in 1...5 { people.check(silent: [0]) }
+        XCTAssertEqual(people.holders(1), ["Ann"])
+        people.check(silent: [0])
+        XCTAssertEqual([people.holders(nil), people.holders(1)], [[], []])
+        XCTAssertEqual(people.owner.others.first?.activity, SharedActivity())
+        people.check()      // back again, and still dragging
+        people.settle()
+        XCTAssertEqual([people.holders(nil), people.holders(1)], [["Ann"], ["Ann"]])
+
+        // The owner is silent
+        for _ in 1...6 { people.followers[1].check() }
+        people.lose()
+        XCTAssertEqual(people.holders(1), [])
+        people.check()
+        XCTAssertEqual(people.holders(1), ["Ann"])
+
+        people.owner.setMayEdit(false, for: "0")
+        people.settle()
+        people.check()
+        XCTAssertEqual([people.holders(nil), people.holders(1)], [[], []])
+        people.owner.setMayEdit(true, for: "0")
+        people.check()
+        people.settle()
+        XCTAssertEqual(people.holders(1), ["Ann"])
+        people.owner.remove("0")
+        people.settle()
+        XCTAssertEqual(people.holders(1), [])
+
+        let viewers = try self.people("Ann", mayEdit: false)
+        viewers.followers[0].own.held = ["a"]
+        viewers.settle()
+        XCTAssertEqual(viewers.holders(nil), [])
+    }
+
+    func testWhatAHoldStops() throws {
+        let document = try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace)
+        func isPossible(_ command: EditCommand, held: String...) -> Bool {
+            let person = SharedPerson(id: "0", name: "Ann", color: 1, activity: SharedActivity(held: held))
+            return ElementHolds.error(for: [command], people: [person], in: document) == nil
+        }
+        let textInT = EditNodeReference.child(EditPlace(parent: "t", index: 0))
+        XCTAssertFalse(isPossible(change("a", "y", "1"), held: "a"))
+        XCTAssertFalse(isPossible(.setName(element: "c", name: "ellipse"), held: "g"))
+        XCTAssertFalse(isPossible(.setText(node: textInT, text: "x"), held: "t"))
+        XCTAssertFalse(isPossible(.remove(node: textInT), held: "t"))
+        XCTAssertFalse(isPossible(remove("g"), held: "c"))
+        XCTAssertFalse(isPossible(move("g", "root", 0), held: "c"))
+        XCTAssertFalse(isPossible(rect("n", "g", 0), held: "g"))
+        XCTAssertFalse(isPossible(move("a", "g", 0), held: "g"))
+        // Around the element, beside it, or elsewhere
+        XCTAssertTrue(isPossible(change("g", "fill", "red"), held: "c"))
+        XCTAssertTrue(isPossible(rect("n", "g", 0), held: "c"))
+        XCTAssertTrue(isPossible(remove("a"), held: "b", "gone"))
+        XCTAssertTrue(isPossible(.remove(node: textInT), held: "ts"))
+        XCTAssertTrue(isPossible(change("a", "y", "1")))
+
+        let ann = SharedPerson(id: "0", name: "Ann", color: 1, activity: SharedActivity(held: ["a"]))
+        XCTAssertEqual(ElementHolds.error(for: [change("a", "y", "1")], people: [ann], in: document)?.localizedDescription,
+                       "Ann is changing <rect> now. Try again in a moment.")
+        XCTAssertEqual(ElementHolds.outermost(["g", "c", "a", "gone", "ts"], in: document), ["g", "a", "ts"])
+        XCTAssertEqual(ElementHolds.limited(["c", "a"], in: document), ["a", "c"])
+        let many = try OutlineXMLDocument(xmlString: "<svg macsvgid=\"r\"><g macsvgid=\"g\">" + (0..<300).map { "<a macsvgid=\"a\($0)\"/>" }.joined() + "</g></svg>")
+        XCTAssertEqual(ElementHolds.limited(Set((0..<300).map { "a\($0)" }), in: many), ["g"])
     }
 
     /// Adding a shape must not make the page load again only because of an own drag, or the other way round.

@@ -89,6 +89,11 @@
 // YES while the owner of a shared document lets this person only look at it. The window then shows no editing tools,
 // and no edit command is applied, except those of others.
 @property (assign, nonatomic) BOOL isViewOnly;
+
+// While the XML text of an element is open, nobody else can change it in a shared document. Returns NO, and says why in
+// the window, if someone else changes it now.
+- (BOOL)beginEditingTextOfElement:(NSString *)macsvgid;
+- (void)endEditingText;
 @property (class, readonly) NSString * viewOnlyExplanation;     // for the person, or an AI app
 
 - (NSString *) downloadSVGFromURL:(NSString *)svgURLString;

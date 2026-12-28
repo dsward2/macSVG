@@ -12,7 +12,7 @@ import SwiftUI
 
 /// The name that others see. It starts as the name of the Mac.
 @MainActor
-private enum SharingName {
+enum SharingName {
     static var current: String {
         get { UserDefaults.standard.string(forKey: "SharingName") ?? Host.current().localizedName ?? "Mac" }
         set { UserDefaults.standard.set(newValue, forKey: "SharingName") }
@@ -93,6 +93,8 @@ final class ShareWindow: NSObject {
         }
     }
 
+    func color(of id: String) -> Int? { document?.sharing?.color(of: id) }
+
     func stop() {
         document?.sharing?.stopHost()
         host = nil
@@ -104,7 +106,7 @@ private struct ShareView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let host = share.host { HostView(host: host, stop: share.stop) } else { start }
+            if let host = share.host { HostView(host: host, stop: share.stop, color: share.color) } else { start }
         }
         .padding(20)
         .frame(width: 420, alignment: .leading)
@@ -130,6 +132,7 @@ private struct ShareView: View {
 private struct HostView: View {
     let host: SharingHost
     let stop: () -> Void
+    let color: (String) -> Int?
 
     var body: some View {
         switch host.status {
@@ -142,7 +145,7 @@ private struct HostView: View {
         if host.people.isEmpty {
             Text("Nobody has joined yet.").foregroundStyle(.secondary)
         }
-        ForEach(host.people) { PersonView(host: host, person: $0) }
+        ForEach(host.people) { PersonView(host: host, person: $0, color: color($0.id)) }
         if let problem = host.problem { Text(problem).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
         Divider()
         HStack {
@@ -191,6 +194,8 @@ private struct HostView: View {
 private struct PersonView: View {
     let host: SharingHost
     let person: SharingHost.Person
+    /// The color of the outlines on the canvas
+    let color: Int?
 
     var body: some View {
         if person.state == .asking {
@@ -207,6 +212,7 @@ private struct PersonView: View {
             }
         } else {
             HStack {
+                if let color { Circle().fill(Color(nsColor: PersonColor.color(color))).frame(width: 10, height: 10).accessibilityHidden(true) }
                 Text(person.name).lineLimit(1).truncationMode(.middle)
                 if person.state == .away { Text("Reconnecting…").foregroundStyle(.secondary) }
                 Spacer()
