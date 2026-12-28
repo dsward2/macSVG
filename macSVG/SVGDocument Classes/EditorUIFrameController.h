@@ -26,6 +26,7 @@
 @class MacSVGPlugin;
 @class MacSVGAttributesPaneController;
 @class MacSVGEditorArea;
+@class MacSVGTypingKeeper;
 
 @interface EditorUIFrameController : NSObject <MacSVGDocumentObject>
 {
@@ -74,6 +75,14 @@
         attributeName:(NSString *)aAttributeName context:(NSString *)aContext;
 
 - (NSMutableArray *) contextMenuItemsForPlugin;
+
+// What others typed or drew is shown in the block. The text that someone is typing here stays.
+- (void)showChangesOfOthers:(NS_NOESCAPE void (^)(void))show;
+@property(readonly) BOOL isShowingChangesOfOthers;
+@property(readonly) MacSVGTypingKeeper * typingKeeper;
+- (void)didKeepTypedValue;                              // while changes of others are shown: they changed the same value
+- (void)didLoseTypedText:(NSString *)typedText;         // and this if the attribute is gone
+
 - (void)removeTypingFromUndoInTextView:(NSTextView *)textView;     // before it gets another text
 
 @end

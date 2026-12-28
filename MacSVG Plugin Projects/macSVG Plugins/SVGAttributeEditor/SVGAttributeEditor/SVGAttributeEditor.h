@@ -19,6 +19,7 @@
     IBOutlet NSComboBox * attributeValueComboBox;
 
     NSString * loadedValueString;      // the attribute that the fields were made from
+    NSString * shownValueString;       // the fields without a value that is not set yet
 }
 
 @property (strong) NSMutableArray * iriReferencesArray;

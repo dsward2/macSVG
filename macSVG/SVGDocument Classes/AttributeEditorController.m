@@ -20,6 +20,7 @@
 @property (weak) NSXMLElement * shownElement;
 @property (copy) NSString * shownAttributeName;
 @property (copy) NSString * shownValue;
+@property (copy) NSString * valueOfOthers;      // the present value, if it is different and the text here was typed
 
 @end
 
@@ -98,11 +99,40 @@
     {
         return;
     }
+    // A complete copy of a shared document has other objects for the same elements
+    NSXMLElement * element = editorUIFrameController.xmlAttributesTableController.xmlElementForAttributesTable;
+    if (element != self.shownElement && [[element attributeForName:@"macsvgid"].stringValue
+            isEqualToString:[self.shownElement attributeForName:@"macsvgid"].stringValue])
+    {
+        self.shownElement = element;
+    }
+    
     NSString * value = [self.shownElement attributeForName:self.shownAttributeName].stringValue ?: @"";
+    if ([value isEqualToString:self.valueOfOthers])
+    {
+        return;
+    }
+    if (editorUIFrameController.isShowingChangesOfOthers && self.typedText != nil && [value isEqualToString:self.shownValue] == NO)
+    {
+        self.valueOfOthers = value;
+        [editorUIFrameController didKeepTypedValue];
+        return;
+    }
     if ([value isEqualToString:self.shownValue] == NO)      // otherwise leave alone what someone is typing
     {
         [self showValue:value];
     }
+}
+
+//==================================================================================
+//	typedText
+//==================================================================================
+
+-(NSString *)typedText
+{
+    BOOL hasTypedText = self.shownAttributeName != nil && [editorUIFrameController.editorArea isShowingEditor:attributeEditorScrollView] &&
+            [attributeEditorTextView.string isEqualToString:self.shownValue] == NO;
+    return hasTypedText ? [attributeEditorTextView.string copy] : nil;
 }
 
 //==================================================================================
@@ -112,6 +142,11 @@
 -(void)showValue:(NSString *)value
 {
     self.shownValue = value ?: @"";
+    if (self.valueOfOthers != nil)
+    {
+        self.valueOfOthers = nil;
+        [editorUIFrameController.editorArea hideNoticeAboutValue];
+    }
     if ([attributeEditorTextView.string isEqualToString:self.shownValue] == NO)
     {
         [editorUIFrameController removeTypingFromUndoInTextView:attributeEditorTextView];

@@ -21,6 +21,7 @@
     IBOutlet NSPopUpButton * scalePopUpButton;
 
     NSArray * loadedAttributes;     // what the fields were made from
+    NSArray * shownControlValues;   // the fields without changes that are not saved yet
 }
 
 - (IBAction)saveChangesButtonAction:(id)sender;

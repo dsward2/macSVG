@@ -25,6 +25,7 @@
 -(void)setEnabled:(BOOL)enabled;
 -(void)reloadData;
 -(void)attributesDidChange;     // shows the new value, for example after Undo
+-(NSString *)typedText;         // what was typed and not saved yet, or nil
 
 - (IBAction)saveChangesButtonAction:(id)sender;
 - (IBAction)revertButtonAction:(id)sender;

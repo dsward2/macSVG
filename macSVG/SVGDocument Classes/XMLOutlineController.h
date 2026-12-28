@@ -55,6 +55,7 @@
 
 - (void)reloadData;
 - (void)reloadView;
+- (void)updateRowIcons;      // after a change of the selected rows
 
 - (IBAction)outlineViewAction:(id)sender;
 

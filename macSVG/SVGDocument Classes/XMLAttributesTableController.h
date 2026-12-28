@@ -40,6 +40,11 @@
 @property (copy) NSXMLElement *xmlElementForAttributesTable;
 - (void)unsetXmlElementForAttributesTable;
 
+// The changes of others, without an interruption of what someone is typing here. While isKeepingElement is YES, the
+// methods above leave the table and the editors as they are.
+@property (assign) BOOL isKeepingElement;
+- (void)showChangesOfOthersInElement:(NSXMLElement *)element;
+
 - (NSString *)selectedAttributeName;
 - (void)selectAttributeWithName:(NSString *)attributeName;
 

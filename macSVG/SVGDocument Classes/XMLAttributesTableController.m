@@ -24,6 +24,7 @@
 @interface XMLAttributesTableController()
 @property (strong) NSXMLElement * currentXmlElementForAttributesTable;
 @property (assign) BOOL restoringSelection;
+@property (weak) NSTextField * fieldWithOldValue;       // someone is typing there, and someone else changed the value
 @end
 
 @implementation XMLAttributesTableController
@@ -106,33 +107,18 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 }
 
 //==================================================================================
-//	buildAttributesTableForElement
+//	attributesOfElement:
 //==================================================================================
 
-- (void)buildAttributesTableForElement
+- (NSArray *)attributesOfElement:(NSXMLElement *)element
 {
-    //NSInteger originalRowsCount = self.xmlAttributesArray.count;
-
-    //NSXMLNode * nodeObject = xmlElementForAttributes;
-    //NSXMLNodeKind nodeKind = [nodeObject kind];
-    [self abortEditing];
-    
-    if (self.currentXmlElementForAttributesTable == NULL)
-    {
-        //NSIndexSet * emptyIndexSet = [NSIndexSet indexSet];
-        //[self.xmlAttributesTableView selectRowIndexes:emptyIndexSet byExtendingSelection:NO];
-
-        [macSVGDocumentWindowController.editorUIFrameController.attributeEditorController reloadData];
-        [macSVGDocumentWindowController.editorUIFrameController.textEditorController reloadData];
-    }
-    
     NSMutableArray * buildArray = [[NSMutableArray alloc] init];
     
-    if (self.currentXmlElementForAttributesTable != NULL)
+    if (element != NULL)
     {
-        if ((self.currentXmlElementForAttributesTable).kind == NSXMLElementKind)
+        if (element.kind == NSXMLElementKind)
         {
-            NSXMLElement * selectedXmlElement = self.currentXmlElementForAttributesTable;
+            NSXMLElement * selectedXmlElement = element;
             
             //this loop misses the 'xmlns' attributes in svg element
             NSArray * attributesArray = selectedXmlElement.attributes;
@@ -222,7 +208,35 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
         }
     }
     
-    NSArray * sortedArray = [buildArray sortedArrayUsingFunction:nameSort context:NULL];
+    return [buildArray sortedArrayUsingFunction:nameSort context:NULL];
+}
+
+//==================================================================================
+//	buildAttributesTableForElement
+//==================================================================================
+
+- (void)buildAttributesTableForElement
+{
+    if (self.isKeepingElement)
+    {
+        return;
+    }
+    //NSInteger originalRowsCount = self.xmlAttributesArray.count;
+
+    //NSXMLNode * nodeObject = xmlElementForAttributes;
+    //NSXMLNodeKind nodeKind = [nodeObject kind];
+    [self abortEditing];
+    
+    if (self.currentXmlElementForAttributesTable == NULL)
+    {
+        //NSIndexSet * emptyIndexSet = [NSIndexSet indexSet];
+        //[self.xmlAttributesTableView selectRowIndexes:emptyIndexSet byExtendingSelection:NO];
+
+        [macSVGDocumentWindowController.editorUIFrameController.attributeEditorController reloadData];
+        [macSVGDocumentWindowController.editorUIFrameController.textEditorController reloadData];
+    }
+    
+    NSArray * sortedArray = [self attributesOfElement:self.currentXmlElementForAttributesTable];
 
     [self.xmlAttributesArray setArray:sortedArray];
         
@@ -359,6 +373,11 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 
 - (void)reloadView
 {
+    if (self.isKeepingElement)
+    {
+        return;
+    }
+    
     NSString * selectedAttributeName = [self selectedAttributeName];
 
     [self abortEditing];
@@ -372,6 +391,118 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
         self.restoringSelection = YES;
         [self selectAttributeWithName:selectedAttributeName];
         self.restoringSelection = NO;
+    }
+}
+
+//==================================================================================
+//	showChangesOfOthersInElement:
+//==================================================================================
+
+// The field in which someone is typing, with its row and column, or nil
+- (NSTextField *)editedFieldAtRow:(NSInteger *)row column:(NSInteger *)column
+{
+    NSTextView * editor = (NSTextView *)self.xmlAttributesTableView.window.firstResponder;
+    if ([editor isKindOfClass:[NSTextView class]] == NO || editor.isFieldEditor == NO ||
+            [(id)editor.delegate isKindOfClass:[NSTextField class]] == NO)
+    {
+        return nil;
+    }
+    NSTextField * field = (NSTextField *)editor.delegate;
+    if ([field isDescendantOf:self.xmlAttributesTableView] == NO)
+    {
+        return nil;
+    }
+    *row = [self.xmlAttributesTableView rowForView:field];
+    *column = [self.xmlAttributesTableView columnForView:field];
+    return (*row >= 0 && *row < self.xmlAttributesArray.count) ? field : nil;
+}
+
+- (void)showChangesOfOthersInElement:(NSXMLElement *)element
+{
+    EditorUIFrameController * editorUIFrameController = macSVGDocumentWindowController.editorUIFrameController;
+    XMLAttributesTableView * tableView = self.xmlAttributesTableView;
+    self.currentXmlElementForAttributesTable = element;
+    
+    NSArray * oldAttributes = [self.xmlAttributesArray copy];
+    NSArray * newAttributes = [self attributesOfElement:element];
+    if ([oldAttributes isEqualToArray:newAttributes])
+    {
+        return;
+    }
+    
+    NSInteger editedRow = -1;
+    NSInteger editedColumn = -1;
+    NSTextField * editedField = [self editedFieldAtRow:&editedRow column:&editedColumn];
+    NSArray * oldNames = [oldAttributes valueForKey:@"name"];
+    NSArray * newNames = [newAttributes valueForKey:@"name"];
+    
+    if (editedField != nil && [newNames containsObject:oldNames[editedRow]] == NO)
+    {
+        if ([editorUIFrameController.typingKeeper hasTypingInField:editedField])
+        {
+            [editorUIFrameController didLoseTypedText:editedField.currentEditor.string];
+        }
+        [editedField abortEditing];
+        editedField = nil;
+    }
+    
+    [self.xmlAttributesArray setArray:newAttributes];
+    if ([oldNames isEqualToArray:newNames] == NO)
+    {
+        // Both lists are sorted, so the other rows keep their order
+        NSIndexSet * removedRows = [oldNames indexesOfObjectsPassingTest:^BOOL(id name, NSUInteger index, BOOL * stop) {
+            return [newNames containsObject:name] == NO;
+        }];
+        NSIndexSet * addedRows = [newNames indexesOfObjectsPassingTest:^BOOL(id name, NSUInteger index, BOOL * stop) {
+            return [oldNames containsObject:name] == NO;
+        }];
+        self.restoringSelection = YES;
+        [tableView beginUpdates];
+        [tableView removeRowsAtIndexes:removedRows withAnimation:NSTableViewAnimationEffectNone];
+        [tableView insertRowsAtIndexes:addedRows withAnimation:NSTableViewAnimationEffectNone];
+        [tableView endUpdates];
+        self.restoringSelection = NO;
+        
+        [editorUIFrameController.validAttributesController setValidAttributesForElement:element];
+    }
+    
+    [tableView enumerateAvailableRowViewsUsingBlock:^(NSTableRowView * rowView, NSInteger row) {
+        if (row < 0 || row >= newAttributes.count)
+        {
+            return;
+        }
+        NSArray * texts = @[newAttributes[row][@"name"], newAttributes[row][@"value"]];
+        for (NSInteger column = 0; column < 2; column++)
+        {
+            NSTextField * field = [rowView viewAtColumn:column];
+            if (field != editedField)
+            {
+                field.stringValue = texts[column];
+            }
+        }
+        rowView.selectionHighlightStyle = NSTableViewSelectionHighlightStyleRegular;
+        rowView.selected = [tableView isRowSelected:row];
+    }];
+    
+    if (editedField == nil || editedColumn != 1)
+    {
+        return;     // the row of a name that someone edits is still there, so the name is the same
+    }
+    NSString * oldValue = oldAttributes[editedRow][@"value"];
+    NSString * newValue = newAttributes[[newNames indexOfObject:oldNames[editedRow]]][@"value"];
+    if ([newValue isEqualToString:oldValue])
+    {
+        return;
+    }
+    if ([editorUIFrameController.typingKeeper hasTypingInField:editedField])
+    {
+        self.fieldWithOldValue = editedField;
+        [editorUIFrameController didKeepTypedValue];
+    }
+    else
+    {
+        editedField.currentEditor.string = newValue;
+        [editedField.currentEditor selectAll:nil];
     }
 }
 
@@ -390,6 +521,11 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 
 - (void)setXmlElementForAttributesTable:(NSXMLElement *)selectedElement
 {
+    if (self.isKeepingElement)
+    {
+        return;
+    }
+    
     [self abortEditing];
 
     //NSLog(@"setXmlElementForAttributesTable - %@", selectedElement);
@@ -423,14 +559,19 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 
 - (void)unsetXmlElementForAttributesTable
 {
-    [self abortEditing];
-
-    self.currentXmlElementForAttributesTable = NULL;
-    
     [macSVGDocumentWindowController.svgWebKitController.domMouseEventsController.svgPathEditor resetPathSegmentsArray];
     [macSVGDocumentWindowController.svgWebKitController.domMouseEventsController.svgPolylineEditor resetPolylinePointsArray];
     [macSVGDocumentWindowController.svgWebKitController.domMouseEventsController.svgLineEditor resetLinePoints];
 
+    if (self.isKeepingElement)
+    {
+        return;
+    }
+    
+    [self abortEditing];
+
+    self.currentXmlElementForAttributesTable = NULL;
+    
     NSIndexSet * emptyIndexSet = [NSIndexSet indexSet];
     [self.xmlAttributesTableView selectRowIndexes:emptyIndexSet byExtendingSelection:NO];
     
@@ -899,6 +1040,8 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
         
 
         self.textMovement = textMovement;
+        
+        self.fieldWithOldValue = nil;
     }
     else
     {
@@ -940,6 +1083,28 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 {
     //NSLog(@"XMLAttributesTableController textShouldEndEditing");
 
+    return YES;
+}
+
+
+//==================================================================================
+//	control:textView:doCommandBySelector:
+//==================================================================================
+
+// The Esc key shows the value of someone else, not the one from before the typing
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector
+{
+    NSInteger row = [self.xmlAttributesTableView rowForView:control];
+    if (commandSelector != @selector(cancelOperation:) || control != self.fieldWithOldValue ||
+            row < 0 || row >= self.xmlAttributesArray.count)
+    {
+        return NO;
+    }
+    self.fieldWithOldValue = nil;
+    [control abortEditing];
+    control.stringValue = self.xmlAttributesArray[row][@"value"];
+    [control.window makeFirstResponder:self.xmlAttributesTableView];
+    [macSVGDocumentWindowController.editorUIFrameController.editorArea hideNoticeAboutValue];
     return YES;
 }
 

@@ -9,6 +9,7 @@
 #import "MacSVGDocument.h"
 #import "SafePage.h"
 #import "MacSVGDocumentWindowController.h"
+#import "EditorUIFrameController.h"
 #import "XMLOutlineController.h"
 #import "MacSVGAppDelegate.h"
 #import "SVGDTDData.h"
@@ -1825,7 +1826,9 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 - (void)showEditCommandsOfOthers:(MacSVGEditCommandList *)commands
 {
     [self.editCommandCheck didApply:commands];
-    [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+    [self.macSVGDocumentWindowController.editorUIFrameController showChangesOfOthers:^{
+        [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+    }];
     if (commands.canChangeScripts || (self.othersMayEdit && commands.canAddLinks))
     {
         [self checkContentPermission];
@@ -1837,9 +1840,23 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 {
     self.svgXmlDocument = xmlDocument;
     self.gestureOfLastUndoStep = nil;
-    [self.macSVGDocumentWindowController showReplacedDocument];
+    [self.macSVGDocumentWindowController.editorUIFrameController showChangesOfOthers:^{
+        [self.macSVGDocumentWindowController showReplacedDocument];
+    }];
     [self checkContentPermission];
     [self updateChangeCount:NSChangeDone];
+}
+
+// For plug-ins, see MacSVGPlugin
+- (BOOL)keepTypedValue
+{
+    EditorUIFrameController * editorUIFrameController = self.macSVGDocumentWindowController.editorUIFrameController;
+    if (editorUIFrameController.isShowingChangesOfOthers == NO)
+    {
+        return NO;
+    }
+    [editorUIFrameController didKeepTypedValue];
+    return YES;
 }
 
 - (BOOL)isBusyWithDrag

@@ -181,6 +181,7 @@
     {
         [self.pointsArray removeAllObjects];
     }
+    loadedPointsArray = [[NSArray alloc] initWithArray:self.pointsArray copyItems:YES];
 }
 
 //==================================================================================
@@ -638,6 +639,7 @@
     }
 
     loadedPointsString = (pointsString.length > 0) ? [pointsString copy] : NULL;
+    loadedPointsArray = [[NSArray alloc] initWithArray:self.pointsArray copyItems:YES];
     [self.macSVGPluginCallbacks setAttribute:@"points" value:loadedPointsString
             ofElement:[self targetElement] actionName:@"Edit Points" gesture:NULL];
 }
@@ -684,6 +686,11 @@
     if ((targetElement != NULL) && (pointsString != loadedPointsString) && ([pointsString isEqualToString:loadedPointsString] == NO))
     {
         self.pluginTargetXMLElement = targetElement;
+        if (([self.pointsArray isEqualToArray:loadedPointsArray] == NO) && [self keepsTypedValue])
+        {
+            loadedPointsString = [pointsString copy];
+            return;
+        }
         [self loadPointsData];
         [pointsTableView reloadData];
     }

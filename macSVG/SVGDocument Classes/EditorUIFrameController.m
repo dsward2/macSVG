@@ -24,6 +24,15 @@
 
 #import <objc/message.h>
 
+@interface EditorUIFrameController ()
+
+@property(readwrite) BOOL isShowingChangesOfOthers;
+@property(strong, readwrite) MacSVGTypingKeeper * typingKeeper;
+@property(assign) BOOL typedValueWasChanged;
+@property(copy) NSString * lostText;
+
+@end
+
 @implementation EditorUIFrameController
 
 //==================================================================================
@@ -47,6 +56,9 @@
 {
     if ((self = [super init])) 
     {
+        self.typingKeeper = [[MacSVGTypingKeeper alloc] init];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(fieldDidEndEditing:)
+                name:NSControlTextDidEndEditingNotification object:nil];
     }
     return self;
 }
@@ -266,6 +278,90 @@
 
 - (void)reloadData
 {
+}
+
+//==================================================================================
+//	showChangesOfOthers:
+//==================================================================================
+
+- (NSString *)macsvgidInTable
+{
+    return [self.xmlAttributesTableController.xmlElementForAttributesTable attributeForName:@"macsvgid"].stringValue;
+}
+
+- (void)showChangesOfOthers:(NS_NOESCAPE void (^)(void))show
+{
+    if (self.isShowingChangesOfOthers)
+    {
+        show();
+        return;
+    }
+    
+    NSString * macsvgid = [self macsvgidInTable];
+    MacSVGTyping * typing = [self.typingKeeper typingInWindow:self.macSVGDocumentWindowController.window];
+    NSString * textInPanel = self.textEditorController.typedText ?: self.attributeEditorController.typedText;
+    
+    self.typedValueWasChanged = NO;
+    self.lostText = nil;
+    self.isShowingChangesOfOthers = YES;
+    show();
+    self.isShowingChangesOfOthers = NO;
+    
+    if (macsvgid != nil && [macsvgid isEqualToString:[self macsvgidInTable]] == NO)
+    {
+        NSString * typedText = (typing.hasTypedText && typing.isUntouched == NO) ? typing.text : textInPanel;
+        if (typedText != nil)
+        {
+            [self.editorArea showNotice:@"Someone else deleted the element that you were editing." typedText:typedText];
+        }
+        return;
+    }
+    
+    if (self.lostText != nil)
+    {
+        [self.editorArea showNotice:@"Someone else deleted the attribute that you were editing." typedText:self.lostText];
+        return;
+    }
+    
+    // The attributes table has kept its own fields
+    if (typing != nil && [typing.field isDescendantOf:self.xmlAttributesTableController.xmlAttributesTableView] == NO)
+    {
+        MacSVGTypingResult result = [self.typingKeeper restoreTyping:typing];
+        if (result == MacSVGTypingResultLost)
+        {
+            [self.editorArea showNotice:@"Someone else changed this list, so what you typed has no place anymore." typedText:typing.text];
+            return;
+        }
+        if (result == MacSVGTypingResultValueChanged)
+        {
+            self.typedValueWasChanged = YES;
+        }
+    }
+    if (self.typedValueWasChanged)
+    {
+        [self.editorArea showNotice:@"Someone else changed this value too. What you typed replaces it when you apply it." typedText:nil];
+    }
+}
+
+// The typed value is applied or given up now
+- (void)fieldDidEndEditing:(NSNotification *)notification
+{
+    NSWindow * window = ((NSView *)notification.object).window;
+    NSWindow * documentWindow = self.macSVGDocumentWindowController.window;
+    if (documentWindow != nil && (window == documentWindow || window.parentWindow == documentWindow))
+    {
+        [self.editorArea hideNoticeAboutValue];
+    }
+}
+
+- (void)didKeepTypedValue
+{
+    self.typedValueWasChanged = YES;
+}
+
+- (void)didLoseTypedText:(NSString *)typedText
+{
+    self.lostText = typedText;
 }
 
 //==================================================================================
@@ -541,6 +637,8 @@
     //NSLog(@"setValidEditorsForXMLNode:%@ elementName:%@ attributeName:%@ context:%@", node, aElementName, aAttributeName, aContext);
     
     BOOL disableEditors = self.macSVGDocumentWindowController.editorState.isViewOnly;
+    
+    [self.editorArea hideNoticeAboutValue];
     
     if (node == NULL)
     {

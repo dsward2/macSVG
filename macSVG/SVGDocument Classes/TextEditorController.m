@@ -15,6 +15,13 @@
 
 
 
+@interface TextEditorController ()
+
+@property (copy) NSString * shownText;
+@property (copy) NSString * textOfOthers;       // the present text, if someone else changed it while one was typed here
+
+@end
+
 @implementation TextEditorController
 
 //==================================================================================
@@ -56,104 +63,57 @@
     MacSVGDocumentWindowController * macSVGDocumentWindowController =
             editorUIFrameController.macSVGDocumentWindowController;
 
-    BOOL textContentFound = NO;
+    self.textOfOthers = nil;
+    self.shownText = [self textOfElement:macSVGDocumentWindowController.xmlAttributesTableController.xmlElementForAttributesTable];
 
-    if (macSVGDocumentWindowController != NULL)
+    [editorUIFrameController removeTypingFromUndoInTextView:textEditorTextView];
+    NSTextStorage *storage = textEditorTextView.textStorage;
+    [storage beginEditing];
+    [storage setAttributedString:[[NSAttributedString alloc] initWithString:self.shownText]];
+    [storage endEditing];
+}
+
+
+// The texts between the child elements. The comments are only in the text of a script or style, because Save
+// leaves those of other elements in place.
+-(NSString *)textOfElement:(NSXMLElement *)element
+{
+    NSMutableString * text = [NSMutableString string];
+    for (NSXMLNode * childNode in element.children)
     {
-        XMLAttributesTableController * xmlAttributesTableController =
-                macSVGDocumentWindowController.xmlAttributesTableController;
-        if (xmlAttributesTableController != NULL)
+        if (childNode.kind == NSXMLTextKind || (childNode.kind == NSXMLCommentKind && [self isCodeElement:element]))
         {
-            NSXMLElement * xmlElementForAttributes = 
-                    xmlAttributesTableController.xmlElementForAttributesTable;
-
-            if (xmlElementForAttributes != NULL)
-            {
-                //NSString * textContentString = [xmlElementForAttributes stringValue];
-                //[textEditorTextView setString:textContentString];
-                
-                NSMutableString * textString = [[NSMutableString alloc] init];
-                
-                NSArray * childrenArray = xmlElementForAttributes.children;
-                for (NSXMLNode * childNode in childrenArray)
-                {
-                    NSXMLNodeKind nodeKind = childNode.kind;
-                    
-                    switch (nodeKind) 
-                    {
-                        case NSXMLInvalidKind:
-                            break;
-
-                        case NSXMLDocumentKind:
-                            break;
-
-                        case NSXMLElementKind:
-                            break;
-
-                        case NSXMLAttributeKind:
-                            break;
-
-                        case NSXMLNamespaceKind:
-                            break;
-
-                        case NSXMLProcessingInstructionKind:
-                            break;
-
-                        case NSXMLCommentKind:
-                        {
-                            // Save leaves the comments of other elements in place
-                            if ([self isCodeElement:xmlElementForAttributes])
-                            {
-                                [textString appendString:childNode.stringValue];
-                            }
-                            break;
-                        }
-                        case NSXMLTextKind:
-                        {
-                            NSString * nodeString = childNode.stringValue;
-                            [textString appendString:nodeString];
-                            break;
-                        }
-                        case NSXMLDTDKind:
-                            break;
-
-                        case NSXMLEntityDeclarationKind:
-                            break;
-
-                        case NSXMLAttributeDeclarationKind:
-                            break;
-
-                        case NSXMLElementDeclarationKind:
-                            break;
-
-                        case NSXMLNotationDeclarationKind:
-                            break;
-
-                        default:
-                            break;
-                    }
-                }
-                
-                //[textEditorTextView setString:textString];
-                
-                NSAttributedString * attributedTextString = [[NSAttributedString alloc] initWithString:textString];
-                
-                [editorUIFrameController removeTypingFromUndoInTextView:textEditorTextView];
-                NSTextStorage *storage = textEditorTextView.textStorage;
-                [storage beginEditing];
-                [storage setAttributedString:attributedTextString];
-                [storage endEditing];
-                
-                textContentFound = YES;
-            }
+            [text appendString:childNode.stringValue ?: @""];
         }
     }
-    
-    if (textContentFound == NO)
+    return text;
+}
+
+
+-(NSString *)typedText
+{
+    BOOL hasTypedText = [editorUIFrameController.editorArea isShowingEditor:textEditorScrollView] &&
+            [textEditorTextView.string isEqualToString:self.shownText ?: @""] == NO;
+    return hasTypedText ? [textEditorTextView.string copy] : nil;
+}
+
+
+-(void)textDidChangeByOthers
+{
+    NSString * text = [self textOfElement:editorUIFrameController.xmlAttributesTableController.xmlElementForAttributesTable];
+    if ([text isEqualToString:self.textOfOthers ?: self.shownText])
     {
-        [editorUIFrameController removeTypingFromUndoInTextView:textEditorTextView];
-        textEditorTextView.string = @"";
+        return;
     }
+    if (self.typedText != nil)
+    {
+        self.textOfOthers = text;
+        [editorUIFrameController didKeepTypedValue];
+        return;
+    }
+    NSRange selection = textEditorTextView.selectedRange;
+    [self reloadData];
+    textEditorTextView.selectedRange = NSIntersectionRange(selection, NSMakeRange(0, textEditorTextView.string.length));
 }
 
 
@@ -180,6 +140,34 @@
 
 - (IBAction)saveChangesButtonAction:(id)sender
 {
+    if (self.textOfOthers == nil)
+    {
+        [self saveText];
+        return;
+    }
+
+    XMLAttributesTableController * tableController = editorUIFrameController.xmlAttributesTableController;
+    NSString * macsvgid = [tableController.xmlElementForAttributesTable attributeForName:@"macsvgid"].stringValue;
+    
+    NSAlert * alert = [[NSAlert alloc] init];
+    alert.messageText = @"Do you want to replace the text of someone else?";
+    alert.informativeText = [NSString stringWithFormat:@"This text was changed after you started typing. It is now:\n\n%@",
+            (self.textOfOthers.length > 300) ? [[self.textOfOthers substringToIndex:300] stringByAppendingString:@"…"] : self.textOfOthers];
+    [alert addButtonWithTitle:@"Replace"];
+    [alert addButtonWithTitle:@"Cancel"];
+    [alert beginSheetModalForWindow:editorUIFrameController.macSVGDocumentWindowController.window completionHandler:^(NSModalResponse response) {
+        // Someone can have deleted the element in the meantime
+        if (response == NSAlertFirstButtonReturn && macsvgid != nil &&
+                [macsvgid isEqualToString:[tableController.xmlElementForAttributesTable attributeForName:@"macsvgid"].stringValue])
+        {
+            [self saveText];
+        }
+    }];
+}
+
+
+- (void)saveText
+{
     MacSVGDocumentWindowController * macSVGDocumentWindowController =
             editorUIFrameController.macSVGDocumentWindowController;
     NSXMLElement * element = macSVGDocumentWindowController.xmlAttributesTableController.xmlElementForAttributesTable;
@@ -204,6 +192,12 @@
             [macSVGDocumentWindowController changeWithEditCommands:commands actionName:@"Change Text"] == NO)
     {
         NSBeep();       // the text stays in the editor
+    }
+    else
+    {
+        self.shownText = [self textOfElement:macSVGDocumentWindowController.xmlAttributesTableController.xmlElementForAttributesTable];
+        self.textOfOthers = nil;
+        [editorUIFrameController.editorArea hideNoticeAboutValue];
     }
 }
 
@@ -242,6 +236,7 @@
 
 - (IBAction)revertButtonAction:(id)sender
 {
+    [editorUIFrameController.editorArea hideNoticeAboutValue];
     [self reloadData];
 }
 

@@ -328,6 +328,8 @@
         heightAttributeTextField.stringValue = @"";
         [heightUnitPopUpButton selectItemWithTitle:@""];
     }
+
+    shownControlValues = [self controlValues];
 }
 
 //==================================================================================
@@ -490,8 +492,69 @@
     if ((targetElement != NULL) && ([[self sizeAttributesOfElement:targetElement] isEqual:loadedAttributes] == NO))
     {
         self.pluginTargetXMLElement = targetElement;
+        NSArray * oldAttributes = loadedAttributes;
+        NSArray * oldControlValues = [self controlValues];
+        NSIndexSet * typedControls = [self typedControls];
         [self loadSettingsForElement];
+
+        // the viewBox has four fields, width and height have a number and a unit
+        for (NSUInteger attributeIndex = 0; attributeIndex < 3; attributeIndex++)
+        {
+            NSRange range = (attributeIndex == 0) ? NSMakeRange(0, 4) : NSMakeRange(2 + attributeIndex * 2, 2);
+            BOOL isTyped = [typedControls intersectsIndexesInRange:range];
+            BOOL isUnchanged = [oldAttributes[attributeIndex] isEqual:loadedAttributes[attributeIndex]];
+            if (isTyped && (isUnchanged || [self keepsTypedValue]))
+            {
+                [typedControls enumerateIndexesInRange:range options:0 usingBlock:^(NSUInteger index, BOOL * stop)
+                {
+                    [self setValue:oldControlValues[index] ofControl:self.sizeControls[index]];
+                }];
+            }
+        }
     }
+}
+
+//==================================================================================
+//	sizeControls
+//==================================================================================
+
+- (NSArray<NSControl *> *)sizeControls
+{
+    return @[viewBoxMinXTextField, viewBoxMinYTextField, viewBoxWidthTextField, viewBoxHeightTextField,
+            widthAttributeTextField, widthUnitPopUpButton, heightAttributeTextField, heightUnitPopUpButton];
+}
+
+- (NSArray<NSString *> *)controlValues
+{
+    NSMutableArray * result = [NSMutableArray array];
+    for (NSControl * control in self.sizeControls)
+    {
+        BOOL isPopUp = [control isKindOfClass:[NSPopUpButton class]];
+        [result addObject:(isPopUp ? ((NSPopUpButton *)control).titleOfSelectedItem : control.stringValue) ?: @""];
+    }
+    return result;
+}
+
+- (void)setValue:(NSString *)value ofControl:(NSControl *)control
+{
+    if ([control isKindOfClass:[NSPopUpButton class]] == YES)
+    {
+        [(NSPopUpButton *)control selectItemWithTitle:value];
+    }
+    else
+    {
+        control.stringValue = value;
+    }
+}
+
+// The controls with a change that is not saved yet. macSVG itself keeps the text of a field that is being edited.
+- (NSIndexSet *)typedControls
+{
+    NSArray * values = [self controlValues];
+    return [self.sizeControls indexesOfObjectsPassingTest:^BOOL(NSControl * control, NSUInteger index, BOOL * stop)
+    {
+        return (control.currentEditor == NULL) && ([values[index] isEqualToString:self->shownControlValues[index]] == NO);
+    }];
 }
 
 //==================================================================================
@@ -543,6 +606,7 @@
 
     loadedAttributes = @[values[@"viewBox"] ?: [NSNull null], values[@"width"] ?: [NSNull null],
             values[@"height"] ?: [NSNull null]];
+    shownControlValues = [self controlValues];
     [self.macSVGPluginCallbacks setAttributes:@[@"viewBox", @"width", @"height"] values:values
             ofElement:targetElement actionName:@"Change Size" gesture:NULL];
 }

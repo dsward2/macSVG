@@ -24,6 +24,8 @@
 
 -(void)setEnabled:(BOOL)enabled;
 -(void)reloadData;
+-(void)textDidChangeByOthers;   // keeps what was typed
+-(NSString *)typedText;         // what was typed and not saved yet, or nil
 
 - (IBAction)saveChangesButtonAction:(id)sender;
 - (IBAction)revertButtonAction:(id)sender;

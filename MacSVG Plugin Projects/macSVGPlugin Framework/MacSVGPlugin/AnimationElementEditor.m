@@ -240,15 +240,25 @@
         if (showAll || ([value isEqualToString:shownAttributes[key]] == NO))
         {
             shownAttributes[key] = value;
+            BOOL isTyped = ([[self valueOfControl:controls[key]] isEqualToString:shownControlValues[key]] == NO);
+            if (showAll == NO && isTyped && [self keepsTypedValue])
+            {
+                continue;
+            }
             [self showValue:value inControl:controls[key]];
             shownControlValues[key] = [self valueOfControl:controls[key]];
         }
     }
 
     NSString * values = [self valuesStateOfElement:element];
-    if (showAll || ([values isEqualToString:shownAttributes[@"values"]] == NO))
+    BOOL valuesDiffer = (showAll || ([values isEqualToString:shownAttributes[@"values"]] == NO));
+    if (valuesDiffer)
     {
         shownAttributes[@"values"] = values;
+    }
+    BOOL valuesAreTyped = ([[self valuesString] isEqualToString:shownValuesString] == NO);
+    if (valuesDiffer && (showAll || valuesAreTyped == NO || [self keepsTypedValue] == NO))
+    {
         NSInteger selectedRow = showAll ? -1 : valuesTableView.selectedRow;
         [self configureAnimationKeyValuesWithUseKeyPoints:self.usesKeyPoints];
         shownValuesString = [self valuesString];

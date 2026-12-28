@@ -186,11 +186,12 @@
 
     [self.xmlOutlineView reloadData];
     
+    BOOL wasKept = self.keepCurrentEditorDisplayed;
     self.keepCurrentEditorDisplayed = YES;
     
     [self.xmlOutlineView selectRowIndexes:selectedRowIndexes byExtendingSelection:NO];
     
-    self.keepCurrentEditorDisplayed = NO;
+    self.keepCurrentEditorDisplayed = wasKept;
 }
 
 //==================================================================================

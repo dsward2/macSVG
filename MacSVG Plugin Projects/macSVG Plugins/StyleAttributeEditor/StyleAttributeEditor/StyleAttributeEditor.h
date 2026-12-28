@@ -18,6 +18,7 @@
     IBOutlet NSComboBox * propertyValueComboBox;
 
     NSString * loadedStyleString;      // the attribute that the rows were made from
+    NSArray * loadedStylePropertiesArray;      // the rows without changes that are not applied yet
 }
 @property (strong) NSMutableArray * stylePropertiesArray;
 @property (strong) NSDictionary * cssPropertiesDictionary;
