@@ -235,7 +235,7 @@ defaults write com.apple.LaunchServices LSHandlers -array '{ LSHandlerContentTyp
 
 - (NSString *)defaultType
 {
-    return @"com.arkphone.macsvg.svg";
+    return @"public.svg-image";
 }
 
 // ================================================================
