@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import CryptoKit
 
 /// What to do with a step if someone else has changed the same thing since
 @objc(MacSVGEditUndoAnswer)
@@ -145,6 +146,10 @@ final class EditUndoStep: NSObject {
     /// With `sharing`, the result also has the commands to send to others.
     @objc(takeBackInXMLDocument:sharing:)
     func takeBack(in document: XMLDocument, sharing: Bool) -> EditUndoResult {
+        takeBack(in: document, sharing: sharing, isOffline: false)
+    }
+
+    func takeBack(in document: XMLDocument, sharing: Bool, isOffline: Bool) -> EditUndoResult {
         let inverses = presentInverses
         let index = ElementIndex(document, for: inverses.compactMap { $0?.command })
         var applied: [EditCommand] = [], opposite: [PlacedCommand] = [], conflicts: [String] = []
@@ -155,7 +160,7 @@ final class EditUndoStep: NSObject {
             do {
                 guard let inverse else { throw EditConflict.deletedBefore }
                 guard let command = try inverse.command(for: document, index: index, rule: rule, changedTexts: &changedTexts) else { continue }
-                let placed = sharing ? PlacedCommand(sharing: command, in: document, index: index, isComplete: rule == .undo) : nil
+                let placed = sharing ? PlacedCommand(sharing: command, in: document, index: index, isComplete: rule == .undo, isOffline: isOffline) : nil
                 let next = try command.apply(to: document, index: index)
                 opposite.append(PlacedCommand(next, in: document, index: index))
                 applied.append(command)
@@ -220,7 +225,7 @@ final class EditUndoResult: NSObject {
     /// The conflicts for an alert, not too many.
     @objc var message: String { Self.message(conflicts) }
 
-    fileprivate static func message(_ conflicts: [String]) -> String {
+    static func message(_ conflicts: [String]) -> String {
         let shown = conflicts.prefix(5).map { "• " + $0 }
         let more = conflicts.count - shown.count
         return (shown + (more > 0 ? ["• \(more) more"] : [])).joined(separator: "\n")
@@ -284,6 +289,10 @@ struct EditConflict: Error {
         EditConflict(text: "\(name(of: element)) is in another place now.", canGoBack: true)
     }
 
+    static func changed(_ element: XMLElement) -> EditConflict {
+        EditConflict(text: "\(name(of: element)) was changed, so it was not deleted.")
+    }
+
     /// Something else added elements to an element that Undo would remove, or moved them into it.
     static func content(_ element: XMLElement) -> EditConflict {
         EditConflict(text: "\(name(of: element)) contains new elements now.")
@@ -310,6 +319,8 @@ struct PlacedCommand: Codable, Hashable, Sendable {
         fileprivate var changedParts: Set<String>?
         /// The `macsvgid` of the elements in the element to remove, and of itself
         fileprivate var elements: Set<String>?
+        /// For an element that was removed offline: a fingerprint of everything in it
+        fileprivate var content: Data?
         /// Where the node to move, to change or to remove is
         fileprivate var parent: String?
         fileprivate var siblings: Siblings?
@@ -366,13 +377,16 @@ struct PlacedCommand: Codable, Hashable, Sendable {
         case undo
         /// The other change is taken back too, where that is clear.
         case goBack
+        /// Like Undo, for an edit that was made without a connection, see `SharedEdit`
+        case offline
         /// The later edit wins, but texts and deleted elements stay as they are.
         case share
     }
 
     /// For a command to share, which can be applied to the document now. Does not hold what `Rule.share` does not need,
-    /// unless it has to be complete.
-    init(sharing command: EditCommand, in document: XMLDocument, index: ElementIndex?, isComplete: Bool = false) {
+    /// unless it has to be complete. It is always complete for an edit that is made offline, see `SharedEdit`.
+    init(sharing command: EditCommand, in document: XMLDocument, index: ElementIndex?, isComplete: Bool = false, isOffline: Bool = false) {
+        let isComplete = isComplete || isOffline
         /// By its `macsvgid` if it is an element, because its place can change
         func name(_ reference: EditNodeReference) -> EditNodeReference {
             let element = (try? document.node(for: reference, index: index)) as? XMLElement
@@ -389,10 +403,17 @@ struct PlacedCommand: Codable, Hashable, Sendable {
         default:
             self.init(command, in: document, index: index)
         }
+        if isOffline, case let .remove(.element(id)) = command {
+            found.content = document.element(withID: id, index: index).map(Self.fingerprint)
+        }
         if case let .setAttribute(id, name, value, _) = command, AttributeParts.canCompare(name) {
             let old = document.element(withID: id, index: index)?.attributeValue(name)
             found.changedParts = AttributeParts.changed(name, from: old, to: value)
         }
+    }
+
+    private static func fingerprint(of element: XMLElement) -> Data {
+        Data(SHA256.hash(data: Data(element.xmlString(options: .nodePreserveCDATA).utf8)))
     }
 
     /// Does not hold a place that is not in the document.
@@ -483,6 +504,8 @@ struct PlacedCommand: Codable, Hashable, Sendable {
             let now = element.attributeValue(name)
             if now == found.value { return self.command }
             if now == value { return nil }
+            // A change and its Undo are one edit that does nothing
+            if rule == .offline && value == found.value { return nil }
             // Someone else can have changed other points of the same path
             if AttributeParts.canCompare(name), let parts = AttributeParts.changed(name, from: found.value, to: value),
                let merged = AttributeParts.replacing(parts, of: name, in: now, from: value) {
@@ -509,6 +532,7 @@ struct PlacedCommand: Codable, Hashable, Sendable {
         case let .remove(.element(id)):
             guard let element = document.element(withID: id, index: index) else { return nil }
             guard rule == .share || element.elementIDs.isSubset(of: found.elements ?? []) else { throw EditConflict.content(element) }
+            if rule != .share, let content = found.content, content != Self.fingerprint(of: element) { throw EditConflict.changed(element) }
             return command
 
         case let .remove(.child(place)):
@@ -516,7 +540,7 @@ struct PlacedCommand: Codable, Hashable, Sendable {
 
         case let .move(.element(id), place):
             let element = try element(id)
-            guard rule != .undo || (element.parent as? XMLElement)?.identifier == found.parent
+            guard rule == .share || rule == .goBack || (element.parent as? XMLElement)?.identifier == found.parent
                     && found.siblings?.isStillPlace(of: element) ?? true else { throw EditConflict.moved(element) }
             return .move(node: .element(id), to: try newPlace(place, without: element))
 

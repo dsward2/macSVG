@@ -187,10 +187,12 @@ final class SharedDocumentOwner {
             if person.mayEdit && !edit.changesOnlyAttributes && delegate?.sharedDocumentIsBusy ?? false { return }
             if person.mayEdit && !(delegate?.sharedDocumentTakesEdits ?? true) { return }
             closeEdit()
+            var refusal = person.mayEdit ? reasonToRefuse(edit, name) : "The owner of the document does not allow changes."
+            // The person made it long ago, so it can wait until the other one is done
+            if person.mayEdit && refusal != nil && edit.isOffline { return }
             let number = person.lastEdit + 1
             people[name]?.lastEdit = number
             people[name]?.waiting[number] = nil
-            var refusal = person.mayEdit ? reasonToRefuse(edit, name) : "The owner of the document does not allow changes."
             let isLate = refusal == nil && !edit.fits(document)
             if isLate { refusal = "Someone else changed the same thing right before your Undo or Redo, so it was not done." }
             addStep(Step(edit: edit, author: name, editNumber: number, refusal: refusal, isLate: isLate))
@@ -272,10 +274,21 @@ final class SharedDocumentFollower {
     var send: (SharingMessage) -> Void = { _ in }
     /// Whether a part of a large message is here already
     var isReceiving: () -> Bool = { false }
+    /// Without a connection, edits are kept, and marked as made offline. Call `didReturn()` when it is back.
+    var isConnected: () -> Bool = { true }
+
+    /// The most edits that are on their way at once. After hours without a connection, there can be thousands.
+    private static let largestNumberSent = 200
+    /// More edits than this are not taken back and made again for each step of others. A new copy is faster.
+    private static let largestNumberForSteps = 50
 
     /// The last step that is in the document
     private(set) var step = -1
     var hasUnconfirmedEdits: Bool { !unconfirmed.isEmpty }
+    /// The edits that were made offline and are not in the shared document yet. A drag is one edit.
+    var numberOfOfflineEdits: Int { unconfirmed.count { $0.edit.isOffline } }
+    /// After a loss of the connection: what others did comes first, so that what does not fit is known here.
+    private var isCatchingUp = false
 
     private var unconfirmed: [OwnEdit] = []
     private var lastEdit = 0
@@ -306,7 +319,10 @@ final class SharedDocumentFollower {
     @discardableResult
     func didEdit(_ commands: [PlacedCommand], inverse: [EditCommand], undo: SharedUndo? = nil, mustFit: Bool = false) -> EditCommandList.Origin? {
         guard !commands.isEmpty else { return nil }
-        let edit = SharedEdit(commands, mustFit: mustFit)
+        // Offline, an Undo does not wait for an answer. The rule for all offline edits is enough.
+        let isOffline = !isConnected()
+        let undo = isOffline ? nil : undo
+        let edit = SharedEdit(commands, mustFit: mustFit && !isOffline, isOffline: isOffline)
         if var last = unconfirmed.last, !last.isSent, last.undo == nil, undo == nil, last.conflicts.isEmpty,
            last.edit.merge(edit, inverse: &last.inverse, otherInverse: inverse) {
             unconfirmed[unconfirmed.count - 1] = last
@@ -331,6 +347,7 @@ final class SharedDocumentFollower {
             applyWaiting()
 
         case let .state(lastStep, fingerprint):
+            if lastStep == step && !needsCopy { isCatchingUp = false }
             guard lastStep == step, !needsCopy, unconfirmed.isEmpty, let document else { return }
             if document.editFingerprint != fingerprint {
                 NSLog("A shared document is different, so it is copied again.")
@@ -345,7 +362,8 @@ final class SharedDocumentFollower {
     /// Sends new edits, and shows changes that were waiting for the end of a drag.
     func flush() {
         applyWaiting()
-        for index in unconfirmed.indices where !unconfirmed[index].isSent {
+        guard isConnected(), !isCatchingUp else { return }
+        for index in unconfirmed.indices.prefix(Self.largestNumberSent) where !unconfirmed[index].isSent {
             // What Undo has to do can change until the edits before it are confirmed
             if unconfirmed[index].undo != nil && index > 0 { break }
             unconfirmed[index].isSent = true
@@ -353,8 +371,16 @@ final class SharedDocumentFollower {
         }
     }
 
+    /// Call this when the connection is back.
+    func didReturn() {
+        guard numberOfOfflineEdits > 0 else { return }
+        isCatchingUp = true
+        if unconfirmed.count > Self.largestNumberForSteps { requestCopy() }
+    }
+
     /// Finds lost messages.
     func check() {
+        guard isConnected() else { return applyWaiting() }
         // What seems to be missing may be behind a large message, such as a copy on a slow network
         if isReceiving() { return flush() }
         for index in unconfirmed.indices where unconfirmed[index].isSent {
@@ -489,6 +515,7 @@ final class SharedDocumentFollower {
         document = newDocument
         step = newStep
         needsCopy = false
+        isCatchingUp = false
         waiting = waiting.filter { $0.key > newStep }
         unconfirmed.removeAll { $0.number <= confirmedEdit }
         lastEdit = max(lastEdit, confirmedEdit)

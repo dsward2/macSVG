@@ -114,7 +114,7 @@ final class SharingHost {
     }
 
     private func listen(on port: NWEndpoint.Port) {
-        let parameters = SharingNetwork.parameters(code: code, isOnThisMacOnly: isOnThisMacOnly)
+        let parameters = SharingNetwork.parameters(code: code, tickets: Array(tickets.values), isOnThisMacOnly: isOnThisMacOnly)
         parameters.allowLocalEndpointReuse = port != .any
         guard let listener = try? NWListener(using: parameters, on: port) else {
             status = .failed("macSVG cannot accept connections.")
@@ -290,7 +290,12 @@ final class SharingHost {
             connections[id]?.close()
             return join(id, connection)
         }
-        guard people.count < Self.largestNumberOfPeople else { return refuse(.full) }
+        guard people.count < Self.largestNumberOfPeople else {
+            if people.contains(where: { $0.state == .away }) {
+                problem = "“\(SharingNetwork.displayName(request.name))” could not join, because \(Self.largestNumberOfPeople) people have a place already. Remove someone who is offline to make room."
+            }
+            return refuse(.full)
+        }
         problem = nil
         var person = Person(id: UUID().uuidString, name: SharingNetwork.displayName(request.name), host: connection.host)
         if SharingAddress.isPublic(connection.host) { person.internetAddress = SharingAttempts.address(connection.host) }
@@ -459,6 +464,10 @@ final class SharingGuest {
     @ObservationIgnored private var attempts: [SharingConnection] = []
     @ObservationIgnored private var problems: [SharingConnection.Problem] = []
     @ObservationIgnored private var lostSince: Date?
+    /// There can be a new code since the connection was lost. The ticket is a key too then.
+    @ObservationIgnored private var usesTicketAsKey = false
+    /// How often in a row the other Mac did not accept the code or the ticket
+    @ObservationIgnored private var refusals = 0
 
     /// All endpoints are the same Mac. The first one that answers is used.
     init(_ endpoints: [NWEndpoint], code: InvitationCode, name: String, isOnThisMacOnly: Bool = false) {
@@ -471,7 +480,12 @@ final class SharingGuest {
     func start() {
         problems = []
         attempts = endpoints.map { endpoint in
-            let connection = NWConnection(to: endpoint, using: SharingNetwork.parameters(code: code, isOnThisMacOnly: isOnThisMacOnly))
+            let parameters = if let ticket, usesTicketAsKey {
+                SharingNetwork.parameters(ticket: ticket, isOnThisMacOnly: isOnThisMacOnly)
+            } else {
+                SharingNetwork.parameters(code: code, isOnThisMacOnly: isOnThisMacOnly)
+            }
+            let connection = NWConnection(to: endpoint, using: parameters)
             // Someone who comes back should not wait for an attempt that began while there was no network
             return SharingConnection(connection, timeToConnect: ticket == nil ? 15 : 5)
         }
@@ -513,7 +527,7 @@ final class SharingGuest {
 
     /// Another Mac can have one of the addresses, so a wrong code says more than one that is not reachable.
     private var mostUsefulProblem: SharingConnection.Problem {
-        for problem in [SharingConnection.Problem.wrongCode, .notAllowed, .notSecure] where problems.contains(problem) { return problem }
+        for problem in [SharingConnection.Problem.wrongCode, .notAllowed, .notSecure, .closed] where problems.contains(problem) { return problem }
         return problems.first ?? .unreachable
     }
 
@@ -552,6 +566,8 @@ final class SharingGuest {
             title = SharingNetwork.displayName(answer.title ?? "")
             mayEdit = answer.mayEdit ?? false
             lostSince = nil
+            usesTicketAsKey = false
+            refusals = 0
             status = .joined
             connection?.didReceive = { [weak self] in self?.receivePacket($0) }
             connection?.startSignals()
@@ -590,7 +606,11 @@ final class SharingGuest {
             status = .returning
             didChangeConnection()
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + timeBetweenAttempts) { [weak self] in
+        if problem == .wrongCode {
+            usesTicketAsKey.toggle()
+            refusals += 1
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeToNextAttempt(since: since)) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.status == .returning, self.connection == nil, self.attempts.isEmpty else { return }
                 self.start()
@@ -598,11 +618,19 @@ final class SharingGuest {
         }
     }
 
+    /// Less often after a while. Even less if the other Mac refuses, because it can be the wrong one, or not share the
+    /// document anymore, and it ignores this address after ten times.
+    private func timeToNextAttempt(since: Date) -> TimeInterval {
+        if refusals >= 4 { return timeBetweenAttempts * 120 }
+        return Date().timeIntervalSince(since) < 600 ? timeBetweenAttempts : timeBetweenAttempts * 10
+    }
+
     private static func text(_ problem: SharingConnection.Problem) -> String {
         switch problem {
         case .wrongCode: "The invitation code is not right, or it is an old one."
         case .notAllowed: "macSVG may not use the local network. You can allow it in System Settings, under Privacy & Security > Local Network."
         case .unreachable: "The other Mac cannot be reached."
+        case .closed: "The other Mac closed the connection. Check the invitation code, or try again later."
         case .lost: "The connection was lost."
         case .notSecure: "The connection is not secure, so macSVG has closed it."
         case .badMessage: "The other Mac sent something that macSVG does not understand."

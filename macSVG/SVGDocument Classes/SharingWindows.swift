@@ -324,7 +324,7 @@ private struct PersonView: View {
             HStack {
                 if let color { Circle().fill(Color(nsColor: PersonColor.color(color))).frame(width: 10, height: 10).accessibilityHidden(true) }
                 Text(person.name).lineLimit(1).truncationMode(.middle)
-                if person.state == .away { Text("Reconnecting…").foregroundStyle(.secondary) }
+                if person.state == .away { Text("Offline").foregroundStyle(.secondary).help("The changes of \(person.name) come when the connection is back.") }
                 Spacer()
                 Picker("Permission", selection: Binding(get: { person.mayEdit }, set: { host.setMayEdit($0, for: person.id) })) {
                     Text("View Only").tag(false)
@@ -470,7 +470,7 @@ final class JoinWindow: NSObject {
         guest.didJoin = { [weak self, weak guest] in
             guard let self, let guest else { return }
             self.isReceiving = true
-            DocumentSharing.follow(guest, ownerName: owner) { [weak self] _ in
+            DocumentSharing.follow(guest, ownerName: owner, openCopy: self.opener) { [weak self] _ in
                 guard let self else { return nil }
                 let document = self.opener(guest.title)
                 self.guest = nil        // the document has it now

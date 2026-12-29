@@ -18,9 +18,15 @@ struct SharedEdit: Codable, Hashable, Sendable {
     /// do not know this, so it is not there in other edits.
     private var mustFit: Bool?
 
-    init(_ commands: [PlacedCommand] = [], mustFit: Bool = false) {
+    /// Made without a connection. Others can have worked on the same thing for hours since, and did not see this edit.
+    /// So their changes stay, and this only changes what is still as it was. Each command needs `isOffline` too.
+    private var wasOffline: Bool?
+    var isOffline: Bool { wasOffline ?? false }
+
+    init(_ commands: [PlacedCommand] = [], mustFit: Bool = false, isOffline: Bool = false) {
         self.commands = commands
         self.mustFit = mustFit ? true : nil
+        wasOffline = isOffline ? true : nil
     }
 
     /// False if someone else has changed what this Undo takes back. Does not change the document.
@@ -57,11 +63,12 @@ struct SharedEdit: Codable, Hashable, Sendable {
         let index = ElementIndex(document, for: commands.map(\.command))
         var result = Result()
         var changedTexts: Set<String?> = [], deleted: Set<String> = []
+        let rule = isOffline ? PlacedCommand.Rule.offline : .share
 
         for placed in commands {
             do {
                 if case let .insert(node, _) = placed.command, let id = node.identifier, deleted.contains(id) { throw EditConflict.deleted }
-                guard let command = try placed.command(for: document, index: index, rule: .share, changedTexts: &changedTexts) else {
+                guard let command = try placed.command(for: document, index: index, rule: rule, changedTexts: &changedTexts) else {
                     if case let .remove(.element(id)) = placed.command { deleted.insert(id) }
                     continue
                 }
@@ -72,6 +79,8 @@ struct SharedEdit: Codable, Hashable, Sendable {
             } catch {
                 let text = (error as? EditConflict ?? .notPossible).text
                 if !result.conflicts.contains(text) { result.conflicts.append(text) }
+                // It stays, so the edit must not add it again
+                if case let .remove(.element(id)) = placed.command { deleted.insert(id) }
                 // The edit can have removed the element that this puts back changed, so without this the element is lost
                 if case .insert = placed.command {
                     for inverse in result.inverse.reversed() { _ = try? inverse.apply(to: document) }
@@ -105,7 +114,8 @@ struct SharedEdit: Codable, Hashable, Sendable {
     /// take back this edit, and then takes back both. Returns false if the edits must stay apart.
     mutating func merge(_ other: SharedEdit, inverse: inout [EditCommand], otherInverse: [EditCommand]) -> Bool {
         // Other edits expect the document as it is between them
-        guard changesOnlyAttributes, other.changesOnlyAttributes, mustFit == nil, other.mustFit == nil else { return false }
+        guard changesOnlyAttributes, other.changesOnlyAttributes, mustFit == nil, other.mustFit == nil,
+              isOffline == other.isOffline else { return false }
         var last: [Attribute: Int] = [:]
         for (index, command) in commands.enumerated() {
             if let attribute = Attribute(command.command) { last[attribute] = index }

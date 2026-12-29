@@ -28,16 +28,29 @@ final class SharedDocumentTests: XCTestCase {
             ownerApp = App(document)
             owner.delegate = ownerApp
             owner.send = { [unowned self] message, name in
+                if offline.contains(Int(name)! + 1) { return }
                 if case .copy = message { copies += 1 }
                 post(message) { [unowned self] in followers[Int(name)!].follower.receive($0) }
             }
             for _ in 0..<count { addFollower(mayEdit: mayEdit) }
         }
 
+        /// The people without a connection, by their index in `documents`
+        private(set) var offline: Set<Int> = []
+
+        func disconnect(_ index: Int) { offline.insert(index) }
+
+        func connect(_ index: Int) {
+            guard offline.remove(index) != nil else { return }
+            followers[index - 1].follower.didReturn()
+        }
+
         func addFollower(mayEdit: Bool = true) {
             let follower = SharedDocumentFollower(), app = App(nil), name = "\(followers.count)"
             follower.delegate = app
-            follower.send = { [unowned self] message in post(message) { [unowned self] in owner.receive($0, from: name) } }
+            let index = followers.count + 1
+            follower.isConnected = { [unowned self] in !offline.contains(index) }
+            follower.send = { [unowned self] message in if !offline.contains(index) { post(message) { [unowned self] in owner.receive($0, from: name) } } }
             followers.append((follower, app))
             owner.add(name, mayEdit: mayEdit)
         }
@@ -81,7 +94,7 @@ final class SharedDocumentTests: XCTestCase {
             guard let document = documents[index] else { return false }
             var placed: [PlacedCommand] = []
             guard let inverse = try? EditCommand.apply(commands, to: document, willApply: { command, elements in
-                placed.append(PlacedCommand(sharing: command, in: document, index: elements))
+                placed.append(PlacedCommand(sharing: command, in: document, index: elements, isOffline: offline.contains(index)))
             }) else { return false }
             apps[index].didApply(commands)
             let list = EditCommandList(inverses: inverse)
@@ -94,7 +107,7 @@ final class SharedDocumentTests: XCTestCase {
         @discardableResult
         func undo(_ index: Int, _ step: EditUndoStep? = nil, isRedo: Bool = false) -> (redo: EditUndoStep, conflicts: [String])? {
             guard let document = documents[index], let step = step ?? apps[index].steps.popLast() else { return nil }
-            let result = step.takeBack(in: document, sharing: true)
+            let result = step.takeBack(in: document, sharing: true, isOffline: offline.contains(index))
             apps[index].didApply(result.commands.commands)
             let undo = SharedUndo(step, isRedo: isRedo)
             didEdit(index, result.shared, result.inverse, undo, mustFit: result.mustFit)
@@ -168,7 +181,7 @@ final class SharedDocumentTests: XCTestCase {
     /// Returns how many complete copies were sent, and how many edits were made.
     @discardableResult
     private func runRandomEdits(seed: Int, people: Int, loss: Double, twice: Double, delay: Int, stepsKept: Int = 2000,
-                                document: XMLDocument? = nil, holds: Bool = false) throws -> (copies: Int, edits: Int) {
+                                document: XMLDocument? = nil, holds: Bool = false, losses: Bool = false) throws -> (copies: Int, edits: Int) {
         let network = Network(try document ?? Commands.document(), followers: people, seed: seed, stepsKept: stepsKept)
         network.settle()
         XCTAssertEqual(network.copies, people)
@@ -180,6 +193,9 @@ final class SharedDocumentTests: XCTestCase {
         for number in 1...120 {
             for index in 0...people {
                 guard let document = network.documents[index] else { continue }
+                if losses, index > 0, Int.random(in: 0..<20, using: &random) == 0 {
+                    network.offline.contains(index) ? network.connect(index) : network.disconnect(index)
+                }
                 if holds && Int.random(in: 0..<8, using: &random) == 0 {
                     let elements = try document.nodes(forXPath: "//*").compactMap { ($0 as? XMLElement)?.identifier }
                     let held = Bool.random(using: &random) ? [elements.randomElement(using: &random)].compactMap { $0 } : []
@@ -213,6 +229,9 @@ final class SharedDocumentTests: XCTestCase {
             network.run(checks: number.isMultiple(of: 5))
         }
         for app in network.apps { app.sharedDocumentIsBusy = false }
+        for index in 1...people { network.connect(index) }
+        // Nobody holds something forever, and an edit made offline waits for that
+        if losses { network.owner.reasonToRefuse = { _, _ in nil } }
         network.settle()
         try checkSame(network, "seed \(seed)")
         XCTAssertFalse(network.followers.contains { $0.follower.hasUnconfirmedEdits }, "seed \(seed)")
@@ -293,6 +312,159 @@ final class SharedDocumentTests: XCTestCase {
                 _ = edit.apply(to: copy)
             }
         }
+    }
+
+    // MARK: - offline
+
+    func testRandomLossesOfTheConnection() throws {
+        for seed in seeds(1...30) {
+            try runRandomEdits(seed: seed, people: 3, loss: 0.1, twice: 0.05, delay: 3, stepsKept: seed.isMultiple(of: 3) ? 20 : 2000,
+                               holds: seed.isMultiple(of: 2), losses: true)
+        }
+    }
+
+    private static let drawing = """
+        <svg macsvgid="root"><rect macsvgid="a" id="a" x="1" y="1"/><g macsvgid="g" id="g"><circle macsvgid="c" id="c" r="5"/></g>\
+        <path macsvgid="p" id="p" d="M0 0 L10 10 L20 0"/><text macsvgid="t" id="t">one</text></svg>
+        """
+
+    /// One person makes edits offline, while the owner makes others. Returns the network after everything has arrived.
+    private func offline(_ own: [[EditCommand]], owner: [[EditCommand]], mayEdit: Bool = true, line: UInt = #line) throws -> Network {
+        let network = Network(try XMLDocument(xmlString: Self.drawing), followers: 2)
+        network.settle()
+        network.disconnect(1)
+        for commands in own { XCTAssertTrue(network.edit(1, commands), line: line); network.run() }
+        for commands in owner { XCTAssertTrue(network.edit(0, commands), line: line); network.run() }
+        for number in 1...30 { network.run(checks: number.isMultiple(of: 5)) }
+        XCTAssertGreaterThan(network.followers[0].follower.numberOfOfflineEdits, 0, line: line)
+        if !mayEdit { network.owner.setMayEdit(false, for: "0") }
+        network.connect(1)
+        network.settle()
+        try checkSame(network, line: line)
+        XCTAssertEqual(network.followers[0].follower.numberOfOfflineEdits, 0, line: line)
+        return network
+    }
+
+    private func value(_ network: Network, _ id: String, _ name: String) -> String? {
+        network.owner.document.element(withID: id, index: nil)?.attributeValue(name)
+    }
+
+    private func set(_ id: String, _ name: String, _ value: String?) -> [EditCommand] { [change(id, name, value)] }
+
+    private func new(_ name: String, _ id: String, x: String) -> EditNode {
+        EditNode(.element(name: name, namespaces: [], attributes: [EditAttribute(name: "macsvgid", value: id), EditAttribute(name: "x", value: x)], children: []))
+    }
+
+    func testOfflineEditsOfOtherThings() throws {
+        let added = new("rect", "new", x: "7")
+        let network = try offline([set("a", "x", "2"), set("p", "d", "M0 0 L10 15 L20 0"), [.insert(added, at: EditPlace(parent: "g", index: 0))]],
+                                  owner: [set("a", "y", "3"), set("p", "d", "M0 0 L10 10 L25 0"), set("g", "opacity", "0.5")])
+        XCTAssertEqual(value(network, "a", "x"), "2")
+        XCTAssertEqual(value(network, "a", "y"), "3")
+        XCTAssertEqual(value(network, "p", "d")?.filter { $0 != "," }, "M0 0 L10 15 L25 0", "Everyone keeps their points")
+        XCTAssertEqual(value(network, "new", "x"), "7")
+        XCTAssertEqual(network.apps.flatMap(\.refused), [])
+    }
+
+    func testOfflineEditsOfTheSameThing() throws {
+        let network = try offline([set("a", "x", "2"), set("a", "x", "4"), set("a", "y", "9")], owner: [set("a", "x", "3")])
+        XCTAssertEqual(value(network, "a", "x"), "3", "The others did not see the edit, and went on from theirs")
+        XCTAssertEqual(value(network, "a", "y"), "9")
+        XCTAssertEqual(network.apps[1].refused, ["The attribute x of <rect id=\"a\"> has another value now."])
+        XCTAssertEqual(network.apps[2].refused, [])
+    }
+
+    func testOfflineDeletion() throws {
+        var network = try offline([[.remove(node: .element("g"))]], owner: [set("a", "x", "3")])
+        XCTAssertNil(network.owner.document.element(withID: "g", index: nil))
+        for owner in [set("c", "r", "8"), set("g", "opacity", "0.5")] {
+            network = try offline([[.remove(node: .element("g"))]], owner: [owner])
+            XCTAssertNotNil(network.owner.document.element(withID: "c", index: nil), "The work of others is not deleted")
+            XCTAssertEqual(network.apps[1].refused, ["<g id=\"g\"> was changed, so it was not deleted."])
+        }
+        network = try offline([set("c", "r", "8")], owner: [[.remove(node: .element("g"))]])
+        XCTAssertNil(network.owner.document.element(withID: "g", index: nil))
+        XCTAssertEqual(network.apps[1].refused, ["An element was deleted."])
+        // Other content of the same element, such as from Edit XML, does not make a second one
+        let added = new("g", "g", x: "7")
+        network = try offline([[.remove(node: .element("g")), .insert(added, at: EditPlace(parent: "root", index: 1))]], owner: [set("c", "r", "8")])
+        XCTAssertEqual(value(network, "c", "r"), "8")
+        XCTAssertEqual(try network.owner.document.nodes(forXPath: "//*[@macsvgid='g']").count, 1)
+    }
+
+    func testUndoOffline() throws {
+        let network = Network(try XMLDocument(xmlString: Self.drawing), followers: 1)
+        network.settle()
+        network.disconnect(1)
+        for x in 2...4 { network.edit(1, set("a", "x", "\(x)")); network.run() }
+        network.edit(1, set("c", "r", "6"))
+        for _ in 1...4 { network.undo(1); network.run() }
+        network.edit(0, set("a", "x", "30"))
+        network.connect(1)
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(value(network, "a", "x"), "30")
+        XCTAssertEqual(value(network, "c", "r"), "5")
+        XCTAssertEqual(network.apps[1].refused, [], "Nothing was changed in the end")
+
+        // Undo of an offline edit after the return
+        network.disconnect(1)
+        network.edit(1, set("a", "y", "50"))
+        network.run()
+        network.edit(0, set("a", "x", "31"))
+        network.connect(1)
+        network.settle()
+        XCTAssertEqual(value(network, "a", "y"), "50")
+        network.undo(1)
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(value(network, "a", "y"), "1")
+        XCTAssertEqual(value(network, "a", "x"), "31")
+    }
+
+    /// A drag is one edit, however long it takes. Thousands of edits arrive in groups, after a new copy.
+    func testManyOfflineEdits() throws {
+        let network = Network(try XMLDocument(xmlString: Self.drawing), followers: 1)
+        network.settle()
+        network.disconnect(1)
+        for x in 1...500 { network.edit(1, set("a", "x", "\(x)")); network.run() }
+        XCTAssertEqual(network.followers[0].follower.numberOfOfflineEdits, 1)
+        for number in 1...1500 {
+            network.edit(1, [.insert(new("rect", "n\(number)", x: "1"), at: EditPlace(parent: "g", index: 0))])
+        }
+        XCTAssertEqual(network.followers[0].follower.numberOfOfflineEdits, 1501)
+        network.edit(0, set("a", "y", "8"))
+        let copies = network.copies
+        network.connect(1)
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(network.copies, copies + 1)
+        XCTAssertEqual(network.owner.document.element(withID: "g", index: nil)?.childCount, 1501)
+        XCTAssertEqual(network.apps[1].refused, [])
+    }
+
+    func testPermissionEndsWhileOffline() throws {
+        let network = try offline([set("a", "x", "2"), set("c", "r", "8")], owner: [set("a", "y", "3")], mayEdit: false)
+        XCTAssertEqual(value(network, "a", "x"), "1")
+        XCTAssertEqual(Set(network.apps[1].refused), ["The owner of the document does not allow changes."])
+    }
+
+    /// Someone who came back does not lose an edit because another person is dragging the element just now.
+    func testOfflineEditWaitsForAHold() throws {
+        let network = Network(try XMLDocument(xmlString: Self.drawing), followers: 1)
+        network.settle()
+        network.disconnect(1)
+        network.edit(1, set("a", "x", "2"))
+        var isHeld = true
+        network.owner.reasonToRefuse = { _, _ in isHeld ? "held" : nil }
+        network.connect(1)
+        for number in 1...60 { network.run(checks: number.isMultiple(of: 5)) }
+        XCTAssertEqual(value(network, "a", "x"), "1")
+        isHeld = false
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(value(network, "a", "x"), "2")
+        XCTAssertEqual(network.apps[1].refused, [])
     }
 
     // MARK: - the same thing changed by two people
