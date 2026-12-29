@@ -260,6 +260,12 @@ final class SharingConnection: @unchecked Sendable {
 
     deinit { signals?.cancel() }
 
+    /// The address of the other Mac
+    var host: NWEndpoint.Host? {
+        guard case let .hostPort(host, _) = connection.endpoint else { return nil }
+        return host
+    }
+
     @MainActor func start() {
         connection.stateUpdateHandler = { [weak self] in self?.stateDidChange($0) }
         connection.start(queue: queue)

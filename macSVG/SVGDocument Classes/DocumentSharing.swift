@@ -47,6 +47,7 @@ protocol SharableDocument: AnyObject {
 /// The copies are on other Macs, or in the same app, to test this without a network. For developers:
 /// - `-SharingOnThisMacOnly YES` uses no network, for two copies of the app on one Mac. They find each other by address,
 ///   because macOS asks for permission for Bonjour.
+/// - `-SharingTestRouter 203.0.113.5:4000` stands in for the router, see `TestRouterPort`.
 /// - With `-FollowingCopies YES`, it has Open Following Copy. `-FollowingCopyDelay 0.5` makes messages up to that many
 ///   seconds late, and `-FollowingCopyLoss 0.2` loses that part of them.
 @MainActor
@@ -176,12 +177,12 @@ final class DocumentSharing: NSObject {
     @objc var isFollowing: Bool { follower != nil }
 
     /// Announces the document on the local network. The host asks before it lets anyone in.
-    static func share(_ document: SharableDocument, name: String) -> SharingHost? {
+    static func share(_ document: SharableDocument, name: String, port: UInt16? = nil, internet: SharingHost.InternetWay = .none) -> SharingHost? {
         if document.sharing?.owner == nil { document.sharing = sharing(of: document, name: name) }
-        return document.sharing?.startHost(name: name)
+        return document.sharing?.startHost(name: name, port: port, internet: internet)
     }
 
-    private func startHost(name: String) -> SharingHost {
+    private func startHost(name: String, port: UInt16?, internet: SharingHost.InternetWay) -> SharingHost {
         if let host { return host }
         let host = SharingHost(name: name, isOnThisMacOnly: Self.isOnThisMacOnly)
         host.title = { [weak self] in self?.document?.displayName ?? "" }
@@ -203,6 +204,9 @@ final class DocumentSharing: NSObject {
         host.didReceive = { [weak self] in self?.receive($0, from: $1) }
         self.host = host
         host.isAnnounced = !Self.isOnThisMacOnly
+        host.fixedPort = port
+        if let answer = UserDefaults.standard.string(forKey: "SharingTestRouter") { host.makeRouterPort = { TestRouterPort(answer) } }
+        host.setInternetWay(internet)
         host.start()
         return host
     }

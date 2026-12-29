@@ -2,6 +2,11 @@
 
 ## macSVG v2.0 beta 3 - not released yet
 
+### New
+
+* **Share a drawing over the internet, without a VPN.** In the Share window, turn on "Allow people on the internet". It is off each time you start. macSVG asks your router to open one port, puts the internet address in the invitation link, and closes the port when you stop sharing or quit. If your router cannot do that, open a port yourself and type its number. When someone asks to join from the internet, macSVG shows their address. This does not work if your internet provider shares one address among several customers; macSVG says so if the router reports it.
+* After ten wrong invitation codes, or three requests that you declined, macSVG ignores that address for 10 minutes. Those who have joined stay.
+
 ### Changed
 
 * What you are typing stays when an AI app changes the drawing on the same Mac. If the AI app changes the same value or deletes the element, macSVG tells you. An AI app no longer switches back to the arrow tool, unless you are drawing something at that moment.

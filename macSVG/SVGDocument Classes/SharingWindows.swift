@@ -19,6 +19,27 @@ enum SharingName {
     }
 }
 
+/// For people who set up the router themselves. macSVG does not remember that others may join from the internet.
+@MainActor
+private enum SharingPort {
+    static let usual = 8475
+
+    static var current: String {
+        get { UserDefaults.standard.string(forKey: "SharingPort") ?? String(usual) }
+        set { UserDefaults.standard.set(newValue, forKey: "SharingPort") }
+    }
+
+    static var address: String {
+        get { UserDefaults.standard.string(forKey: "SharingInternetAddress") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "SharingInternetAddress") }
+    }
+
+    static var isManual: Bool {
+        get { UserDefaults.standard.bool(forKey: "SharingRouterIsManual") }
+        set { UserDefaults.standard.set(newValue, forKey: "SharingRouterIsManual") }
+    }
+}
+
 // MARK: - Share Document
 
 /// The window of the one who shares a document: the invitation code, and who may join.
@@ -34,6 +55,25 @@ final class ShareWindow: NSObject, NSWindowDelegate {
     @ObservationIgnored private let typingUndoManager = UndoManager()
     fileprivate var host: SharingHost?
     var name = SharingName.current
+    var allowsInternet = false
+    var isManual = SharingPort.isManual
+    var port = SharingPort.current
+    var address = SharingPort.address
+
+    fileprivate var usesFixedPort: Bool { allowsInternet && isManual }
+
+    /// Ports below 1024 are for the system.
+    fileprivate var fixedPort: UInt16? {
+        UInt16(port.trimmingCharacters(in: .whitespaces)).flatMap { $0 >= 1024 ? $0 : nil }
+    }
+
+    fileprivate var isAddressValid: Bool {
+        address.allSatisfy(\.isWhitespace) || SharingHost.outsideAddress(address, port: 1024) != nil
+    }
+
+    var canStart: Bool {
+        !name.allSatisfy(\.isWhitespace) && (!usesFixedPort || fixedPort != nil && isAddressValid)
+    }
 
     @objc(showForDocument:)
     static func show(for document: SharableDocument) {
@@ -90,9 +130,15 @@ final class ShareWindow: NSObject, NSWindowDelegate {
     }
 
     func start() {
-        guard let document else { return }
+        guard let document, canStart else { return }
         SharingName.current = name
-        host = DocumentSharing.share(document, name: name)
+        if allowsInternet { SharingPort.isManual = isManual }
+        if usesFixedPort {
+            SharingPort.current = port
+            SharingPort.address = address
+        }
+        host = DocumentSharing.share(document, name: name, port: usesFixedPort ? fixedPort : nil,
+                                     internet: !allowsInternet ? .none : isManual ? .manual(address: address) : .router)
         host?.didAsk = { [weak self] _ in
             // In front, but not the key window: what someone types must not answer the question
             self?.window?.orderFront(nil)
@@ -128,12 +174,39 @@ private struct ShareView: View {
         Text("Anyone on the network can see this name, but not the name of the document.")
             .font(.callout).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+        Toggle("Allow people on the internet", isOn: $share.allowsInternet)
+        if share.allowsInternet { internet }
         HStack {
             Spacer()
             Button("Start Sharing", action: share.start)
                 .keyboardShortcut(.defaultAction)
-                .disabled(share.name.allSatisfy(\.isWhitespace))
+                .disabled(!share.canStart)
         }
+    }
+
+    @ViewBuilder private var internet: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("Router", selection: $share.isManual) {
+                Text("macSVG opens a port in the router").tag(false)
+                Text("I have opened a port in the router myself").tag(true)
+            }
+            .pickerStyle(.radioGroup).labelsHidden()
+            if share.isManual {
+                LabeledContent("Port:") { TextField("Port", text: $share.port).labelsHidden().frame(width: 80) }
+                if share.fixedPort == nil {
+                    Text("Use a number from 1024 to 65535.").font(.callout).foregroundStyle(.red)
+                }
+                LabeledContent("Internet address:") {
+                    TextField("Internet address", text: $share.address, prompt: Text("Ask the router")).labelsHidden()
+                }
+                if !share.isAddressValid { Text("This is not an address.").font(.callout).foregroundStyle(.red) }
+            }
+            Text(share.isManual ? "The router must pass this TCP port on to this Mac. macSVG accepts connections only while you share."
+                 : "The port is closed again when you stop sharing or quit macSVG.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.leading, 20)
     }
 }
 
@@ -177,7 +250,7 @@ private struct HostView: View {
             Button("New Code", action: host.makeNewCode)
                 .help("The old code stops working, and links with it too. Those who have joined stay.")
         }
-        let link = SharingInvitation(code: host.code, name: host.announcedName, addresses: LocalAddress.all.map { "\($0.address):\(port)" }).url
+        let link = SharingInvitation(code: host.code, name: host.announcedName, addresses: addresses(port)).url
         HStack {
             Text("Or send a link:")
             Spacer()
@@ -196,6 +269,34 @@ private struct HostView: View {
             }
         }
         .font(.callout).foregroundStyle(.secondary)
+        internet
+    }
+
+    /// A link can only have numbers, so an internet address with a name is left out.
+    private func addresses(_ port: UInt16) -> [String] {
+        let local = LocalAddress.all.map { "\($0.address):\(port)" }
+        guard case let .open(address) = host.internetStatus, SharingNetwork.endpoint(address: address, allowsNames: false) != nil else { return local }
+        return [address] + local
+    }
+
+    @ViewBuilder private var internet: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if case .manual = host.internetWay {} else {
+                Toggle("Allow people on the internet", isOn: Binding(get: { host.internetWay != .none },
+                                                                    set: { host.setInternetWay($0 ? .router : .none) }))
+            }
+            switch host.internetStatus {
+            case .off: EmptyView()
+            case .asking: Text("Asking the router…").font(.callout).foregroundStyle(.secondary)
+            case let .open(address):
+                let isInLink = SharingNetwork.endpoint(address: address, allowsNames: false) != nil
+                Text(isInLink ? "People on the internet can use the link, or type the address:"
+                     : "People on the internet need the code and this address. The link cannot contain it, because it is not a number.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(address).font(.callout).textSelection(.enabled)
+            case let .failed(reason): Text(reason).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 
@@ -209,6 +310,9 @@ private struct PersonView: View {
         if person.state == .asking {
             VStack(alignment: .leading, spacing: 6) {
                 Text("“\(person.name)” wants to join.").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                if let address = person.internetAddress {
+                    Text("From the internet, address \(address)").font(.callout).foregroundStyle(.secondary)
+                }
                 HStack {
                     Button("View Only") { host.accept(person.id, mayEdit: false) }
                     Button("Can Edit") { host.accept(person.id, mayEdit: true) }

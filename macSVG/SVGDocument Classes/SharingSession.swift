@@ -29,11 +29,32 @@ final class SharingHost {
         let name: String
         fileprivate(set) var state = State.asking
         fileprivate(set) var mayEdit = false
+        /// The address, if the person asks from the internet
+        fileprivate(set) var internetAddress: String?
+        fileprivate var host: NWEndpoint.Host?
+    }
+
+    /// How people on the internet can reach this Mac
+    enum InternetWay: Hashable {
+        case none
+        /// The router opens a port.
+        case router
+        /// The person has set up the router for `fixedPort`. An empty address is asked from the router.
+        case manual(address: String)
+    }
+
+    enum InternetStatus: Hashable {
+        case off, asking
+        /// Such as `203.0.113.5:50123`
+        case open(String)
+        case failed(String)
     }
 
     static let largestNumberOfPeople = 5
 
     private(set) var status = Status.starting
+    private(set) var internetWay = InternetWay.none
+    private(set) var internetStatus = InternetStatus.off
     private(set) var code = InvitationCode()
     private(set) var people: [Person] = []
     /// Why someone could not stay, for the owner
@@ -54,6 +75,9 @@ final class SharingHost {
     @ObservationIgnored var timeToReturn = SharingNetwork.timeToReturn
     /// If not, others need the address.
     @ObservationIgnored var isAnnounced = true
+    /// Nil for any free port
+    @ObservationIgnored var fixedPort: UInt16?
+    @ObservationIgnored var makeRouterPort: () -> RouterPort = { RouterPort() }
 
     @ObservationIgnored private let isOnThisMacOnly: Bool
     @ObservationIgnored private var listener: NWListener?
@@ -63,6 +87,11 @@ final class SharingHost {
     @ObservationIgnored private var losses: [String: Int] = [:]
     /// Connected, but the request has not come yet
     @ObservationIgnored private var strangers: [ObjectIdentifier: SharingConnection] = [:]
+    @ObservationIgnored private var attempts = SharingAttempts()
+    @ObservationIgnored private var routerPort: RouterPort?
+    /// The fixed ports of all documents
+    private static var portsInUse: Set<UInt16> = []
+    @ObservationIgnored private var portInUse: UInt16?
 
     init(name: String, isOnThisMacOnly: Bool = false) {
         self.name = SharingNetwork.displayName(name)
@@ -73,7 +102,13 @@ final class SharingHost {
     // MARK: listening
 
     func start() {
-        listen(on: .any)
+        guard let fixedPort, let port = NWEndpoint.Port(rawValue: fixedPort) else { return listen(on: .any) }
+        guard Self.portsInUse.insert(fixedPort).inserted else {
+            status = .failed("Another document is shared with port \(String(fixedPort)) already. Choose another port.")
+            return
+        }
+        portInUse = fixedPort
+        listen(on: port)
     }
 
     private func listen(on port: NWEndpoint.Port) {
@@ -90,8 +125,14 @@ final class SharingHost {
                 switch state {
                 case .ready:
                     self.status = .ready(port: listener.port?.rawValue ?? 0)
+                    self.updateInternet()
                 case let .failed(error), let .waiting(error):
-                    if port != .any {       // someone else could have the port now
+                    if self.fixedPort != nil {      // the router uses this one, so another one would not help
+                        listener.cancel()
+                        self.listener = nil
+                        self.releasePort()
+                        self.status = .failed("macSVG cannot use port \(port). Another app may be using it (\(error.localizedDescription)).")
+                    } else if port != .any {       // someone else could have the port now
                         listener.cancel()
                         self.listen(on: .any)
                     } else {
@@ -107,8 +148,10 @@ final class SharingHost {
         }
         listener.newConnectionHandler = { [weak self, weak listener] connection in
             MainActor.assumeIsolated {
-                guard let self, let listener, listener === self.listener, self.strangers.count < 20 else { return connection.cancel() }
-                self.accept(SharingConnection(connection))
+                guard let self, let listener, listener === self.listener else { return connection.cancel() }
+                let new = SharingConnection(connection, timeToConnect: 8)
+                guard self.attempts.begin(from: new.host) else { return connection.cancel() }
+                self.accept(new)
             }
         }
         self.listener = listener
@@ -134,25 +177,89 @@ final class SharingHost {
         old.cancel()
     }
 
+    // MARK: internet
+
+    func setInternetWay(_ way: InternetWay) {
+        guard way != internetWay else { return }
+        internetWay = way
+        routerPort?.stop()
+        routerPort = nil
+        openPort = nil
+        internetStatus = .off
+        updateInternet()
+    }
+
+    /// The port that the router was asked for
+    @ObservationIgnored private var openPort: UInt16?
+
+    private func updateInternet() {
+        guard case let .ready(port) = status, internetWay != .none, openPort != port else { return }
+        openPort = port
+        routerPort?.stop()
+        routerPort = nil
+        var asksForAddressOnly = false
+        if case let .manual(address) = internetWay {
+            let address = address.trimmingCharacters(in: .whitespaces)
+            if !address.isEmpty {
+                internetStatus = Self.outsideAddress(address, port: port).map { .open($0) } ?? .failed("“\(address)” is not an address.")
+                return
+            }
+            asksForAddressOnly = true
+        }
+        let router = makeRouterPort()
+        routerPort = router
+        router.didChange = { [weak self, weak router] state in
+            guard let self, let router, router === self.routerPort else { return }
+            self.internetStatus = switch state {
+            case .asking: .asking
+            case let .open(address, outsidePort): .open("\(address):\(outsidePort ?? port)")
+            case .failed where asksForAddressOnly: .failed("The router did not say its internet address. Stop sharing, and type the address.")
+            case let .failed(reason): .failed(reason)
+            }
+        }
+        router.start(port: asksForAddressOnly ? nil : port)
+    }
+
+    /// What someone has typed, with the port if there is none. Nil if it is not an address.
+    static func outsideAddress(_ typed: String, port: UInt16) -> String? {
+        let typed = typed.trimmingCharacters(in: .whitespaces)
+        let candidates = IPv6Address(typed) != nil ? ["[\(typed)]:\(port)"] : [typed, "\(typed):\(port)"]
+        return candidates.first { SharingNetwork.endpoint(address: $0) != nil }
+    }
+
+    private func releasePort() {
+        if let portInUse { Self.portsInUse.remove(portInUse) }
+        portInUse = nil
+    }
+
     // MARK: people
 
     private func accept(_ connection: SharingConnection) {
         let key = ObjectIdentifier(connection)
         strangers[key] = connection
+        let host = connection.host
         connection.didReceive = { [weak self, weak connection] data in
             guard let self, let connection else { return }
-            self.strangers[key] = nil
+            self.forgetStranger(key, host)
             self.receiveRequest(data, from: connection)
         }
-        connection.didEnd = { [weak self] _ in self?.strangers[key] = nil }
+        connection.didEnd = { [weak self] problem in
+            // Not for a lost connection: someone with a bad network tries often
+            if problem == .wrongCode || problem == .notSecure || problem == .badMessage { self?.attempts.didFail(.wrongCode, from: host) }
+            self?.forgetStranger(key, host)
+        }
         connection.start()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self, weak connection] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self, weak connection] in
             MainActor.assumeIsolated {
                 guard let self, let connection, self.strangers[key] === connection else { return }
-                self.strangers[key] = nil
+                self.forgetStranger(key, host)
                 connection.close()
             }
         }
+    }
+
+    private func forgetStranger(_ key: ObjectIdentifier, _ host: NWEndpoint.Host?) {
+        if strangers.removeValue(forKey: key) != nil { attempts.didEnd(from: host) }
     }
 
     private func receiveRequest(_ data: Data, from connection: SharingConnection) {
@@ -171,7 +278,8 @@ final class SharingHost {
         }
         guard people.count < Self.largestNumberOfPeople else { return refuse(.full) }
         problem = nil
-        let person = Person(id: UUID().uuidString, name: SharingNetwork.displayName(request.name))
+        var person = Person(id: UUID().uuidString, name: SharingNetwork.displayName(request.name), host: connection.host)
+        if SharingAddress.isPublic(connection.host) { person.internetAddress = SharingAttempts.address(connection.host) }
         people.append(person)
         connections[person.id] = connection
         connection.didReceive = { [weak self] _ in self?.remove(person.id, .removed) }     // nothing is allowed yet
@@ -187,7 +295,8 @@ final class SharingHost {
     }
 
     func decline(_ id: String) {
-        guard person(id)?.state == .asking else { return }
+        guard let person = person(id), person.state == .asking else { return }
+        if status != .ended { attempts.didFail(.declined, from: person.host) }
         connections[id]?.send(SharingAnswer(result: SharingAnswer.Result.declined.rawValue))
         connections[id]?.close()
         forget(id)
@@ -214,6 +323,8 @@ final class SharingHost {
         strangers = [:]
         listener?.cancel()
         listener = nil
+        setInternetWay(.none)
+        releasePort()
         status = .ended
     }
 
