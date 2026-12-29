@@ -83,10 +83,18 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
 //	execCommand:server:timeout:
 //==================================================================================
 
+static NSString * textFromData(NSData * data)
+{
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?:
+            [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding];
+}
+
+// If the command fails, sshError is what the server says about it
 // from libssh2 example - ssh2_exec.c
 +(NSString *) execCommand:(NSString *)commandlineNSString server:(DFSSHServer*)server timeout:(NSNumber *)timeout sshError:(NSError **)sshError
 {
-    NSMutableString * outputBuffer = [NSMutableString string];
+    NSMutableData * output = [NSMutableData data];
+    NSMutableData * errorOutput = [NSMutableData data];
 
     long long rc;
     int exitcode;
@@ -162,25 +170,16 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
         long rc2;
         do
         {
-            int bytecount = 0;
             char buffer[0x4000];
-            memset(buffer, 0, 0x4000);
             rc2 = libssh2_channel_read( channel, buffer, sizeof(buffer) );
             
             if( rc2 > 0 )
             {
-                int i;
-                bytecount += rc2;
-                for( i=0; i < rc2; ++i )
-                {
-                    char aChar = buffer[i];
-                    [outputBuffer appendFormat:@"%c", aChar];
-                    // [NSString stringWithCString:buffer encoding:NSASCIIStringEncoding];
-                }
+                [output appendBytes:buffer length:rc2];
             }
             else
             {
-                if( rc2 != LIBSSH2_ERROR_EAGAIN )
+                if( rc2 < 0 && rc2 != LIBSSH2_ERROR_EAGAIN )
                 {
                     // no need to output this for the EAGAIN case
                     NSLog(@"libssh2_channel_read returned (%ld)\n", rc2);
@@ -191,7 +190,14 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
 
         // this is due to blocking that would occur otherwise so we loop on
         // this condition
-        if( rc2 == LIBSSH2_ERROR_EAGAIN ) {
+        char errorBuffer[0x400];
+        long errorLength;
+        while ((errorLength = libssh2_channel_read_stderr(channel, errorBuffer, sizeof(errorBuffer))) > 0)
+        {
+            [errorOutput appendBytes:errorBuffer length:errorLength];
+        }
+        
+        if( (rc2 == LIBSSH2_ERROR_EAGAIN) || (rc2 == 0 && errorLength == LIBSSH2_ERROR_EAGAIN) ) {
             waitsocket([server sock], [server session]);
         }
         else
@@ -209,6 +215,16 @@ shutdown:
     if( rc == 0 )
     {
         exitcode = libssh2_channel_get_exit_status( channel );
+        if (exitcode != 0 && *sshError == NULL)
+        {
+            NSString * reason = [textFromData(errorOutput) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            if (reason.length == 0)
+            {
+                reason = [NSString stringWithFormat:@"The command failed on the server (%d).", exitcode];
+            }
+            *sshError = [NSError errorWithDomain:@"MacSVGNetworkError" code:exitcode
+                    userInfo:@{NSLocalizedDescriptionKey: reason}];
+        }
     }
     
     libssh2_channel_free(channel);
@@ -218,7 +234,7 @@ finalExit:
 
     libssh2_exit();
 
-    return outputBuffer;
+    return textFromData(output);
 }
 
 @end

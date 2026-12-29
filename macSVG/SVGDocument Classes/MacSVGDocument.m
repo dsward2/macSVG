@@ -760,8 +760,11 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         NetworkConnectionManager * networkConnectionManager =
                 [macSVGAppDelegate networkConnectionManager];
         
-        [networkConnectionManager saveDocument:self
-                networkConnectionDictionary:self.networkConnectionDictionary];
+        if ([networkConnectionManager saveDocument:self
+                networkConnectionDictionary:self.networkConnectionDictionary])
+        {
+            [self updateChangeCount:NSChangeCleared];
+        }
     }
 }
 

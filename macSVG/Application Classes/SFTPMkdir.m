@@ -54,7 +54,6 @@
 {
     //int sock, i, auth_pw = 1;
     int sock, auth_pw = 1;
-    const char *fingerprint;
     LIBSSH2_SESSION *session;
     const char *username="username";
     const char *password="password";
@@ -64,7 +63,7 @@
 
     NSError * resultError = NULL;
     NSString * newDirectoryPath = [sftppathString stringByAppendingPathComponent:directoryName];
-    const char * newDirectoryPathCString = [newDirectoryPath cStringUsingEncoding:NSASCIIStringEncoding];
+    const char * newDirectoryPathCString = [newDirectoryPath UTF8String];
 
 #ifdef WIN32
     WSADATA wsadata;
@@ -95,9 +94,9 @@
     }
 */
 
-    username = [usernameString cStringUsingEncoding:NSASCIIStringEncoding];
-    password = [passwordString cStringUsingEncoding:NSASCIIStringEncoding];
-    sftppath = [sftppathString cStringUsingEncoding:NSASCIIStringEncoding];
+    username = [usernameString UTF8String];
+    password = [passwordString UTF8String];
+    sftppath = [sftppathString UTF8String];
 
     /* Create a session instance
      */
@@ -124,7 +123,7 @@
     /* ... start it up. This will trade welcome banners, exchange keys,
      * and setup crypto, compression, and MAC layers
      */
-    rc = MacSVGStartSession(session, sock, &resultError);
+    rc = MacSVGStartSession(session, sock, hostaddrString, portString, &resultError);
     if (rc)
     {
         libssh2_session_free(session);
@@ -132,17 +131,6 @@
         goto finalExit;
     }
 
-    /* At this point we havn't yet authenticated.  The first thing to do
-     * is check the hostkey's fingerprint against our known hosts Your app
-     * may have it hard coded, may go to a file, may present it to the
-     * user, that's your call
-     */
-    fingerprint = libssh2_hostkey_hash(session, LIBSSH2_HOSTKEY_HASH_SHA1);
-    //fprintf(stderr, "Fingerprint: ");
-    //for(i = 0; i < 20; i++) {
-    //    fprintf(stderr, "%02X ", (unsigned char)fingerprint[i]);
-    //}
-    //fprintf(stderr, "\n");
 
     if (auth_pw) {
         /* We could authenticate via password */
@@ -172,8 +160,6 @@
 
     if (!sftp_session) {
         fprintf(stderr, "Unable to init SFTP session\n");
-        goto shutdown;
-
         char * errorMsg = NULL;
         int errorMsgLength = 0;
         int want_buf = 0;
@@ -198,11 +184,15 @@
         
     unsigned int newDirectoryPathLength = (unsigned int)strlen(newDirectoryPathCString);
 
-    while (libssh2_sftp_mkdir_ex(sftp_session, newDirectoryPathCString, newDirectoryPathLength,
+    while ((rc = libssh2_sftp_mkdir_ex(sftp_session, newDirectoryPathCString, newDirectoryPathLength,
           LIBSSH2_SFTP_S_IRWXU|
           LIBSSH2_SFTP_S_IRGRP|LIBSSH2_SFTP_S_IXGRP|
-          LIBSSH2_SFTP_S_IROTH|LIBSSH2_SFTP_S_IXOTH)
-           == LIBSSH2_ERROR_EAGAIN);
+          LIBSSH2_SFTP_S_IROTH|LIBSSH2_SFTP_S_IXOTH)) == LIBSSH2_ERROR_EAGAIN);
+    if (rc != 0)
+    {
+        NSString * errorString = @"The server could not make the folder. Check its name and your permissions.";
+        resultError = [NSError errorWithDomain:errorString code:9 userInfo:NULL];
+    }
 
     libssh2_sftp_shutdown(sftp_session);
 
