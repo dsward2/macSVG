@@ -1241,6 +1241,8 @@ static const float PluginHandleStrokeWidth = 1.25f;
     if (macSVGDocumentWindowController.editorState.isViewOnly || [self isLockedElement:xmlElement])
     {
         [self removeMacsvgTopGroupChildByID:@"_macsvg_selectionHandlesGroup"];
+        self.domElementForHandles = NULL;       // otherwise, the next update shows handles for an earlier element
+        self.domElementForHandlesCreationTime = 0;
         return;
     }
 
@@ -2982,7 +2984,10 @@ static const float PluginHandleStrokeWidth = 1.25f;
         {
             NSString * key_Macsvgid = [domSelectedRectsGroup getAttribute:@"key_Macsvgid"];
             
-            keyDOMElement = [svgWebKitController domElementForMacsvgid:key_Macsvgid];
+            if (key_Macsvgid.length > 0)    // otherwise, that would find the selection rectangle
+            {
+                keyDOMElement = [svgWebKitController domElementForMacsvgid:key_Macsvgid];
+            }
         }
     }
     

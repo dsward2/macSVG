@@ -447,6 +447,29 @@ enum {
 }
 
 //==================================================================================
+//	numbersInString:
+//==================================================================================
+
+// Files made small have no spaces where a sign or a second point begins the next number: "1 0 0-1 .5.5"
+- (NSArray<NSString *> *)numbersInString:(NSString *)string
+{
+    NSRegularExpression * expression = [NSRegularExpression regularExpressionWithPattern:
+            @"\\G[\\s,]*([+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)" options:0 error:NULL];
+    NSMutableArray<NSString *> * numbers = [NSMutableArray array];
+    __block NSUInteger end = 0;
+    [expression enumerateMatchesInString:string options:0 range:NSMakeRange(0, string.length)
+            usingBlock:^(NSTextCheckingResult * match, NSMatchingFlags flags, BOOL * stop)
+    {
+        [numbers addObject:[string substringWithRange:[match rangeAtIndex:1]]];
+        end = NSMaxRange(match.range);
+    }];
+
+    // Something that is no number, such as a unit
+    NSString * rest = [[string substringFromIndex:end] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return (rest.length == 0) ? numbers : @[];
+}
+
+//==================================================================================
 //	transformStringForAttribute:
 //==================================================================================
 
@@ -482,15 +505,22 @@ enum {
         [self.pluginTargetDOMElement setAttribute:@"transform" value:newTransformString];
         
         settingAttribute = YES;
-        [self.macSVGPluginCallbacks setAttribute:@"transform" value:newTransformString
+        BOOL didChange = [self.macSVGPluginCallbacks setAttribute:@"transform" value:newTransformString
                 ofElement:targetElement actionName:@"Transform" gesture:dragGesture];
         settingAttribute = NO;
+        if (didChange == NO)
+        {
+            [self attributesDidChange];     // show what the element has
+        }
     }
 
     [self.macSVGPluginCallbacks updateSelections]; // update selection rectangles and handles
     
-    [transformsTableView reloadDataForRowIndexes:[NSIndexSet indexSetWithIndex:transformsTableView.selectedRow]
-            columnIndexes:[NSIndexSet indexSetWithIndex:0]];
+    if (transformsTableView.selectedRow != -1)
+    {
+        [transformsTableView reloadDataForRowIndexes:[NSIndexSet indexSetWithIndex:transformsTableView.selectedRow]
+                columnIndexes:[NSIndexSet indexSetWithIndex:0]];
+    }
 }
 
 //==================================================================================
@@ -658,6 +688,8 @@ enum {
     value6Stepper.maxValue = 10000;
     value6Stepper.floatValue = 0;
     value6Stepper.increment = 1;
+
+    [self makeMatrixGrid];
 }
 
 //==================================================================================
@@ -1589,117 +1621,143 @@ enum {
 
 
 //==================================================================================
-//	beginMatrixTransform
+//	matrix grid
 //==================================================================================
 
--(void) beginMatrixTransform
+// matrix(a b c d e f) stands for these rows:  a c e / b d f / 0 0 1
+- (NSArray<NSArray<NSString *> *> *)matrixRows
+{
+    return @[@[@"m1", @"m3", @"m5"], @[@"m2", @"m4", @"m6"]];
+}
+
+- (void)makeMatrixGrid
+{
+    NSDictionary<NSString *, NSString *> * names = @{@"m1": @"a", @"m2": @"b", @"m3": @"c", @"m4": @"d", @"m5": @"e", @"m6": @"f"};
+    NSFont * font = [NSFont systemFontOfSize:[NSFont systemFontSizeForControlSize:NSControlSizeSmall]];
+    NSMutableDictionary<NSString *, NSTextField *> * fields = [NSMutableDictionary dictionary];
+    NSMutableArray<NSArray<NSView *> *> * rows = [NSMutableArray array];
+
+    for (NSArray<NSString *> * keys in self.matrixRows)
+    {
+        NSMutableArray<NSView *> * row = [NSMutableArray array];
+        for (NSString * key in keys)
+        {
+            NSTextField * label = [NSTextField labelWithString:names[key]];
+            label.font = font;
+            NSTextField * field = [NSTextField textFieldWithString:@""];
+            field.font = font;
+            field.controlSize = NSControlSizeSmall;
+            field.alignment = NSTextAlignmentRight;
+            field.cell.scrollable = YES;
+            field.cell.sendsActionOnEndEditing = YES;
+            field.target = self;
+            field.action = @selector(matrixFieldAction:);
+            field.identifier = key;
+            field.accessibilityLabel = [NSString stringWithFormat:@"Matrix value %@", names[key]];
+            [field.widthAnchor constraintEqualToConstant:52].active = YES;
+            fields[key] = field;
+            [row addObjectsFromArray:@[label, field]];
+        }
+        [rows addObject:row];
+    }
+
+    NSMutableArray<NSView *> * lastRow = [NSMutableArray array];
+    for (NSString * number in @[@"0", @"0", @"1"])
+    {
+        NSTextField * label = [NSTextField labelWithString:number];
+        label.font = font;
+        label.textColor = NSColor.secondaryLabelColor;
+        [lastRow addObjectsFromArray:@[NSGridCell.emptyContentView, label]];
+    }
+    [rows addObject:lastRow];
+
+    NSGridView * grid = [NSGridView gridViewWithViews:rows];
+    grid.rowSpacing = 5;
+    grid.columnSpacing = 3;
+    grid.rowAlignment = NSGridRowAlignmentFirstBaseline;
+    for (NSInteger column = 1; column < 6; column += 2)
+    {
+        [grid columnAtIndex:column].xPlacement = NSGridCellPlacementTrailing;
+    }
+    grid.translatesAutoresizingMaskIntoConstraints = NO;
+    grid.hidden = YES;
+
+    NSView * box = value1TextField.superview;
+    [box addSubview:grid];
+    [NSLayoutConstraint activateConstraints:@[
+            [grid.topAnchor constraintEqualToAnchor:box.topAnchor constant:10],
+            [grid.centerXAnchor constraintEqualToAnchor:box.centerXAnchor]]];
+    matrixGrid = grid;
+    matrixFields = fields;
+
+    NSArray<NSString *> * keys = [self.matrixRows valueForKeyPath:@"@unionOfArrays.self"];
+    [keys enumerateObjectsUsingBlock:^(NSString * key, NSUInteger index, BOOL * stop)
+    {
+        fields[key].nextKeyView = fields[keys[(index + 1) % keys.count]];
+    }];
+}
+
+// The selected matrix. If nothing is selected, the first one, so that it shows without a click.
+- (NSInteger)matrixRow
 {
     NSInteger selectedRow = transformsTableView.selectedRow;
-    
-    BOOL makeNewTranslateItem = NO;
-    
-    NSString * m1String = @"1";     // identity matrix
-    NSString * m2String = @"0";
-    NSString * m3String = @"0";
-    NSString * m4String = @"1";
-    NSString * m5String = @"0";
-    NSString * m6String = @"0";
-    
-    if (selectedRow == -1)
+    for (NSUInteger row = 0; row < self.transformsArray.count; row++)
     {
-        makeNewTranslateItem = YES;
-    }
-    else
-    {
-        NSMutableDictionary * selectedTransformDictionary =
-                (self.transformsArray)[selectedRow];
-        
-        NSString * selectedFunction = selectedTransformDictionary[@"function"];
-        
-        if ([selectedFunction isEqualToString:@"matrix"] == YES)
+        if ((selectedRow == -1 || selectedRow == (NSInteger)row) &&
+                [(self.transformsArray)[row][@"function"] isEqualToString:@"matrix"])
         {
-            m1String = selectedTransformDictionary[@"m1"];
-            m2String = selectedTransformDictionary[@"m2"];
-            m3String = selectedTransformDictionary[@"m3"];
-            m4String = selectedTransformDictionary[@"m4"];
-            m5String = selectedTransformDictionary[@"m5"];
-            m6String = selectedTransformDictionary[@"m6"];
-        }
-        else
-        {
-            // current selection is not a translate, so append a new translate function
-            makeNewTranslateItem = YES;
+            return row;
         }
     }
-    
-    if (makeNewTranslateItem == YES)
+    return -1;
+}
+
+- (void)updateMatrixGrid
+{
+    NSInteger row = self.matrixRow;
+    matrixGrid.hidden = (row == -1);
+    if (row == -1)
     {
-        // no row selected, create a new item for the command
-        NSMutableDictionary * newTransformDictionary =   [[NSMutableDictionary alloc] init];
-        
-        newTransformDictionary[@"function"] = @"matrix";
-        newTransformDictionary[@"m1"] = @"1";   // identity matrix
-        newTransformDictionary[@"m2"] = @"0";
-        newTransformDictionary[@"m3"] = @"0";
-        newTransformDictionary[@"m4"] = @"1";
-        newTransformDictionary[@"m5"] = @"0";
-        newTransformDictionary[@"m6"] = @"0";
-        
-        selectedRow++;
-        
-        //[transformsArray addObject:newTransformDictionary];
-        [self.transformsArray insertObject:newTransformDictionary atIndex:selectedRow];
-        
-        [transformsTableView reloadData];
-        
-        //selectedRow = [transformsArray count] - 1;
-        
-        NSIndexSet * rowIndex = [[NSIndexSet alloc] initWithIndex:selectedRow];
-        
-        [transformsTableView selectRowIndexes:rowIndex byExtendingSelection:NO];
+        return;
     }
-    
-    [label1TextField setHidden:NO];
-    label1TextField.stringValue = @"m1:";
 
-    [value1TextField setHidden:NO];
-    value1TextField.stringValue = m1String;
-    
-    [label2TextField setHidden:NO];
-    label2TextField.stringValue = @"m2:";
+    for (NSView * view in value1TextField.superview.subviews)
+    {
+        view.hidden = (view != matrixGrid);     // the fields of the other operations
+    }
+    NSDictionary * matrixDictionary = (self.transformsArray)[row];
+    for (NSString * key in matrixFields)
+    {
+        matrixFields[key].stringValue = matrixDictionary[key];
+        matrixFields[key].toolTip = matrixDictionary[key];      // long numbers do not fit
+    }
+    transformsTableView.nextKeyView = matrixFields[@"m1"];
+}
 
-    [value2TextField setHidden:NO];
-    value2TextField.stringValue = m2String;
-
-    [label3TextField setHidden:NO];
-    label3TextField.stringValue = @"m3:";
-    
-    [value3TextField setHidden:NO];
-    value3TextField.stringValue = m3String;
-
-    [label4TextField setHidden:NO];
-    label4TextField.stringValue = @"m4:";
-    
-    [value4TextField setHidden:NO];
-    value4TextField.stringValue = m4String;
-
-    [label5TextField setHidden:NO];
-    label5TextField.stringValue = @"m5:";
-    
-    [value5TextField setHidden:NO];
-    value5TextField.stringValue = m5String;
-
-    [label6TextField setHidden:NO];
-    label6TextField.stringValue = @"m6:";
-
-    [value6TextField setHidden:NO];
-    value6TextField.stringValue = m6String;
-    
-    [self setNextKeyViews];
-
-    functionButton.hidden = YES;
-    
-    [self setTransformAttribute];
+- (IBAction)matrixFieldAction:(NSTextField *)sender
+{
+    NSInteger row = self.matrixRow;
+    if (row == -1)
+    {
+        return;
+    }
+    NSMutableDictionary * matrixDictionary = (self.transformsArray)[row];
+    NSArray<NSString *> * numbers = [self numbersInString:sender.stringValue];
+    if (numbers.count != 1)
+    {
+        NSBeep();
+        sender.stringValue = matrixDictionary[sender.identifier];
+        return;
+    }
+    sender.stringValue = numbers.firstObject;
+    if ([numbers.firstObject isEqualToString:matrixDictionary[sender.identifier]] == NO)
+    {
+        matrixDictionary[sender.identifier] = numbers.firstObject;
+        sender.toolTip = numbers.firstObject;
+        [self setTransformAttribute];
+        [transformsTableView reloadDataForRowIndexes:[NSIndexSet indexSetWithIndex:row]
+                columnIndexes:[NSIndexSet indexSetWithIndex:0]];
+    }
 }
 
 //==================================================================================
@@ -2436,20 +2494,7 @@ enum {
                 
                 if (validCommand == YES)
                 {
-                    NSString * untrimmedValuesString = aTransformComponentsArray[1];
-                    NSString * valuesStringWithCommas = [untrimmedValuesString 
-                            stringByTrimmingCharactersInSet:whitespaceCharacterSet];
-                    NSMutableString * valuesString = [[NSMutableString alloc] 
-                            initWithString:valuesStringWithCommas];
-                    NSRange valuesStringRange = NSMakeRange(0, valuesString.length);
-                    NSUInteger replaceCount = 
-                            [valuesString replaceOccurrencesOfString:@"," withString:@" " 
-                            options:0 range:valuesStringRange];
-                    #pragma unused(replaceCount)
-                    
-                    NSMutableArray * valuesArray = [[valuesString
-                            componentsSeparatedByCharactersInSet:whitespaceCharacterSet] mutableCopy];
-                    [valuesArray removeObject:@""];
+                    NSMutableArray * valuesArray = [[self numbersInString:aTransformComponentsArray[1]] mutableCopy];
                     
                     if (([commandString isEqualToString:@"translate"] == YES) && (valuesArray.count == 1))
                     {
@@ -2666,6 +2711,7 @@ enum {
     //[transformsTableView deselectAll:self];
 
     [self buildTransformsArrayForElement];
+    [self updateMatrixGrid];
 
     return result;
 }
@@ -2900,9 +2946,7 @@ enum {
             }
             else if ([selectedFunction isEqualToString:@"matrix"] == YES)
             {
-                //[self selectToolButton:matrixToolButton];
-                
-                // matrixToolButton doesn't exist yet
+                // There is no tool for a matrix, only its numbers
                 currentTransformToolMode = transformToolModeMatrix;
                 translateToolButton.state = NSControlStateValueOff;
                 scaleToolButton.state = NSControlStateValueOff;
@@ -2910,7 +2954,9 @@ enum {
                 skewXToolButton.state = NSControlStateValueOff;
                 skewYToolButton.state = NSControlStateValueOff;
                 
-                [self beginMatrixTransform];
+                [self updateMatrixGrid];
+                [self setTransformAttribute];
+                [self.macSVGPluginCallbacks updateDOMSelectionRectsAndHandles];
                 
                 [self notifyHostOfTransformToolMode];
             }
@@ -3017,6 +3063,7 @@ enum {
             [self beginSkewYTransform];
         }
 
+        [self updateMatrixGrid];
         [self.macSVGPluginCallbacks updateDOMSelectionRectsAndHandles];
 
         settingToolButton = NO;
@@ -3117,6 +3164,7 @@ enum {
         [transformsTableView reloadData];
         
         [self setTransformAttribute];
+        [self updateMatrixGrid];
     }
 }
 

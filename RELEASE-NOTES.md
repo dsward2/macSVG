@@ -10,6 +10,7 @@
 * **See where the others point.** While someone's mouse pointer is over a shared drawing, everyone else sees an arrow with their name and color at the same place in the drawing, at any zoom. It is never part of the drawing. To hide the arrows, turn off "Show where others point" in the chat.
 * **Chat in a shared drawing.** Click the speech bubble in the title bar, or choose File > Show Chat. People with View Only can write too. If the chat is closed, a new message appears at the bottom of the canvas for a few seconds, and the speech bubble shows how many you have not read. People who join later see only new messages, and macSVG does not save the chat.
 * **Lock elements.** The padlock checkboxes in the outline now work. A locked element, with everything in it, cannot be selected or moved on the canvas: a click goes to what is behind it. Attributes, plug-ins, Delete and AI apps cannot change it either, and macSVG says why. Lock and Unlock can be undone. The lock is saved in the file as `data-locked="true"`, which other apps ignore, and a lock made in Inkscape works too.
+* **Transform matrixes.** For a `matrix(a b c d e f)` in `transform`, the Transform editor shows a small grid with the six numbers, which you can change.
 
 ### Changed
 
@@ -24,6 +25,7 @@
 
 * Path editor: Subdivide drew a wrong curve for smooth, quadratic and tilted elliptical segments, and for relative (lower case) commands. The path now always keeps its shape.
 * Path functions: Convert to Absolute, Convert to Cubic, Reverse, Mirror, Flip, Scale, Rotate, Close and changing the start of a path gave wrong results for some paths, mainly for paths with relative commands, arcs, or several parts.
+* Transform editor: transforms written without spaces between the numbers, such as `matrix(1 0 0-1 0 0)`, were left out of the list, and the next change removed them from the drawing.
 
 ## macSVG v2.0 beta 2 - December 2026
 

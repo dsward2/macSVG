@@ -1698,10 +1698,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     if ([MacSVGElementLock checkCommands:commands inXMLDocument:self.svgXmlDocument error:&lockError] == NO)
     {
         [self showRefusals:@[lockError.localizedDescription] texts:@[]];
-        if (self.isBusyWithDrag)
-        {
-            [self showUnchangedElementsOf:commands];    // a drag has changed the canvas already
-        }
+        [self showUnchangedElementsOf:commands];        // a drag or a plug-in may have changed the canvas already
         if (error != NULL)
         {
             *error = lockError;
