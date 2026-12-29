@@ -87,7 +87,6 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
 {
     //int sock, i, auth_pw = 1;
     int sock, auth_pw = 1;
-    const char *fingerprint;
     LIBSSH2_SESSION *session;
     LIBSSH2_CHANNEL *channel;
     const char *username="username";
@@ -104,9 +103,9 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     WSAStartup(MAKEWORD(2,0), &wsadata);
 #endif
 
-    username = [usernameString cStringUsingEncoding:NSASCIIStringEncoding];
-    password = [passwordString cStringUsingEncoding:NSASCIIStringEncoding];
-    scppath = [scppathString cStringUsingEncoding:NSASCIIStringEncoding];
+    username = [usernameString UTF8String];
+    password = [passwordString UTF8String];
+    scppath = [scppathString UTF8String];
     BOOL downloadFailed = NO;
     
     NSMutableData * fileData = [NSMutableData data];
@@ -160,7 +159,7 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     /* ... start it up. This will trade welcome banners, exchange keys,
      * and setup crypto, compression, and MAC layers
      */
-    rc = MacSVGStartSession(session, sock, sshError);
+    rc = MacSVGStartSession(session, sock, hostaddrString, portString, sshError);
     if (rc)
     {
         libssh2_session_free(session);
@@ -169,20 +168,6 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     }
 
 
-    /* At this point we havn't yet authenticated.  The first thing to do
-     * is check the hostkey's fingerprint against our known hosts Your app
-     * may have it hard coded, may go to a file, may present it to the
-     * user, that's your call
-     */
-    fingerprint = libssh2_hostkey_hash(session, LIBSSH2_HOSTKEY_HASH_SHA1);
-    
-    /*
-    fprintf(stderr, "Fingerprint: ");
-    for(i = 0; i < 20; i++) {
-        fprintf(stderr, "%02X ", (unsigned char)fingerprint[i]);
-    }
-    fprintf(stderr, "\n");
-    */
 
     if (auth_pw)
     {
@@ -278,7 +263,7 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
             //[fileData appendBytes:&mem length:amount];  // dsward accumulate data here
             [fileData appendBytes:&mem length:rc];  // dsward accumulate data here
         }
-        else if(rc < 0)
+        else if((rc < 0) || (libssh2_channel_eof(channel) != 0))     // or the file ended early
         {
             fprintf(stderr, "libssh2_channel_read() failed: %d\n", rc);
             NSString * errorString = [NSString stringWithFormat:@"libssh2_channel_read failed"];

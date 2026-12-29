@@ -37,17 +37,9 @@
 #include <stdio.h>
 #include <ctype.h>
 
-const char *fingerprint;
-
 unsigned long rc;
-int type;
 int kb_count =0;
 const char *kb_pass;
-
-size_t len;
-
-//Someone on the libssh team has spelling issues (known begins with a 'K')
-LIBSSH2_KNOWNHOSTS *nh;
 
 @implementation DFSSHConnector
 
@@ -173,50 +165,14 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session) {
          * and setup crypto, compression, and MAC layers
          */
     
-        rc = MacSVGStartSession([server session], [server sock], &connectionError);
+        rc = MacSVGStartSession([server session], [server sock], [server hostname],
+                [NSString stringWithFormat:@"%d", [server port]], &connectionError);
         if (rc) {
             server.connectionError = connectionError;
             libssh2_session_free([server session]);
             server.session=nil;
             close([server sock]);
             return -1;
-        }
-        
-        nh = libssh2_knownhost_init([server session]);
-        if(!nh) {
-            /* eeek, do cleanup here */
-            return 2;
-        }
-        
-        /* read all hosts from here */
-        libssh2_knownhost_readfile(nh, "known_hosts",
-                                   LIBSSH2_KNOWNHOST_FILE_OPENSSH);
-        
-        /* store all known hosts to here */
-        libssh2_knownhost_writefile(nh, "dumpfile",
-                                    LIBSSH2_KNOWNHOST_FILE_OPENSSH);
-        
-        fingerprint = libssh2_session_hostkey([server session], &len, &type);
-        if(fingerprint) {
-            struct libssh2_knownhost *host;
-            int check = libssh2_knownhost_check(nh, (char *)[[server hostname]UTF8String],
-                                                (char *)fingerprint, len,
-                                                LIBSSH2_KNOWNHOST_TYPE_PLAIN|
-                                                LIBSSH2_KNOWNHOST_KEYENC_RAW,
-                                                &host);
-            
-            NSLog(@"Host check: %d, key: %s", check,
-                  (check <= LIBSSH2_KNOWNHOST_CHECK_MISMATCH)?
-                  host->key:"<none>");
-            
-            /*****
-             * At this point, we could verify that 'check' tells us the key is
-             * fine or bail out.
-             *****/
-        }
-        else {
-            /* eeek, do cleanup here */
-            return 3;
         }
     
     return 0;
@@ -227,7 +183,6 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session) {
     if (![server session])
         return -1;
     
-    libssh2_knownhost_free(nh);
     //warning about #define doing a strlen :/
     while ((rc = libssh2_userauth_publickey_fromfile([server session], 
                                                      [[server username] UTF8String], 

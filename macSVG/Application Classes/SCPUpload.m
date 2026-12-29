@@ -89,7 +89,6 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
 {
     //int sock, i, auth_pw = 1;
     int sock, auth_pw = 1;
-    const char *fingerprint;
     LIBSSH2_SESSION *session;
     LIBSSH2_CHANNEL *channel;
     const char *username="username";
@@ -107,11 +106,9 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     WSAStartup(MAKEWORD(2,0), &wsadata);
 #endif
 
-    username = [usernameString cStringUsingEncoding:NSASCIIStringEncoding];
-    password = [passwordString cStringUsingEncoding:NSASCIIStringEncoding];
-    scppath = [scppathString cStringUsingEncoding:NSASCIIStringEncoding];
-    
-    NSLog(@"SCPUpload - scppathString=%@", scppathString);
+    username = [usernameString UTF8String];
+    password = [passwordString UTF8String];
+    scppath = [scppathString UTF8String];
     
 /*
     if (argc > 1) {
@@ -171,7 +168,7 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     /* ... start it up. This will trade welcome banners, exchange keys,
      * and setup crypto, compression, and MAC layers
      */
-    rc = MacSVGStartSession(session, sock, &resultError);
+    rc = MacSVGStartSession(session, sock, hostaddrString, portString, &resultError);
     if (rc)
     {
         libssh2_session_free(session);
@@ -180,20 +177,6 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     }
 
 
-    /* At this point we havn't yet authenticated.  The first thing to do
-     * is check the hostkey's fingerprint against our known hosts Your app
-     * may have it hard coded, may go to a file, may present it to the
-     * user, that's your call
-     */
-    fingerprint = libssh2_hostkey_hash(session, LIBSSH2_HOSTKEY_HASH_SHA1);
-    
-    /*
-    fprintf(stderr, "Fingerprint: ");
-    for(i = 0; i < 20; i++) {
-        fprintf(stderr, "%02X ", (unsigned char)fingerprint[i]);
-    }
-    fprintf(stderr, "\n");
-    */
     
     if (auth_pw)
     {
@@ -292,9 +275,10 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
             NSLog(@"ssh scp write error");
             NSString * errorString = [NSString stringWithFormat:@"SSH SCP write error (%ld)", (long)rc2];
             resultError = [NSError errorWithDomain:errorString code:9 userInfo:NULL];
+            break;
         }
         
-        got += amount;
+        got += rc2;     // can be less than the amount
     }
 
     //NSLog(@"Sending EOF");

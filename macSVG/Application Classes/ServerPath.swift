@@ -9,6 +9,12 @@ import Foundation
 @objc(MacSVGServerPath)
 final class ServerPath: NSObject {
 
+    /// The path for sending or getting a file. Only a shell knows `~`. Transfers start in the home directory.
+    @objc(transferPathForPath:)
+    static func transferPath(for path: String) -> String {
+        path.hasPrefix("~/") && path.count > 2 ? String(path.dropFirst(2)) : path
+    }
+
     /// The path as one word for the shell of the server, so that spaces, quotes and characters such as `;` and `$`
     /// in it are only a part of the name. A home directory at the start, `~` or `~name`, still works.
     @objc(wordForPath:)

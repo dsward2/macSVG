@@ -14,6 +14,7 @@
 		0E5C7A442F0A1B2C003D4E51 /* EditUndo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A452F0A1B2C003D4E51 /* EditUndo.swift */; };
 		0E5C7A712F0A1B2C003D4E62 /* ElementText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A732F0A1B2C003D4E62 /* ElementText.swift */; };
 		0E5C7A812F0A1B2C003D4E62 /* ServerPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A832F0A1B2C003D4E62 /* ServerPath.swift */; };
+		0E5C7A912F0A1B2C003D4E62 /* ServerIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E62 /* ServerIdentity.swift */; };
 		0E5C7A972F0A1B2C003D4E51 /* DocumentSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A962F0A1B2C003D4E51 /* DocumentSharing.swift */; };
 		0E5C7A942F0A1B2C003D4E51 /* SharedDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */; };
 		0E5C7A912F0A1B2C003D4E51 /* SharedEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */; };
@@ -32,6 +33,7 @@
 		0E5C7A462F0A1B2C003D4E51 /* EditUndo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A452F0A1B2C003D4E51 /* EditUndo.swift */; };
 		0E5C7A722F0A1B2C003D4E62 /* ElementText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A732F0A1B2C003D4E62 /* ElementText.swift */; };
 		0E5C7A822F0A1B2C003D4E62 /* ServerPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A832F0A1B2C003D4E62 /* ServerPath.swift */; };
+		0E5C7A922F0A1B2C003D4E62 /* ServerIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E62 /* ServerIdentity.swift */; };
 		0E5C7A952F0A1B2C003D4E51 /* SharedDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */; };
 		0E5C7A922F0A1B2C003D4E51 /* SharedEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */; };
 		0E5CB0032F0A1B2C003D4E51 /* SharedPeople.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5CB0012F0A1B2C003D4E51 /* SharedPeople.swift */; };
@@ -39,6 +41,7 @@
 		0E5C7A402F0A1B2C003D4E51 /* EditCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A3F2F0A1B2C003D4E51 /* EditCommandTests.swift */; };
 		0E5C7A472F0A1B2C003D4E51 /* EditUndoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A482F0A1B2C003D4E51 /* EditUndoTests.swift */; };
 		0E5C7A742F0A1B2C003D4E62 /* TextAndPathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A752F0A1B2C003D4E62 /* TextAndPathTests.swift */; };
+		0E5C7A942F0A1B2C003D4E62 /* ServerIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A952F0A1B2C003D4E62 /* ServerIdentityTests.swift */; };
 		0E5C7A992F0A1B2C003D4E51 /* SharedDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A982F0A1B2C003D4E51 /* SharedDocumentTests.swift */; };
 		0E5C7AA32F0A1B2C003D4E51 /* SharingSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AA22F0A1B2C003D4E51 /* SharingSessionTests.swift */; };
 		0E5C7A8D2F0A1B2C003D4E51 /* EditCommandCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A8C2F0A1B2C003D4E51 /* EditCommandCheckTests.swift */; };
@@ -2625,6 +2628,7 @@
 		0E5C7A452F0A1B2C003D4E51 /* EditUndo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditUndo.swift; sourceTree = "<group>"; };
 		0E5C7A732F0A1B2C003D4E62 /* ElementText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementText.swift; sourceTree = "<group>"; };
 		0E5C7A832F0A1B2C003D4E62 /* ServerPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerPath.swift; sourceTree = "<group>"; };
+		0E5C7A932F0A1B2C003D4E62 /* ServerIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerIdentity.swift; sourceTree = "<group>"; };
 		0E5C7A962F0A1B2C003D4E51 /* DocumentSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentSharing.swift; sourceTree = "<group>"; };
 		0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedDocument.swift; sourceTree = "<group>"; };
 		0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedEdit.swift; sourceTree = "<group>"; };
@@ -3699,6 +3703,7 @@
 		0E5C7A3F2F0A1B2C003D4E51 /* EditCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandTests.swift; sourceTree = "<group>"; };
 		0E5C7A482F0A1B2C003D4E51 /* EditUndoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditUndoTests.swift; sourceTree = "<group>"; };
 		0E5C7A752F0A1B2C003D4E62 /* TextAndPathTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextAndPathTests.swift; sourceTree = "<group>"; };
+		0E5C7A952F0A1B2C003D4E62 /* ServerIdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerIdentityTests.swift; sourceTree = "<group>"; };
 		0E5C7A982F0A1B2C003D4E51 /* SharedDocumentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedDocumentTests.swift; sourceTree = "<group>"; };
 		0E5C7AA22F0A1B2C003D4E51 /* SharingSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingSessionTests.swift; sourceTree = "<group>"; };
 		0E5C7A8C2F0A1B2C003D4E51 /* EditCommandCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandCheckTests.swift; sourceTree = "<group>"; };
@@ -5080,6 +5085,7 @@
 				0E4072F317F34D9C0050C32F /* NetworkConnectionManager.h */,
 				0E4072F417F34D9C0050C32F /* NetworkConnectionManager.m */,
 				0E5C7A832F0A1B2C003D4E62 /* ServerPath.swift */,
+				0E5C7A932F0A1B2C003D4E62 /* ServerIdentity.swift */,
 				0E4072F017F23A4A0050C32F /* SSHCommand.h */,
 				0E4072F117F23A4A0050C32F /* SSHCommand.m */,
 				0EEE3AB817B9F1790040846F /* SCPDownload.h */,
@@ -6309,6 +6315,7 @@
 				0E5C7A3F2F0A1B2C003D4E51 /* EditCommandTests.swift */,
 				0E5C7A482F0A1B2C003D4E51 /* EditUndoTests.swift */,
 				0E5C7A752F0A1B2C003D4E62 /* TextAndPathTests.swift */,
+				0E5C7A952F0A1B2C003D4E62 /* ServerIdentityTests.swift */,
 				0E5C7A982F0A1B2C003D4E51 /* SharedDocumentTests.swift */,
 				0E5C7AA22F0A1B2C003D4E51 /* SharingSessionTests.swift */,
 				0E5C7A8C2F0A1B2C003D4E51 /* EditCommandCheckTests.swift */,
@@ -6965,6 +6972,7 @@
 				0E5C7A442F0A1B2C003D4E51 /* EditUndo.swift in Sources */,
 				0E5C7A712F0A1B2C003D4E62 /* ElementText.swift in Sources */,
 				0E5C7A812F0A1B2C003D4E62 /* ServerPath.swift in Sources */,
+				0E5C7A912F0A1B2C003D4E62 /* ServerIdentity.swift in Sources */,
 				0E5C7A972F0A1B2C003D4E51 /* DocumentSharing.swift in Sources */,
 				0E5C7A942F0A1B2C003D4E51 /* SharedDocument.swift in Sources */,
 				0E5C7A912F0A1B2C003D4E51 /* SharedEdit.swift in Sources */,
@@ -7036,6 +7044,7 @@
 				0E5C7A462F0A1B2C003D4E51 /* EditUndo.swift in Sources */,
 				0E5C7A722F0A1B2C003D4E62 /* ElementText.swift in Sources */,
 				0E5C7A822F0A1B2C003D4E62 /* ServerPath.swift in Sources */,
+				0E5C7A922F0A1B2C003D4E62 /* ServerIdentity.swift in Sources */,
 				0E5C7A952F0A1B2C003D4E51 /* SharedDocument.swift in Sources */,
 				0E5C7A922F0A1B2C003D4E51 /* SharedEdit.swift in Sources */,
 				0E5CB0032F0A1B2C003D4E51 /* SharedPeople.swift in Sources */,
@@ -7045,6 +7054,7 @@
 				0E5C7A402F0A1B2C003D4E51 /* EditCommandTests.swift in Sources */,
 				0E5C7A472F0A1B2C003D4E51 /* EditUndoTests.swift in Sources */,
 				0E5C7A742F0A1B2C003D4E62 /* TextAndPathTests.swift in Sources */,
+				0E5C7A942F0A1B2C003D4E62 /* ServerIdentityTests.swift in Sources */,
 				0E5C7A992F0A1B2C003D4E51 /* SharedDocumentTests.swift in Sources */,
 				0E5C7AA32F0A1B2C003D4E51 /* SharingSessionTests.swift in Sources */,
 				0E5C7A8D2F0A1B2C003D4E51 /* EditCommandCheckTests.swift in Sources */,

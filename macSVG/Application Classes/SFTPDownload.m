@@ -91,7 +91,6 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
 {
     //int sock, i, auth_pw = 1;
     int sock, auth_pw = 1;
-    const char *fingerprint;
     LIBSSH2_SESSION *session;
     const char *username="username";
     const char *password="password";
@@ -130,9 +129,9 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     }
 */
 
-    username = [usernameString cStringUsingEncoding:NSASCIIStringEncoding];
-    password = [passwordString cStringUsingEncoding:NSASCIIStringEncoding];
-    sftppath = [sftppathString cStringUsingEncoding:NSASCIIStringEncoding];
+    username = [usernameString UTF8String];
+    password = [passwordString UTF8String];
+    sftppath = [sftppathString UTF8String];
 
     rc = libssh2_init (0);
     if (rc != 0) {
@@ -170,7 +169,7 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
     /* ... start it up. This will trade welcome banners, exchange keys,
         * and setup crypto, compression, and MAC layers
         */
-    rc = MacSVGStartSession(session, sock, sftpError);
+    rc = MacSVGStartSession(session, sock, hostaddrString, portString, sftpError);
     if (rc)
     {
         libssh2_session_free(session);
@@ -178,17 +177,6 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
         goto finalExit;
     }
 
-    /* At this point we havn't yet authenticated.  The first thing to do
-        * is check the hostkey's fingerprint against our known hosts Your app
-        * may have it hard coded, may go to a file, may present it to the
-        * user, that's your call
-        */
-    fingerprint = libssh2_hostkey_hash(session, LIBSSH2_HOSTKEY_HASH_SHA1);
-    //fprintf(stderr, "Fingerprint: ");
-    //for(i = 0; i < 20; i++) {
-    //    fprintf(stderr, "%02X ", (unsigned char)fingerprint[i]);
-    //}
-    //fprintf(stderr, "\n");
 
     if (auth_pw) {
         /* We could authenticate via password */

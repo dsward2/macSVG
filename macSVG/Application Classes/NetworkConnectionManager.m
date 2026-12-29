@@ -1252,7 +1252,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     SCPDownload * scpDownload = [[SCPDownload alloc] init];
     NSError * sshError = NULL;
     NSData * fileData = [scpDownload execSCPDownloadHostaddr:hostAddrString port:portNumberString user:userNameString
-            password:passwordString scppath:urlFilePath sshError:&sshError];
+            password:passwordString scppath:[MacSVGServerPath transferPathForPath:urlFilePath] sshError:&sshError];
     
     // a failed download can also return empty data
     if ((fileData == NULL) || (sshError != NULL))
@@ -1320,7 +1320,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSError * sftpError = NULL;
     
     NSData * fileData = [sftpDownload execSFTPDownloadHostaddr:hostAddrString port:portNumberString user:userNameString
-            password:passwordString sftppath:urlFilePath sftpError:&sftpError];
+            password:passwordString sftppath:[MacSVGServerPath transferPathForPath:urlFilePath] sftpError:&sftpError];
 
     // a failed download can also return empty data
     if ((fileData == NULL) || (sftpError != NULL))
@@ -1392,7 +1392,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     }
 
     //NSData * fileData = [sftpDownload execSFTPDownloadHostaddr:hostAddrString user:userNameString
-    //        password:passwordString sftppath:urlFilePath sftpError:&sftpError];
+    //        password:passwordString sftppath:[MacSVGServerPath transferPathForPath:urlFilePath] sftpError:&sftpError];
     
     NSData * fileData = [svgString dataUsingEncoding:NSUTF8StringEncoding];
 
@@ -1432,321 +1432,179 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
 }
 
 //==================================================================================
-//	makeTemporaryFileWithSSHConnection:
+//	runServerCommand:networkConnectionDictionary:error:
 //==================================================================================
 
-- (NSString *)makeTemporaryFileWithSSHConnection:(NSDictionary *)networkConnectionDictionary
+// Returns what the command prints, or NULL if it fails, with what the server says about it.
+- (NSString *)runServerCommand:(NSString *)command
+        networkConnectionDictionary:(NSDictionary *)networkConnectionDictionary error:(NSError **)error
 {
-    NSString * result = NULL;
-    NSString * hostNameString = networkConnectionDictionary[@"hostName"];
     NSString * portNumberString = networkConnectionDictionary[@"portNumber"];
-    NSString * userNameString = networkConnectionDictionary[@"userName"];
-    NSString * passwordString = networkConnectionDictionary[@"password"];
-    NSString * urlFilePath = networkConnectionDictionary[@"urlFilePath"];
 
-    NSString * hostAddrString = hostNameString;
-    
-    NSString * fileName = urlFilePath.lastPathComponent;
+    DFSSHServer * server = [[DFSSHServer alloc] init];
+    [server setSSHHost:networkConnectionDictionary[@"hostName"] port:portNumberString.intValue
+            user:networkConnectionDictionary[@"userName"] key:@"" keypub:@"" password:networkConnectionDictionary[@"password"]];
 
-    int portNumber = portNumberString.intValue;
-
-    DFSSHServer *server = [[DFSSHServer alloc] init];
-
-    [server setSSHHost:hostAddrString port:portNumber
-            user:userNameString key:@"" keypub:@"" password:passwordString];
-
-    DFSSHConnector *connection = [[DFSSHConnector alloc] init];
-
+    DFSSHConnector * connection = [[DFSSHConnector alloc] init];
     [connection connect:server connectionType:[DFSSHConnectionType auto]];
 
-    if ([server connectionStatus] == YES)
+    if ([server connectionStatus] == NO)
     {
-        NSString * directoryPath = urlFilePath.stringByDeletingLastPathComponent;
-        NSString * nameTemplate = [fileName stringByAppendingString:@".XXXXXXXX"];
-    
-        // dry-run temporary name generation
-        NSNumber * timeoutNumber = @60.0;
-
-        NSString * mktempCommandString = [NSString
-                stringWithFormat:@"mktemp -u --tmpdir=%@ %@",
-                [MacSVGServerPath wordForPath:directoryPath], [MacSVGServerPath wordForPath:nameTemplate]];
-        
-        NSError * sshError = NULL;
-        NSString * tempFilePath = [SSHCommand execCommand:mktempCommandString server:server timeout:timeoutNumber sshError:&sshError];
-        
-        NSCharacterSet * whitespaceSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-        tempFilePath = [tempFilePath stringByTrimmingCharactersInSet:whitespaceSet];
-
-        tempFilePath = [tempFilePath stringByAppendingString:@".svg"];
-        
-        NSString * touchCommandString = [NSString
-                stringWithFormat:@"touch %@", [MacSVGServerPath wordForPath:tempFilePath]];
-        NSString * touchResult = [SSHCommand execCommand:touchCommandString server:server timeout:timeoutNumber sshError:&sshError];
-        #pragma unused(touchResult)
-
-        [connection closeSSH:server];
-
-        result = tempFilePath;
-    }
-    else
-    {
-        [self showNetworkError:server.connectionError message:@"The file failed to save to the SSH network connection."];
-    }
-    
-    return result;
-}
-
-//==================================================================================
-//	renameFile:toName:sshConnection:
-//==================================================================================
-
-- (BOOL)renameFile:(NSString *)existingFileName toName:(NSString *)newFileName
-        sshConnection:(NSDictionary *)networkConnectionDictionary
-{
-    BOOL result = NO;
-
-    NSString * hostNameString = networkConnectionDictionary[@"hostName"];
-    NSString * portNumberString = networkConnectionDictionary[@"portNumber"];
-    NSString * userNameString = networkConnectionDictionary[@"userName"];
-    NSString * passwordString = networkConnectionDictionary[@"password"];
-    //NSString * urlFilePath = [networkConnectionDictionary objectForKey:@"urlFilePath"];
-
-    NSString * hostAddrString = hostNameString;
-    
-    int portNumber = portNumberString.intValue;
-
-    DFSSHServer *server = [[DFSSHServer alloc] init];
-
-    [server setSSHHost:hostAddrString port:portNumber
-            user:userNameString key:@"" keypub:@"" password:passwordString];
-
-    DFSSHConnector *connection = [[DFSSHConnector alloc] init];
-
-    [connection connect:server connectionType:[DFSSHConnectionType auto]];
-
-    if ([server connectionStatus] == YES)
-    {
-        NSNumber * timeoutNumber = @60.0;
-        NSString * rename1CommandString = [NSString
-                stringWithFormat:@"mv %@ %@",
-                [MacSVGServerPath wordForPath:existingFileName], [MacSVGServerPath wordForPath:newFileName]];
-        NSError * sshError = NULL;
-        NSString * rename1Result = [SSHCommand execCommand:rename1CommandString
-                server:server timeout:timeoutNumber sshError:&sshError];
-        #pragma unused(rename1Result)
-
-        [connection closeSSH:server];
-
-        result = YES;
-    }
-    else
-    {
-        [self showConnectionError:server.connectionError forHost:hostNameString];
+        *error = server.connectionError ?: [NSError errorWithDomain:@"MacSVGNetworkError" code:1
+                userInfo:@{NSLocalizedDescriptionKey: @"The server did not accept the login. Check your user name and password."}];
+        return NULL;
     }
 
-    return result;
+    // Without this answer the connection was lost, and nobody knows if the command ran
+    NSString * finished = @"macSVG-done";
+    NSError * sshError = NULL;
+    NSString * answer = [SSHCommand execCommand:[NSString stringWithFormat:@"%@ && echo %@", command, finished]
+            server:server timeout:@60.0 sshError:&sshError];
+    [connection closeSSH:server];
+
+    if ((sshError == NULL) && ([answer containsString:finished] == NO))
+    {
+        sshError = [NSError errorWithDomain:@"MacSVGNetworkError" code:4
+                userInfo:@{NSLocalizedDescriptionKey: @"The connection to the server was lost."}];
+    }
+    if (sshError != NULL)
+    {
+        *error = sshError;
+        return NULL;
+    }
+    return [answer stringByReplacingOccurrencesOfString:finished withString:@""];
 }
 
 //==================================================================================
 //	saveDocument:networkConnectionDictionary:
 //==================================================================================
 
+// Returns YES only if the document is on the server, in its place. Shows an alert otherwise.
 - (BOOL)saveDocument:(MacSVGDocument *)macSVGDocument
         networkConnectionDictionary:(NSDictionary *)networkConnectionDictionary
 {
-    BOOL result = NO;
-    
-    NSString * networkAccessMethod = (self.workingConnectionDictionary)[@"connectionType"];
-    //NSString * urlFilePath = [self.workingConnectionDictionary objectForKey:@"urlFilePath"];
-    //NSString * hostNameString = [self.workingConnectionDictionary objectForKey:@"hostName"];
-    //NSString * portNumberString = [self.workingConnectionDictionary objectForKey:@"portNumber"];
-    //NSString * userNameString = [self.workingConnectionDictionary objectForKey:@"userName"];
-    //NSString * passwordString = [self.workingConnectionDictionary objectForKey:@"password"];
-    
-    if ([networkAccessMethod isEqualToString:@"SFTP Server"] == YES)
+    NSString * urlFilePath = networkConnectionDictionary[@"urlFilePath"];
+    NSError * error = NULL;
+
+    BOOL result = [self writeDocument:macSVGDocument networkConnectionDictionary:networkConnectionDictionary error:&error];
+    if (result == NO)
     {
-        result = [self saveDocumentWithSftpConnection:macSVGDocument
-                networkConnectionDictionary:networkConnectionDictionary];
+        [self showNetworkError:error message:[NSString stringWithFormat:
+                @"macSVG could not save \u201c%@\u201d to the network connection.", urlFilePath.lastPathComponent]];
     }
-    if ([networkAccessMethod isEqualToString:@"SSH Connection"] == YES)
-    {
-        result = [self saveDocumentWithScpConnection:macSVGDocument
-                networkConnectionDictionary:networkConnectionDictionary];
-    }
-    
     return result;
 }
 
 //==================================================================================
-//	saveDocumentWithSftpConnection:networkConnectionDictionary:
+//	writeDocument:networkConnectionDictionary:error:
 //==================================================================================
 
-- (BOOL)saveDocumentWithSftpConnection:(MacSVGDocument *)macSVGDocument
-        networkConnectionDictionary:(NSDictionary *)networkConnectionDictionary
+- (BOOL)writeDocument:(MacSVGDocument *)macSVGDocument
+        networkConnectionDictionary:(NSDictionary *)networkConnectionDictionary error:(NSError **)error
 {
-    BOOL result = NO;
-    NSError * networkError = NULL;
-    
-    //SFTPUploadWithBlocking * sftpUpload = [[SFTPUploadWithBlocking alloc] init];
-    SFTPUpload * sftpUpload = [[SFTPUpload alloc] init];
-    
+    NSString * networkAccessMethod = networkConnectionDictionary[@"connectionType"] ?:
+            (self.workingConnectionDictionary)[@"connectionType"];
+    BOOL usesSftp = [networkAccessMethod isEqualToString:@"SFTP Server"];
+    if ((usesSftp == NO) && ([networkAccessMethod isEqualToString:@"SSH Connection"] == NO))
+    {
+        *error = [NSError errorWithDomain:@"MacSVGNetworkError" code:2
+                userInfo:@{NSLocalizedDescriptionKey: @"Saving works with an SFTP Server or an SSH Connection."}];
+        return NO;
+    }
+
     NSString * hostNameString = networkConnectionDictionary[@"hostName"];
     NSString * portNumberString = networkConnectionDictionary[@"portNumber"];
     NSString * userNameString = networkConnectionDictionary[@"userName"];
     NSString * passwordString = networkConnectionDictionary[@"password"];
     NSString * urlFilePath = networkConnectionDictionary[@"urlFilePath"];
+    NSString * fileExtension = urlFilePath.pathExtension;
 
-    NSString * hostAddrString = hostNameString;
-    
-    NSString * fileName = urlFilePath.lastPathComponent;
-    NSString * fileExtension = fileName.pathExtension;
-
-    NSString * dataType = @"public.svg-image";
-    if ([fileExtension isEqualToString:@"xhtml"] == YES)
+    if ([@[@"svg", @"svgz", @"xhtml", @"html"] containsObject:fileExtension] == NO)
     {
-        dataType = @"public.xhtml";
+        *error = [NSError errorWithDomain:@"MacSVGNetworkError" code:3
+                userInfo:@{NSLocalizedDescriptionKey: @"The file name must end with .svg, .svgz, .xhtml or .html."}];
+        return NO;
     }
-    NSData * data = [macSVGDocument dataOfType:dataType error:&networkError];
-    
-    if ([fileExtension isEqualToString:@"svg"] == YES)
+
+    NSString * dataType = [fileExtension isEqualToString:@"xhtml"] ? @"public.xhtml" : @"public.svg-image";
+    NSError * dataError = NULL;
+    NSData * data = [macSVGDocument dataOfType:dataType error:&dataError];
+    if (usesSftp && [fileExtension isEqualToString:@"svg"] && (saveAsNetworkCompressedCheckboxButton.state == YES))
     {
-        if (saveAsNetworkCompressedCheckboxButton.state == YES)
+        data = [self gzipDeflate:data];
+    }
+    if (data == NULL)
+    {
+        *error = dataError;
+        return NO;
+    }
+
+    // The new file gets another name first, so that the old one stays if the connection is lost
+    NSString * temporaryPath = [urlFilePath stringByAppendingFormat:@".%08x.svg", arc4random()];
+    NSString * oldPath = [urlFilePath stringByAppendingString:@"~"];
+    NSString * fileWord = [MacSVGServerPath wordForPath:urlFilePath];
+    NSString * temporaryWord = [MacSVGServerPath wordForPath:temporaryPath];
+    NSString * oldWord = [MacSVGServerPath wordForPath:oldPath];
+
+    // fails if the folder does not exist or cannot be written
+    NSString * makeCommand = [NSString stringWithFormat:@"touch %@", temporaryWord];
+    if ([self runServerCommand:makeCommand networkConnectionDictionary:networkConnectionDictionary error:error] == NULL)
+    {
+        return NO;
+    }
+
+    NSString * transferPath = [MacSVGServerPath transferPathForPath:temporaryPath];
+    NSError * uploadError = NULL;
+    if (usesSftp)
+    {
+        uploadError = [[[SFTPUpload alloc] init] execSFTPUploadData:data hostaddr:hostNameString port:portNumberString
+                user:userNameString password:passwordString sftppath:transferPath];
+    }
+    else
+    {
+        uploadError = [[[SCPUpload alloc] init] execSCPUploadData:data hostaddr:hostNameString port:portNumberString
+                user:userNameString password:passwordString scppath:transferPath];
+    }
+
+    if (uploadError == NULL)
+    {
+        // Ask for the size, because not every server tells when it could not write all of the file
+        NSString * sizeCommand = [NSString stringWithFormat:@"wc -c < %@", temporaryWord];
+        NSString * size = [self runServerCommand:sizeCommand networkConnectionDictionary:networkConnectionDictionary error:&uploadError];
+        if ((size != NULL) && (size.integerValue != data.length))
         {
-            data = [self gzipDeflate:data];
+            uploadError = [NSError errorWithDomain:@"MacSVGNetworkError" code:5
+                    userInfo:@{NSLocalizedDescriptionKey: @"The file did not arrive complete on the server. Check that the server is not full."}];
         }
     }
-    
-    BOOL validExtensionFound = NO;
-    if ([fileExtension isEqualToString:@"svg"] == YES)
+
+    BOOL keptOldFile = NO;
+    if (uploadError == NULL)
     {
-        validExtensionFound = YES;
-    }
-    else if ([fileExtension isEqualToString:@"svgz"] == YES)
-    {
-        validExtensionFound = YES;
-    }
-    else if ([fileExtension isEqualToString:@"xhtml"] == YES)
-    {
-        validExtensionFound = YES;
-    }
-    else if ([fileExtension isEqualToString:@"html"] == YES)
-    {
-        validExtensionFound = YES;
-    }
-    
-    if (validExtensionFound == YES)
-    {
-        NSString * tempFilePath = [self makeTemporaryFileWithSSHConnection:networkConnectionDictionary];
-        
-        if (tempFilePath != NULL)
+        // The present file gets a tilde at the end of its name. There is none if the name is new.
+        NSString * keepCommand = [NSString stringWithFormat:@"mv %@ %@", fileWord, oldWord];
+        NSError * keepError = NULL;
+        keptOldFile = ([self runServerCommand:keepCommand networkConnectionDictionary:networkConnectionDictionary error:&keepError] != NULL);
+
+        NSString * placeCommand = [NSString stringWithFormat:@"mv %@ %@", temporaryWord, fileWord];
+        if ([self runServerCommand:placeCommand networkConnectionDictionary:networkConnectionDictionary error:&uploadError] != NULL)
         {
-            // upload file with temporary name
-            NSError * uploadError = [sftpUpload execSFTPUploadData:data hostaddr:hostAddrString port:portNumberString
-                    user:userNameString password:passwordString sftppath:tempFilePath];
-            
-            if (uploadError != NULL)
-            {
-                [self showNetworkError:uploadError message:@"macSVG could not save to the network connection."];
-                result = NO;
-            }
-            else
-            {
-                // rename existing file with tilde appended
-                NSString * replacedFilePath = [urlFilePath stringByAppendingString:@"~"];
-                [self renameFile:urlFilePath toName:replacedFilePath sshConnection:networkConnectionDictionary];
-            
-                // rename temporary file to final name
-                [self renameFile:tempFilePath toName:urlFilePath sshConnection:networkConnectionDictionary];
-                
-                result = YES;
-            }
+            return YES;
         }
     }
-    
-    return result;
-}
 
+    // Leave the server as it was
+    NSError * cleanUpError = NULL;
+    if (keptOldFile)
+    {
+        NSString * restoreCommand = [NSString stringWithFormat:@"mv %@ %@", oldWord, fileWord];
+        [self runServerCommand:restoreCommand networkConnectionDictionary:networkConnectionDictionary error:&cleanUpError];
+    }
+    NSString * removeCommand = [NSString stringWithFormat:@"rm -f %@", temporaryWord];
+    [self runServerCommand:removeCommand networkConnectionDictionary:networkConnectionDictionary error:&cleanUpError];
 
-//==================================================================================
-//	saveDocumentWithScpConnection:networkConnectionDictionary:
-//==================================================================================
-
-- (BOOL)saveDocumentWithScpConnection:(MacSVGDocument *)macSVGDocument
-        networkConnectionDictionary:(NSDictionary *)networkConnectionDictionary
-{
-    BOOL result = NO;
-    NSError * networkError = NULL;
-    
-    SCPUpload * scpUpload = [[SCPUpload alloc] init];
-    
-    //NSData * data = [macSVGDocument dataOfType:@"MacSVGDocument" error:&networkError];
-    
-    NSString * hostNameString = networkConnectionDictionary[@"hostName"];
-    NSString * portNumberString = networkConnectionDictionary[@"portNumber"];
-    NSString * userNameString = networkConnectionDictionary[@"userName"];
-    NSString * passwordString = networkConnectionDictionary[@"password"];
-    NSString * urlFilePath = networkConnectionDictionary[@"urlFilePath"];
-
-    NSString * hostAddrString = hostNameString;
-    
-    NSString * fileName = urlFilePath.lastPathComponent;
-    NSString * fileExtension = fileName.pathExtension;
-
-    NSString * dataType = @"public.svg-image";
-    if ([fileExtension isEqualToString:@"xhtml"] == YES)
-    {
-        dataType = @"public.xhtml";
-    }
-    NSData * data = [macSVGDocument dataOfType:dataType error:&networkError];
-    
-    BOOL validExtensionFound = NO;
-    if ([fileExtension isEqualToString:@"svg"] == YES)
-    {
-        validExtensionFound = YES;
-    }
-    else if ([fileExtension isEqualToString:@"svgz"] == YES)
-    {
-        validExtensionFound = YES;
-    }
-    else if ([fileExtension isEqualToString:@"xhtml"] == YES)
-    {
-        validExtensionFound = YES;
-    }
-    else if ([fileExtension isEqualToString:@"html"] == YES)
-    {
-        validExtensionFound = YES;
-    }
-    
-    if (validExtensionFound == YES)
-    {
-        NSString * tempFilePath = [self makeTemporaryFileWithSSHConnection:networkConnectionDictionary];
-        
-        if (tempFilePath != NULL)
-        {
-            // upload file with temporary name
-            NSError * uploadError = [scpUpload execSCPUploadData:data hostaddr:hostAddrString port:portNumberString user:userNameString
-                    password:passwordString scppath:tempFilePath];
-            
-            if (uploadError != NULL)
-            {
-                [self showNetworkError:uploadError message:@"macSVG could not save to the network connection."];
-                result = NO;
-            }
-            else
-            {
-                // rename existing file with tilde appended
-                NSString * replacedFilePath = [urlFilePath stringByAppendingString:@"~"];
-                [self renameFile:urlFilePath toName:replacedFilePath sshConnection:networkConnectionDictionary];
-            
-                // rename temporary file to final name
-                [self renameFile:tempFilePath toName:urlFilePath sshConnection:networkConnectionDictionary];
-                
-                result = YES;
-            }
-        }
-    }
-    
-    return result;
+    *error = uploadError;
+    return NO;
 }
 
 //==================================================================================
@@ -1968,9 +1826,22 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
 
 - (IBAction)saveAsNetworkConnectionSaveButtonAction:(id)sender
 {
-    [saveAsNetworkConnectionWindow orderOut:self];
-    
-    //[self saveFileListingItem:self];
+    NSDictionary * connectionDictionary = @{@"connectionType": saveAsNetworkConnectionTypePopUpButton.titleOfSelectedItem,
+            @"urlFilePath": saveAsNetworkUrlFilePathTextField.stringValue,
+            @"hostName": saveAsNetworkHostNameTextField.stringValue,
+            @"portNumber": saveAsNetworkPortNumberTextField.stringValue,
+            @"userName": saveAsNetworkUserNameTextField.stringValue,
+            @"password": saveAsNetworkPasswordTextField.stringValue};
+    self.workingConnectionDictionary = connectionDictionary;
+
+    MacSVGDocument * macSVGDocument = [self findFrontmostMacSVGDocument];
+
+    // the window stays open if it fails, so that the user can correct something
+    if ((macSVGDocument != NULL) && [self saveDocument:macSVGDocument networkConnectionDictionary:connectionDictionary])
+    {
+        macSVGDocument.networkConnectionDictionary = connectionDictionary;
+        [saveAsNetworkConnectionWindow orderOut:self];
+    }
 }
 
 //==================================================================================
@@ -2903,12 +2774,11 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     
     MacSVGDocument * macSVGDocument = [self findFrontmostMacSVGDocument];
     
-    macSVGDocument.networkConnectionDictionary = connectionDictionary;
-    
-    [self saveDocument:macSVGDocument
-            networkConnectionDictionary:macSVGDocument.networkConnectionDictionary];
-
-    [saveAsNetworkDirectoryBrowserWindow orderOut:self];
+    if ([self saveDocument:macSVGDocument networkConnectionDictionary:connectionDictionary])
+    {
+        macSVGDocument.networkConnectionDictionary = connectionDictionary;
+        [saveAsNetworkDirectoryBrowserWindow orderOut:self];
+    }
 }
 
 //==================================================================================
@@ -3278,6 +3148,12 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
                 
                 createFolderSuccess = YES;
             }
+            else
+            {
+                [self showNetworkError:directoryError message:[NSString stringWithFormat:
+                        @"The folder \u201c%@\u201d could not be made.", newFolderName]];
+                return;
+            }
         }
     }
 
@@ -3305,47 +3181,11 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         withSSHConnection:connectionDictionary
 {
     NSError * directoryError = NULL;
-
-    //NSString * networkAccessMethod = [self.workingConnectionDictionary objectForKey:@"connectionType"];
     NSString * oldNetworkDirectoryPath = (self.workingConnectionDictionary)[@"urlFilePath"];
-    NSString * hostNameString = (self.workingConnectionDictionary)[@"hostName"];
-    NSString * portNumberString = (self.workingConnectionDictionary)[@"portNumber"];
-    NSString * usernameString = (self.workingConnectionDictionary)[@"userName"];
-    NSString * passwordString = (self.workingConnectionDictionary)[@"password"];
 
-    NSString * hostAddrString = hostNameString;
-
-    int portNumber = portNumberString.intValue;
-
-    DFSSHServer *server = [[DFSSHServer alloc] init];   
-
-    [server setSSHHost:hostAddrString port:portNumber user:usernameString key:@"" keypub:@"" password:passwordString];
-
-    DFSSHConnector *connection = [[DFSSHConnector alloc] init];
-
-    [connection connect:server connectionType:[DFSSHConnectionType auto]];
-
-    if ([server connectionStatus] == YES)
-    {
-        NSString * newDirectoryPath = [oldNetworkDirectoryPath stringByAppendingPathComponent:directoryName];
-    
-        NSString * mkdirCommandString = [NSString stringWithFormat:@"mkdir %@", [MacSVGServerPath wordForPath:newDirectoryPath]];
-        
-        NSNumber * timeoutNumber = @60.0;
-        NSError * sshError = NULL;
-        NSString * lsDirectoryResult = [SSHCommand execCommand:mkdirCommandString
-                server:server timeout:timeoutNumber sshError:&sshError];
-        #pragma unused(lsDirectoryResult)
-    }
-    else
-    {
-        directoryError = server.connectionError;
-        if (directoryError == NULL)
-        {
-            NSString * errorString = [NSString stringWithFormat:@"SSH connection failed to initialize."];
-            directoryError = [NSError errorWithDomain:errorString code:7 userInfo:NULL];
-        }
-    }
+    NSString * newDirectoryPath = [oldNetworkDirectoryPath stringByAppendingPathComponent:directoryName];
+    NSString * mkdirCommandString = [NSString stringWithFormat:@"mkdir %@", [MacSVGServerPath wordForPath:newDirectoryPath]];
+    [self runServerCommand:mkdirCommandString networkConnectionDictionary:self.workingConnectionDictionary error:&directoryError];
     
     return directoryError;
 }

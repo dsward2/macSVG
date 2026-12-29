@@ -26,6 +26,9 @@ This is a test version. People who join a shared drawing can now edit it with yo
 * The Text Content Editor keeps each text in its place when an element also has child elements, such as `<tspan>`. Before, Save moved the text behind them.
 * Saving over SFTP or SSH works when a file or folder name has spaces, quotes or other special characters. Before, macSVG said the drawing was saved, but it was not. A command hidden in such a name can no longer run on the server.
 * With servers that ask for the password by keyboard-interactive login, macSVG no longer writes the password to its output.
+* SFTP and SSH: macSVG checks that the server is the right one before it sends your password. It asks the first time you connect to a server and shows its key fingerprint, and it warns you if the key changes later.
+* SFTP and SSH: Save says so if the file could not be written, did not arrive complete or could not be put in place, with the reason from the server, and the old file stays. The Save button of the Save With Network Connection window now saves; before, it only closed the window.
+* SFTP and SSH: file, folder and user names with accents and other non-English characters work. Before, they could crash macSVG.
 
 ## macSVG v2.0 beta 1 - December 2026
 

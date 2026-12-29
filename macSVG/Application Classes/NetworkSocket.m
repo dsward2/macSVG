@@ -4,6 +4,7 @@
 //
 
 #import "NetworkSocket.h"
+#import "macSVG-Swift.h"
 
 #include <sys/socket.h>
 #include <netdb.h>
@@ -206,7 +207,7 @@ int MacSVGConnectToHost(NSString * host, NSString * port, NSError ** error)
 
 // ================================================================
 
-int MacSVGStartSession(LIBSSH2_SESSION * session, int sock, NSError ** error)
+int MacSVGStartSession(LIBSSH2_SESSION * session, int sock, NSString * host, NSString * port, NSError ** error)
 {
     int wasBlocking = libssh2_session_get_blocking(session);
     libssh2_session_set_blocking(session, 0);
@@ -243,6 +244,19 @@ int MacSVGStartSession(LIBSSH2_SESSION * session, int sock, NSError ** error)
         setError(error, result, [NSString stringWithFormat:
                 @"A secure connection could not be started. Check that the port number is for SFTP or SSH. (%s, %d)",
                 (reason != NULL) ? reason : "no reason given", result]);
+    }
+    else
+    {
+        size_t length = 0;
+        int type = 0;
+        const char * key = libssh2_session_hostkey(session, &length, &type);
+        NSData * keyData = (key != NULL) ? [NSData dataWithBytes:key length:length] : [NSData data];
+        if ([MacSVGServerIdentity isTrustedHost:host port:(port ?: @"") key:keyData] == NO)
+        {
+            result = LIBSSH2_ERROR_KEY_EXCHANGE_FAILURE;
+            setError(error, result, @"The connection was canceled, because the server is not trusted. "
+                    "Your password was not sent.");
+        }
     }
     
     return result;
