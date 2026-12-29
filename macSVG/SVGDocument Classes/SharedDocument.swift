@@ -277,6 +277,8 @@ final class SharedDocumentFollower {
     private var waiting: [Int: SharingStep.Kind] = [:]
     private var waitingCopy: (copy: DocumentCopy, step: Int, lastEdit: Int)?
     private var needsCopy = true
+    /// The last step that the owner knows to be here. A lower number would look like a message that is late.
+    private var reported = -1
 
     private struct OwnEdit {
         var number: Int
@@ -357,7 +359,7 @@ final class SharedDocumentFollower {
         var received = step
         while waiting[received + 1] != nil { received += 1 }
         if needsCopy && waitingCopy != nil { return }
-        send(.have(step: received, needsCopy: needsCopy))
+        sendHave(received)
     }
 
     // MARK: - steps
@@ -365,7 +367,13 @@ final class SharedDocumentFollower {
     private func requestCopy() {
         needsCopy = true
         waiting = [:]
-        send(.have(step: step, needsCopy: true))
+        sendHave(step)
+    }
+
+    private func sendHave(_ received: Int) {
+        reported = max(reported, received)
+        // Steps that were here are gone, such as after a copy that was late. The owner may not have them anymore.
+        send(.have(step: reported, needsCopy: needsCopy || received < reported))
     }
 
     private func applyWaiting() {

@@ -83,6 +83,7 @@ final class EditUndoStep: NSObject {
             // A value without a position: the attribute was there before the change, and still is.
             // So an earlier command is enough to restore it, but it finds the new value.
             if let index = restored[attribute], value != nil && position == nil {
+                changes[index].keepChangeOfOthers(before: change)
                 changes[index].found = change.found
                 continue
             }
@@ -92,7 +93,7 @@ final class EditUndoStep: NSObject {
     }
 
     /// What Undo would do if nothing else has changed
-    var commands: [EditCommand] { presentInverses.compactMap { $0?.command } }
+    var placedCommands: [PlacedCommand] { presentInverses.compactMap { $0 } }
 
     /// The last change first. Nil in place of a change that someone else had made already.
     private var presentInverses: [PlacedCommand?] {
@@ -305,6 +306,8 @@ struct PlacedCommand: Codable, Hashable, Sendable {
     struct Found: Codable, Hashable, Sendable {
         /// The attribute, the tag name or the text
         fileprivate var value: String?
+        /// For an attribute with many parts, such as the points of a path, in a shared edit
+        fileprivate var changedParts: Set<String>?
         /// The `macsvgid` of the elements in the element to remove, and of itself
         fileprivate var elements: Set<String>?
         /// Where the node to move, to change or to remove is
@@ -322,6 +325,39 @@ struct PlacedCommand: Codable, Hashable, Sendable {
     /// The same change, with what `other` finds
     func finding(_ other: PlacedCommand) -> PlacedCommand {
         PlacedCommand(command: command, found: other.found)
+    }
+
+    /// What the command changes in an attribute with many parts. Nil if it changes the whole attribute.
+    var changedParts: Set<String>? {
+        if let parts = found.changedParts { return parts }
+        guard case let .setAttribute(_, name, value, _) = command, AttributeParts.canCompare(name) else { return nil }
+        return AttributeParts.changed(name, from: found.value, to: value)
+    }
+
+    /// Adds a later edit of the same attribute, see `SharedEdit.merge`.
+    mutating func addChangedParts(of later: PlacedCommand) {
+        guard let parts = later.found.changedParts else { found.changedParts = nil; return }
+        found.changedParts?.formUnion(parts)
+    }
+
+    /// For Undo of a drag: someone else can have changed other parts between two changes of the drag. `later` takes
+    /// back the later one, so it has the value with the change of the other person.
+    mutating func keepChangeOfOthers(before later: PlacedCommand) {
+        guard case let .setAttribute(element, name, value, position) = command, AttributeParts.canCompare(name),
+              case let .setAttribute(_, _, now, _) = later.command, now != found.value,
+              let parts = AttributeParts.changed(name, from: found.value, to: now),
+              let newValue = AttributeParts.replacing(parts, of: name, in: value, from: now) else { return }
+        command = .setAttribute(element: element, name: name, value: newValue, position: position)
+    }
+
+    /// For Undo of an edit that was applied again, after an edit of someone else. `self` takes it back as it is now,
+    /// and `first` as it was when it was made, which tells what the edit changed.
+    func restoringOnly(_ first: PlacedCommand) -> PlacedCommand {
+        var result = finding(first)
+        guard case let .setAttribute(element, name, value, position) = command, let parts = first.changedParts,
+              let newValue = AttributeParts.replacing(parts, of: name, in: first.found.value, from: value) else { return result }
+        result.command = .setAttribute(element: element, name: name, value: newValue, position: position)
+        return result
     }
 
     /// What happens if something else has changed the same thing
@@ -352,6 +388,10 @@ struct PlacedCommand: Codable, Hashable, Sendable {
             self.init(command: command, found: Found())
         default:
             self.init(command, in: document, index: index)
+        }
+        if case let .setAttribute(id, name, value, _) = command, AttributeParts.canCompare(name) {
+            let old = document.element(withID: id, index: index)?.attributeValue(name)
+            found.changedParts = AttributeParts.changed(name, from: old, to: value)
         }
     }
 
@@ -432,13 +472,24 @@ struct PlacedCommand: Codable, Hashable, Sendable {
         }
 
         switch command {
-        case let .setAttribute(id, name, value, _):
+        case let .setAttribute(id, name, value, position):
             let element = try element(id)
-            if rule == .share { return command }
+            func command(_ value: String?) -> EditCommand { .setAttribute(element: id, name: name, value: value, position: position) }
+            if rule == .share {
+                guard let parts = found.changedParts, let merged = AttributeParts.replacing(parts, of: name,
+                    in: element.attributeValue(name), from: value) else { return self.command }
+                return command(merged)
+            }
             let now = element.attributeValue(name)
-            if now == found.value { return command }
+            if now == found.value { return self.command }
             if now == value { return nil }
-            if rule == .goBack { return command }
+            // Someone else can have changed other points of the same path
+            if AttributeParts.canCompare(name), let parts = AttributeParts.changed(name, from: found.value, to: value),
+               let merged = AttributeParts.replacing(parts, of: name, in: now, from: value) {
+                if AttributeParts.isSame(parts, of: name, in: now, value) { return nil }
+                if rule == .goBack || AttributeParts.isSame(parts, of: name, in: now, found.value) { return command(merged) }
+            }
+            if rule == .goBack { return self.command }
             throw EditConflict.attribute(element, name)
 
         case let .setName(id, name):

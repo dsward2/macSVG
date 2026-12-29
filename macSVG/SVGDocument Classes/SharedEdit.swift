@@ -117,6 +117,7 @@ struct SharedEdit: Codable, Hashable, Sendable {
             // An attribute that was removed in between is at another place, so then both are needed
             if value != nil, let index = last[attribute], case let .setAttribute(_, _, .some, position) = commands[index].command {
                 commands[index].command = .setAttribute(element: id, name: name, value: value, position: position)
+                commands[index].addChangedParts(of: placed)
                 continue
             }
             last[attribute] = commands.count
@@ -291,7 +292,7 @@ final class SharedEditOrigin {
         }
         switch target {
         // The step can have changed the value again since
-        case .attribute, .name: return inverse.finding(change)
+        case .attribute, .name: return inverse.restoringOnly(change)
         case .place, .removed: return inverse
         }
     }

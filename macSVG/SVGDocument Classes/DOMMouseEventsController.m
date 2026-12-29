@@ -1733,8 +1733,49 @@
 
 - (BOOL)isMovingPoint
 {
+    return self.isHoldingPoint && (mouseMoveCount > 0);
+}
+
+// The mouse button is down on a point, which may not have moved yet.
+- (BOOL)isHoldingPoint
+{
     return (macSVGDocumentWindowController.currentToolMode == toolModeCrosshairCursor) &&
-            (self.mouseMode == MOUSE_DRAGGING) && (mouseMoveCount > 0);
+            (self.mouseMode == MOUSE_DRAGGING);
+}
+
+//==================================================================================
+//	keepHeldPointWhile:
+//==================================================================================
+
+// The changes of others also reload the editors, and the Path Element Editor then selects another point.
+- (void)keepHeldPointWhile:(void (NS_NOESCAPE ^)(void))changes
+{
+    BOOL isHoldingPoint = self.isHoldingPoint;
+    NSXMLElement * pathElement = self.svgPathEditor.selectedPathElement;
+    NSUInteger segmentCount = self.svgPathEditor.pathSegmentsArray.count;
+    NSInteger pathSegmentIndex = self.svgPathEditor.pathSegmentIndex;
+    NSString * pathEditingKey = self.svgPathEditor.pathEditingKey;
+    NSInteger polylinePointIndex = self.svgPolylineEditor.polylinePointIndex;
+    NSXMLElement * polylineElement = self.svgPolylineEditor.selectedPolylineElement;
+    NSUInteger pointCount = self.svgPolylineEditor.polylinePointsArray.count;
+    
+    changes();
+    
+    if (isHoldingPoint == NO || self.isHoldingPoint == NO)
+    {
+        return;
+    }
+    if (pathElement != nil && self.svgPathEditor.selectedPathElement == pathElement
+            && self.svgPathEditor.pathSegmentsArray.count == segmentCount)
+    {
+        self.svgPathEditor.pathSegmentIndex = pathSegmentIndex;
+        self.svgPathEditor.pathEditingKey = pathEditingKey;
+    }
+    if (polylineElement != nil && self.svgPolylineEditor.selectedPolylineElement == polylineElement
+            && self.svgPolylineEditor.polylinePointsArray.count == pointCount)
+    {
+        self.svgPolylineEditor.polylinePointIndex = polylinePointIndex;
+    }
 }
 
 //==================================================================================

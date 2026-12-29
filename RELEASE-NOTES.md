@@ -6,11 +6,14 @@
 
 * **Share a drawing over the internet, without a VPN.** In the Share window, turn on "Allow people on the internet". It is off each time you start. macSVG asks your router to open one port, puts the internet address in the invitation link, and closes the port when you stop sharing or quit. If your router cannot do that, open a port yourself and type its number. When someone asks to join from the internet, macSVG shows their address. This does not work if your internet provider shares one address among several customers; macSVG says so if the router reports it.
 * After ten wrong invitation codes, or three requests that you declined, macSVG ignores that address for 10 minutes. Those who have joined stay.
+* **Two people can change the same path.** Each one can drag other points of the same path, polyline or polygon at the same time, and Undo only takes back your own points. The same goes for different properties in a `style` attribute. Before, the later change replaced the whole path or style.
 
 ### Changed
 
+* Sharing needs macSVG 2.0 beta 3 on all Macs. A Mac with an earlier beta gets a message that the versions do not fit.
+* A Mac that joined could stop getting changes, if it needed a new copy of the drawing just while a drag of its own was going on.
 * What you are typing stays when an AI app changes the drawing on the same Mac. If the AI app changes the same value or deletes the element, macSVG tells you. An AI app no longer switches back to the arrow tool, unless you are drawing something at that moment.
-* Undo and Redo in a shared drawing: if someone else's change was on its way when you pressed Undo, macSVG now also asks before going back past it. This works when the Mac that shares the drawing has this version.
+* Undo and Redo in a shared drawing: if someone else's change was on its way when you pressed Undo, macSVG now also asks before going back past it.
 
 ## macSVG v2.0 beta 2 - December 2026
 

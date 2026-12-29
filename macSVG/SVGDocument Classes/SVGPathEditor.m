@@ -1207,6 +1207,28 @@
 }
 
 //==================================================================================
+//	updateOtherPointsFromXMLElement
+//==================================================================================
+
+// While a point is dragged: takes the points of the document, where someone else can have moved another one.
+// Returns NO if someone else has added or removed points.
+- (BOOL)updateOtherPointsFromXMLElement:(NSXMLElement *)pathElement
+{
+    NSString * pathString = [pathElement attributeForName:@"d"].stringValue;
+    if ([pathString isEqualToString:[self buildPathStringWithPathSegmentsArray:self.pathSegmentsArray]])
+    {
+        return YES;
+    }
+    NSMutableArray * newPathSegmentsArray = [self buildPathSegmentsArrayWithPathString:pathString];
+    if (newPathSegmentsArray.count == self.pathSegmentsArray.count)
+    {
+        [self.pathSegmentsArray setArray:newPathSegmentsArray];
+        return YES;
+    }
+    return NO;
+}
+
+//==================================================================================
 //	endPointForSegmentIndex:pathSegmentsArray:
 //==================================================================================
 

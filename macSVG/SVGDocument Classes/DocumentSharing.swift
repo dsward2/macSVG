@@ -68,7 +68,7 @@ final class DocumentSharing: NSObject {
     private var people: SharedPeople?
     private var display: OthersDisplay?
     /// What the present drag has changed
-    private var dragged: Set<String> = []
+    private var dragged = DraggedElements()
     /// The present drag began on something that someone else holds. It does nothing until its end.
     private var isDragRefused = false
     /// An element whose XML text is open
@@ -316,7 +316,7 @@ final class DocumentSharing: NSObject {
     private func updateOwnActivity() {
         guard let document, let people else { return }
         if !document.isBusyWithDrag {
-            dragged = []
+            dragged = DraggedElements()
             isDragRefused = false
         }
         guard let xml = document.svgXmlDocument else { return }
@@ -327,8 +327,10 @@ final class DocumentSharing: NSObject {
                 people.own.selection = Array(ElementHolds.outermost(selection, in: xml).prefix(SharedActivity.largestCount))
             }
         }
-        let held = ElementHolds.limited(dragged.union([elementInTextEditor].compactMap { $0 }), in: xml)
+        let held = ElementHolds.limited(dragged.elements.union([elementInTextEditor].compactMap { $0 }), in: xml)
         if held != people.own.held { people.own.held = held }
+        let parts = dragged.parts.filter { $0.key != elementInTextEditor }
+        if parts != people.own.heldParts ?? [:] { people.own.heldParts = parts.isEmpty ? nil : parts }
     }
 
     /// The other person, if there was only one until now. Nobody else can have changed something then.
@@ -357,12 +359,12 @@ final class DocumentSharing: NSObject {
         let isDrag = document.isBusyWithDrag
         guard let error = ElementHolds.error(for: commands, people: people.others, in: xml) else {
             if isDrag && isDragRefused { throw CocoaError(.userCancelled) }
-            if isDrag { dragged.formUnion(ElementHolds.elementsChanged(by: commands)) }
+            if isDrag { dragged.add(commands, in: xml) }
             return
         }
         if isDrag {
             isDragRefused = true
-            dragged = []
+            dragged = DraggedElements()
         }
         document.showRefusals([error.localizedDescription], texts: [])
         throw error
@@ -385,7 +387,7 @@ final class DocumentSharing: NSObject {
     @objc(isUndoStepHeld:)
     func isHeld(_ step: EditUndoStep) -> Bool {
         guard let xml = document?.svgXmlDocument, let people,
-              let error = ElementHolds.error(for: step.commands, people: people.others, in: xml) else { return false }
+              let error = ElementHolds.error(for: step.placedCommands, people: people.others, in: xml) else { return false }
         document?.showRefusals([error.localizedDescription], texts: [])
         return true
     }

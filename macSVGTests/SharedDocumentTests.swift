@@ -68,7 +68,7 @@ final class SharedDocumentTests: XCTestCase {
             repeat {
                 for number in 1...60 + 10 * delay { run(checks: number.isMultiple(of: 3)) }
                 rounds += 1
-            } while rounds < 30 && followers.contains { $0.follower.hasUnconfirmedEdits }
+            } while rounds < 30 && followers.contains { $0.follower.hasUnconfirmedEdits || $0.follower.step != owner.step }
         }
 
         /// 0 is the owner.
@@ -147,7 +147,7 @@ final class SharedDocumentTests: XCTestCase {
             let document = try XCTUnwrap(document, message, line: line)
             for (name, text) in [("document", try nodes(document)), ("window", try nodes(try XCTUnwrap(network.apps[index].shown)))] where text != expected {
                 let start = max(0, zip(text, expected).prefix { $0 == $1 }.count - 150)
-                return XCTFail("\(message), \(name) \(index): \(text.dropFirst(start).prefix(300)) is not \(expected.dropFirst(start).prefix(300))", line: line)
+                return XCTFail("\(message), steps \([network.owner.step] + network.followers.map(\.follower.step)), unconfirmed \(network.followers.map(\.follower.hasUnconfirmedEdits)), \(name) \(index): \(text.dropFirst(start).prefix(300)) is not \(expected.dropFirst(start).prefix(300))", line: line)
             }
             XCTAssertEqual(document.editFingerprint, network.owner.document.editFingerprint, message, line: line)
         }
@@ -590,6 +590,133 @@ final class SharedDocumentTests: XCTestCase {
         }
     }
 
+    // MARK: - points of a path
+
+    private static let withPoints = """
+        <svg macsvgid="root"><path macsvgid="p" d="M0 0L1 0L2 0L3 0L4 0L5 0"/><polyline macsvgid="q" points="0,0 1,0 2,0 3,0 4,0 5,0"/>\
+        <rect macsvgid="r" style="a0:0;a1:0;a2:0;a3:0;a4:0;a5:0"/></svg>
+        """
+    private static let pointAttributes = [("p", "d"), ("q", "points"), ("r", "style")]
+
+    private func numbers(_ values: [Int], _ name: String) -> String {
+        values.enumerated().map { index, value in
+            switch name {
+            case "d": "\(index == 0 ? "M" : "L")\(index),\(value) "
+            case "points": "\(index),\(value) "
+            default: "a\(index):\(value);"
+            }
+        }.joined()
+    }
+
+    private func values(_ text: String?, _ name: String) -> [Int] {
+        guard let text else { return [] }
+        if name == "style" { return text.split(separator: ";").compactMap { Int($0.split(separator: ":")[1]) } }
+        return text.matches(of: /[\d.]+[ ,]+(\d+)/).compactMap { Int($0.output.1) }
+    }
+
+    /// Three people, and each one changes other points. Nothing is lost, and Undo works as if they were alone.
+    func testEveryoneHasOwnPoints() throws {
+        for seed in seeds(1...60) {
+            let document = try OutlineXMLDocument(xmlString: Self.withPoints)
+            let network = Network(document, followers: 2, seed: seed)
+            network.settle()
+            if seed > 5 { (network.loss, network.twice, network.delay) = (0.2, 0.2, 6) }
+            var random = Generator(state: UInt64(seed)), redo: [[EditUndoStep]] = [[], [], []]
+            // What each person did, by attribute and point
+            var states = Array(repeating: [[Int]](repeating: Array(repeating: 0, count: 6), count: 3), count: 3)
+            var undoStates: [[[[Int]]]] = [[], [], []], redoStates: [[[[Int]]]] = [[], [], []]
+            for number in 1...80 {
+                for person in 0...2 {
+                    guard let document = network.documents[person] else { continue }
+                    switch Int.random(in: 0..<8, using: &random) {
+                    case 0...2:
+                        let attribute = Int.random(in: 0...2, using: &random), (id, name) = Self.pointAttributes[attribute]
+                        let point = person + 3 * Int.random(in: 0...1, using: &random)
+                        undoStates[person].append(states[person])
+                        redoStates[person] = []; redo[person] = []
+                        for part in 1...Int.random(in: 1...3, using: &random) {
+                            var now = values(document.element(withID: id, index: nil)?.attributeValue(name), name)
+                            guard now.count == 6 else { return XCTFail("seed \(seed): \(now)") }
+                            now[point] = number * 100 + person * 10 + part
+                            states[person][attribute][point] = now[point]
+                            let step = part > 1 ? network.apps[person].steps.popLast() : nil
+                            XCTAssertTrue(network.edit(person, [.setAttribute(element: id, name: name, value: numbers(now, name))]))
+                            if let step, let last = network.apps[person].steps.popLast() {
+                                step.add(last.inverse)
+                                network.apps[person].steps.append(step)
+                            }
+                            // The others send something in the middle of a drag
+                            if Bool.random(using: &random) { network.run() }
+                        }
+                    case 3 where !undoStates[person].isEmpty && network.apps[person].notUndone.isEmpty:
+                        guard let result = network.undo(person) else { return XCTFail("seed \(seed)") }
+                        XCTAssertEqual(result.conflicts, [], "seed \(seed)")
+                        redo[person].append(result.redo)
+                        redoStates[person].append(states[person])
+                        states[person] = undoStates[person].removeLast()
+                    case 4 where !redo[person].isEmpty:
+                        guard let result = network.undo(person, redo[person].removeLast(), isRedo: true) else { return XCTFail("seed \(seed)") }
+                        XCTAssertEqual(result.conflicts, [], "seed \(seed)")
+                        network.apps[person].steps.append(result.redo)
+                        undoStates[person].append(states[person])
+                        states[person] = redoStates[person].removeLast()
+                    default: break
+                    }
+                    // An Undo that has to start again would need the lists of the app
+                    if person > 0, network.apps[person].notUndone.isEmpty, network.followers[person - 1].follower.hasUnconfirmedEdits,
+                       Int.random(in: 0..<3, using: &random) == 0 { network.settle() }
+                }
+                network.run(checks: number.isMultiple(of: 5))
+                if network.apps.contains(where: { !$0.notUndone.isEmpty }) { break }
+            }
+            network.settle()
+            try checkSame(network, "seed \(seed)")
+            // A step that did not happen is on the list again, so then only the others can be compared
+            for person in 0...2 where network.apps[person].notUndone.isEmpty {
+                XCTAssertEqual(network.apps[person].refused, [], "seed \(seed)")
+                for (attribute, (id, name)) in Self.pointAttributes.enumerated() {
+                    let now = values(network.owner.document.element(withID: id, index: nil)?.attributeValue(name), name)
+                    for point in [person, person + 3] {
+                        XCTAssertEqual(now.indices.contains(point) ? now[point] : -1, states[person][attribute][point], "seed \(seed), \(name), person \(person), point \(point)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Everyone changes everything, also the number of points. All copies stay the same.
+    func testRandomPoints() throws {
+        for seed in seeds(1...60) {
+            let network = Network(try OutlineXMLDocument(xmlString: Self.withPoints), followers: 2, seed: seed)
+            network.settle()
+            (network.loss, network.twice, network.delay) = (0.2, 0.2, 6)
+            var random = Generator(state: UInt64(seed))
+            for number in 1...100 {
+                for person in 0...2 {
+                    guard let document = network.documents[person] else { continue }
+                    let (id, name) = Self.pointAttributes.randomElement(using: &random)!
+                    var now = values(document.element(withID: id, index: nil)?.attributeValue(name), name)
+                    switch Int.random(in: 0..<12, using: &random) {
+                    case 0...3 where !now.isEmpty:
+                        for part in 1...2 {
+                            now[Int.random(in: 0..<now.count, using: &random)] = Int.random(in: 0...3, using: &random) + part
+                            network.edit(person, [.setAttribute(element: id, name: name, value: numbers(now, name))])
+                        }
+                    case 4: network.edit(person, [.setAttribute(element: id, name: name, value: numbers(now + [number], name))])
+                    case 5 where now.count > 1: network.edit(person, [.setAttribute(element: id, name: name, value: numbers(now.dropLast(), name))])
+                    case 6: network.edit(person, [.setAttribute(element: id, name: name, value: nil)])
+                    case 7, 8: network.undo(person)
+                    default: break
+                    }
+                }
+                network.run(checks: number.isMultiple(of: 5))
+            }
+            network.settle()
+            try checkSame(network, "seed \(seed)")
+            XCTAssertEqual(network.copies, 2, "seed \(seed)")
+        }
+    }
+
     // MARK: - people
 
     /// One owner and some others, whose messages arrive when the test says so
@@ -707,6 +834,76 @@ final class SharedDocumentTests: XCTestCase {
         people.followers[0].own.held = ["a"]
         people.settle()
         XCTAssertEqual([people.holders(nil), people.holders(0), people.holders(1)], [["Bob"], ["Owner", "Bob"], ["Owner"]])
+    }
+
+    /// Two people can drag different points of the same path.
+    func testHoldsOfPoints() throws {
+        let document = try OutlineXMLDocument(xmlString: Self.withPoints), people = People(document, ["Ann", "Bob"])
+        people.settle()
+        func hold(_ person: Int, _ parts: Set<String>) {
+            people.followers[person].own.held = ["p"]
+            people.followers[person].own.heldParts = ["p": HeldParts(attribute: "d", parts: parts)]
+        }
+        func path(_ point: Int) -> EditCommand {
+            var points = Array(repeating: 0, count: 6)
+            points[point] = 9
+            return change("p", "d", numbers(points, "d"))
+        }
+        hold(0, ["1"])
+        hold(1, ["2", "3"])
+        people.settle()
+        XCTAssertEqual([people.holders(nil), people.holders(0), people.holders(1)], [["Ann", "Bob"], ["Bob"], ["Ann"]])
+        XCTAssertEqual((0..<6).map { people.canChange(nil, [path($0)]) }, [true, false, false, false, true, true])
+        XCTAssertEqual((0..<4).map { people.canChange(1, [path($0)]) }, [true, false, true, true])
+        for command in [change("p", "d", "M0 0"), change("p", "d", nil), change("p", "fill", "red"), .remove(node: .element("p")),
+                        .remove(node: .element("root")), .move(node: .element("p"), to: EditPlace(parent: "root", index: 2))] {
+            XCTAssertFalse(people.canChange(nil, [command]), "\(command)")
+        }
+        XCTAssertTrue(people.canChange(nil, [change("q", "points", "0 0")]))
+
+        // The drag of Bob comes to the point that Ann holds
+        hold(1, ["1", "2", "3"])
+        people.settle()
+        XCTAssertEqual(people.holders(nil), ["Ann"])
+        // Ann holds the whole path
+        people.followers[1].own = SharedActivity()
+        people.followers[0].own.heldParts = nil
+        people.settle()
+        hold(1, ["4"])
+        people.settle()
+        XCTAssertEqual(people.holders(nil), ["Ann"])
+        XCTAssertFalse(people.canChange(nil, [path(5)]))
+        // The owner holds what is around it
+        people.followers[0].own = SharedActivity()
+        people.followers[1].own = SharedActivity()
+        people.owner.own.held = ["root"]
+        people.settle()
+        hold(1, ["4"])
+        people.settle()
+        XCTAssertEqual(people.holders(nil), [])
+        XCTAssertFalse(people.canChange(1, [path(4)]))
+    }
+
+    func testDraggedElements() throws {
+        let document = try OutlineXMLDocument(xmlString: Self.withPoints)
+        var dragged = DraggedElements()
+        func drag(_ points: [Int]) throws {
+            let command = change("p", "d", numbers(points, "d"))
+            dragged.add([command], in: document)
+            _ = try command.apply(to: document)
+        }
+        try drag([0, 5, 0, 0, 0, 0])
+        XCTAssertEqual(dragged.parts, ["p": HeldParts(attribute: "d", parts: ["1"])])
+        try drag([0, 6, 7, 0, 0, 0])
+        XCTAssertEqual(dragged.parts, ["p": HeldParts(attribute: "d", parts: ["1", "2"])])
+        try drag([0, 6, 7, 0, 0])
+        XCTAssertEqual(dragged.parts, [:])
+        try drag([0, 6, 8, 0, 0])
+        XCTAssertEqual(dragged.parts, [:], "still the whole path")
+        XCTAssertEqual(dragged.elements, ["p"])
+        dragged.add([change("q", "points", numbers([1, 0, 0, 0, 0, 0], "points")), change("q", "x", "1"), change("r", "y", "1")], in: document)
+        XCTAssertEqual(dragged.parts, [:])
+        XCTAssertEqual(dragged.elements, ["p", "q", "r"])
     }
 
     /// The first edit of a drag can be on its way when someone else begins to drag the same element.
@@ -927,6 +1124,23 @@ final class SharedDocumentTests: XCTestCase {
         network.settle()
         try checkSame(network)
         XCTAssertNotNil(network.documents[2]?.elements(withIDs: ["ts"])["ts"])
+    }
+
+    /// Someone needs a new copy while steps wait for the end of a drag. The owner knows that these have arrived.
+    func testCopyWhileStepsWait() throws {
+        let network = Network(try OutlineXMLDocument(xmlString: Self.shared), followers: 1)
+        network.settle()
+        let app = network.followers[0].app, follower = network.followers[0].follower
+        app.sharedDocumentIsBusy = true
+        network.edit(0, [.remove(node: .element("a"))])
+        for _ in 1...6 { network.run(checks: true) }
+        XCTAssertLessThan(follower.step, network.owner.step)
+        // An answer that cannot be right makes it ask for a copy
+        follower.receive(.step(SharingStep(number: follower.step + 1, kind: .own(edit: 99))))
+        app.sharedDocumentIsBusy = false
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(network.copies, 2)
     }
 
     /// Something changes a copy without a command: the fingerprint finds that.

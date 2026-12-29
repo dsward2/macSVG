@@ -180,7 +180,7 @@ private extension Data {
 /// The first message of the person who wants to join. Newer versions of macSVG must keep the present fields.
 struct SharingRequest: Codable, Hashable, Sendable {
     /// Changes when older versions could not understand the messages anymore
-    static let currentFormat = 3
+    static let currentFormat = 4
 
     var format = currentFormat
     var name: String

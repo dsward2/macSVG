@@ -79,6 +79,7 @@
 - (void)updatePathInDOMForElement:(DOMElement *)pathElement pathSegmentsArray:(NSArray *)aPathSegmentsArray updatePathLength:(BOOL)updatePathLength;
 
 - (void)buildPathSegmentsArray:(NSXMLElement *)pathElement;
+- (BOOL)updateOtherPointsFromXMLElement:(NSXMLElement *)pathElement;
 
 - (NSMutableArray *)buildPathSegmentsArrayWithPathString:(NSString *)pathString;
 - (NSString *)buildPathStringWithPathSegmentsArray:(NSArray *)aPathSegmentsArray;

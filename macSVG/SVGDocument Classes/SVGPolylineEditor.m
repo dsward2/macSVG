@@ -220,6 +220,24 @@
 }
 
 //==================================================================================
+//	updateOtherPointsFromXMLElement
+//==================================================================================
+
+// While a point is dragged: takes the points of the document, where someone else can have moved another one.
+// Returns NO if someone else has added or removed points.
+- (BOOL)updateOtherPointsFromXMLElement:(NSXMLElement *)polylineElement
+{
+    NSString * pointsString = [polylineElement attributeForName:@"points"].stringValue;
+    NSMutableArray * newPolylinePointsArray = [self buildPolylinePointsArrayWithPointsString:pointsString];
+    if (newPolylinePointsArray.count == self.polylinePointsArray.count)
+    {
+        [self.polylinePointsArray setArray:newPolylinePointsArray];
+        return YES;
+    }
+    return NO;
+}
+
+//==================================================================================
 //	makeHandleCircleDOMElementWithX1:y1:x2:y2:
 //==================================================================================
 

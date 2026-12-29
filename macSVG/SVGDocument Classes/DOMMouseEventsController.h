@@ -124,6 +124,8 @@ enum {
 - (void) endPolylineDrawing;
 - (void) updateDocumentWhileDrawing;
 @property (readonly) BOOL isMovingPoint;    // with the crosshair tool
+@property (readonly) BOOL isHoldingPoint;   // the same, also before it moves
+- (void)keepHeldPointWhile:(void (NS_NOESCAPE ^)(void))changes;
 @property (readonly) BOOL drawsWithEditCommands;    // a drawing tool is changing the document
 - (void) endLineDrawing;
 - (void) removeFreehandPreview;

@@ -2399,13 +2399,28 @@ function deltaTransformPoint(matrix, x, y) {
     {
         return;
     }
-    if (self.domMouseEventsController.isMovingPoint)
-    {
-        return;     // the editor of the point makes them, and it still needs its list of points
-    }
-    
     SVGPathEditor * pathEditor = self.domMouseEventsController.svgPathEditor;
     SVGPolylineEditor * polylineEditor = self.domMouseEventsController.svgPolylineEditor;
+    if (self.domMouseEventsController.isHoldingPoint)
+    {
+        // The editor of the point writes all points with its next change, so it needs those that someone else has
+        // moved. It must not forget which point it is.
+        if (element == pathEditor.selectedPathElement && [pathEditor updateOtherPointsFromXMLElement:element])
+        {
+            [pathEditor makePathHandlesForXMLElement:element];
+            return;
+        }
+        if (element == polylineEditor.selectedPolylineElement && [polylineEditor updateOtherPointsFromXMLElement:element])
+        {
+            [polylineEditor makePolylineHandlesForXMLElement:element];
+            return;
+        }
+        if (self.domMouseEventsController.isMovingPoint)
+        {
+            return;     // the editor makes the handles
+        }
+    }
+    
     SVGLineEditor * lineEditor = self.domMouseEventsController.svgLineEditor;
     
     if (element == pathEditor.selectedPathElement)

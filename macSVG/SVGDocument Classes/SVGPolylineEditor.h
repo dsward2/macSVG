@@ -52,6 +52,7 @@
 - (void)updatePolylineInDOMForElement:(DOMElement *)polylineElement polylinePointsArray:(NSArray *)aPolylinePointsArray;
 
 - (void)buildPolylinePointsArray:(NSXMLElement *)polylineElement;
+- (BOOL)updateOtherPointsFromXMLElement:(NSXMLElement *)polylineElement;
 
 - (NSMutableArray *)buildPolylinePointsArrayWithPointsString:(NSString *)pointsString;
 - (NSString *)buildStringWithPolylinePointsArray:(NSArray *)aPolylinePointsArray;

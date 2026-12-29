@@ -1955,7 +1955,9 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [self.editCommandCheck didApply:commands];
     self.hasChangesOfOthers = YES;
     [self.macSVGDocumentWindowController.editorUIFrameController showChangesOfOthers:^{
-        [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+        [self.macSVGDocumentWindowController.svgWebKitController.domMouseEventsController keepHeldPointWhile:^{
+            [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+        }];
     }];
     if (commands.canChangeScripts || (self.othersMayEdit && commands.canAddLinks))
     {
