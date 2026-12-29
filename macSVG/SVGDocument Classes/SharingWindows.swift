@@ -25,12 +25,13 @@ enum SharingName {
 @MainActor
 @Observable
 @objc(MacSVGShareWindow)
-final class ShareWindow: NSObject {
+final class ShareWindow: NSObject, NSWindowDelegate {
     @ObservationIgnored private static var open: [ShareWindow] = []
 
     @ObservationIgnored private weak var document: SharableDocument?
     @ObservationIgnored private var window: NSWindow?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private let typingUndoManager = UndoManager()
     fileprivate var host: SharingHost?
     var name = SharingName.current
 
@@ -55,6 +56,7 @@ final class ShareWindow: NSObject {
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
         window.isRestorable = false
+        window.delegate = self
         window.center()
         self.window = window
         Self.open.append(self)
@@ -67,6 +69,12 @@ final class ShareWindow: NSObject {
                 $0.forget()
             }
         }
+    }
+
+    /// Undo and Redo in this window are for the drawing, except while someone types the name
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        if let text = window.firstResponder as? NSText, text.isEditable { return typingUndoManager }
+        return document?.windowForSheet?.undoManager ?? typingUndoManager
     }
 
     private func observe(_ window: NSWindow, _ action: @escaping @MainActor (ShareWindow) -> Void) {

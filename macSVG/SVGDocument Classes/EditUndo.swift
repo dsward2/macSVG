@@ -5,7 +5,18 @@
 //  Copyright © 2026 ArkPhone LLC. All rights reserved.
 //
 
-import Foundation
+import AppKit
+
+/// What to do with a step if someone else has changed the same thing since
+@objc(MacSVGEditUndoAnswer)
+enum EditUndoAnswer: Int {
+    /// Nobody was asked. Takes back what nobody else has changed.
+    case none
+    /// Also takes back what is different now, with the change of someone else
+    case goBack
+    /// Takes back what nobody else has changed, after the question
+    case rest
+}
 
 /// What one Undo takes back. A drag or a slider adds all its changes to one step.
 ///
@@ -15,6 +26,9 @@ import Foundation
 final class EditUndoStep: NSObject {
     /// The commands that take back all changes if nothing else has changed, the last change first.
     @objc var inverse: EditCommandList { EditCommandList(inverses: changes.reversed()) }
+
+    /// For the next `takeBack`
+    @objc var answer = EditUndoAnswer.none
 
     /// Each command takes back one change. The last change is the last one here.
     private var changes: [PlacedCommand] = []
@@ -81,6 +95,39 @@ final class EditUndoStep: NSObject {
         }
     }
 
+    /// What to ask before Undo, or nil if there is nothing to ask. Does not change the document.
+    @objc(questionInXMLDocument:)
+    func question(in document: XMLDocument) -> EditUndoQuestion? {
+        guard answer == .none else { return nil }
+        let inverses = presentInverses
+        var attributes: Set<Attribute> = []
+        let areSeparateAttributes = inverses.allSatisfy {
+            guard let command = $0?.command else { return true }
+            guard case let .setAttribute(element, name, _, _) = command else { return false }
+            return attributes.insert(Attribute(element: element, name: name)).inserted
+        }
+        if areSeparateAttributes {
+            // The usual case, such as a drag. Each one can be looked at without the others.
+            let index = ElementIndex(document, for: inverses.compactMap { $0?.command })
+            var changedTexts: Set<String?> = [], texts: [String] = [], isWhole = true, canGoBack = false
+            for inverse in inverses {
+                do {
+                    guard let inverse else { continue }
+                    if try inverse.command(for: document, index: index, rule: .undo, changedTexts: &changedTexts) != nil { isWhole = false }
+                } catch {
+                    guard let conflict = error as? EditConflict else { continue }
+                    canGoBack = canGoBack || conflict.canGoBack
+                    if !texts.contains(conflict.text) { texts.append(conflict.text) }
+                }
+            }
+            return canGoBack ? EditUndoQuestion(isWhole: isWhole, conflicts: texts) : nil
+        }
+        // One change can depend on another, so this has to try it
+        guard let copy = document.copy() as? XMLDocument else { return nil }
+        let result = takeBack(in: copy)
+        return result.canGoBack ? EditUndoQuestion(isWhole: result.commands.isEmpty, conflicts: result.conflicts) : nil
+    }
+
     /// Takes back the changes in the XML, except those that something else has changed since.
     @objc(takeBackInXMLDocument:)
     func takeBack(in document: XMLDocument) -> EditUndoResult {
@@ -93,24 +140,26 @@ final class EditUndoStep: NSObject {
         let inverses = presentInverses
         let index = ElementIndex(document, for: inverses.compactMap { $0?.command })
         var applied: [EditCommand] = [], opposite: [PlacedCommand] = [], conflicts: [String] = []
-        var changedTexts: Set<String?> = [], shared: [PlacedCommand] = []
+        var changedTexts: Set<String?> = [], shared: [PlacedCommand] = [], canGoBack = false
+        let rule = answer == .goBack ? PlacedCommand.Rule.goBack : .undo
 
         for inverse in inverses {
             do {
                 guard let inverse else { throw EditConflict.deletedBefore }
-                guard let command = try inverse.command(for: document, index: index, rule: .undo, changedTexts: &changedTexts) else { continue }
+                guard let command = try inverse.command(for: document, index: index, rule: rule, changedTexts: &changedTexts) else { continue }
                 let placed = sharing ? PlacedCommand(sharing: command, in: document, index: index) : nil
                 let next = try command.apply(to: document, index: index)
                 opposite.append(PlacedCommand(next, in: document, index: index))
                 applied.append(command)
                 if let placed { shared.append(placed) }
             } catch {
-                let text = (error as? EditConflict ?? .notPossible).text
+                let conflict = error as? EditConflict ?? .notPossible, text = conflict.text
+                canGoBack = canGoBack || conflict.canGoBack
                 if !conflicts.contains(text) { conflicts.append(text) }
             }
         }
         return EditUndoResult(commands: EditCommandList(applied), inverse: EditCommandList(inverses: opposite.reversed()),
-                              conflicts: conflicts, shared: shared)
+                              conflicts: conflicts, shared: shared, canGoBack: canGoBack)
     }
 }
 
@@ -126,7 +175,11 @@ final class EditUndoResult: NSObject {
     /// The commands for others, if asked for
     let shared: [PlacedCommand]
 
-    fileprivate init(commands: EditCommandList, inverse: EditCommandList, conflicts: [String], shared: [PlacedCommand]) {
+    /// Whether `EditUndoAnswer.goBack` would take back more
+    let canGoBack: Bool
+
+    fileprivate init(commands: EditCommandList, inverse: EditCommandList, conflicts: [String], shared: [PlacedCommand], canGoBack: Bool) {
+        self.canGoBack = canGoBack
         self.shared = shared
         self.commands = commands
         self.inverse = inverse
@@ -134,35 +187,70 @@ final class EditUndoResult: NSObject {
     }
 
     /// The conflicts for an alert, not too many.
-    @objc var message: String {
+    @objc var message: String { Self.message(conflicts) }
+
+    fileprivate static func message(_ conflicts: [String]) -> String {
         let shown = conflicts.prefix(5).map { "• " + $0 }
         let more = conflicts.count - shown.count
         return (shown + (more > 0 ? ["• \(more) more"] : [])).joined(separator: "\n")
     }
 }
 
+/// Someone else has changed what a step would take back.
+@objc(MacSVGEditUndoQuestion)
+final class EditUndoQuestion: NSObject {
+    /// False if other parts of the step can be taken back
+    let isWhole: Bool
+    let conflicts: [String]
+
+    fileprivate init(isWhole: Bool, conflicts: [String]) {
+        self.isWhole = isWhole
+        self.conflicts = conflicts
+    }
+
+    /// The buttons are "Leave It", which does nothing, then `EditUndoAnswer.goBack` and `EditUndoAnswer.rest`.
+    @objc(alertForRedo:name:)
+    func alert(isRedoing: Bool, name: String?) -> NSAlert {
+        let alert = NSAlert(), other = name.map { "“\($0)”" }
+        alert.messageText = "\(other ?? "Someone else") changed this after you."
+        let question = isRedoing
+            ? "Do you want to do it again anyway? This replaces the change of \(other ?? "the other person")."
+            : "Do you want to go back to how it was before your change? This also takes back the change of \(other ?? "the other person")."
+        let command = isRedoing ? "Redo" : "Undo"
+        let rest = isWhole ? "“Skip” takes your step off the \(command) list and changes nothing."
+            : "“\(command) the Rest” leaves what the other person changed as it is."
+        alert.informativeText = question + "\n\n" + EditUndoResult.message(conflicts) + "\n\n" + rest
+        alert.addButton(withTitle: "Leave It").keyEquivalent = "\r"
+        alert.addButton(withTitle: isRedoing ? "Redo Anyway" : "Go Back")
+        alert.addButton(withTitle: isWhole ? "Skip" : "\(command) the Rest")
+        return alert
+    }
+}
+
 /// Why a change is not taken back
 struct EditConflict: Error {
     let text: String
+    /// The other change can be taken back too. Not if that would delete something of someone else.
+    var canGoBack = false
 
     static let deleted = EditConflict(text: "An element was deleted.")
     static let deletedBefore = EditConflict(text: "Someone else had already deleted an element.")
     static let notPossible = EditConflict(text: "A change could not be taken back.")
 
     static func attribute(_ element: XMLElement, _ name: String) -> EditConflict {
-        EditConflict(text: "The attribute \(name) of \(Self.name(of: element)) has another value now.")
+        EditConflict(text: "The attribute \(name) of \(Self.name(of: element)) has another value now.", canGoBack: true)
     }
 
     static func name(_ element: XMLElement) -> EditConflict {
-        EditConflict(text: "\(name(of: element)) has another tag name now.")
+        EditConflict(text: "\(name(of: element)) has another tag name now.", canGoBack: true)
     }
 
-    static func text(in parent: XMLNode) -> EditConflict {
-        EditConflict(text: "The text in \((parent as? XMLElement).map(name(of:)) ?? "the document") is different now.")
+    static func text(in parent: XMLNode, canGoBack: Bool) -> EditConflict {
+        EditConflict(text: "The text in \((parent as? XMLElement).map(name(of:)) ?? "the document") is different now.", canGoBack: canGoBack)
     }
 
     static func moved(_ element: XMLElement) -> EditConflict {
-        EditConflict(text: "\(name(of: element)) is in another place now.")
+        EditConflict(text: "\(name(of: element)) is in another place now.", canGoBack: true)
     }
 
     /// Something else added elements to an element that Undo would remove, or moved them into it.
@@ -210,6 +298,8 @@ struct PlacedCommand: Codable, Hashable, Sendable {
     enum Rule {
         /// The other change stays, because Undo only takes back what is still like the step left it.
         case undo
+        /// The other change is taken back too, where that is clear.
+        case goBack
         /// The later edit wins, but texts and deleted elements stay as they are.
         case share
     }
@@ -293,8 +383,17 @@ struct PlacedCommand: Codable, Hashable, Sendable {
                     return (node, EditPlace(parent: place.parent, index: index))
                 }
             }
+            // With only one text there, it is clear which one it was
+            var onlyText: Int?
+            if case .setText = command {
+                let others = (0..<parent.childCount).filter { parent.child(at: $0)?.kind != .element }
+                if others.count == 1, parent.child(at: others[0])?.kind == .text { onlyText = others[0] }
+            }
+            if rule == .goBack, let onlyText, let node = parent.child(at: onlyText) {
+                return (node, EditPlace(parent: place.parent, index: onlyText))
+            }
             changedTexts.insert(place.parent)
-            throw EditConflict.text(in: parent)
+            throw EditConflict.text(in: parent, canGoBack: onlyText != nil)
         }
         func newPlace(_ place: EditPlace, without node: XMLNode? = nil) throws -> EditPlace {
             let nodes = ChildNodes(try parent(place), without: node)
@@ -308,12 +407,14 @@ struct PlacedCommand: Codable, Hashable, Sendable {
             let now = element.attributeValue(name)
             if now == found.value { return command }
             if now == value { return nil }
+            if rule == .goBack { return command }
             throw EditConflict.attribute(element, name)
 
         case let .setName(id, name):
             let element = try element(id)
             if rule == .share || element.name == found.value { return command }
             if element.name == name { return nil }
+            if rule == .goBack { return command }
             throw EditConflict.name(element)
 
         case let .setText(.child(place), text):
@@ -333,7 +434,7 @@ struct PlacedCommand: Codable, Hashable, Sendable {
 
         case let .move(.element(id), place):
             let element = try element(id)
-            guard rule == .share || (element.parent as? XMLElement)?.identifier == found.parent
+            guard rule != .undo || (element.parent as? XMLElement)?.identifier == found.parent
                     && found.siblings?.isStillPlace(of: element) ?? true else { throw EditConflict.moved(element) }
             return .move(node: .element(id), to: try newPlace(place, without: element))
 

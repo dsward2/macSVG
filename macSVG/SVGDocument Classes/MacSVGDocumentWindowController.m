@@ -2375,6 +2375,40 @@
     revealMenuItem.enabled = ([self currentSelectionNodes].count > 0);
 
     [self updateCutAndCopyMenuItems];
+    [self updateResponderChainItemsInMenu:menu];
+}
+
+//==================================================================================
+//	updateResponderChainItemsInMenu:
+//==================================================================================
+
+// These items belong to whatever is in use, so they are checked as a menu that enables its items
+// automatically does it. Otherwise they would stay as they were in the last window that has such a menu.
+// The window also sets their titles, such as Undo Move.
+
+- (void)updateResponderChainItemsInMenu:(NSMenu *)menu
+{
+    for (NSMenuItem * menuItem in menu.itemArray)
+    {
+        SEL action = menuItem.action;
+        if (action != @selector(undo:) && action != @selector(redo:) && action != @selector(delete:) &&
+                action != @selector(selectAll:) && action != @selector(selectNone:))
+        {
+            continue;
+        }
+
+        id target = [NSApp targetForAction:action to:menuItem.target from:menuItem];
+        BOOL isEnabled = (target != nil);
+        if ([target respondsToSelector:@selector(validateMenuItem:)])
+        {
+            isEnabled = [target validateMenuItem:menuItem];
+        }
+        else if ([target respondsToSelector:@selector(validateUserInterfaceItem:)])
+        {
+            isEnabled = [target validateUserInterfaceItem:menuItem];
+        }
+        menuItem.enabled = isEnabled;
+    }
 }
 
 //==================================================================================

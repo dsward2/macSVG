@@ -54,6 +54,8 @@ final class DocumentSharing: NSObject {
     private var owner: SharedDocumentOwner?
     private var follower: SharedDocumentFollower?
     private var others: [String: DocumentSharing] = [:]
+    /// Everyone who had the document open until now
+    private var idsOfOthers: Set<String> = []
     /// The connections to other Macs
     private(set) var host: SharingHost?
     private(set) var guest: SharingGuest?
@@ -323,8 +325,15 @@ final class DocumentSharing: NSObject {
         if held != people.own.held { people.own.held = held }
     }
 
+    /// The other person, if there was only one until now. Nobody else can have changed something then.
+    @objc var nameOfOnlyOther: String? {
+        guard idsOfOthers.count == 1 else { return nil }
+        return people?.others.first?.name
+    }
+
     private func showOthers() {
         guard let people, let document else { return }
+        idsOfOthers.formUnion(people.others.map(\.id))
         if people.others.isEmpty {
             display?.remove()
             display = nil

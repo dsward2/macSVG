@@ -1,5 +1,26 @@
 # macSVG Release Notes
 
+## macSVG v2.0 beta 2 - December 2026
+
+This is a test version. People who join a shared drawing can now edit it with you, if you allow it. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of 2.0 beta 1 below.
+
+**Everyone who shares a drawing needs this version.** 2.0 beta 1 cannot join it, and macSVG says which Mac needs an update.
+
+### New
+
+* **Edit a drawing together.** When someone asks to join, choose View Only or Can Edit. A menu beside the person's name changes it at any time. See [Sharing a Document Live](https://macsvg.org/user-guide/sharing-documents/).
+* Each person has a name and a color. Circles in the title bar show who has the drawing open, and outlines show what others have selected. The outlines are never part of the drawing or of exported pictures. You also see them with View Only.
+* While someone drags an element, or has its XML text open, nobody else can change it. macSVG says who is changing it. The element is free again when they finish, leave, or lose the connection for about 6 seconds.
+
+### Changed
+
+* What you are typing stays when others change the drawing. If someone changes the same value, macSVG tells you. If your text has no place anymore, you can copy it.
+* When a change is not kept, a short line above the attributes says why. A text that was not kept can be copied.
+* Undo takes back only your own changes, also when others edit at the same time. A change is undone on the Mac where it was made. If someone else has changed the same thing after you, macSVG asks whether to go back past that change. Until you decide, the step stays on your Undo list. Undo and Redo also work while the Share window is in front. The Edit menu now always shows whether there is something to undo or redo, and what it is. If someone is changing the element right now, Undo keeps the step for later.
+* Your own scripts and internet links are protected when others can edit. A new link does not load on your Mac until you allow it. When someone adds or changes a script, all scripts and links stop until you allow them. The script stays in the document, so delete it if you do not want it.
+* A shape that someone adds to a group you have selected is selected with it.
+* If an element was changed while its XML text was open, also by an AI app, the first click on Apply warns you before your text replaces it.
+
 ## macSVG v2.0 beta 1 - December 2026
 
 This is a test version. It adds sharing a drawing live with other people, who can watch but not edit. Much of the app was also rebuilt inside, so please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0).
