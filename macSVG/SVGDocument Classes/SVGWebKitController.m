@@ -145,6 +145,7 @@ static NSString * const kJoinedPreferences = @"JoinedDocument";
     webView.resourceLoadDelegate = self;
     webView.downloadDelegate = self;
     self.svgWebView = webView;
+    self.pictureLoader = [[MacSVGPictureLoader alloc] initWithWebView:webView];
 
     WebFrame * mainFrame = self.svgWebView.mainFrame;
     NSScrollView * webScrollView = [[[mainFrame frameView] documentView] enclosingScrollView];
@@ -2759,8 +2760,15 @@ function deltaTransformPoint(matrix, x, y) {
     NSString * urlRequestString = request.URL.absoluteString;
     if ([urlRequestString isEqualToString:@"about:blank"] == NO)
     {
-        request = [NSURLRequest requestWithURL:request.URL
-                cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:request.timeoutInterval];
+        [self.pictureLoader willLoadURL:request.URL redirectResponse:redirectResponse];
+        request = [MacSVGPictureLoader requestForRequest:request];
+        if (redirectResponse != nil)
+        {
+            // The policy has allowed this address. SafePage only knows the one in the document, and would refuse it.
+            NSMutableURLRequest * redirectedRequest = [request mutableCopy];
+            redirectedRequest.mainDocumentURL = nil;
+            request = redirectedRequest;
+        }
     }
     //NSLog(@"webView willSendRequest");
     return request;
@@ -2773,7 +2781,7 @@ function deltaTransformPoint(matrix, x, y) {
 - (void)webView:(WebView *)sender resource:(id)identifier
         didReceiveResponse:(NSURLResponse *)response fromDataSource:(WebDataSource *)dataSource
 {
-    //NSLog(@"webView didReceiveResponse");
+    [self.pictureLoader didReceiveResponse:response];
 }
 
 //==================================================================================

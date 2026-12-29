@@ -25,6 +25,7 @@
 
 * Path editor: Subdivide drew a wrong curve for smooth, quadratic and tilted elliptical segments, and for relative (lower case) commands. The path now always keeps its shape.
 * Path functions: Convert to Absolute, Convert to Cubic, Reverse, Mirror, Flip, Scale, Rotate, Close and changing the start of a path gave wrong results for some paths, mainly for paths with relative commands, arcs, or several parts.
+* Pictures from the internet sometimes stayed empty, or showed an icon with a question mark, until the page was loaded again. The server had refused them because macSVG asked for them too often: it downloaded every picture again each time it showed the page. Now it keeps them for a while, and asks again when a server refuses one for a moment.
 * Transform editor: transforms written without spaces between the numbers, such as `matrix(1 0 0-1 0 0)`, were left out of the list, and the next change removed them from the drawing.
 
 ## macSVG v2.0 beta 2 - December 2026

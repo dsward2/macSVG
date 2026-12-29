@@ -68,6 +68,19 @@ final class CanvasStructure: NSObject {
         return structure.showAgain(images, withChangedAspectRatio: withChangedAspectRatio)
     }
 
+    /// Asks for a picture again that a server has refused.
+    static func loadImagesAgain(from url: URL, in page: DOMDocument) {
+        let structure = CanvasStructure(page: page, withAnimations: true)
+        let images = structure.elements("image, feImage").filter { element in
+            linkNames.contains { name in
+                guard let link = element.getAttribute(name), !link.isEmpty else { return false }
+                return link == url.absoluteString || URL(string: link)?.absoluteURL == url
+            }
+        }
+        images.forEach(structure.setLinkAgain)
+        _ = structure.showAgain(images.filter { $0.nodeName == "image" }, withChangedAspectRatio: false)
+    }
+
     /// Call after a gradient or pattern uses another one: what uses it does not always notice.
     @objc(drawPageAgain:)
     static func drawAgain(_ page: DOMDocument) {
@@ -268,7 +281,7 @@ final class CanvasStructure: NSObject {
         return result
     }
 
-    /// A picture from the internet sometimes stays empty until the page is loaded again.
+    /// Other pictures arrive later, so the page is loaded again for them.
     private static func isLoadedInPlace(image: XMLElement) -> Bool {
         (image.attributes ?? []).allSatisfy { attribute in
             attribute.localName != "href" || (attribute.stringValue ?? "").lowercased().hasPrefix("data:")
