@@ -1221,12 +1221,24 @@ static const float PluginHandleStrokeWidth = 1.25f;
 }
 
 //==================================================================================
+//	isLockedElement:
+//==================================================================================
+
+// A locked element has no handles, because it cannot be changed
+- (BOOL)isLockedElement:(NSXMLElement *)xmlElement
+{
+    return [MacSVGElementLock isLocked:xmlElement];
+}
+
+//==================================================================================
 //	makeDOMSelectionHandles
 //==================================================================================
 
 -(void) makeDOMSelectionHandles:(DOMElement *)aDomElement
 {
-    if (macSVGDocumentWindowController.editorState.isViewOnly)
+    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+    NSXMLElement * xmlElement = [macSVGDocument xmlElementForMacsvgid:[aDomElement getAttribute:@"macsvgid"]];
+    if (macSVGDocumentWindowController.editorState.isViewOnly || [self isLockedElement:xmlElement])
     {
         [self removeMacsvgTopGroupChildByID:@"_macsvg_selectionHandlesGroup"];
         return;

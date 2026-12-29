@@ -593,6 +593,22 @@
             ([firstResponder isKindOfClass:[NSText class]] && ((NSText *)firstResponder).editable);
 }
 
+// Something was locked or unlocked. A locked element has no handles.
+- (void)updateHandlesAfterLocking
+{
+    if (self.currentToolMode == toolModeArrowCursor)
+    {
+        [self.svgWebKitController refreshSelectionRectsAndHandles];
+    }
+    else if (self.currentToolMode == toolModeCrosshairCursor)
+    {
+        for (NSString * macsvgid in self.editorState.selectedElementIDs)
+        {
+            [self.svgWebKitController updatePointHandlesOfXMLElement:[self.document xmlElementForMacsvgid:macsvgid]];
+        }
+    }
+}
+
 - (void)changeToViewOnly:(BOOL)isViewOnly
 {
     DOMMouseEventsController * mouseEventsController = self.svgWebKitController.domMouseEventsController;
@@ -633,7 +649,7 @@
         [mouseEventsController.svgLineEditor removeLineHandles];
     }
     [self.xmlAttributesTableController reloadForEditingChange];
-    [self.xmlOutlineController reloadVisibilityCheckboxes];
+    [self.xmlOutlineController reloadCheckboxes];
     [self.svgWebKitController updateSelections];
     [self.animationTimelineView setNeedsDisplay:YES];
     if (self.timelinePopover.shown)
@@ -1999,6 +2015,11 @@
     }
     [outlineView reloadDataForRowIndexes:changedRows
             columnIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, outlineView.numberOfColumns)]];
+    if ([MacSVGElementLock canChangeByCommands:commands])
+    {
+        [self.xmlOutlineController reloadCheckboxes];       // also of everything in the element
+        [self updateHandlesAfterLocking];
+    }
     
     // Leave the table alone if it shows another element, because someone may be typing there
     NSXMLElement * elementInTable = self.xmlAttributesTableController.xmlElementForAttributesTable;

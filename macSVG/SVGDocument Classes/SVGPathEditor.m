@@ -2319,6 +2319,12 @@
 
 -(void) makePathHandlesForXMLElement:(NSXMLElement *)pathXMLElement
 {
+    if ([svgXMLDOMSelectionManager.domSelectionControlsManager isLockedElement:pathXMLElement])
+    {
+        [self removePathHandles];
+        return;
+    }
+
     // called to create or update path handles
     // pathSegmentArray should already be populated with data from pathXMLElement
     

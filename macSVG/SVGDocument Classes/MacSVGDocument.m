@@ -1694,6 +1694,20 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         }
         return nil;
     }
+    NSError * lockError = nil;
+    if ([MacSVGElementLock checkCommands:commands inXMLDocument:self.svgXmlDocument error:&lockError] == NO)
+    {
+        [self showRefusals:@[lockError.localizedDescription] texts:@[]];
+        if (self.isBusyWithDrag)
+        {
+            [self showUnchangedElementsOf:commands];    // a drag has changed the canvas already
+        }
+        if (error != NULL)
+        {
+            *error = lockError;
+        }
+        return nil;
+    }
     [self.editCommandCheck look];
     MacSVGEditCommandList * inverse = (self.sharing != nil) ? [self.sharing applyEditCommands:commands error:error] :
             [commands applyToXMLDocument:self.svgXmlDocument error:error];
@@ -1989,7 +2003,8 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (BOOL)beginEditingTextOfElement:(NSString *)macsvgid
 {
-    NSString * problem = [self.sharing beginEditingTextOfElement:macsvgid];
+    NSXMLElement * element = [self xmlElementForMacsvgid:macsvgid];
+    NSString * problem = [MacSVGElementLock explanationForElement:element] ?: [self.sharing beginEditingTextOfElement:macsvgid];
     if (problem != nil)
     {
         [self showRefusals:@[problem] texts:@[]];

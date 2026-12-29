@@ -103,7 +103,7 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     if (inverse == nil)
     {
         NSLog(@"%@ failed: %@", actionName, error);
-        return @"The change is not possible in this document.";
+        return [MacSVGElementLock explanationOfRefusal:error] ?: @"The change is not possible in this document.";
     }
     if ([commands changeNothingWithInverse:inverse] == NO)
     {

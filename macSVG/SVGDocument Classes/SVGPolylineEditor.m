@@ -340,6 +340,12 @@
 
 -(void) makePolylineHandlesForXMLElement:(NSXMLElement *)polylineXMLElement
 {
+    if ([svgXMLDOMSelectionManager.domSelectionControlsManager isLockedElement:polylineXMLElement])
+    {
+        [self removePolylineHandles];
+        return;
+    }
+
     DOMDocument * domDocument = (svgWebKitController.svgWebView).mainFrame.DOMDocument;
 
     DOMSelectionControlsManager * domSelectionControlsManager =

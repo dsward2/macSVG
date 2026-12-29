@@ -263,6 +263,12 @@
 
 -(void) makeLineHandlesForXMLElement:(NSXMLElement *)lineXMLElement
 {
+    if ([svgXMLDOMSelectionManager.domSelectionControlsManager isLockedElement:lineXMLElement])
+    {
+        [self removeLineHandles];
+        return;
+    }
+
     DOMDocument * domDocument = (svgWebKitController.svgWebView).mainFrame.DOMDocument;
 
     DOMSelectionControlsManager * domSelectionControlsManager =
