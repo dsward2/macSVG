@@ -7,6 +7,8 @@
 * **Share a drawing over the internet, without a VPN.** In the Share window, turn on "Allow people on the internet". It is off each time you start. macSVG asks your router to open one port, puts the internet address in the invitation link, and closes the port when you stop sharing or quit. If your router cannot do that, open a port yourself and type its number. When someone asks to join from the internet, macSVG shows their address. This does not work if your internet provider shares one address among several customers; macSVG says so if the router reports it.
 * After ten wrong invitation codes, or three requests that you declined, macSVG ignores that address for 10 minutes. Those who have joined stay.
 * **Two people can change the same path.** Each one can drag other points of the same path, polyline or polygon at the same time, and Undo only takes back your own points. The same goes for different properties in a `style` attribute. Before, the later change replaced the whole path or style.
+* **See where the others point.** While someone's mouse pointer is over a shared drawing, everyone else sees an arrow with their name and color at the same place in the drawing, at any zoom. It is never part of the drawing. To hide the arrows, turn off "Show where others point" in the chat.
+* **Chat in a shared drawing.** Click the speech bubble in the title bar, or choose File > Show Chat. People with View Only can write too. If the chat is closed, a new message appears at the bottom of the canvas for a few seconds, and the speech bubble shows how many you have not read. People who join later see only new messages, and macSVG does not save the chat.
 
 ### Changed
 

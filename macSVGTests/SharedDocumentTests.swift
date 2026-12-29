@@ -764,8 +764,9 @@ final class SharedDocumentTests: XCTestCase {
         func check(silent: Set<Int> = []) {
             owner.check()
             for (index, follower) in followers.enumerated() {
+                let count = messages.count
                 follower.check()
-                if silent.contains(index) { messages.removeLast() }
+                if silent.contains(index) { messages.removeLast(messages.count - count) }
             }
             deliver()
         }
@@ -834,6 +835,38 @@ final class SharedDocumentTests: XCTestCase {
         people.followers[0].own.held = ["a"]
         people.settle()
         XCTAssertEqual([people.holders(nil), people.holders(0), people.holders(1)], [["Bob"], ["Owner", "Bob"], ["Owner"]])
+    }
+
+    func testPointers() throws {
+        let people = try people("Ann", "Bob"), place = SharedPoint(x: 1.25, y: -3e-7)
+        people.settle()
+        people.followers[0].ownPointer = place
+        people.owner.ownPointer = SharedPoint(x: 7, y: 8)
+        people.settle()
+        XCTAssertEqual(people.owner.pointers, ["0": place])
+        XCTAssertEqual(people.followers[0].pointers, [SharedPerson.ownerID: SharedPoint(x: 7, y: 8)])
+        XCTAssertEqual(people.followers[1].pointers, ["0": place, SharedPerson.ownerID: SharedPoint(x: 7, y: 8)])
+        // Off the canvas, and the message is lost
+        people.followers[0].ownPointer = nil
+        people.followers[0].flush()
+        people.lose()
+        people.settle()
+        XCTAssertEqual(people.owner.pointers.count, 1)
+        people.check()
+        people.settle()
+        XCTAssertEqual(people.owner.pointers, [:])
+        XCTAssertEqual(people.followers[1].pointers.count, 1)
+        // The connection is lost, and then someone leaves
+        people.followers[0].ownPointer = place
+        people.followers[1].ownPointer = place
+        people.settle()
+        for _ in 0..<SharedPeople.checksOfSilence { people.owner.check(); people.lose() }
+        XCTAssertEqual(people.owner.pointers, [:])
+        people.check()
+        people.settle()
+        XCTAssertEqual(people.owner.pointers.count, 2)
+        people.owner.remove("1")
+        XCTAssertEqual(people.owner.pointers, ["0": place])
     }
 
     /// Two people can drag different points of the same path.

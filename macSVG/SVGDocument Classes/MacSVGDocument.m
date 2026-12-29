@@ -1046,6 +1046,10 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         return self.fileURL.isFileURL;     // dimmed until the document has a file
     }
+    if (anItem.action == @selector(showSharedChat:))
+    {
+        return self.sharing != nil;
+    }
 
     return YES;
 }
@@ -2295,6 +2299,15 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 - (IBAction)shareDocument:(id)sender
 {
     [MacSVGShareWindow showForDocument:self];
+}
+
+//==================================================================================
+//	showSharedChat:
+//==================================================================================
+
+- (IBAction)showSharedChat:(id)sender
+{
+    [self.sharing showChat];
 }
 
 //==================================================================================

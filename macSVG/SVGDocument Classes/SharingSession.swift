@@ -92,6 +92,8 @@ final class SharingHost {
     /// The fixed ports of all documents
     private static var portsInUse: Set<UInt16> = []
     @ObservationIgnored private var portInUse: UInt16?
+    /// Right after the end of sharing, the system can still need a moment to release the fixed port.
+    @ObservationIgnored private var attemptsWithFixedPort = 3
 
     init(name: String, isOnThisMacOnly: Bool = false) {
         self.name = SharingNetwork.displayName(name)
@@ -125,11 +127,23 @@ final class SharingHost {
                 switch state {
                 case .ready:
                     self.status = .ready(port: listener.port?.rawValue ?? 0)
+                    self.attemptsWithFixedPort = 3
                     self.updateInternet()
                 case let .failed(error), let .waiting(error):
                     if self.fixedPort != nil {      // the router uses this one, so another one would not help
                         listener.cancel()
                         self.listener = nil
+                        self.attemptsWithFixedPort -= 1
+                        if self.attemptsWithFixedPort > 0 {
+                            self.status = .starting
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                                MainActor.assumeIsolated {
+                                    guard let self, self.listener == nil, self.status == .starting else { return }
+                                    self.listen(on: port)
+                                }
+                            }
+                            return
+                        }
                         self.releasePort()
                         self.status = .failed("macSVG cannot use port \(port). Another app may be using it (\(error.localizedDescription)).")
                     } else if port != .any {       // someone else could have the port now

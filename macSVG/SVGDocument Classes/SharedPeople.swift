@@ -35,6 +35,13 @@ private extension SharedActivity {
     }
 }
 
+/// A place in the drawing, in the coordinates of the root element. So it is the same place for everyone, whatever part of
+/// the drawing they see.
+struct SharedPoint: Codable, Hashable, Sendable {
+    var x: Double
+    var y: Double
+}
+
 /// Some points of a path, see `AttributeParts`
 struct HeldParts: Codable, Hashable, Sendable {
     var attribute: String
@@ -65,6 +72,9 @@ class SharedPeople {
     /// The own color
     fileprivate(set) var color = 0
     var own = SharedActivity()
+    /// Where the others point, by the `id` of the person. Someone whose pointer is not on the canvas is not in it.
+    fileprivate(set) var pointers: [String: SharedPoint] = [:]
+    var ownPointer: SharedPoint?
 
     /// Calls of `check()` without a message, after which someone does not hold anything anymore
     static let checksOfSilence = 6
@@ -95,6 +105,8 @@ final class SharedPeopleOwner: SharedPeople {
         var lastNumber = 0
         var checksOfSilence = 0
         var sent: [SharedPerson]?
+        var lastPointer = 0
+        var sentPointers: [String: SharedPoint]? = [:]
     }
 
     init(name: String, document: @escaping () -> XMLDocument?) {
@@ -111,6 +123,7 @@ final class SharedPeopleOwner: SharedPeople {
 
     func remove(_ id: String) {
         people[id] = nil
+        pointers[id] = nil
         update()
     }
 
@@ -123,6 +136,11 @@ final class SharedPeopleOwner: SharedPeople {
     func color(of id: String) -> Int? { people[id]?.person.color }
 
     func receive(_ message: SharingMessage, from id: String) {
+        if case let .pointer(number, point) = message, number > people[id]?.lastPointer ?? .max {
+            people[id]?.lastPointer = number
+            pointers[id] = point
+            return
+        }
         guard case let .activity(number, sent) = message, var member = people[id], number > member.lastNumber else { return }
         let activity = sent.limited
         member.lastNumber = number
@@ -165,13 +183,27 @@ final class SharedPeopleOwner: SharedPeople {
             people[id]?.sent = list
             send(.people(number: lastNumber, color: member.person.color, list), id)
         }
+        var allPointers = pointers
+        allPointers[SharedPerson.ownerID] = ownPointer
+        for (id, member) in people {
+            var list = allPointers
+            list[id] = nil
+            guard list != member.sentPointers else { continue }
+            lastNumber += 1
+            people[id]?.sentPointers = list
+            send(.pointers(number: lastNumber, list), id)
+        }
     }
 
     override func check() {
         for id in people.keys {
             people[id]?.checksOfSilence += 1
-            if people[id]!.checksOfSilence >= Self.checksOfSilence { people[id]?.person.activity = SharedActivity() }
+            if people[id]!.checksOfSilence >= Self.checksOfSilence {
+                people[id]?.person.activity = SharedActivity()
+                pointers[id] = nil
+            }
             people[id]?.sent = nil
+            people[id]?.sentPointers = nil
         }
         update()
         flush()
@@ -186,9 +218,16 @@ final class SharedPeopleFollower: SharedPeople {
     private var sent: SharedActivity?
     private var lastNumber = 0
     private var lastReceived = 0
+    private var sentPointer: SharedPoint?
+    private var lastPointers = 0
     private var silence = 0
 
     func receive(_ message: SharingMessage) {
+        if case let .pointers(number, pointers) = message, number > lastPointers {
+            lastPointers = number
+            self.pointers = pointers
+            return
+        }
         guard case let .people(number, color, people) = message, number > lastReceived else { return }
         lastReceived = number
         silence = 0
@@ -202,19 +241,29 @@ final class SharedPeopleFollower: SharedPeople {
     }
 
     override func flush() {
-        guard own != sent else { return }
-        sent = own
+        if own != sent {
+            sent = own
+            lastNumber += 1
+            send(.activity(number: lastNumber, own.limited))
+        }
+        if ownPointer != sentPointer { sendPointer() }
+    }
+
+    private func sendPointer() {
+        sentPointer = ownPointer
         lastNumber += 1
-        send(.activity(number: lastNumber, own.limited))
+        send(.pointer(number: lastNumber, ownPointer))
     }
 
     override func check() {
         silence += 1
         if silence >= Self.checksOfSilence {
             for index in others.indices { others[index].activity = SharedActivity() }
+            pointers = [:]
         }
         sent = nil
         flush()
+        sendPointer()       // the last message can be lost
     }
 }
 

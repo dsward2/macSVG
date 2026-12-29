@@ -66,6 +66,10 @@ final class DocumentSharing: NSObject {
 
     /// Everyone who has the document open
     private var people: SharedPeople?
+    private(set) var chat: SharedChat?
+    private var chatWindow: ChatWindow?
+    /// Lines of others that came while the chat was not open
+    private var unreadLines = 0
     private var display: OthersDisplay?
     /// What the present drag has changed
     private var dragged = DraggedElements()
@@ -115,8 +119,11 @@ final class DocumentSharing: NSObject {
         owner.send = send
         owner.reasonToRefuse = { [weak people] in people?.reasonToRefuse($0, from: $1) }
         people.send = send
+        let chat = SharedChatOwner(name: SharingNetwork.displayName(name))
+        chat.send = send
         sharing.owner = owner
         sharing.people = people
+        sharing.use(chat)
         sharing.start()
         return sharing
     }
@@ -134,11 +141,14 @@ final class DocumentSharing: NSObject {
         }
         follower.send = send
         people.send = send
+        let chat = SharedChatFollower()
+        chat.send = send
         sharing.follower = follower
         sharing.people = people
+        sharing.use(chat)
         others[name] = sharing
         owner?.add(name, mayEdit: mayEdit)
-        ownPeople?.add(name, name: "Copy \(others.count)", mayEdit: mayEdit)
+        addPerson(name, name: "Copy \(others.count)", mayEdit: mayEdit)
         owner?.flush()
         sharing.start()
         return sharing
@@ -147,13 +157,33 @@ final class DocumentSharing: NSObject {
     private var ownPeople: SharedPeopleOwner? { people as? SharedPeopleOwner }
 
     /// For the one in charge
+    private func addPerson(_ id: String, name: String, mayEdit: Bool) {
+        ownPeople?.add(id, name: name, mayEdit: mayEdit)
+        (chat as? SharedChatOwner)?.add(id, name: name, color: color(of: id) ?? 1)
+    }
+
+    private func removePerson(_ id: String) {
+        owner?.remove(id)
+        ownPeople?.remove(id)
+        (chat as? SharedChatOwner)?.remove(id)
+    }
+
+    /// For the one in charge
     private func receive(_ message: SharingMessage, from id: String) {
-        if case .activity = message { ownPeople?.receive(message, from: id) } else { owner?.receive(message, from: id) }
+        switch message {
+        case .activity, .pointer: ownPeople?.receive(message, from: id)
+        case .say: (chat as? SharedChatOwner)?.receive(message, from: id)
+        default: owner?.receive(message, from: id)
+        }
     }
 
     /// From the one in charge
     private func receive(_ message: SharingMessage) {
-        if case .people = message { (people as? SharedPeopleFollower)?.receive(message) } else { follower?.receive(message) }
+        switch message {
+        case .people, .pointers: (people as? SharedPeopleFollower)?.receive(message)
+        case .chat: (chat as? SharedChatFollower)?.receive(message)
+        default: follower?.receive(message)
+        }
     }
 
     /// For the one in charge: the color of someone who has joined
@@ -189,7 +219,7 @@ final class DocumentSharing: NSObject {
         host.didJoin = { [weak self] in
             if $0.mayEdit { self?.document?.protectFromOthers() }
             self?.owner?.add($0.id, mayEdit: $0.mayEdit)
-            self?.ownPeople?.add($0.id, name: $0.name, mayEdit: $0.mayEdit)
+            self?.addPerson($0.id, name: $0.name, mayEdit: $0.mayEdit)
             self?.owner?.flush()
         }
         host.didChange = { [weak self] in
@@ -197,10 +227,7 @@ final class DocumentSharing: NSObject {
             self?.owner?.setMayEdit($0.mayEdit, for: $0.id)
             self?.ownPeople?.setMayEdit($0.mayEdit, for: $0.id)
         }
-        host.didLeave = { [weak self] in
-            self?.owner?.remove($0.id)
-            self?.ownPeople?.remove($0.id)
-        }
+        host.didLeave = { [weak self] in self?.removePerson($0.id) }
         host.didReceive = { [weak self] in self?.receive($0, from: $1) }
         self.host = host
         host.isAnnounced = !Self.isOnThisMacOnly
@@ -212,6 +239,7 @@ final class DocumentSharing: NSObject {
     }
 
     func stopHost() {
+        chat?.flush()
         host?.end()
         host = nil
         guard others.isEmpty else { return }
@@ -227,9 +255,12 @@ final class DocumentSharing: NSObject {
         let people = SharedPeopleFollower()
         follower.send = { [weak guest] message in MainActor.assumeIsolated { guest?.send(message) } }
         people.send = follower.send
+        let chat = SharedChatFollower()
+        chat.send = follower.send
         follower.isReceiving = { [weak guest] in MainActor.assumeIsolated { guest?.isReceivingLargeMessage ?? false } }
         sharing.follower = follower
         sharing.people = people
+        sharing.use(chat)
         sharing.guest = guest
         sharing.openDocument = openDocument
         // Keeps this object until there is a document
@@ -295,8 +326,7 @@ final class DocumentSharing: NSObject {
         if openDocument != nil, case .ended = guest?.status { return stop() }
         for (name, other) in others where other.document == nil || other.timer == nil {
             others[name] = nil
-            owner?.remove(name)
-            ownPeople?.remove(name)
+            removePerson(name)
         }
         updateOwnActivity()
         people?.flush()     // before the edits of a drag
@@ -304,9 +334,11 @@ final class DocumentSharing: NSObject {
             owner?.check()
             follower?.check()
             people?.check()
+            chat?.check()
         } else {
             owner?.flush()
             follower?.flush()
+            chat?.flush()
         }
         showOthers()
     }
@@ -348,10 +380,40 @@ final class DocumentSharing: NSObject {
             return
         }
         if display == nil, let canvas = document.canvasView, let window = document.windowForSheet {
-            display = OthersDisplay(canvas, window: window)
+            display = OthersDisplay(canvas, window: window) { [weak self] in self?.showChat() }
         }
         display?.show(people.others, ownColor: people.color)
-        display?.update()
+        display?.showUnreadLines(unreadLines)
+        display?.update(pointers: PointersOfOthers.areShown ? people.pointers : [:])
+        people.ownPointer = display?.ownPointer
+    }
+
+    // MARK: - chat
+
+    private func use(_ chat: SharedChat) {
+        self.chat = chat
+        chat.didChange = { [weak self] entry in MainActor.assumeIsolated { self?.chatDidChange(entry) } }
+    }
+
+    private func chatDidChange(_ entry: SharedChat.Entry?) {
+        chatWindow?.update()
+        guard let line = entry?.line, !line.isOwn else { return }
+        if chatWindow?.isVisible != true {
+            unreadLines += 1
+            display?.showLine(line)
+            NSSound(named: "Pop")?.play()
+        }
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: "\(line.name): \(line.text)", .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+    }
+
+    @objc func showChat() {
+        guard let chat, let window = document?.windowForSheet else { return }
+        let chatWindow = chatWindow ?? ChatWindow(chat, documentWindow: window)
+        self.chatWindow = chatWindow
+        unreadLines = 0
+        display?.showLine(nil)
+        chatWindow.show()
     }
 
     private func checkHolds(_ commands: [EditCommand], in xml: XMLDocument) throws {
@@ -400,6 +462,8 @@ final class DocumentSharing: NSObject {
         owner = nil
         follower = nil
         people = nil
+        chatWindow?.sharingDidEnd()
+        chat = nil
         display?.remove()
         display = nil
         others = [:]

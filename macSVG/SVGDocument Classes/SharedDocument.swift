@@ -16,6 +16,10 @@ enum SharingMessage: Codable, Hashable, Sendable {
     case have(step: Int, needsCopy: Bool)
     /// What the sender does now, see `SharedPeople`. `number` counts these messages.
     case activity(number: Int, SharedActivity)
+    /// Where the sender points, or nil. `number` counts these messages.
+    case pointer(number: Int, SharedPoint?)
+    /// Texts for the chat, see `SharedChat`
+    case say(ReliablePacket<String>)
 
     // From the one in charge
     case step(SharingStep)
@@ -25,6 +29,9 @@ enum SharingMessage: Codable, Hashable, Sendable {
     case state(step: Int, fingerprint: Data)
     /// Everyone but the receiver, whose color is `color`
     case people(number: Int, color: Int, [SharedPerson])
+    /// Where everyone but the receiver points, by the `id` of the person
+    case pointers(number: Int, [String: SharedPoint])
+    case chat(ReliablePacket<ChatLine>)
 }
 
 /// An edit in the order that is the same for everyone.
@@ -169,7 +176,7 @@ final class SharedDocumentOwner {
             if !isCopyUnderway { person.sentStep = needsCopy ? -1 : min(person.sentStep, received) }
             people[name] = person
 
-        case .step, .copy, .state, .activity, .people:
+        case .step, .copy, .state, .activity, .people, .pointer, .pointers, .say, .chat:
             return
         }
     }
@@ -330,7 +337,7 @@ final class SharedDocumentFollower {
                 requestCopy()
             }
 
-        case .edit, .have, .activity, .people:
+        case .edit, .have, .activity, .people, .pointer, .pointers, .say, .chat:
             return
         }
     }
