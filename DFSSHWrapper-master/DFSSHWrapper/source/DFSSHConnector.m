@@ -286,10 +286,6 @@ void kb_int(const char *name, int name_len, const char *instr, int instr_len,
         
         res[i].text = strdup(kb_pass);
         res[i].length = (int)strlen(kb_pass);
-        
-        printf("Response %d from user is '", i);
-        fwrite(res[i].text, 1, res[i].length, stdout);
-        printf("'\n\n");
     }
     
     printf("Done. Sending keyboard-interactive responses to server now.\n");

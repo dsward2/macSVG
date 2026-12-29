@@ -23,6 +23,7 @@
 
 #import <zlib.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import "macSVG-Swift.h"
 
 
 @implementation NetworkConnectionManager
@@ -704,7 +705,7 @@
 
     if ([server connectionStatus] == YES)
     {
-        NSString * lsCommandString = [NSString stringWithFormat:@"ls -l -w 160 %@", urlFilePathString];
+        NSString * lsCommandString = [NSString stringWithFormat:@"ls -l -w 160 %@", [MacSVGServerPath wordForPath:urlFilePathString]];
         
         NSNumber * timeoutNumber = @60.0;
         NSError * sshError = NULL;
@@ -1467,7 +1468,8 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         NSNumber * timeoutNumber = @60.0;
 
         NSString * mktempCommandString = [NSString
-                stringWithFormat:@"mktemp -u --tmpdir=%@ %@", directoryPath, nameTemplate];
+                stringWithFormat:@"mktemp -u --tmpdir=%@ %@",
+                [MacSVGServerPath wordForPath:directoryPath], [MacSVGServerPath wordForPath:nameTemplate]];
         
         NSError * sshError = NULL;
         NSString * tempFilePath = [SSHCommand execCommand:mktempCommandString server:server timeout:timeoutNumber sshError:&sshError];
@@ -1478,7 +1480,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         tempFilePath = [tempFilePath stringByAppendingString:@".svg"];
         
         NSString * touchCommandString = [NSString
-                stringWithFormat:@"touch %@", tempFilePath];
+                stringWithFormat:@"touch %@", [MacSVGServerPath wordForPath:tempFilePath]];
         NSString * touchResult = [SSHCommand execCommand:touchCommandString server:server timeout:timeoutNumber sshError:&sshError];
         #pragma unused(touchResult)
 
@@ -1526,7 +1528,8 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     {
         NSNumber * timeoutNumber = @60.0;
         NSString * rename1CommandString = [NSString
-                stringWithFormat:@"mv %@ %@", existingFileName, newFileName];
+                stringWithFormat:@"mv %@ %@",
+                [MacSVGServerPath wordForPath:existingFileName], [MacSVGServerPath wordForPath:newFileName]];
         NSError * sshError = NULL;
         NSString * rename1Result = [SSHCommand execCommand:rename1CommandString
                 server:server timeout:timeoutNumber sshError:&sshError];
@@ -2175,7 +2178,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
             directoryPathString = [directoryPathString substringToIndex:trimIndex];
         }
     
-        NSString * lsCommandString = [NSString stringWithFormat:@"ls -l -w 160 %@", directoryPathString];
+        NSString * lsCommandString = [NSString stringWithFormat:@"ls -l -w 160 %@", [MacSVGServerPath wordForPath:directoryPathString]];
         
         NSNumber * timeoutNumber = @60.0;
         NSError * sshError = NULL;
@@ -2432,7 +2435,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
             directoryPathString = [directoryPathString substringToIndex:trimIndex];
         }
     
-        NSString * lsCommandString = [NSString stringWithFormat:@"ls -l -w 160 %@", directoryPathString];
+        NSString * lsCommandString = [NSString stringWithFormat:@"ls -l -w 160 %@", [MacSVGServerPath wordForPath:directoryPathString]];
         
         NSNumber * timeoutNumber = @60.0;
         NSError * sshError = NULL;
@@ -3326,7 +3329,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     {
         NSString * newDirectoryPath = [oldNetworkDirectoryPath stringByAppendingPathComponent:directoryName];
     
-        NSString * mkdirCommandString = [NSString stringWithFormat:@"mkdir %@", newDirectoryPath];
+        NSString * mkdirCommandString = [NSString stringWithFormat:@"mkdir %@", [MacSVGServerPath wordForPath:newDirectoryPath]];
         
         NSNumber * timeoutNumber = @60.0;
         NSError * sshError = NULL;

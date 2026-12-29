@@ -208,22 +208,46 @@
 }
 
 
-// A script or style element gets the text as its only content. In other elements, the text replaces the present
-// texts, behind the child elements and comments.
+// A script or style element gets the text as its only content. In other elements, the texts between the child
+// elements and comments keep their places. A first text goes behind them.
 - (NSXMLElement *)copyOfElement:(NSXMLElement *)element withText:(NSString *)text
 {
     NSXMLElement * changedElement = [element copy];
     BOOL isCode = [self isCodeElement:element];
 
+    NSMutableArray<NSXMLNode *> * textNodes = [NSMutableArray array];
     for (NSXMLNode * childNode in changedElement.children)
     {
-        if (isCode || childNode.kind == NSXMLTextKind)
+        if (isCode)
         {
             [childNode detach];
         }
+        else if (childNode.kind == NSXMLTextKind)
+        {
+            [textNodes addObject:childNode];
+        }
     }
 
-    if (text.length > 0)
+    if (textNodes.count > 0)
+    {
+        NSMutableArray<NSString *> * oldTexts = [NSMutableArray array];
+        for (NSXMLNode * textNode in textNodes)
+        {
+            [oldTexts addObject:textNode.stringValue ?: @""];
+        }
+        NSArray<NSString *> * newTexts = [MacSVGElementText piecesFromPieces:oldTexts changedTo:text];
+        [textNodes enumerateObjectsUsingBlock:^(NSXMLNode * textNode, NSUInteger index, BOOL * stop) {
+            if (newTexts[index].length == 0)
+            {
+                [textNode detach];
+            }
+            else if ([newTexts[index] isEqualToString:oldTexts[index]] == NO)
+            {
+                textNode.stringValue = newTexts[index];
+            }
+        }];
+    }
+    else if (text.length > 0)
     {
         NSXMLNode * textNode = [[NSXMLNode alloc] initWithKind:NSXMLTextKind
                 options:(isCode ? NSXMLNodeIsCDATA : NSXMLNodeOptionsNone)];

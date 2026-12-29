@@ -21,6 +21,12 @@ This is a test version. People who join a shared drawing can now edit it with yo
 * A shape that someone adds to a group you have selected is selected with it.
 * If an element was changed while its XML text was open, also by an AI app, the first click on Apply warns you before your text replaces it.
 
+### Fixed
+
+* The Text Content Editor keeps each text in its place when an element also has child elements, such as `<tspan>`. Before, Save moved the text behind them.
+* Saving over SFTP or SSH works when a file or folder name has spaces, quotes or other special characters. Before, macSVG said the drawing was saved, but it was not. A command hidden in such a name can no longer run on the server.
+* With servers that ask for the password by keyboard-interactive login, macSVG no longer writes the password to its output.
+
 ## macSVG v2.0 beta 1 - December 2026
 
 This is a test version. It adds sharing a drawing live with other people, who can watch but not edit. Much of the app was also rebuilt inside, so please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0).
