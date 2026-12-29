@@ -123,7 +123,7 @@
     MacSVGDocument * document = self.macSVGDocumentWindowController.document;
     NSError * xmlError;
     NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:xmlData
-            options:NSXMLNodePreserveCDATA | document.xmlReadingOptions error:&xmlError];
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | document.xmlReadingOptions error:&xmlError];
     
     xmlData = tempXMLDocument.XMLData;
     

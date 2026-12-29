@@ -557,8 +557,9 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
 
     NSData * xmlData = svgXmlDocument.XMLData;
     NSError * xmlError = nil;
+    // The page shows white space between two <tspan> elements
     NSXMLDocument * pageDocument = [[NSXMLDocument alloc] initWithData:xmlData
-            options:macSVGDocument.xmlReadingOptions error:&xmlError];
+            options:NSXMLNodePreserveWhitespace | macSVGDocument.xmlReadingOptions error:&xmlError];
     NSXMLElement * rootElement = [pageDocument rootElement];
     if (rootElement == nil)
     {
@@ -2252,6 +2253,13 @@ function deltaTransformPoint(matrix, x, y) {
         return NO;
     }
     
+    NSDictionary<NSString *, NSSet<NSString *> *> * attributes = commands.attributesInPage;
+    if (attributes.count > 0 && [self showAttributes:attributes
+            ofXMLElements:[macSVGDocument.svgXmlDocument elementsWithMacsvgids:[NSSet setWithArray:attributes.allKeys]]] == NO)
+    {
+        return NO;
+    }
+    
     // The path editor looks for its element again, like after reloadView
     [[NSNotificationCenter defaultCenter] postNotificationName:@"SVGWebViewReloaded" object:self];
     return YES;
@@ -2335,7 +2343,8 @@ function deltaTransformPoint(matrix, x, y) {
     
     // A new image can need the xlink prefix. Loading the page again would interrupt the drawing, and its elements
     // already have their namespaces.
-    if (self.macSVGDocumentWindowController.creatingNewElement && [attributeName hasPrefix:@"xmlns:"])
+    if ([attributeName hasPrefix:@"xmlns:"]
+            && (self.macSVGDocumentWindowController.creatingNewElement || [domElement hasAttribute:attributeName] == NO))
     {
         NSXMLNode * namespaceNode = [element namespaceForPrefix:[attributeName substringFromIndex:@"xmlns:".length]];
         if (namespaceNode != nil)
@@ -2358,9 +2367,22 @@ function deltaTransformPoint(matrix, x, y) {
         return NO;
     }
     
+    if ([attributeName isEqualToString:@"id"])
+    {
+        NSString * oldIdentifier = [domElement getAttribute:@"id"] ?: @"";
+        (value != nil) ? [domElement setAttribute:@"id" value:value] : [domElement removeAttribute:@"id"];
+        return [MacSVGCanvasStructure showIdentifier:value ?: @"" insteadOf:oldIdentifier inPage:domElement.ownerDocument];
+    }
+    
+    BOOL isLinkOfDefinition = [[NSXMLNode localNameForName:attributeName] isEqualToString:@"href"]
+            && [@[@"linearGradient", @"radialGradient", @"pattern"] containsObject:element.localName ?: @""];
     if (value == nil)
     {
         [domElement removeAttribute:attributeName];
+        if (isLinkOfDefinition)
+        {
+            [MacSVGCanvasStructure drawPageAgain:domElement.ownerDocument];
+        }
         return YES;
     }
     
@@ -2376,6 +2398,10 @@ function deltaTransformPoint(matrix, x, y) {
         }
     }
     [domElement setAttributeNS:namespaceURI qualifiedName:attributeName value:value];
+    if (isLinkOfDefinition)
+    {
+        [MacSVGCanvasStructure drawPageAgain:domElement.ownerDocument];
+    }
     return YES;
 }
 

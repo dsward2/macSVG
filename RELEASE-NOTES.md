@@ -14,6 +14,8 @@
 
 * Sharing needs macSVG 2.0 beta 3 on all Macs. A Mac with an earlier beta gets a message that the versions do not fit.
 * A Mac that joined could stop getting changes, if it needed a new copy of the drawing just while a drag of its own was going on.
+* The canvas loads the drawing again much less often. Changes of texts, style sheets, gradients, patterns, filters and embedded pictures now show in place, for your own edits, for those of others, for AI apps and for Undo. Running animations continue, and the canvas does not flash. A drawing with scripts still loads again after most changes, and so do changes of animations, of pictures from the internet, and of style sheets that contain animations or fonts.
+* A space between two differently formatted parts of a text (`<tspan>`) was missing on the canvas and in exported pictures, although it was in the file. In version 1.9, that only happened while animations were off.
 * What you are typing stays when an AI app changes the drawing on the same Mac. If the AI app changes the same value or deletes the element, macSVG tells you. An AI app no longer switches back to the arrow tool, unless you are drawing something at that moment.
 * Undo and Redo in a shared drawing: if someone else's change was on its way when you pressed Undo, macSVG now also asks before going back past it.
 

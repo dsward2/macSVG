@@ -5142,7 +5142,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 - (NSString *)svgXmlString:(NSString *)svgXmlString sizedForExportWidth:(NSInteger)exportWidth height:(NSInteger)exportHeight
 {
     NSXMLDocument * xmlDocument = [[NSXMLDocument alloc] initWithXMLString:svgXmlString
-            options:NSXMLNodePreserveCDATA | ((MacSVGDocument *)self.document).xmlReadingOptions error:NULL];
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | ((MacSVGDocument *)self.document).xmlReadingOptions error:NULL];
     NSXMLElement * rootElement = xmlDocument.rootElement;
     if (rootElement == nil)
     {

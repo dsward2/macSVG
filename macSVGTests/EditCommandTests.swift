@@ -308,22 +308,29 @@ final class EditCommandTests: XCTestCase {
         XCTAssertNil(list.changedAttributes)
         XCTAssertNil(EditCommandList(list.commands + [.remove(node: .element("r"))]).addedElements)
 
-        let changes = try XCTUnwrap(EditCommandList(list.commands + [.remove(node: .element("r"))]).elementChanges)
+        let changes = try XCTUnwrap(EditCommandList(list.commands + [.remove(node: .element("r"))]).pageChanges)
         XCTAssertEqual(changes.added, ["n"])
         XCTAssertEqual(changes.removed, ["r"])
         // Added and removed again: the page never had it
-        let nothing = try XCTUnwrap(EditCommandList(list.commands + [.remove(node: .element("n"))]).elementChanges)
+        let nothing = try XCTUnwrap(EditCommandList(list.commands + [.remove(node: .element("n"))]).pageChanges)
         XCTAssertTrue(nothing.added.isEmpty && nothing.removed.isEmpty)
-        XCTAssertNil(EditCommandList(list.commands + [.setName(element: "r", name: "g")]).elementChanges)
 
         let place = EditPlace(parent: "n", index: 0)
         func moves(_ commands: EditCommand...) -> [Set<String>]? {
-            EditCommandList(commands).elementChanges.map { [$0.removed, $0.added] }
+            EditCommandList(commands).pageChanges.map { [$0.removed, $0.added] }
         }
         XCTAssertEqual(moves(.move(node: .element("r"), to: place), .move(node: .element("r"), to: place)), [["r"], ["r"]])
         XCTAssertEqual(moves(.move(node: .element("r"), to: place), .remove(node: .element("r"))), [["r"], []])
         XCTAssertEqual(moves(list.commands[0], .move(node: .element("n"), to: place)), [[], ["n"]])
-        XCTAssertNil(moves(.move(node: .child(place), to: place)))
+        XCTAssertEqual(moves(.setName(element: "r", name: "g")), [["r"], ["r"]])
+
+        let texts = EditCommandList([.setText(node: .child(place), text: "a"), .remove(node: .child(EditPlace(parent: "t", index: 0))),
+                                     .setAttribute(element: "r", name: "x", value: "1"), .setAttribute(element: "r", name: "y", value: nil)]).pageChanges
+        XCTAssertEqual(texts?.texts, ["n", "t"])
+        XCTAssertEqual(texts?.attributes, ["r": ["x", "y"]])
+        // Outside the root element
+        XCTAssertNil(moves(.setText(node: .child(EditPlace(parent: nil, index: 0)), text: "a")))
+        XCTAssertNil(moves(.insert(EditNode(.processingInstruction(name: "a", text: "b")), at: place)))
         let inverse = try list.apply(to: document)
         XCTAssertNil(element.parent)
         XCTAssertEqual(root.child(at: 1)?.xmlString, element.xmlString)
