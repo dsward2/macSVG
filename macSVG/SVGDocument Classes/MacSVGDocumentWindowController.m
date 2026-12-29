@@ -593,8 +593,8 @@
             ([firstResponder isKindOfClass:[NSText class]] && ((NSText *)firstResponder).editable);
 }
 
-// Something was locked or unlocked. A locked element has no handles.
-- (void)updateHandlesAfterLocking
+// Call after something was locked or unlocked, or after View Only: then the selection has no handles, or has them again.
+- (void)updateHandles
 {
     if (self.currentToolMode == toolModeArrowCursor)
     {
@@ -651,6 +651,10 @@
     [self.xmlAttributesTableController reloadForEditingChange];
     [self.xmlOutlineController reloadCheckboxes];
     [self.svgWebKitController updateSelections];
+    if (isViewOnly == NO)
+    {
+        [self updateHandles];
+    }
     [self.animationTimelineView setNeedsDisplay:YES];
     if (self.timelinePopover.shown)
     {
@@ -2018,7 +2022,7 @@
     if ([MacSVGElementLock canChangeByCommands:commands])
     {
         [self.xmlOutlineController reloadCheckboxes];       // also of everything in the element
-        [self updateHandlesAfterLocking];
+        [self updateHandles];
     }
     
     // Leave the table alone if it shows another element, because someone may be typing there
