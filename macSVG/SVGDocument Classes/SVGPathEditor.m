@@ -835,8 +835,6 @@
     float subpathAbsoluteStartX = NAN;
     float subpathAbsoluteStartY = NAN;
     
-    unichar previousCommandChar = 'Z';
-    
     NSInteger pathSegmentsArrayCount = aPathSegmentsArray.count;
 
     
@@ -908,11 +906,8 @@
                 currentPathSegment.absoluteStartXFloat = segmentAbsoluteX;
                 currentPathSegment.absoluteStartYFloat = segmentAbsoluteY;
                 
-                if ((previousCommandChar == 'Z') || (previousCommandChar == 'z'))
-                {
-                    subpathAbsoluteStartX = segmentAbsoluteStartX;
-                    subpathAbsoluteStartY = segmentAbsoluteStartY;
-                }
+                subpathAbsoluteStartX = segmentAbsoluteX;
+                subpathAbsoluteStartY = segmentAbsoluteY;
                 
                 break;
             }
@@ -1169,18 +1164,19 @@
                 segmentAbsoluteStartX = subpathAbsoluteStartX;
                 segmentAbsoluteStartY = subpathAbsoluteStartY;
                 
+                segmentAbsoluteX = subpathAbsoluteStartX;       // the next segment starts there
+                segmentAbsoluteY = subpathAbsoluteStartY;
+                
                 currentPathSegment.absoluteXFloat = segmentAbsoluteStartX;
                 currentPathSegment.absoluteYFloat = segmentAbsoluteStartY;
                 break;
             }
         }
         
-        previousCommandChar = commandChar;
-        
         if (isnan(subpathAbsoluteStartX) == true)
         {
             subpathAbsoluteStartX = segmentAbsoluteStartX;
-            subpathAbsoluteStartX = segmentAbsoluteStartY;
+            subpathAbsoluteStartY = segmentAbsoluteStartY;
         }
         
         segmentAbsoluteStartX = segmentAbsoluteX;

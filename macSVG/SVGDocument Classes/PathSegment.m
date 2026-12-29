@@ -397,7 +397,7 @@
 - (BOOL)sweepFlagBool
 {
     BOOL result = NO;
-    if ([sweepFlagStringPrivate isEqualToString:@"@"] == YES)
+    if ([sweepFlagStringPrivate isEqualToString:@"1"] == YES)
     {
         result = YES;
     }

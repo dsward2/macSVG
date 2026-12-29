@@ -294,261 +294,6 @@
 }
 
 //==================================================================================
-//	convertToAbsoluteCoordinates
-//==================================================================================
-
-- (NSMutableArray *)convertToAbsoluteCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
-{
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-
-    for (PathSegment * pathSegment in pathSegmentsArray)
-    {
-        float absoluteStartXFloat = pathSegment.absoluteStartXFloat;
-        float absoluteStartYFloat = pathSegment.absoluteStartYFloat;
-
-        unichar commandCharacter = pathSegment.pathCommand;
-
-        switch (commandCharacter)
-        {
-            case 'M':     // moveto
-                break;    // no changes required
-
-            case 'm':     // moveto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-                
-                pathSegment.pathCommand = 'M';
-                break;
-            }
-            case 'L':     // lineto
-            {
-                break;    // no changes required
-            }
-            
-            case 'l':     // lineto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-                
-                pathSegment.pathCommand = 'L';
-                break;
-            }
-
-            case 'H':     // horizontal lineto
-                break;    // no changes required
-
-            case 'h':     // horizontal lineto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                pathSegment.pathCommand = 'H';
-                break;
-            }
-
-            case 'V':     // vertical lineto
-                break;    // no changes required
-
-            case 'v':     // vertical lineto
-            {
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-                
-                pathSegment.pathCommand = 'V';
-                break;
-            }
-
-            case 'C':     // curveto
-                break;    // no changes required
-
-            case 'c':     // curveto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                NSString * x1String = pathSegment.x1String;
-                float x1Float = x1String.floatValue;
-                x1Float += absoluteStartXFloat;
-                NSString * newX1String = [macSVGDocument allocFloatString:x1Float];
-                pathSegment.x1String = newX1String;
-
-                NSString * y1String = pathSegment.y1String;
-                float y1Float = y1String.floatValue;
-                y1Float += absoluteStartYFloat;
-                NSString * newY1String = [macSVGDocument allocFloatString:y1Float];
-                pathSegment.y1String = newY1String;
-
-                NSString * x2String = pathSegment.x2String;
-                float x2Float = x2String.floatValue;
-                x2Float += absoluteStartXFloat;
-                NSString * newX2String = [macSVGDocument allocFloatString:x2Float];
-                pathSegment.x2String = newX2String;
-
-                NSString * y2String = pathSegment.y2String;
-                float y2Float = y2String.floatValue;
-                y2Float += absoluteStartYFloat;
-                NSString * newY2String = [macSVGDocument allocFloatString:y2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.pathCommand = 'C';
-                break;
-            }
-
-            case 'S':     // smooth curveto
-                break;    // no changes required
-
-            case 's':     // smooth curveto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                NSString * x2String = pathSegment.x2String;
-                float x2Float = x2String.floatValue;
-                x2Float += absoluteStartXFloat;
-                NSString * newX2String = [macSVGDocument allocFloatString:x2Float];
-                pathSegment.x2String = newX2String;
-
-                NSString * y2String = pathSegment.y2String;
-                float y2Float = y2String.floatValue;
-                y2Float += absoluteStartYFloat;
-                NSString * newY2String = [macSVGDocument allocFloatString:y2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.pathCommand = 'S';
-                break;
-            }
-
-            case 'Q':     // quadratic Bezier curve
-                break;    // no changes required
-
-            case 'q':     // quadratic Bezier curve
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                NSString * x1String = pathSegment.x1String;
-                float x1Float = x1String.floatValue;
-                x1Float += absoluteStartXFloat;
-                NSString * newX1String = [macSVGDocument allocFloatString:x1Float];
-                pathSegment.x1String = newX1String;
-
-                NSString * y1String = pathSegment.y1String;
-                float y1Float = y1String.floatValue;
-                y1Float += absoluteStartYFloat;
-                NSString * newY1String = [macSVGDocument allocFloatString:y1Float];
-                pathSegment.y1String = newY1String;
-
-                pathSegment.pathCommand = 'Q';
-                break;
-            }
-
-            case 'T':     // smooth quadratic Bezier curve
-                break;    // no changes required
-
-            case 't':     // smooth quadratic Bezier curve
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'T';
-                break;
-            }
-
-            case 'A':     // elliptical arc
-                break;    // no changes required
-
-            case 'a':     // elliptical arc
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'A';
-                break;
-            }
-
-            case 'Z':     // closepath
-            case 'z':     // closepath
-                break;
-        }
-    }
-        
-    return pathSegmentsArray;
-}
-
-
-
-
-//==================================================================================
 //	convertCurvesToAbsoluteCubicBezier
 //==================================================================================
 
@@ -564,379 +309,6 @@
 }
 
 //==================================================================================
-//	convertCurvesToAbsoluteCubicBezierWithPathSegmentsArray
-//==================================================================================
-
-- (NSMutableArray *)convertCurvesToAbsoluteCubicBezierWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
-{
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-
-    [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:pathSegmentsArray];
-
-    unichar previousCommandCharacter = ' ';
-    PathSegment * previousSegment = NULL;
-    NSInteger pathSegmentIndex = 0;
-    CGPoint controlPoint = NSZeroPoint;
-
-    for (PathSegment * pathSegment in pathSegmentsArray)
-    {
-        float absoluteStartXFloat = pathSegment.absoluteStartXFloat;
-        float absoluteStartYFloat = pathSegment.absoluteStartYFloat;
-        
-        float absoluteXFloat = pathSegment.absoluteXFloat;
-        float absoluteYFloat = pathSegment.absoluteYFloat;
-        
-        if (pathSegmentIndex == 0)
-        {
-            controlPoint = CGPointMake(absoluteStartXFloat, absoluteStartYFloat);
-        }
-
-        unichar commandCharacter = pathSegment.pathCommand;
-
-        switch (commandCharacter)
-        {
-            case 'M':     // moveto
-                break;    // no changes required
-
-            case 'm':     // moveto
-            {
-                pathSegment.xFloat = pathSegment.absoluteXFloat;
-                pathSegment.yFloat = pathSegment.absoluteYFloat;
-                
-                pathSegment.pathCommand = 'M';
-                break;
-            }
-            case 'L':     // lineto
-            {
-                break;    // no changes required
-            }
-            
-            case 'l':     // lineto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-                
-                pathSegment.pathCommand = 'L';
-                break;
-            }
-
-            case 'H':     // horizontal lineto
-                break;    // no changes required
-
-            case 'h':     // horizontal lineto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                pathSegment.pathCommand = 'H';
-                break;
-            }
-
-            case 'V':     // vertical lineto
-                break;    // no changes required
-
-            case 'v':     // vertical lineto
-            {
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-                
-                pathSegment.pathCommand = 'V';
-                break;
-            }
-
-            case 'C':     // curveto
-                break;    // no changes required
-
-            case 'c':     // curveto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                NSString * x1String = pathSegment.x1String;
-                float x1Float = x1String.floatValue;
-                x1Float += absoluteStartXFloat;
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:x1Float];
-                pathSegment.x1String = newX1String;
-
-                NSString * y1String = pathSegment.y1String;
-                float y1Float = y1String.floatValue;
-                y1Float += absoluteStartYFloat;
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:y1Float];
-                pathSegment.y1String = newY1String;
-
-                NSString * x2String = pathSegment.x2String;
-                float x2Float = x2String.floatValue;
-                x2Float += absoluteStartXFloat;
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:x2Float];
-                pathSegment.x2String = newX2String;
-
-                NSString * y2String = pathSegment.y2String;
-                float y2Float = y2String.floatValue;
-                y2Float += absoluteStartYFloat;
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:y2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.pathCommand = 'C';
-                break;
-            }
-
-            case 'S':     // smooth curveto
-            case 's':     // smooth curveto
-            {
-                // The first control point is assumed to be the reflection of the second control point on the previous command relative to the current point. (If there is no previous command or if the previous command was not an C, c, S or s, assume the first control point is coincident with the current point.)
-                
-                switch (previousCommandCharacter)
-                {
-                    case 'C':
-                    case 'c':
-                    case 'S':
-                    case 's':
-                    {
-                        float previousAbsoluteX2Float = previousSegment.absoluteX2Float;
-                        float previousAbsoluteY2Float = previousSegment.absoluteY2Float;
-                        
-                        float x1Float = absoluteStartXFloat + (absoluteStartXFloat - previousAbsoluteX2Float);
-                        float y1Float = absoluteStartYFloat + (absoluteStartYFloat - previousAbsoluteY2Float);
-
-                        //pathSegment.x1String = [self allocFloatString:x1Float];
-                        //pathSegment.y1String = [self allocFloatString:y1Float];
-                        
-                        pathSegment.x1Float = x1Float;
-                        pathSegment.y1Float = y1Float;
-                        
-                        pathSegment.absoluteX1Float = x1Float;
-                        pathSegment.absoluteY1Float = y1Float;
-
-                        break;
-                    }
-                    default:
-                    {
-                        NSMutableString * newX1String = [macSVGDocument allocFloatString:absoluteStartXFloat];
-                        pathSegment.x1String = newX1String;
-
-                        NSMutableString * newY1String = [macSVGDocument allocFloatString:absoluteStartYFloat];
-                        pathSegment.y1String = newY1String;
-
-                        pathSegment.absoluteX1Float = absoluteStartXFloat;
-                        pathSegment.absoluteY1Float = absoluteStartYFloat;
-                    }
-                }
-
-                float absoluteX2Float = pathSegment.absoluteX2Float;
-                float absoluteY2Float = pathSegment.absoluteY2Float;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:absoluteX2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:absoluteY2Float];
-                pathSegment.y2String = newY2String;
-
-                pathSegment.absoluteX1Float = absoluteX2Float;
-
-                pathSegment.absoluteY1Float = absoluteY2Float;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:absoluteXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:absoluteYFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'C';
-                
-                break;
-            }
-
-
-            case 'Q':     // quadratic Bezier curve
-            case 'q':     // quadratic Bezier curve
-            {
-                CGPoint currentPoint = CGPointMake(absoluteStartXFloat, absoluteStartYFloat);
-                CGPoint targetPoint = CGPointMake(absoluteXFloat, absoluteYFloat);
-
-                float oldAbsoluteX1Float = pathSegment.absoluteX1Float;    // quadratic x1,y1
-                float oldAbsoluteY1Float = pathSegment.absoluteY1Float;
-
-                controlPoint = CGPointMake(oldAbsoluteX1Float, oldAbsoluteY1Float);
-                
-                float x1Float = currentPoint.x - ((currentPoint.x - controlPoint.x) / 1.5f);
-                float y1Float = currentPoint.y - ((currentPoint.y - controlPoint.y) / 1.5f);
-                
-                float x2Float = targetPoint.x - ((targetPoint.x - controlPoint.x) / 1.5f);
-                float y2Float = targetPoint.y - ((targetPoint.y - controlPoint.y) / 1.5f);
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:x1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:y1Float];
-                pathSegment.y1String = newY1String;
-                
-                pathSegment.absoluteX1Float = x1Float;
-                pathSegment.absoluteY1Float = y1Float;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:x2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:y2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.absoluteX2Float = x2Float;
-                pathSegment.absoluteY2Float = y2Float;
-
-                NSMutableString * newXString = [macSVGDocument allocFloatString:absoluteXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:absoluteYFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'C';
-                
-                break;
-            }
-
-            case 'T':     // smooth quadratic Bezier curve
-            case 't':     // smooth quadratic Bezier curve
-            {
-                // Based on WebKitSVGPathParser::parseCurveToQuadraticSmoothSegment()
-                // to get cubic x1,x2 and quadratic control point for a quadratic smooth segment
-                // from https://github.com/WebKit/webkit/blob/master/Source/WebCore/svg/SVGPathParser.cpp
-
-                CGPoint currentPoint = CGPointMake(absoluteStartXFloat, absoluteStartYFloat);
-                CGPoint targetPoint = CGPointMake(absoluteXFloat, absoluteYFloat);
-                
-                CGPoint point1 = currentPoint;
-                CGPoint point2 = targetPoint;
-
-                if (pathSegmentIndex > 0)
-                {
-                    switch (previousCommandCharacter)
-                    {
-                        case 'Q':
-                        case 'q':
-                        case 'T':
-                        case 't':
-                        {
-                            break;
-                        }
-                        default:
-                        {
-                            controlPoint = currentPoint;
-                        }
-                    }
-                    
-                    CGPoint cubicPoint = currentPoint;
-                    cubicPoint.x *= 2.0f;
-                    cubicPoint.y *= 2.0f;
-                    cubicPoint.x -= controlPoint.x;
-                    cubicPoint.y -= controlPoint.y;
-                    
-                    point1 = CGPointMake((currentPoint.x + (2.0f * cubicPoint.x)), (currentPoint.y + (2.0f * cubicPoint.y)));
-                    point2 = CGPointMake((targetPoint.x + (2.0f * cubicPoint.x)), (targetPoint.y + (2.0f * cubicPoint.y)));
-                    
-                    point1.x /= 3.0f;   // x1 for cubic curve
-                    point1.y /= 3.0f;   // y1 for cubic curve
-                    point2.x /= 3.0f;   // x2 for cubic curve
-                    point2.y /= 3.0f;   // y2 for cubic curve
-                    
-                    controlPoint = cubicPoint;
-                }
-
-                float x1Float = point1.x;
-                float y1Float = point1.y;
-                
-                float x2Float = point2.x;
-                float y2Float = point2.y;
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:x1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:y1Float];
-                pathSegment.y1String = newY1String;
-                
-                pathSegment.absoluteX1Float = x1Float;
-                pathSegment.absoluteY1Float = y1Float;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:x2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:y2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.absoluteX2Float = x2Float;
-                pathSegment.absoluteY2Float = y2Float;
-
-                NSMutableString * newXString = [macSVGDocument allocFloatString:absoluteXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:absoluteYFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'C';
-                
-                break;
-            }
-
-            case 'A':     // elliptical arc
-                break;    // no changes required
-
-            case 'a':     // elliptical arc
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'A';
-                break;
-            }
-
-            case 'Z':     // closepath
-            case 'z':     // closepath
-                break;
-        }
-        
-        previousCommandCharacter = commandCharacter;
-        previousSegment = pathSegment;
-        
-        pathSegmentIndex++;
-    }
-
-    [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:pathSegmentsArray];
-    
-    return pathSegmentsArray;
-}
-
-//==================================================================================
 //	convertPathToAbsoluteCubicBezier
 //==================================================================================
 
@@ -949,450 +321,6 @@
             buildPathSegmentsArrayWithPathString:pathAttributeString];
 
     return [self convertPathToAbsoluteCubicBezierWithPathSegmentsArray:pathSegmentsArray];
-}
-
-//==================================================================================
-//	convertPathToAbsoluteCubicBezierWithPathSegmentsArray
-//==================================================================================
-
-- (NSMutableArray *)convertPathToAbsoluteCubicBezierWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
-{
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-
-    [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:pathSegmentsArray];
-
-    unichar previousCommandCharacter = ' ';
-    PathSegment * previousSegment = NULL;
-    NSInteger pathSegmentIndex = 0;
-    CGPoint controlPoint = NSZeroPoint;
-
-    for (PathSegment * pathSegment in pathSegmentsArray)
-    {
-        float absoluteStartXFloat = pathSegment.absoluteStartXFloat;
-        float absoluteStartYFloat = pathSegment.absoluteStartYFloat;
-        
-        float absoluteXFloat = pathSegment.absoluteXFloat;
-        float absoluteYFloat = pathSegment.absoluteYFloat;
-        
-        if (pathSegmentIndex == 0)
-        {
-            controlPoint = CGPointMake(absoluteStartXFloat, absoluteStartYFloat);
-        }
-
-        unichar commandCharacter = pathSegment.pathCommand;
-
-        switch (commandCharacter)
-        {
-            case 'M':     // moveto
-                break;    // no changes required
-
-            case 'm':     // moveto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-                
-                pathSegment.pathCommand = 'M';
-                break;
-            }
-            case 'L':     // lineto
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-
-                pathSegment.x1String = xString;
-                pathSegment.y1String = yString;
-                pathSegment.x2String = xString;
-                pathSegment.y2String = yString;
-                
-                pathSegment.pathCommand = 'C';
-
-                break;
-            }
-            
-            case 'l':     // lineto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.x1String = newXString;
-                pathSegment.y1String = newYString;
-                pathSegment.x2String = newXString;
-                pathSegment.y2String = newYString;
-                
-                pathSegment.pathCommand = 'C';
-                break;
-            }
-
-            case 'H':     // horizontal lineto
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = [macSVGDocument allocFloatString:absoluteStartYFloat];
-
-                pathSegment.x1String = xString;
-                pathSegment.y1String = yString;
-                pathSegment.x2String = xString;
-                pathSegment.y2String = yString;
-
-                pathSegment.pathCommand = 'C';
-
-                break;
-            }
-
-            case 'h':     // horizontal lineto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = [macSVGDocument allocFloatString:absoluteStartYFloat];
-
-                pathSegment.x1String = xString;
-                pathSegment.y1String = yString;
-                pathSegment.x2String = xString;
-                pathSegment.y2String = yString;
-
-                pathSegment.pathCommand = 'C';
-                break;
-            }
-
-            case 'V':     // vertical lineto
-            {
-                NSString * xString = [macSVGDocument allocFloatString:absoluteStartXFloat];
-                NSString * yString = pathSegment.yString;
-
-                pathSegment.x1String = xString;
-                pathSegment.y1String = yString;
-                pathSegment.x2String = xString;
-                pathSegment.y2String = yString;
-
-                pathSegment.pathCommand = 'C';
-
-                break;
-            }
-
-            case 'v':     // vertical lineto
-            {
-                NSString * xString = [macSVGDocument allocFloatString:absoluteStartXFloat];
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-                
-                pathSegment.x1String = xString;
-                pathSegment.y1String = yString;
-                pathSegment.x2String = xString;
-                pathSegment.y2String = yString;
-
-                pathSegment.pathCommand = 'C';
-
-                break;
-            }
-
-            case 'C':     // curveto
-                break;    // no changes required
-
-            case 'c':     // curveto
-            {
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                NSString * x1String = pathSegment.x1String;
-                float x1Float = x1String.floatValue;
-                x1Float += absoluteStartXFloat;
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:x1Float];
-                pathSegment.x1String = newX1String;
-
-                NSString * y1String = pathSegment.y1String;
-                float y1Float = y1String.floatValue;
-                y1Float += absoluteStartYFloat;
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:y1Float];
-                pathSegment.y1String = newY1String;
-
-                NSString * x2String = pathSegment.x2String;
-                float x2Float = x2String.floatValue;
-                x2Float += absoluteStartXFloat;
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:x2Float];
-                pathSegment.x2String = newX2String;
-
-                NSString * y2String = pathSegment.y2String;
-                float y2Float = y2String.floatValue;
-                y2Float += absoluteStartYFloat;
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:y2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.pathCommand = 'C';
-                break;
-            }
-
-            case 'S':     // smooth curveto
-            case 's':     // smooth curveto
-            {
-                // The first control point is assumed to be the reflection of the second control point on the previous command relative to the current point. (If there is no previous command or if the previous command was not an C, c, S or s, assume the first control point is coincident with the current point.)
-                
-                switch (previousCommandCharacter)
-                {
-                    case 'C':
-                    case 'c':
-                    case 'S':
-                    case 's':
-                    {
-                        float previousAbsoluteX2Float = previousSegment.absoluteX2Float;
-                        float previousAbsoluteY2Float = previousSegment.absoluteY2Float;
-                        
-                        float x1Float = absoluteStartXFloat + (absoluteStartXFloat - previousAbsoluteX2Float);
-                        float y1Float = absoluteStartYFloat + (absoluteStartYFloat - previousAbsoluteY2Float);
-
-                        NSMutableString * newX1String = [macSVGDocument allocFloatString:x1Float];
-                        pathSegment.x1String = newX1String;
-
-                        NSMutableString * newY1String = [macSVGDocument allocFloatString:y1Float];
-                        pathSegment.y1String = newY1String;
-                        
-                        pathSegment.absoluteX1Float = x1Float;
-
-                        pathSegment.absoluteY1Float = y1Float;
-
-                        break;
-                    }
-                    default:
-                    {
-                        NSMutableString * newX1String = [macSVGDocument allocFloatString:absoluteStartXFloat];
-                        pathSegment.x1String = newX1String;
-
-                        NSMutableString * newY1String = [macSVGDocument allocFloatString:absoluteStartYFloat];
-                        pathSegment.y1String = newY1String;
-
-                        pathSegment.absoluteX1Float = absoluteStartXFloat;
-
-                        pathSegment.absoluteY1Float = absoluteStartYFloat;
-                    }
-                }
-
-                float absoluteX2Float = pathSegment.absoluteX2Float;
-                float absoluteY2Float = pathSegment.absoluteY2Float;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:absoluteX2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:absoluteY2Float];
-                pathSegment.y2String = newY2String;
-
-                pathSegment.absoluteX1Float = absoluteX2Float;
-
-                pathSegment.absoluteY1Float = absoluteY2Float;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:absoluteXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:absoluteYFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'C';
-                
-                break;
-            }
-
-
-            case 'Q':     // quadratic Bezier curve
-            case 'q':     // quadratic Bezier curve
-            {
-                CGPoint currentPoint = CGPointMake(absoluteStartXFloat, absoluteStartYFloat);
-                CGPoint targetPoint = CGPointMake(absoluteXFloat, absoluteYFloat);
-
-                float oldAbsoluteX1Float = pathSegment.absoluteX1Float;
-                float oldAbsoluteY1Float = pathSegment.absoluteY1Float;
-
-                controlPoint = CGPointMake(oldAbsoluteX1Float, oldAbsoluteY1Float);
-                
-                float x1Float = currentPoint.x - ((currentPoint.x - controlPoint.x) / 1.5f);
-                float y1Float = currentPoint.y - ((currentPoint.y - controlPoint.y) / 1.5f);
-                
-                float x2Float = targetPoint.x - ((targetPoint.x - controlPoint.x) / 1.5f);
-                float y2Float = targetPoint.y - ((targetPoint.y - controlPoint.y) / 1.5f);
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:x1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:y1Float];
-                pathSegment.y1String = newY1String;
-                
-                pathSegment.absoluteX1Float = x1Float;
-
-                pathSegment.absoluteY1Float = y1Float;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:x2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:y2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.absoluteX2Float = x2Float;
-
-                pathSegment.absoluteY2Float = y2Float;
-
-                NSMutableString * newXString = [macSVGDocument allocFloatString:absoluteXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:absoluteYFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'C';
-                
-                break;
-            }
-
-            case 'T':     // smooth quadratic Bezier curve
-            case 't':     // smooth quadratic Bezier curve
-            {
-                // Based on WebKitSVGPathParser::parseCurveToQuadraticSmoothSegment()
-                // to get cubic x1,x2 and quadratic control point for a quadratic smooth segment
-                // from https://github.com/WebKit/webkit/blob/master/Source/WebCore/svg/SVGPathParser.cpp
-
-                CGPoint currentPoint = CGPointMake(absoluteStartXFloat, absoluteStartYFloat);
-                CGPoint targetPoint = CGPointMake(absoluteXFloat, absoluteYFloat);
-                
-                CGPoint point1 = currentPoint;
-                CGPoint point2 = targetPoint;
-
-                if (pathSegmentIndex > 0)
-                {
-                    switch (previousCommandCharacter)
-                    {
-                        case 'Q':
-                        case 'q':
-                        case 'T':
-                        case 't':
-                        {
-                            break;
-                        }
-                        default:
-                        {
-                            controlPoint = currentPoint;
-                        }
-                    }
-                    
-                    CGPoint cubicPoint = currentPoint;
-                    cubicPoint.x *= 2.0f;
-                    cubicPoint.y *= 2.0f;
-                    cubicPoint.x -= controlPoint.x;
-                    cubicPoint.y -= controlPoint.y;
-                    
-                    point1 = CGPointMake((currentPoint.x + (2.0f * cubicPoint.x)), (currentPoint.y + (2.0f * cubicPoint.y)));
-                    point2 = CGPointMake((targetPoint.x + (2.0f * cubicPoint.x)), (targetPoint.y + (2.0f * cubicPoint.y)));
-                    
-                    point1.x /= 3.0f;   // x1 for cubic curve
-                    point1.y /= 3.0f;   // y1 for cubic curve
-                    point2.x /= 3.0f;   // x2 for cubic curve
-                    point2.y /= 3.0f;   // y2 for cubic curve
-                    
-                    controlPoint = cubicPoint;
-                }
-
-                float x1Float = point1.x;
-                float y1Float = point1.y;
-                
-                float x2Float = point2.x;
-                float y2Float = point2.y;
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:x1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:y1Float];
-                pathSegment.y1String = newY1String;
-                
-                pathSegment.absoluteX1Float = x1Float;
-
-                pathSegment.absoluteY1Float = y1Float;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:x2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:y2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.absoluteX2Float = x2Float;
-
-                pathSegment.absoluteY2Float = y2Float;
-
-                NSMutableString * newXString = [macSVGDocument allocFloatString:absoluteXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:absoluteYFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'C';
-                
-                break;
-            }
-
-            case 'A':     // elliptical arc
-                // TODO: convert elliptical arc to cubic bezier?
-                break;    // no changes required
-
-            case 'a':     // elliptical arc
-            {
-                // TODO: convert elliptical arc to cubic bezier?
-                NSString * xString = pathSegment.xString;
-                float xFloat = xString.floatValue;
-                xFloat += absoluteStartXFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                NSString * yString = pathSegment.yString;
-                float yFloat = yString.floatValue;
-                yFloat += absoluteStartYFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                pathSegment.pathCommand = 'A';
-                break;
-            }
-
-            case 'Z':     // closepath
-            case 'z':     // closepath
-                break;
-        }
-        
-        previousCommandCharacter = commandCharacter;
-        previousSegment = pathSegment;
-        
-        pathSegmentIndex++;
-    }
-
-    [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:pathSegmentsArray];
-    
-    return pathSegmentsArray;
 }
 
 //==================================================================================
@@ -1424,2505 +352,6 @@
     [newPathSegment copyValuesFromPathSegment:pathSegment];
     
     return newPathSegment;
-}
-
-//==================================================================================
-//	reversePathWithPathSegmentsArray:
-//==================================================================================
-
-- (NSMutableArray *)reversePathWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
-{
-    [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:pathSegmentsArray];
-    
-    NSMutableArray * cubicPathSegmentsArray = [self copyPathSegmentsArray:pathSegmentsArray];
-    cubicPathSegmentsArray = [self convertCurvesToAbsoluteCubicBezierWithPathSegmentsArray:cubicPathSegmentsArray];
-    NSMutableArray * reverseCubicsSegmentsArray = [NSMutableArray array];
-    for (PathSegment * cubicPathSegment in cubicPathSegmentsArray)
-    {
-        PathSegment * newCubicPathSegment = [self duplicatePathSegment:cubicPathSegment];
-
-        [reverseCubicsSegmentsArray insertObject:newCubicPathSegment atIndex:0];
-    }
-
-    // reverse sequence of input array
-    NSMutableArray * reverseSegmentsArray = [NSMutableArray array];
-    for (PathSegment * pathSegment in pathSegmentsArray)
-    {
-        PathSegment * newPathSegment = [self duplicatePathSegment:pathSegment];
-
-        [reverseSegmentsArray insertObject:newPathSegment atIndex:0];
-    }
-    
-    NSMutableArray * newPathSegmentsArray = [NSMutableArray array];
-
-    NSInteger currentIndex = 0;
-    
-    unichar originalLastCommand = ' ';
-    
-    for (PathSegment * reversePathSegment in reverseSegmentsArray)
-    {
-        PathSegment * pathSegment = [[PathSegment alloc] init];
-    
-        float absoluteStartXFloat = reversePathSegment.absoluteStartXFloat;
-        float absoluteStartYFloat = reversePathSegment.absoluteStartYFloat;
-        float absoluteXFloat = reversePathSegment.absoluteXFloat;
-        float absoluteYFloat = reversePathSegment.absoluteYFloat;
-                
-        float xFloat = pathSegment.xFloat;
-        float yFloat = pathSegment.yFloat;
-
-        pathSegment.pathCommand = reversePathSegment.pathCommand;;
-        
-        unichar commandCharacter = pathSegment.pathCommand;
-
-        if (currentIndex == 0)
-        {
-            originalLastCommand = commandCharacter;
-
-            NSPoint reverseOriginPoint = [self.macSVGDocumentWindowController.svgWebKitController
-                    endPointForSegmentIndex:0 pathSegmentsArray:reverseSegmentsArray];
-            
-            PathSegment * movetoPathSegment = [[PathSegment alloc] init];
-            
-            movetoPathSegment.pathCommand = 'M';
-            movetoPathSegment.xFloat = reverseOriginPoint.x;
-            movetoPathSegment.yFloat = reverseOriginPoint.y;
-                        
-            [newPathSegmentsArray addObject:movetoPathSegment];
-        }
-        
-        // some path segments must be changed to standard cubic curves for accurate reversal
-        switch (commandCharacter)
-        {
-            case 'S':     // absolute smooth cubic curve
-            {
-                // change smooth cubic curve to cubic curve
-                commandCharacter = 'C';
-                pathSegment.pathCommand = commandCharacter;
-
-                float absoluteX1Float = absoluteStartXFloat;
-                float absoluteY1Float = absoluteStartYFloat;
-                
-                if (currentIndex < reverseSegmentsArray.count)
-                {
-                    PathSegment * nextReversePathSegment =
-                            reverseSegmentsArray[(currentIndex + 1)];
-                    
-                    float nextAbsoluteX2Float = nextReversePathSegment.absoluteX2Float;
-                    float nextAbsoluteY2Float = nextReversePathSegment.absoluteY2Float;
-                    
-                    float absoluteX1 = absoluteStartXFloat + (absoluteStartXFloat - nextAbsoluteX2Float);
-                    float absoluteY1 = absoluteStartYFloat + (absoluteStartYFloat - nextAbsoluteY2Float);
-                    
-                    absoluteX1Float = absoluteX1;
-                    absoluteY1Float = absoluteY1;
-                }
-                
-                reversePathSegment.x1Float = absoluteX1Float;
-                reversePathSegment.y1Float = absoluteY1Float;
-                
-                break;
-            }
-            case 's':     // relative smooth cubic curve
-            {
-                // change smooth cubic curve to cubic curve
-                commandCharacter = 'C';
-                pathSegment.pathCommand = commandCharacter;
-
-                float absoluteX1Float = absoluteStartXFloat;
-                float absoluteY1Float = absoluteStartYFloat;
-                
-                if (currentIndex < reverseSegmentsArray.count)
-                {
-                    PathSegment * nextReversePathSegment =
-                            reverseSegmentsArray[(currentIndex + 1)];
-                    
-                    float nextAbsoluteX2Float = nextReversePathSegment.absoluteX2Float;
-                    float nextAbsoluteY2Float = nextReversePathSegment.absoluteY2Float;
-                
-                    float absoluteX1 = absoluteStartXFloat + (absoluteStartXFloat - nextAbsoluteX2Float);
-                    float absoluteY1 = absoluteStartYFloat + (absoluteStartYFloat - nextAbsoluteY2Float);
-                    
-                    absoluteX1Float = absoluteX1;
-                    absoluteY1Float = absoluteY1;
-                }
-                
-                reversePathSegment.x1Float = absoluteX1Float;
-                reversePathSegment.y1Float = absoluteY1Float;
-
-                reversePathSegment.xFloat = absoluteXFloat;
-                reversePathSegment.yFloat = absoluteYFloat;
-
-                float absoluteX2Float = reversePathSegment.absoluteX2Float;
-                float absoluteY2Float = reversePathSegment.absoluteY2Float;
-                                
-                reversePathSegment.x2Float = absoluteX2Float;
-                reversePathSegment.y2Float = absoluteY2Float;
-                
-                break;
-            }
-            case 'Q':     // absolute quadratic curve
-            {
-                // change quadratic curve to cubic curve
-                commandCharacter = 'C';
-                pathSegment.pathCommand = commandCharacter;
-
-                float absoluteX1Float = reversePathSegment.absoluteX1Float;
-                float absoluteY1Float = reversePathSegment.absoluteY1Float;
-                
-                float newAbsoluteX1Float = absoluteStartXFloat - ((absoluteStartXFloat - absoluteX1Float) / 1.5f);
-                float newAbsoluteY1Float = absoluteStartYFloat - ((absoluteStartYFloat - absoluteY1Float) / 1.5f);
-                float newAbsoluteX2Float = absoluteXFloat - ((absoluteXFloat - absoluteX1Float) / 1.5f);
-                float newAbsoluteY2Float = absoluteYFloat - ((absoluteYFloat - absoluteY1Float) / 1.5f);
-                                
-                reversePathSegment.x1Float = newAbsoluteX1Float;
-                reversePathSegment.y1Float = newAbsoluteY1Float;
-                reversePathSegment.x2Float = newAbsoluteX2Float;
-                reversePathSegment.y2Float = newAbsoluteY2Float;
-                
-                break;
-            }
-            case 'q':     // relative quadratic curve
-            {
-                // change quadratic curve to cubic curve
-                commandCharacter = 'C';
-                pathSegment.pathCommand = commandCharacter;
-
-                float absoluteX1Float = reversePathSegment.absoluteX1Float;
-                float absoluteY1Float = reversePathSegment.absoluteY1Float;
-                
-                float newAbsoluteX1Float = absoluteStartXFloat - ((absoluteStartXFloat - absoluteX1Float) / 1.5f);
-                float newAbsoluteY1Float = absoluteStartYFloat - ((absoluteStartYFloat - absoluteY1Float) / 1.5f);
-                float newAbsoluteX2Float = absoluteXFloat - ((absoluteXFloat - absoluteX1Float) / 1.5f);
-                float newAbsoluteY2Float = absoluteYFloat - ((absoluteYFloat - absoluteY1Float) / 1.5f);
-                
-                reversePathSegment.x1Float = newAbsoluteX1Float;
-                reversePathSegment.y1Float = newAbsoluteY1Float;
-                reversePathSegment.x2Float = newAbsoluteX2Float;
-                reversePathSegment.y2Float = newAbsoluteY2Float;
-                
-                break;
-            }
-            case 'T':     // absolute smooth quadratic curve
-            {
-                // change quadratic curve to cubic curve
-                commandCharacter = 'C';
-                pathSegment.pathCommand = commandCharacter;
-                
-                PathSegment * cubicPathSegment = reverseCubicsSegmentsArray[currentIndex];
-
-                float cubicAbsoluteStartX = cubicPathSegment.absoluteStartXFloat;
-                float cubicAbsoluteStartY = cubicPathSegment.absoluteStartYFloat;
-                float cubicAbsoluteX = cubicPathSegment.absoluteXFloat;
-                float cubicAbsoluteY = cubicPathSegment.absoluteYFloat;
-                float cubicAbsoluteX1 = cubicPathSegment.absoluteX1Float;
-                float cubicAbsoluteY1 = cubicPathSegment.absoluteY1Float;
-                float cubicAbsoluteX2 = cubicPathSegment.absoluteX2Float;
-                float cubicAbsoluteY2 = cubicPathSegment.absoluteY2Float;
-                
-                float cubicX1Float = cubicPathSegment.x1Float;
-                float cubicY1Float = cubicPathSegment.y1Float;
-                float cubicX2Float = cubicPathSegment.x2Float;
-                float cubicY2Float = cubicPathSegment.y2Float;
-                
-                // reverse the endpoint of the cubic bezier for the new segment
-                
-                PathSegment * newPathSegment = [[PathSegment alloc] init];
-                
-                newPathSegment.absoluteStartXFloat = cubicAbsoluteX;
-                newPathSegment.absoluteStartYFloat = cubicAbsoluteY;
-                newPathSegment.absoluteXFloat = cubicAbsoluteStartX;
-                newPathSegment.absoluteYFloat = cubicAbsoluteStartY;
-                
-                newPathSegment.absoluteX1Float = cubicAbsoluteX1;
-                newPathSegment.absoluteY1Float = cubicAbsoluteY1;
-                newPathSegment.absoluteX2Float = cubicAbsoluteX2;
-                newPathSegment.absoluteY2Float = cubicAbsoluteY2;
-                
-                newPathSegment.xFloat = cubicAbsoluteStartX;
-                newPathSegment.yFloat = cubicAbsoluteStartY;
-                newPathSegment.x1Float = cubicX1Float;
-                newPathSegment.y1Float = cubicY1Float;
-                newPathSegment.x2Float = cubicX2Float;
-                newPathSegment.y2Float = cubicY2Float;
-
-                [reversePathSegment copyValuesFromPathSegment:newPathSegment];
-
-                break;
-            }
-            case 't':     // absolute smooth quadratic curve
-            {
-                commandCharacter = 'C';
-                pathSegment.pathCommand = commandCharacter;
-                
-                PathSegment * cubicPathSegment = reverseCubicsSegmentsArray[currentIndex];
-
-                float cubicAbsoluteStartX = cubicPathSegment.absoluteStartXFloat;
-                float cubicAbsoluteStartY = cubicPathSegment.absoluteStartYFloat;
-                float cubicAbsoluteX = cubicPathSegment.absoluteXFloat;
-                float cubicAbsoluteY = cubicPathSegment.absoluteYFloat;
-                float cubicAbsoluteX1 = cubicPathSegment.absoluteX1Float;
-                float cubicAbsoluteY1 = cubicPathSegment.absoluteY1Float;
-                float cubicAbsoluteX2 = cubicPathSegment.absoluteX2Float;
-                float cubicAbsoluteY2 = cubicPathSegment.absoluteY2Float;
-                
-                float cubicX1Float = cubicPathSegment.x1Float;
-                float cubicY1Float = cubicPathSegment.y1Float;
-                float cubicX2Float = cubicPathSegment.x2Float;
-                float cubicY2Float = cubicPathSegment.y2Float;
-                
-                // reverse the endpoint of the cubic bezier for the new segment
-                
-                PathSegment * newPathSegment = [[PathSegment alloc] init];
-                
-                newPathSegment.absoluteStartXFloat = cubicAbsoluteX;
-                newPathSegment.absoluteStartYFloat = cubicAbsoluteY;
-                newPathSegment.absoluteXFloat = cubicAbsoluteStartX;
-                newPathSegment.absoluteYFloat = cubicAbsoluteStartY;
-                
-                newPathSegment.absoluteX1Float = cubicAbsoluteX1;
-                newPathSegment.absoluteY1Float = cubicAbsoluteY1;
-                newPathSegment.absoluteX2Float = cubicAbsoluteX2;
-                newPathSegment.absoluteY2Float = cubicAbsoluteY2;
-                
-                newPathSegment.xFloat = cubicAbsoluteStartX;
-                newPathSegment.yFloat = cubicAbsoluteStartX;
-                newPathSegment.x1Float = cubicX1Float;
-                newPathSegment.y1Float = cubicY1Float;
-                newPathSegment.x2Float = cubicX2Float;
-                newPathSegment.y2Float = cubicY2Float;
-
-                [reversePathSegment copyValuesFromPathSegment:newPathSegment];
-
-                break;
-            }
-        }
-
-        
-        switch (commandCharacter)
-        {
-            case 'M':     // moveto
-            {
-                pathSegment.xFloat = absoluteStartXFloat;
-                pathSegment.yFloat = absoluteStartYFloat;
-                
-                break;
-            }
-
-            case 'm':     // moveto
-            {
-                xFloat = -xFloat;
-                pathSegment.xFloat = xFloat;
-
-                yFloat = -yFloat;
-                pathSegment.yFloat = yFloat;
-                
-                break;
-            }
-            case 'L':     // lineto
-            {
-                pathSegment.xFloat = absoluteStartXFloat;
-                pathSegment.yFloat = absoluteStartYFloat;
-
-                break;
-            }
-            
-            case 'l':     // lineto
-            {
-                xFloat = -xFloat;
-                pathSegment.xFloat = xFloat;
-
-                yFloat = -yFloat;
-                pathSegment.yFloat = yFloat;
-                
-                break;
-            }
-
-            case 'H':     // horizontal lineto
-            {
-                pathSegment.xFloat = absoluteStartXFloat;
-                
-                break;
-            }
-
-            case 'h':     // horizontal lineto
-            {
-                xFloat = -xFloat;
-                pathSegment.xFloat = xFloat;
-                
-                break;
-            }
-
-            case 'V':     // vertical lineto
-            {
-                pathSegment.yFloat = absoluteStartYFloat;
-                
-                break;
-            }
-            
-            case 'v':     // vertical lineto
-            {
-                yFloat = -yFloat;
-                pathSegment.yFloat = yFloat;
-
-                break;
-            }
-
-            case 'C':     // curveto
-            {
-                pathSegment.xFloat = absoluteStartXFloat;
-                pathSegment.yFloat = absoluteStartYFloat;
-                
-                pathSegment.x1Float = reversePathSegment.x2Float;
-                pathSegment.y1Float = reversePathSegment.y2Float;
-                pathSegment.x2Float = reversePathSegment.x1Float;
-                pathSegment.y2Float = reversePathSegment.y1Float;
-
-                break;
-            }
-
-            case 'c':     // curveto
-            {
-                xFloat = -xFloat;
-                pathSegment.xFloat = xFloat;
-
-                yFloat = -yFloat;
-                pathSegment.yFloat = yFloat;
-                
-                float x1Float = reversePathSegment.x1Float;
-                float y1Float = reversePathSegment.y1Float;
-                float x2Float = reversePathSegment.x2Float;
-                float y2Float = reversePathSegment.y2Float;
-                
-                x1Float = -x1Float;
-                y1Float = -y1Float;
-                x2Float = -x2Float;
-                y2Float = -y2Float;
-                
-                pathSegment.x1Float = x2Float;
-                pathSegment.y1Float = y2Float;
-                pathSegment.x2Float = x1Float;
-                pathSegment.y2Float = y1Float;
-
-                break;
-            }
-
-            case 'S':     // smooth curveto
-            {
-                // Not converted directly - smooth cubic curveto is convert to cubic curveto instead
-
-                break;
-            }
-
-            case 's':     // smooth curveto
-            {
-                // Not converted directly - smooth cubic curveto is convert to cubic curveto instead
-                
-                break;
-            }
-
-            case 'Q':     // quadratic Bezier curve
-            {
-                // Not converted directly - quadratic curveto is convert to cubic curveto instead
-
-                break;
-            }
-
-            case 'q':     // quadratic Bezier curve
-            {
-                // Not converted directly - quadratic curveto is convert to cubic curveto instead
-
-                break;
-            }
-
-            case 'T':     // smooth absolute quadratic Bezier curve
-            {
-                // Not converted directly - quadratic curveto is convert to cubic curveto instead
-                
-                break;
-            }
-
-            case 't':     // smooth relative quadratic Bezier curve
-            {
-                // Not converted directly - quadratic curveto is convert to cubic curveto instead
-                
-                break;
-            }
-
-            case 'A':     // elliptical arc
-            {
-                pathSegment.xFloat = absoluteStartXFloat;
-                pathSegment.yFloat = absoluteStartYFloat;
-
-                float rxFloat = reversePathSegment.rxFloat;
-                float ryFloat = reversePathSegment.ryFloat;
-                float xAxisRotationFloat = reversePathSegment.xAxisRotationFloat;
-                BOOL largeArcFlagBool = reversePathSegment.largeArcFlagBool;
-                BOOL sweepFlagBool = reversePathSegment.sweepFlagBool;
-                
-                sweepFlagBool = !sweepFlagBool;
-                
-                pathSegment.rxFloat = rxFloat;
-                pathSegment.ryFloat = ryFloat;
-                pathSegment.xAxisRotationFloat = xAxisRotationFloat;
-                pathSegment.largeArcFlagBool = largeArcFlagBool;
-                pathSegment.sweepFlagBool = sweepFlagBool;
-
-                break;
-            }
-            case 'a':     // elliptical arc
-            {
-                xFloat = -xFloat;
-                pathSegment.xFloat = xFloat;
-
-                yFloat = -yFloat;
-                pathSegment.yFloat = yFloat;
-
-                float rxFloat = reversePathSegment.rxFloat;
-                float ryFloat = reversePathSegment.ryFloat;
-                float xAxisRotationFloat = reversePathSegment.xAxisRotationFloat;
-                BOOL largeArcFlagBool = reversePathSegment.largeArcFlagBool;
-                BOOL sweepFlagBool = reversePathSegment.sweepFlagBool;
-
-                sweepFlagBool = !sweepFlagBool;
-                
-                pathSegment.rxFloat = rxFloat;
-                pathSegment.ryFloat = ryFloat;
-                pathSegment.xAxisRotationFloat = xAxisRotationFloat;
-                pathSegment.largeArcFlagBool = largeArcFlagBool;
-                pathSegment.sweepFlagBool = sweepFlagBool;
-
-                break;
-            }
-
-            case 'Z':     // closepath
-            case 'z':     // closepath
-                break;
-        }
-        
-        if (currentIndex == 0)
-        {
-            if ((commandCharacter != 'Z') && (commandCharacter != 'z'))
-            {
-                [newPathSegmentsArray addObject:pathSegment];
-            }
-        }
-        else if (currentIndex >= reverseSegmentsArray.count - 1)
-        {
-            if ((commandCharacter != 'M') && (commandCharacter != 'm'))
-            {
-                [newPathSegmentsArray addObject:pathSegment];
-            }
-        }
-        else
-        {
-            [newPathSegmentsArray addObject:pathSegment];
-        }
-        
-        currentIndex++;
-    }
-    
-    if ((originalLastCommand == 'Z') || (originalLastCommand == 'z'))
-    {
-        PathSegment * closePathSegment = [[PathSegment alloc] init];
-        
-        closePathSegment.pathCommand = originalLastCommand;
-        
-        [newPathSegmentsArray addObject:closePathSegment];
-    }
-
-    [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:newPathSegmentsArray];
-    
-    return newPathSegmentsArray;
-}
-
-//==================================================================================
-//	mirrorPathHorizontallyWithPathSegmentsArray:
-//==================================================================================
-
-- (NSMutableArray *)mirrorPathHorizontallyWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
-{
-    // reverse sequence of input array
-    NSMutableArray * reverseSegmentsArray = [NSMutableArray array];
-    for (PathSegment * pathSegment in pathSegmentsArray)
-    {
-        PathSegment * newPathSegment = [self duplicatePathSegment:pathSegment];
-
-        [reverseSegmentsArray insertObject:newPathSegment atIndex:0];
-    }
-
-    NSMutableArray * cubicPathSegmentsArray = [self copyPathSegmentsArray:pathSegmentsArray];
-    cubicPathSegmentsArray = [self convertCurvesToAbsoluteCubicBezierWithPathSegmentsArray:cubicPathSegmentsArray];
-    NSMutableArray * reverseCubicsSegmentsArray = [NSMutableArray array];
-    for (PathSegment * cubicPathSegment in cubicPathSegmentsArray)
-    {
-        PathSegment * newCubicPathSegment = [self duplicatePathSegment:cubicPathSegment];
-
-        [reverseCubicsSegmentsArray insertObject:newCubicPathSegment atIndex:0];
-    }
-
-    NSInteger lastIndex = pathSegmentsArray.count - 1;
-    
-    NSPoint reverseOriginPoint = [self.macSVGDocumentWindowController.svgWebKitController
-            endPointForSegmentIndex:lastIndex pathSegmentsArray:pathSegmentsArray];
-    
-    NSInteger currentIndex = 0;
-    
-    for (PathSegment * pathSegment in reverseSegmentsArray)
-    {
-        MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-        
-        float absoluteStartXFloat = pathSegment.absoluteStartXFloat;
-        float absoluteStartYFloat = pathSegment.absoluteStartYFloat;
-
-        NSPoint originalCurrentPoint = [self.macSVGDocumentWindowController.svgWebKitController
-                endPointForSegmentIndex:(lastIndex - currentIndex)
-                pathSegmentsArray:pathSegmentsArray];
-        
-        float currentXDelta = originalCurrentPoint.x - reverseOriginPoint.x;
-        
-        NSPoint currentPoint = NSMakePoint(originalCurrentPoint.x - currentXDelta, originalCurrentPoint.y);
-        
-        unichar commandCharacter = pathSegment.pathCommand;
-        
-        switch (commandCharacter)
-        {
-            case 'M':     // moveto
-            {
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                
-                float newXFloat = currentPoint.x + deltaX;
-                float newYFloat = absoluteStartYFloat;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-                
-                break;
-            }
-
-            case 'm':     // moveto
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-
-                float xFloat = xString.floatValue;
-                float yFloat = yString.floatValue;
-
-                xFloat = -xFloat;
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                yFloat = -yFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-                
-                break;
-            }
-            case 'L':     // lineto
-            {
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                
-                float newXFloat = currentPoint.x + deltaX;
-                float newYFloat = absoluteStartYFloat;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-
-                break;
-            }
-            
-            case 'l':     // lineto
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-                
-                float xFloat = xString.floatValue;
-                float yFloat = yString.floatValue;
-
-                float newXFloat = xFloat;
-                float newYFloat = -yFloat;
-
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                yFloat = -yFloat;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-                
-                break;
-            }
-
-            case 'H':     // horizontal lineto
-            {
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                
-                float newXFloat = currentPoint.x + deltaX;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                
-                break;
-            }
-
-            case 'h':     // horizontal lineto
-            {
-                NSString * xString = pathSegment.xString;
-                
-                float xFloat = xString.floatValue;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-                
-                break;
-            }
-
-            case 'V':     // vertical lineto
-            {
-                NSString * yString = pathSegment.yString;
-                
-                float yFloat = yString.floatValue;
-                
-                float yDelta = absoluteStartYFloat - yFloat;
-                yFloat = currentPoint.y + yDelta;
-                NSMutableString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-                
-                break;
-            }
-            
-            case 'v':     // vertical lineto
-            {
-                NSString * yString = pathSegment.yString;
-                
-                float yFloat = yString.floatValue;
-                
-                yFloat = -yFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                break;
-            }
-
-            case 'C':     // curveto
-            {
-                NSString * x1String = pathSegment.x1String;
-                NSString * y1String = pathSegment.y1String;
-                NSString * x2String = pathSegment.x2String;
-                NSString * y2String = pathSegment.y2String;
-                
-                float x1Float = x1String.floatValue;
-                float y1Float = y1String.floatValue;
-                float x2Float = x2String.floatValue;
-                float y2Float = y2String.floatValue;
-                
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                float deltaX1 = currentPoint.x - x2Float;
-                float deltaX2 = currentPoint.x - x1Float;
-                
-                float newXFloat = currentPoint.x + deltaX;
-                float newYFloat = absoluteStartYFloat;
-                float newX1Float = currentPoint.x + deltaX1;
-                float newY1Float = y2Float;
-                float newX2Float = currentPoint.x + deltaX2;
-                float newY2Float = y1Float;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:newX1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:newY1Float];
-                pathSegment.y1String = newY1String;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                pathSegment.y2String = newY2String;
-
-                break;
-            }
-
-            case 'c':     // curveto
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-                NSString * x1String = pathSegment.x1String;
-                NSString * y1String = pathSegment.y1String;
-                NSString * x2String = pathSegment.x2String;
-                NSString * y2String = pathSegment.y2String;
-                
-                float xFloat = xString.floatValue;
-                float yFloat = yString.floatValue;
-                float x1Float = x1String.floatValue;
-                float y1Float = y1String.floatValue;
-                float x2Float = x2String.floatValue;
-                float y2Float = y2String.floatValue;
-                
-                //float deltaX = currentPoint.x - absoluteStartXFloat;
-                float deltaX1 = currentPoint.x - x2Float;
-                float deltaX2 = currentPoint.x - x1Float;
-                
-                float newXFloat = xFloat;
-                float newYFloat = -yFloat;
-                float newX1Float = currentPoint.x + deltaX1;
-                float newY1Float = y2Float;
-                float newX2Float = currentPoint.x + deltaX2;
-                float newY2Float = y1Float;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:newX1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:newY1Float];
-                pathSegment.y1String = newY1String;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                pathSegment.y2String = newY2String;
-
-                break;
-            }
-
-            case 'S':     // smooth curveto
-            case 's':     // smooth curveto
-            {
-                // Convert this segment to an absolute cubic curve
-                PathSegment * cubicPathSegment = reverseCubicsSegmentsArray[currentIndex];
-
-                NSString * x1String = cubicPathSegment.x1String;
-                NSString * y1String = cubicPathSegment.y1String;
-                NSString * x2String = cubicPathSegment.x2String;
-                NSString * y2String = cubicPathSegment.y2String;
-                
-                float x1Float = x1String.floatValue;
-                float y1Float = y1String.floatValue;
-                float x2Float = x2String.floatValue;
-                float y2Float = y2String.floatValue;
-                
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                float deltaX1 = currentPoint.x - x2Float;
-                float deltaX2 = currentPoint.x - x1Float;
-                
-                float newXFloat = currentPoint.x + deltaX;
-                float newYFloat = absoluteStartYFloat;
-                float newX1Float = currentPoint.x + deltaX1;
-                float newY1Float = y2Float;
-                float newX2Float = currentPoint.x + deltaX2;
-                float newY2Float = y1Float;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:newX1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:newY1Float];
-                pathSegment.y1String = newY1String;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.pathCommand = 'C';
-
-                break;
-            }
-
-
-            case 'Q':     // quadratic Bezier curve
-            case 'q':     // quadratic Bezier curve
-            {
-                // Convert this segment to an absolute cubic curve
-                PathSegment * cubicPathSegment = reverseCubicsSegmentsArray[currentIndex];
-
-                NSString * x1String = cubicPathSegment.x1String;
-                NSString * y1String = cubicPathSegment.y1String;
-                NSString * x2String = cubicPathSegment.x2String;
-                NSString * y2String = cubicPathSegment.y2String;
-                
-                float x1Float = x1String.floatValue;
-                float y1Float = y1String.floatValue;
-                float x2Float = x2String.floatValue;
-                float y2Float = y2String.floatValue;
-                
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                float deltaX1 = currentPoint.x - x2Float;
-                float deltaX2 = currentPoint.x - x1Float;
-                
-                float newXFloat = currentPoint.x + deltaX;
-                float newYFloat = absoluteStartYFloat;
-                float newX1Float = currentPoint.x + deltaX1;
-                float newY1Float = y2Float;
-                float newX2Float = currentPoint.x + deltaX2;
-                float newY2Float = y1Float;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:newX1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:newY1Float];
-                pathSegment.y1String = newY1String;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.pathCommand = 'C';
-
-                break;
-            }
-
-
-            case 'T':     // smooth quadratic Bezier curve
-            case 't':     // smooth quadratic Bezier curve
-            {
-                // Convert this segment to an absolute cubic curve
-                PathSegment * cubicPathSegment = reverseCubicsSegmentsArray[currentIndex];
-
-                NSString * x1String = cubicPathSegment.x1String;
-                NSString * y1String = cubicPathSegment.y1String;
-                NSString * x2String = cubicPathSegment.x2String;
-                NSString * y2String = cubicPathSegment.y2String;
-                
-                float x1Float = x1String.floatValue;
-                float y1Float = y1String.floatValue;
-                float x2Float = x2String.floatValue;
-                float y2Float = y2String.floatValue;
-                
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                float deltaX1 = currentPoint.x - x2Float;
-                float deltaX2 = currentPoint.x - x1Float;
-                
-                float newXFloat = currentPoint.x + deltaX;
-                float newYFloat = absoluteStartYFloat;
-                float newX1Float = currentPoint.x + deltaX1;
-                float newY1Float = y2Float;
-                float newX2Float = currentPoint.x + deltaX2;
-                float newY2Float = y1Float;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:newX1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:newY1Float];
-                pathSegment.y1String = newY1String;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.pathCommand = 'C';
-
-                break;
-            }
-
-
-
-            case 'A':     // elliptical arc
-            {
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                
-                float newXFloat = currentPoint.x + deltaX;
-                float newYFloat = absoluteStartYFloat;
-                
-                NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-
-                break;
-            }
-            case 'a':     // elliptical arc
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-                
-                float xFloat = xString.floatValue;
-                float yFloat = yString.floatValue;
-                
-                xFloat = -xFloat;
-                NSString * newXString = [macSVGDocument allocFloatString:xFloat];
-                pathSegment.xString = newXString;
-
-                yFloat = -yFloat;
-                NSString * newYString = [macSVGDocument allocFloatString:yFloat];
-                pathSegment.yString = newYString;
-
-                break;
-            }
-
-            case 'Z':     // closepath
-            case 'z':     // closepath
-                break;
-        }
-        
-        currentIndex++;
-    }
-
-    [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:reverseSegmentsArray];
-    
-    return reverseSegmentsArray;
-}
-
-//==================================================================================
-//	mirrorPathVerticallyWithPathSegmentsArray:
-//==================================================================================
-
-- (NSMutableArray *)mirrorPathVerticallyWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
-{
-    // reverse sequence of input array
-    NSMutableArray * reverseSegmentsArray = [NSMutableArray array];
-    for (PathSegment * pathSegment in pathSegmentsArray)
-    {
-        PathSegment * newPathSegment = [self duplicatePathSegment:pathSegment];
-
-        [reverseSegmentsArray insertObject:newPathSegment atIndex:0];
-    }
-
-    NSMutableArray * cubicPathSegmentsArray = [self copyPathSegmentsArray:pathSegmentsArray];
-    cubicPathSegmentsArray = [self convertCurvesToAbsoluteCubicBezierWithPathSegmentsArray:cubicPathSegmentsArray];
-    NSMutableArray * reverseCubicsSegmentsArray = [NSMutableArray array];
-    for (PathSegment * cubicPathSegment in cubicPathSegmentsArray)
-    {
-        PathSegment * newCubicSegment = [self duplicatePathSegment:cubicPathSegment];
-
-        [reverseCubicsSegmentsArray insertObject:newCubicSegment atIndex:0];
-    }
-
-    NSInteger lastIndex = pathSegmentsArray.count - 1;
-    
-    NSPoint reverseOriginPoint = [self.macSVGDocumentWindowController.svgWebKitController
-            endPointForSegmentIndex:lastIndex pathSegmentsArray:pathSegmentsArray];
-    
-    NSInteger currentIndex = 0;
-    
-    for (PathSegment * pathSegment in reverseSegmentsArray)
-    {
-        MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-        
-        float absoluteStartXFloat = pathSegment.absoluteStartXFloat;
-        float absoluteStartYFloat = pathSegment.absoluteStartYFloat;
-
-        NSPoint originalCurrentPoint = [self.macSVGDocumentWindowController.svgWebKitController
-                endPointForSegmentIndex:(lastIndex - currentIndex)
-                pathSegmentsArray:pathSegmentsArray];
-        
-        float currentYDelta = originalCurrentPoint.y - reverseOriginPoint.y;
-        
-        NSPoint currentPoint = NSMakePoint(originalCurrentPoint.x, originalCurrentPoint.y - currentYDelta);
-        
-        unichar commandCharacter = pathSegment.pathCommand;
-        
-        switch (commandCharacter)
-        {
-            case 'M':     // moveto
-            {
-                float deltaY = currentPoint.y - absoluteStartYFloat;
-                pathSegment.yFloat = currentPoint.y + deltaY;
-                break;
-            }
-
-            case 'm':     // moveto
-            {
-                float xFloat = pathSegment.xFloat;
-                pathSegment.xFloat = -xFloat;
-                break;
-            }
-            case 'L':     // lineto
-            {
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                float deltaY = currentPoint.y - absoluteStartYFloat;
-                
-                float newXFloat = currentPoint.x - deltaX;
-                float newYFloat = currentPoint.y + deltaY;
-
-                pathSegment.xFloat = newXFloat;
-                pathSegment.yFloat = newYFloat;
-
-                break;
-            }
-            
-            case 'l':     // lineto
-            {
-                float xFloat = pathSegment.xFloat;
-                pathSegment.xFloat = -xFloat;
-                
-                break;
-            }
-
-            case 'H':     // horizontal lineto
-            {
-                float deltaX = currentPoint.x - absoluteStartXFloat;
-                float newXFloat = currentPoint.x - deltaX;
-                pathSegment.xFloat = newXFloat;
-
-                break;
-            }
-
-            case 'h':     // horizontal lineto
-            {
-                float xFloat = pathSegment.xFloat;
-                pathSegment.xFloat = -xFloat;
-
-                break;
-            }
-
-            case 'V':     // vertical lineto
-            {
-                //float yFloat = pathSegment.yFloat;
-                //float yDelta = absoluteStartYFloat - yFloat;
-                //yFloat = currentPoint.y + yDelta;
-                //pathSegment.yFloat = yFloat;
-
-                float deltaY = currentPoint.y - absoluteStartYFloat;
-                float newYFloat = currentPoint.y + deltaY;
-                pathSegment.yFloat = newYFloat;
-
-                break;
-            }
-            
-            case 'v':     // vertical lineto
-            {
-                break;
-            }
-
-            case 'C':     // curveto
-            {
-                float x1Float = pathSegment.x1Float;
-                float y1Float = pathSegment.y1Float;
-                float x2Float = pathSegment.x2Float;
-                float y2Float = pathSegment.y2Float;
-                
-                float deltaY = currentPoint.y - absoluteStartYFloat;
-                float deltaY1 = currentPoint.y - y2Float;
-                float deltaY2 = currentPoint.y - y1Float;
-                
-                float newXFloat = absoluteStartXFloat;
-                float newYFloat = currentPoint.y + deltaY;
-                float newX1Float = x2Float;
-                float newY1Float = currentPoint.y + deltaY1;
-                float newX2Float = x1Float;
-                float newY2Float = currentPoint.y + deltaY2;
-                
-                pathSegment.xFloat = newXFloat;
-                pathSegment.yFloat = newYFloat;
-                pathSegment.x1Float = newX1Float;
-                pathSegment.y1Float = newY1Float;
-                pathSegment.x2Float = newX2Float;
-                pathSegment.y2Float = newY2Float;
-
-                break;
-            }
-
-            case 'c':     // curveto
-            {
-                NSString * xString = pathSegment.xString;
-                NSString * yString = pathSegment.yString;
-                NSString * x1String = pathSegment.x1String;
-                NSString * y1String = pathSegment.y1String;
-                NSString * x2String = pathSegment.x2String;
-                NSString * y2String = pathSegment.y2String;
-                
-                float xFloat = xString.floatValue;
-                float yFloat = yString.floatValue;
-                float x1Float = x1String.floatValue;
-                float y1Float = y1String.floatValue;
-                float x2Float = x2String.floatValue;
-                float y2Float = y2String.floatValue;
-                
-                float deltaX1 = currentPoint.x - x2Float;
-                float deltaX2 = currentPoint.x - x1Float;
-                
-                float newXFloat = xFloat;
-                float newYFloat = -yFloat;
-                float newX1Float = currentPoint.x + deltaX1;
-                float newY1Float = y2Float;
-                float newX2Float = currentPoint.x + deltaX2;
-                float newY2Float = y1Float;
-                
-                NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-
-                NSString * newX1String = [macSVGDocument allocFloatString:newX1Float];
-                pathSegment.x1String = newX1String;
-
-                NSString * newY1String = [macSVGDocument allocFloatString:newY1Float];
-                pathSegment.y1String = newY1String;
-
-                NSString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                pathSegment.x2String = newX2String;
-
-                NSString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                pathSegment.y2String = newY2String;
-
-                break;
-            }
-
-
-            case 'S':     // smooth curveto
-            case 's':     // smooth curveto
-            case 'Q':     // quadratic Bezier curve
-            case 'q':     // quadratic Bezier curve
-            case 'T':     // smooth quadratic Bezier curve
-            case 't':     // smooth quadratic Bezier curve
-            {
-                // Convert this segment to an absolute cubic curve
-                PathSegment * cubicPathSegment = reverseCubicsSegmentsArray[currentIndex];
-
-                NSString * x1String = cubicPathSegment.x1String;
-                NSString * y1String = cubicPathSegment.y1String;
-                NSString * x2String = cubicPathSegment.x2String;
-                NSString * y2String = cubicPathSegment.y2String;
-                
-                float x1Float = x1String.floatValue;
-                float y1Float = y1String.floatValue;
-                float x2Float = x2String.floatValue;
-                float y2Float = y2String.floatValue;
-                
-                float deltaY = currentPoint.y - absoluteStartYFloat;
-                float deltaY1 = currentPoint.y - y2Float;
-                float deltaY2 = currentPoint.y - y1Float;
-                
-                float newXFloat = absoluteStartXFloat;
-                float newYFloat = currentPoint.y + deltaY;
-                float newX1Float = x2Float;
-                float newY1Float = currentPoint.y + deltaY1;
-                float newX2Float = x1Float;
-                float newY2Float = currentPoint.y + deltaY2;
-                
-                NSMutableString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                pathSegment.xString = newXString;
-
-                NSMutableString * newYString = [macSVGDocument allocFloatString:newYFloat];
-                pathSegment.yString = newYString;
-
-                NSMutableString * newX1String = [macSVGDocument allocFloatString:newX1Float];
-                pathSegment.x1String = newX1String;
-
-                NSMutableString * newY1String = [macSVGDocument allocFloatString:newY1Float];
-                pathSegment.y1String = newY1String;
-
-                NSMutableString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                pathSegment.x2String = newX2String;
-
-                NSMutableString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                pathSegment.y2String = newY2String;
-                
-                pathSegment.pathCommand = 'C';
-
-                break;
-            }
-                
-            case 'A':     // elliptical arc
-            {
-                float deltaY = currentPoint.y - absoluteStartYFloat;
-                
-                float newXFloat = absoluteStartXFloat;
-                float newYFloat = currentPoint.y + deltaY;
-                
-                pathSegment.xFloat = newXFloat;
-                pathSegment.yFloat = newYFloat;
-
-                break;
-            }
-            case 'a':     // elliptical arc
-            {
-                float xFloat = pathSegment.xFloat;
-                pathSegment.xFloat = -xFloat;
-
-                break;
-            }
-
-            case 'Z':     // closepath
-            case 'z':     // closepath
-                break;
-        }
-        
-        currentIndex++;
-    }
-
-    [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:reverseSegmentsArray];
-    
-    return reverseSegmentsArray;
-}
-
-
-//==================================================================================
-//	flipPathHorizontallyWithPathSegmentsArray:
-//==================================================================================
-
-- (NSMutableArray *)flipPathHorizontallyWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
-{
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-
-    NSMutableArray * newSegmentsArray = [NSMutableArray array];
-
-    if (pathSegmentsArray.count > 0)
-    {
-        float pathOriginX = 0;
-        float pathOriginY = 0;
-        
-        NSInteger currentIndex = 0;
-        
-        for (PathSegment * pathSegment in pathSegmentsArray)
-        {
-            float oldAbsoluteXFloat = pathSegment.absoluteXFloat;
-            float oldXFloat = pathSegment.xFloat;
-            float oldYFloat = pathSegment.yFloat;
-            NSString * oldYString = pathSegment.yString;
-        
-            float oldAbsoluteX1Float = pathSegment.absoluteX1Float;
-            float oldX1Float = pathSegment.x1Float;
-            //float oldY1Float = pathSegment.y1Float;
-            NSString * oldY1String = pathSegment.y1String;
-        
-            float oldAbsoluteX2Float = pathSegment.absoluteX2Float;
-            float oldX2Float = pathSegment.x2Float;
-            //float oldY2Float = pathSegment.y2Float;
-            NSString * oldY2String = pathSegment.y2String;
-                    
-            if (currentIndex == 0)
-            {
-                oldAbsoluteXFloat = oldXFloat;
-            
-                pathOriginX = oldXFloat;
-                pathOriginY = oldYFloat;
-            }
-
-            float newAbsoluteXFloat = pathOriginX + (pathOriginX - oldAbsoluteXFloat);
-            NSString * newAbsoluteXString = [macSVGDocument allocFloatString:newAbsoluteXFloat];
-
-            float newAbsoluteX1Float = pathOriginX + (pathOriginX - oldAbsoluteX1Float);
-            NSString * newAbsoluteX1String = [macSVGDocument allocFloatString:newAbsoluteX1Float];
-
-            float newAbsoluteX2Float = pathOriginX + (pathOriginX - oldAbsoluteX2Float);
-            NSString * newAbsoluteX2String = [macSVGDocument allocFloatString:newAbsoluteX2Float];
-
-            float newRelativeXFloat = -oldXFloat;
-            NSString * newRelativeXString = [macSVGDocument allocFloatString:newRelativeXFloat];
-
-            float newRelativeX1Float = -oldX1Float;
-            NSString * newRelativeX1String = [macSVGDocument allocFloatString:newRelativeX1Float];
-
-            float newRelativeX2Float = -oldX2Float;
-            NSString * newRelativeX2String = [macSVGDocument allocFloatString:newRelativeX2Float];
-            
-            unichar commandCharacter = pathSegment.pathCommand;
-            
-            PathSegment * newPathSegment = [[PathSegment alloc] init];
-
-            newPathSegment.pathCommand = commandCharacter;
-            
-            switch (commandCharacter)
-            {
-                case 'M':     // moveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = oldYString;
-                    break;
-                }
-
-                case 'm':     // moveto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = oldYString;
-                    break;
-                }
-                case 'L':     // lineto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = oldYString;
-                    break;
-                }
-                
-                case 'l':     // lineto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = oldYString;
-                    break;
-                }
-
-                case 'H':     // horizontal lineto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    break;
-                }
-
-                case 'h':     // horizontal lineto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    break;
-                }
-
-                case 'V':     // vertical lineto
-                {
-                    newPathSegment.yString = oldYString;
-                    break;
-                }
-                
-                case 'v':     // vertical lineto
-                {
-                    newPathSegment.yString = oldYString;
-                    break;
-                }
-
-                case 'C':     // absolute curveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = oldYString;
-                    newPathSegment.x1String = newAbsoluteX1String;
-                    newPathSegment.y1String = oldY1String;
-                    newPathSegment.x2String = newAbsoluteX2String;
-                    newPathSegment.y2String = oldY2String;
-                    break;
-                }
-
-                case 'c':     // relative curveto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = oldYString;
-                    newPathSegment.x1String = newRelativeX1String;
-                    newPathSegment.y1String = oldY1String;
-                    newPathSegment.x2String = newRelativeX2String;
-                    newPathSegment.y2String = oldY2String;
-
-                    break;
-                }
-
-                case 'S':     // absolute smooth cubic curveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = oldYString;
-                    newPathSegment.x2String = newAbsoluteX2String;
-                    newPathSegment.y2String = oldY2String;
-                    break;
-                }
-                
-                case 's':     // relative smooth cubic curveto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = oldYString;
-                    newPathSegment.x2String = newRelativeX2String;
-                    newPathSegment.y2String = oldY2String;
-                    break;
-                }
-
-                case 'Q':     // quadratic Bezier curve
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = oldYString;
-                    newPathSegment.x1String = newAbsoluteXString;
-                    newPathSegment.y1String = oldY1String;
-                    break;
-                }
-                
-                case 'q':     // quadratic Bezier curve
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = oldYString;
-                    newPathSegment.x1String = newRelativeX1String;
-                    newPathSegment.y1String = oldY1String;
-                    break;
-                }
-
-                case 'T':     // smooth quadratic Bezier curve
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = oldYString;
-                    break;
-
-                case 't':     // smooth quadratic Bezier curve
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = oldYString;
-                    break;
-                }
-
-                case 'A':     // elliptical arc
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = oldYString;
-
-                    NSString * rxString = pathSegment.rxString;
-                    NSString * ryString = pathSegment.ryString;
-                    NSString * xAxisRotationString = pathSegment.xAxisRotationString;
-                    NSString * largeArcFlagString = pathSegment.largeArcFlagString;
-                    NSString * sweepFlagString = pathSegment.sweepFlagString;
-                    
-                    newPathSegment.rxString = rxString;
-                    newPathSegment.ryString = ryString;
-                    newPathSegment.xAxisRotationString = xAxisRotationString;
-                    newPathSegment.largeArcFlagString = largeArcFlagString;
-                    newPathSegment.sweepFlagString = sweepFlagString;
-
-                    break;
-                }
-                case 'a':     // elliptical arc
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = oldYString;
-
-                    NSString * rxString = pathSegment.rxString;
-                    NSString * ryString = pathSegment.ryString;
-                    NSString * xAxisRotationString = pathSegment.xAxisRotationString;
-                    NSString * largeArcFlagString = pathSegment.largeArcFlagString;
-                    NSString * sweepFlagString = pathSegment.sweepFlagString;
-                    
-                    newPathSegment.rxString = rxString;
-                    newPathSegment.ryString = ryString;
-                    newPathSegment.xAxisRotationString = xAxisRotationString;
-                    newPathSegment.largeArcFlagString = largeArcFlagString;
-                    newPathSegment.sweepFlagString = sweepFlagString;
-                    break;
-                }
-
-                case 'Z':     // closepath
-                case 'z':     // closepath
-                    break;
-            }
-            
-            [newSegmentsArray addObject:newPathSegment];
-            
-            currentIndex++;
-        }
-        
-        [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:newSegmentsArray];
-    }
-    
-    return newSegmentsArray;
-}
-
-//==================================================================================
-//	flipPathVerticallyWithPathSegmentsArray:
-//==================================================================================
-
-- (NSMutableArray *)flipPathVerticallyWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
-{
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-
-    NSMutableArray * newSegmentsArray = [NSMutableArray array];
-
-    if (pathSegmentsArray.count > 0)
-    {
-        NSInteger lastIndex = pathSegmentsArray.count - 1;
-        
-        NSPoint pathOriginPoint = [self.macSVGDocumentWindowController.svgWebKitController
-                endPointForSegmentIndex:0 pathSegmentsArray:pathSegmentsArray];
-        
-        NSPoint pathEndPoint = [self.macSVGDocumentWindowController.svgWebKitController
-                endPointForSegmentIndex:lastIndex pathSegmentsArray:pathSegmentsArray];
-
-        NSInteger currentIndex = 0;
-        
-        for (PathSegment * pathSegment in pathSegmentsArray)
-        {
-            float oldAbsoluteYFloat = pathSegment.absoluteYFloat;
-            //float oldXFloat = pathSegment.xFloat;
-            float oldYFloat = pathSegment.yFloat;
-            NSString * oldXString = pathSegment.xString;
-        
-            float oldAbsoluteY1Float = pathSegment.absoluteY1Float;
-            //float oldX1Float = pathSegment.x1Float;
-            float oldY1Float = pathSegment.y1Float;
-            NSString * oldX1String = pathSegment.x1String;
-        
-            float oldAbsoluteY2Float = pathSegment.absoluteY2Float;
-            //float oldX2Float = pathSegment.x2Float;
-            float oldY2Float = pathSegment.y2Float;
-            NSString * oldX2String = pathSegment.x2String;
-            
-            float newAbsoluteYFloat = pathEndPoint.y - (oldAbsoluteYFloat - pathOriginPoint.y);
-            NSString * newAbsoluteYString = [macSVGDocument allocFloatString:newAbsoluteYFloat];
-
-            float newAbsoluteY1Float = pathEndPoint.y - (oldAbsoluteY1Float - pathOriginPoint.y);
-            NSString * newAbsoluteY1String = [macSVGDocument allocFloatString:newAbsoluteY1Float];
-
-            float newAbsoluteY2Float = pathEndPoint.y - (oldAbsoluteY2Float - pathOriginPoint.y);
-            NSString * newAbsoluteY2String = [macSVGDocument allocFloatString:newAbsoluteY2Float];
-
-            float newRelativeYFloat = -oldYFloat;
-            NSString * newRelativeYString = [macSVGDocument allocFloatString:newRelativeYFloat];
-
-            float newRelativeY1Float = -oldY1Float;
-            NSString * newRelativeY1String = [macSVGDocument allocFloatString:newRelativeY1Float];
-
-            float newRelativeY2Float = -oldY2Float;
-            NSString * newRelativeY2String = [macSVGDocument allocFloatString:newRelativeY2Float];
-            
-            unichar commandCharacter = pathSegment.pathCommand;
-            
-            PathSegment * newPathSegment = [[PathSegment alloc] init];
-
-            newPathSegment.pathCommand = commandCharacter;
-            
-            switch (commandCharacter)
-            {
-                case 'M':     // moveto
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-
-                case 'm':     // moveto
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-                case 'L':     // lineto
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-                
-                case 'l':     // lineto
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-
-                case 'H':     // horizontal lineto
-                {
-                    newPathSegment.xString = oldXString;
-                    break;
-                }
-
-                case 'h':     // horizontal lineto
-                {
-                    newPathSegment.xString = oldXString;
-                    break;
-                }
-
-                case 'V':     // vertical lineto
-                {
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-                
-                case 'v':     // vertical lineto
-                {
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-
-                case 'C':     // absolute curveto
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x1String = oldX1String;
-                    newPathSegment.y1String = newAbsoluteY1String;
-                    newPathSegment.x2String = oldX2String;
-                    newPathSegment.y2String = newAbsoluteY2String;
-                    break;
-                }
-
-                case 'c':     // relative curveto
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newRelativeYString;
-                    newPathSegment.x1String = oldX1String;
-                    newPathSegment.y1String = newRelativeY1String;
-                    newPathSegment.x2String = oldX2String;
-                    newPathSegment.y2String = newRelativeY2String;
-                    break;
-                }
-
-                case 'S':     // absolute smooth cubic curveto
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x2String = oldX2String;
-                    newPathSegment.y2String = newAbsoluteY2String;
-                    break;
-                }
-                
-                case 's':     // relative smooth cubic curveto
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newRelativeYString;
-                    newPathSegment.x2String = oldX2String;
-                    newPathSegment.y2String = newRelativeY2String;
-                    break;
-                }
-
-                case 'Q':     // quadratic Bezier curve
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x1String = oldX1String;
-                    newPathSegment.y1String = newAbsoluteY1String;
-                    break;
-                }
-                
-                case 'q':     // quadratic Bezier curve
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newRelativeYString;
-                    newPathSegment.x1String = oldX1String;
-                    newPathSegment.y1String = newRelativeY1String;
-                    break;
-                }
-
-                case 'T':     // smooth quadratic Bezier curve
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-
-                case 't':     // smooth quadratic Bezier curve
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-
-                case 'A':     // elliptical arc
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    
-                    NSString * rxString = pathSegment.rxString;
-                    NSString * ryString = pathSegment.ryString;
-                    NSString * xAxisRotationString = pathSegment.xAxisRotationString;
-                    NSString * largeArcFlagString = pathSegment.largeArcFlagString;
-                    NSString * sweepFlagString = pathSegment.sweepFlagString;
-                    
-                    newPathSegment.rxString = rxString;
-                    newPathSegment.ryString = ryString;
-                    newPathSegment.xAxisRotationString = xAxisRotationString;
-                    newPathSegment.largeArcFlagString = largeArcFlagString;
-                    newPathSegment.sweepFlagString = sweepFlagString;
-
-                    break;
-                }
-                case 'a':     // elliptical arc
-                {
-                    newPathSegment.xString = oldXString;
-                    newPathSegment.yString = newRelativeYString;
-                    
-                    NSString * rxString = pathSegment.rxString;
-                    NSString * ryString = pathSegment.ryString;
-                    NSString * xAxisRotationString = pathSegment.xAxisRotationString;
-                    NSString * largeArcFlagString = pathSegment.largeArcFlagString;
-                    NSString * sweepFlagString = pathSegment.sweepFlagString;
-                    
-                    newPathSegment.rxString = rxString;
-                    newPathSegment.ryString = ryString;
-                    newPathSegment.xAxisRotationString = xAxisRotationString;
-                    newPathSegment.largeArcFlagString = largeArcFlagString;
-                    newPathSegment.sweepFlagString = sweepFlagString;
-
-                    break;
-                }
-
-                case 'Z':     // closepath
-                case 'z':     // closepath
-                    break;
-            }
-            
-            [newSegmentsArray addObject:newPathSegment];
-            
-            currentIndex++;
-        }
-        
-        [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:newSegmentsArray];
-    }
-    
-    return newSegmentsArray;
-}
-
-
-//==================================================================================
-//	translatePathCoordinatesWithPathSegmentsArray:x:y:
-//==================================================================================
-
-- (NSMutableArray *)translatePathCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray x:(float)translateX y:(float)translateY
-{
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-
-    NSMutableArray * newSegmentsArray = [NSMutableArray array];
-
-    if (pathSegmentsArray.count > 0)
-    {
-        NSPoint pathOriginPoint = [self.macSVGDocumentWindowController.svgWebKitController
-                endPointForSegmentIndex:0 pathSegmentsArray:pathSegmentsArray];
-        
-        NSInteger currentIndex = 0;
-        
-        for (PathSegment * pathSegment in pathSegmentsArray)
-        {
-            float oldAbsoluteXFloat = pathSegment.absoluteXFloat;
-            float oldAbsoluteYFloat = pathSegment.absoluteYFloat;
-            float oldXFloat = pathSegment.xFloat;
-            float oldYFloat = pathSegment.yFloat;
-        
-            float oldAbsoluteX1Float = pathSegment.absoluteX1Float;
-            float oldAbsoluteY1Float = pathSegment.absoluteY1Float;
-            float oldX1Float = pathSegment.x1Float;
-            float oldY1Float = pathSegment.y1Float;
-        
-            float oldAbsoluteX2Float = pathSegment.absoluteX2Float;
-            float oldAbsoluteY2Float = pathSegment.absoluteY2Float;
-            float oldX2Float = pathSegment.x2Float;
-            float oldY2Float = pathSegment.y2Float;
-        
-            float newAbsoluteXFloat = ((oldAbsoluteXFloat - pathOriginPoint.x) + translateX) + pathOriginPoint.x;
-            NSString * newAbsoluteXString = [macSVGDocument allocFloatString:newAbsoluteXFloat];
-            
-            float newAbsoluteYFloat = ((oldAbsoluteYFloat - pathOriginPoint.y) + translateY) + pathOriginPoint.y;
-            NSString * newAbsoluteYString = [macSVGDocument allocFloatString:newAbsoluteYFloat];
-
-            float newAbsoluteX1Float = ((oldAbsoluteX1Float - pathOriginPoint.x) + translateX) + pathOriginPoint.x;
-            NSString * newAbsoluteX1String = [macSVGDocument allocFloatString:newAbsoluteX1Float];
-
-            float newAbsoluteY1Float = ((oldAbsoluteY1Float - pathOriginPoint.y) + translateY) + pathOriginPoint.y;
-            NSString * newAbsoluteY1String = [macSVGDocument allocFloatString:newAbsoluteY1Float];
-
-            float newAbsoluteX2Float = ((oldAbsoluteX2Float - pathOriginPoint.x) + translateX) + pathOriginPoint.x;
-            NSString * newAbsoluteX2String = [macSVGDocument allocFloatString:newAbsoluteX2Float];
-
-            float newAbsoluteY2Float = ((oldAbsoluteY2Float - pathOriginPoint.y) + translateY) + pathOriginPoint.y;
-            NSString * newAbsoluteY2String = [macSVGDocument allocFloatString:newAbsoluteY2Float];
-
-            // Relative commands are offsets from the previous point, which moves with the
-            // path.  Only the first command, an absolute position even as 'm', changes.
-            float relativeTranslateX = (currentIndex == 0) ? translateX : 0;
-            float relativeTranslateY = (currentIndex == 0) ? translateY : 0;
-            
-            float newRelativeXFloat = oldXFloat + relativeTranslateX;
-            NSString * newRelativeXString = [macSVGDocument allocFloatString:newRelativeXFloat];
-
-            float newRelativeYFloat = oldYFloat + relativeTranslateY;
-            NSString * newRelativeYString = [macSVGDocument allocFloatString:newRelativeYFloat];
-
-            float newRelativeX1Float = oldX1Float + relativeTranslateX;
-            NSString * newRelativeX1String = [macSVGDocument allocFloatString:newRelativeX1Float];
-
-            float newRelativeY1Float = oldY1Float + relativeTranslateY;
-            NSString * newRelativeY1String = [macSVGDocument allocFloatString:newRelativeY1Float];
-
-            float newRelativeX2Float = oldX2Float + relativeTranslateX;
-            NSString * newRelativeX2String = [macSVGDocument allocFloatString:newRelativeX2Float];
-            
-            float newRelativeY2Float = oldY2Float + relativeTranslateY;
-            NSString * newRelativeY2String = [macSVGDocument allocFloatString:newRelativeY2Float];
-            
-            unichar commandCharacter = pathSegment.pathCommand;
-            
-            PathSegment * newPathSegment = [[PathSegment alloc] init];
-
-            newPathSegment.pathCommand = commandCharacter;
-            
-            switch (commandCharacter)
-            {
-                case 'M':     // moveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-
-                case 'm':     // moveto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-                case 'L':     // lineto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-                
-                case 'l':     // lineto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-
-                case 'H':     // horizontal lineto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    break;
-                }
-
-                case 'h':     // horizontal lineto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    break;
-                }
-
-                case 'V':     // vertical lineto
-                {
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-                
-                case 'v':     // vertical lineto
-                {
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-
-                case 'C':     // absolute curveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x1String = newAbsoluteX1String;
-                    newPathSegment.y1String = newAbsoluteY1String;
-                    newPathSegment.x2String = newAbsoluteX2String;
-                    newPathSegment.y2String = newAbsoluteY2String;
-                    break;
-                }
-
-                case 'c':     // relative curveto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    newPathSegment.x1String = newRelativeX1String;
-                    newPathSegment.y1String = newRelativeY1String;
-                    newPathSegment.x2String = newRelativeX2String;
-                    newPathSegment.y2String = newRelativeY2String;
-                    break;
-                }
-
-                case 'S':     // absolute smooth cubic curveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x2String = newAbsoluteX2String;
-                    newPathSegment.y2String = newAbsoluteY2String;
-                    break;
-                }
-                
-                case 's':     // relative smooth cubic curveto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    newPathSegment.x2String = newRelativeX2String;
-                    newPathSegment.y2String = newRelativeY2String;
-                    break;
-                }
-
-                case 'Q':     // quadratic Bezier curve
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x1String = newAbsoluteX1String;
-                    newPathSegment.y1String = newAbsoluteY1String;
-                    break;
-                }
-                
-                case 'q':     // quadratic Bezier curve
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    newPathSegment.x1String = newRelativeX1String;
-                    newPathSegment.y1String = newRelativeY1String;
-                    break;
-                }
-
-                case 'T':     // smooth quadratic Bezier curve
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-
-                case 't':     // smooth quadratic Bezier curve
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-
-                case 'A':     // elliptical arc
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    
-                    NSString * rxString = pathSegment.rxString;
-                    NSString * ryString = pathSegment.ryString;
-                    NSString * xAxisRotationString = pathSegment.xAxisRotationString;
-                    NSString * largeArcFlagString = pathSegment.largeArcFlagString;
-                    NSString * sweepFlagString = pathSegment.sweepFlagString;
-                    
-                    newPathSegment.rxString = rxString;
-                    newPathSegment.ryString = ryString;
-                    newPathSegment.xAxisRotationString = xAxisRotationString;
-                    newPathSegment.largeArcFlagString = largeArcFlagString;
-                    newPathSegment.sweepFlagString = sweepFlagString;
-
-                    break;
-                }
-                case 'a':     // elliptical arc
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    
-                    NSString * rxString = pathSegment.rxString;
-                    NSString * ryString = pathSegment.ryString;
-                    NSString * xAxisRotationString = pathSegment.xAxisRotationString;
-                    NSString * largeArcFlagString = pathSegment.largeArcFlagString;
-                    NSString * sweepFlagString = pathSegment.sweepFlagString;
-
-                    newPathSegment.rxString = rxString;
-                    newPathSegment.ryString = ryString;
-                    newPathSegment.xAxisRotationString = xAxisRotationString;
-                    newPathSegment.largeArcFlagString = largeArcFlagString;
-                    newPathSegment.sweepFlagString = sweepFlagString;
-
-                    break;
-                }
-
-                case 'Z':     // closepath
-                case 'z':     // closepath
-                    break;
-            }
-            
-            [newSegmentsArray addObject:newPathSegment];
-            
-            currentIndex++;
-        }
-        
-        [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:newSegmentsArray];
-    }
-    
-    return newSegmentsArray;
-}
-
-//==================================================================================
-//	scalePathCoordinatesWithPathSegmentsArray:scaleX:scaleY:
-//==================================================================================
-
-- (NSMutableArray *)scalePathCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray scaleX:(float)scaleX scaleY:(float)scaleY
-{
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-
-    NSMutableArray * newSegmentsArray = [NSMutableArray array];
-
-    if (pathSegmentsArray.count > 0)
-    {
-        NSPoint pathOriginPoint = [self.macSVGDocumentWindowController.svgWebKitController
-                endPointForSegmentIndex:0 pathSegmentsArray:pathSegmentsArray];
-        
-        NSInteger currentIndex = 0;
-        
-        for (PathSegment * pathSegment in pathSegmentsArray)
-        {
-            float oldAbsoluteXFloat = pathSegment.absoluteXFloat;
-            float oldAbsoluteYFloat = pathSegment.absoluteYFloat;
-            float oldXFloat = pathSegment.xFloat;
-            float oldYFloat = pathSegment.yFloat;
-        
-            float oldAbsoluteX1Float = pathSegment.absoluteX1Float;
-            float oldAbsoluteY1Float = pathSegment.absoluteY1Float;
-            float oldX1Float = pathSegment.x1Float;
-            float oldY1Float = pathSegment.y1Float;
-        
-            float oldAbsoluteX2Float = pathSegment.absoluteX2Float;
-            float oldAbsoluteY2Float = pathSegment.absoluteY2Float;
-            float oldX2Float = pathSegment.x2Float;
-            float oldY2Float = pathSegment.y2Float;
-
-            float newAbsoluteXFloat = ((oldAbsoluteXFloat - pathOriginPoint.x) * scaleX) + pathOriginPoint.x;
-            NSString * newAbsoluteXString = [macSVGDocument allocFloatString:newAbsoluteXFloat];
-            
-            float newAbsoluteYFloat = ((oldAbsoluteYFloat - pathOriginPoint.y) * scaleY) + pathOriginPoint.y;
-            NSString * newAbsoluteYString = [macSVGDocument allocFloatString:newAbsoluteYFloat];
-
-            float newAbsoluteX1Float = ((oldAbsoluteX1Float - pathOriginPoint.x) * scaleX) + pathOriginPoint.x;
-            NSString * newAbsoluteX1String = [macSVGDocument allocFloatString:newAbsoluteX1Float];
-
-            float newAbsoluteY1Float = ((oldAbsoluteY1Float - pathOriginPoint.y) * scaleY) + pathOriginPoint.y;
-            NSString * newAbsoluteY1String = [macSVGDocument allocFloatString:newAbsoluteY1Float];
-
-            float newAbsoluteX2Float = ((oldAbsoluteX2Float - pathOriginPoint.x) * scaleX) + pathOriginPoint.x;
-            NSString * newAbsoluteX2String = [macSVGDocument allocFloatString:newAbsoluteX2Float];
-
-            float newAbsoluteY2Float = ((oldAbsoluteY2Float - pathOriginPoint.y) * scaleY) + pathOriginPoint.y;
-            NSString * newAbsoluteY2String = [macSVGDocument allocFloatString:newAbsoluteY2Float];
-
-            float newRelativeXFloat = oldXFloat * scaleX;
-            NSString * newRelativeXString = [macSVGDocument allocFloatString:newRelativeXFloat];
-
-            float newRelativeYFloat = oldYFloat * scaleY;
-            NSString * newRelativeYString = [macSVGDocument allocFloatString:newRelativeYFloat];
-
-            float newRelativeX1Float = oldX1Float * scaleX;
-            NSString * newRelativeX1String = [macSVGDocument allocFloatString:newRelativeX1Float];
-
-            float newRelativeY1Float = oldY1Float * scaleY;
-            NSString * newRelativeY1String = [macSVGDocument allocFloatString:newRelativeY1Float];
-
-            float newRelativeX2Float = oldX2Float * scaleX;
-            NSString * newRelativeX2String = [macSVGDocument allocFloatString:newRelativeX2Float];
-            
-            float newRelativeY2Float = oldY2Float * scaleY;
-            NSString * newRelativeY2String = [macSVGDocument allocFloatString:newRelativeY2Float];
-            
-            unichar commandCharacter = pathSegment.pathCommand;
-            
-            PathSegment * newPathSegment = [[PathSegment alloc] init];
-
-            newPathSegment.pathCommand = commandCharacter;
-            
-            switch (commandCharacter)
-            {
-                case 'M':     // moveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-
-                case 'm':     // moveto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-                case 'L':     // lineto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-                
-                case 'l':     // lineto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-
-                case 'H':     // horizontal lineto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    break;
-                }
-
-                case 'h':     // horizontal lineto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    break;
-                }
-
-                case 'V':     // vertical lineto
-                {
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-                
-                case 'v':     // vertical lineto
-                {
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-
-                case 'C':     // absolute curveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x1String = newAbsoluteX1String;
-                    newPathSegment.y1String = newAbsoluteY1String;
-                    newPathSegment.x2String = newAbsoluteX2String;
-                    newPathSegment.y2String = newAbsoluteY2String;
-                    break;
-                }
-
-                case 'c':     // relative curveto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    newPathSegment.x1String = newRelativeX1String;
-                    newPathSegment.y1String = newRelativeY1String;
-                    newPathSegment.x2String = newRelativeX2String;
-                    newPathSegment.y2String = newRelativeY2String;
-                    break;
-                }
-
-                case 'S':     // absolute smooth cubic curveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x2String = newAbsoluteX2String;
-                    newPathSegment.y2String = newAbsoluteY2String;
-                    break;
-                }
-                
-                case 's':     // relative smooth cubic curveto
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    newPathSegment.x2String = newRelativeX2String;
-                    newPathSegment.y2String = newRelativeY2String;
-                    break;
-                }
-
-                case 'Q':     // quadratic Bezier curve
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x1String = newAbsoluteX1String;
-                    newPathSegment.y1String = newAbsoluteY1String;
-                    break;
-                }
-                
-                case 'q':     // quadratic Bezier curve
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    newPathSegment.x1String = newRelativeX1String;
-                    newPathSegment.y1String = newRelativeY1String;
-                    break;
-                }
-
-                case 'T':     // smooth quadratic Bezier curve
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-
-                case 't':     // smooth quadratic Bezier curve
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    break;
-                }
-
-                case 'A':     // elliptical arc
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    
-                    NSString * rxString = pathSegment.rxString;
-                    NSString * ryString = pathSegment.ryString;
-                    NSString * xAxisRotationString = pathSegment.xAxisRotationString;
-                    NSString * largeArcFlagString = pathSegment.largeArcFlagString;
-                    NSString * sweepFlagString = pathSegment.sweepFlagString;
-                    
-                    float rxFloat = rxString.floatValue * scaleX;
-                    float ryFloat = ryString.floatValue * scaleY;
-                    rxString = [macSVGDocument allocFloatString:rxFloat];
-                    ryString = [macSVGDocument allocFloatString:ryFloat];
-                    
-                    newPathSegment.rxString = rxString;
-                    newPathSegment.ryString = ryString;
-                    newPathSegment.xAxisRotationString = xAxisRotationString;
-                    newPathSegment.largeArcFlagString = largeArcFlagString;
-                    newPathSegment.sweepFlagString = sweepFlagString;
-
-                    break;
-                }
-                case 'a':     // elliptical arc
-                {
-                    newPathSegment.xString = newRelativeXString;
-                    newPathSegment.yString = newRelativeYString;
-                    
-                    NSString * rxString = pathSegment.rxString;
-                    NSString * ryString = pathSegment.ryString;
-                    NSString * xAxisRotationString = pathSegment.xAxisRotationString;
-                    NSString * largeArcFlagString = pathSegment.largeArcFlagString;
-                    NSString * sweepFlagString = pathSegment.sweepFlagString;
-
-                    float rxFloat = rxString.floatValue * scaleX;
-                    float ryFloat = ryString.floatValue * scaleY;
-                    rxString = [macSVGDocument allocFloatString:rxFloat];
-                    ryString = [macSVGDocument allocFloatString:ryFloat];
-                    
-                    newPathSegment.rxString = rxString;
-                    newPathSegment.ryString = ryString;
-                    newPathSegment.xAxisRotationString = xAxisRotationString;
-                    newPathSegment.largeArcFlagString = largeArcFlagString;
-                    newPathSegment.sweepFlagString = sweepFlagString;
-
-                    break;
-                }
-
-                case 'Z':     // closepath
-                case 'z':     // closepath
-                    break;
-            }
-            
-            [newSegmentsArray addObject:newPathSegment];
-            
-            currentIndex++;
-        }
-        
-        [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:newSegmentsArray];
-    }
-    
-    return newSegmentsArray;
-}
-
-//==================================================================================
-//	rotate_point()
-//==================================================================================
-
-- (CGPoint)rotatePoint:(CGPoint)aPoint centerPoint:(CGPoint)centerPoint degrees:(float)degrees
-{
-    double radians = degrees * (M_PI / 180.0f);
-
-    float s = sinf(radians);
-    float c = cosf(radians);
-
-    CGPoint translatePoint = aPoint;
-    translatePoint.x -= centerPoint.x;
-    translatePoint.y -= centerPoint.y;
-    
-    float rotX = (translatePoint.x * c) - (translatePoint.y * s);
-    float rotY = (translatePoint.x * s) + (translatePoint.y * c);
-    
-    CGPoint result = CGPointZero;
-    result.x = rotX + centerPoint.x;
-    result.y = rotY + centerPoint.y;
-    
-    return result;
-}
-
-//==================================================================================
-//	rotatePathCoordinatesWithPathSegmentsArray:x:y:degree:
-//==================================================================================
-
-- (NSMutableArray *)rotatePathCoordinatesWithPathSegmentsArray:(NSMutableArray *)mixedPathSegmentsArray x:(float)rotateX y:(float)rotateY degrees:(float)degrees
-{
-    // this method will convert the path segments to use absolute coordinates
-    // 'H' and 'V' drawing commands are replaced with 'L' command with both x and y coordinates.
-    
-    NSMutableArray *pathSegmentsArray = [self convertToAbsoluteCoordinatesWithPathSegmentsArray:mixedPathSegmentsArray];
-
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-    
-    NSMutableArray * newSegmentsArray = [NSMutableArray array];
-
-    if (pathSegmentsArray.count > 0)
-    {
-        NSInteger currentIndex = 0;
-        
-        CGPoint centerPoint = CGPointMake(rotateX, rotateY);
-        
-        for (PathSegment * pathSegment in pathSegmentsArray)
-        {
-            float oldAbsoluteXFloat = pathSegment.absoluteXFloat;
-            float oldAbsoluteYFloat = pathSegment.absoluteYFloat;
-        
-            float oldAbsoluteX1Float = pathSegment.absoluteX1Float;
-            float oldAbsoluteY1Float = pathSegment.absoluteY1Float;
-        
-            float oldAbsoluteX2Float = pathSegment.absoluteX2Float;
-            float oldAbsoluteY2Float = pathSegment.absoluteY2Float;
-        
-            CGPoint oldAbsoluteXYPoint = CGPointMake(oldAbsoluteXFloat, oldAbsoluteYFloat);
-            CGPoint oldAbsoluteXY1Point = CGPointMake(oldAbsoluteX1Float, oldAbsoluteY1Float);
-            CGPoint oldAbsoluteXY2Point = CGPointMake(oldAbsoluteX2Float, oldAbsoluteY2Float);
-            
-            CGPoint newAbsoluteXYPoint = [self rotatePoint:oldAbsoluteXYPoint centerPoint:centerPoint degrees:degrees];
-            NSString * newAbsoluteXString = [macSVGDocument allocFloatString:newAbsoluteXYPoint.x];
-            NSString * newAbsoluteYString = [macSVGDocument allocFloatString:newAbsoluteXYPoint.y];
-
-            CGPoint newAbsoluteXY1Point = [self rotatePoint:oldAbsoluteXY1Point centerPoint:centerPoint degrees:degrees];
-            NSString * newAbsoluteX1String = [macSVGDocument allocFloatString:newAbsoluteXY1Point.x];
-            NSString * newAbsoluteY1String = [macSVGDocument allocFloatString:newAbsoluteXY1Point.y];
-
-            CGPoint newAbsoluteXY2Point = [self rotatePoint:oldAbsoluteXY2Point centerPoint:centerPoint degrees:degrees];
-            NSString * newAbsoluteX2String = [macSVGDocument allocFloatString:newAbsoluteXY2Point.x];
-            NSString * newAbsoluteY2String = [macSVGDocument allocFloatString:newAbsoluteXY2Point.y];
-            
-            unichar commandCharacter = pathSegment.pathCommand;
-
-            if (commandCharacter == 'H')
-            {
-                commandCharacter = 'L';
-            }
-            if (commandCharacter == 'V')
-            {
-                commandCharacter = 'L';
-            }
-            
-            PathSegment * newPathSegment = [[PathSegment alloc] init];
-
-            newPathSegment.pathCommand = commandCharacter;
-            
-            switch (commandCharacter)
-            {
-                case 'M':     // moveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-
-                case 'm':     // moveto
-                {
-                    break;
-                }
-                case 'L':     // lineto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-                }
-                
-                case 'l':     // lineto
-                {
-                    break;
-                }
-
-                case 'H':     // horizontal lineto
-                {
-                    break;
-                }
-
-                case 'h':     // horizontal lineto
-                {
-                    break;
-                }
-
-                case 'V':     // vertical lineto
-                {
-                    break;
-                }
-                
-                case 'v':     // vertical lineto
-                {
-                    break;
-                }
-
-                case 'C':     // absolute curveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x1String = newAbsoluteX1String;
-                    newPathSegment.y1String = newAbsoluteY1String;
-                    newPathSegment.x2String = newAbsoluteX2String;
-                    newPathSegment.y2String = newAbsoluteY2String;
-                    break;
-                }
-
-                case 'c':     // relative curveto
-                {
-                    break;
-                }
-
-                case 'S':     // absolute smooth cubic curveto
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x2String = newAbsoluteX2String;
-                    newPathSegment.y2String = newAbsoluteY2String;
-                    break;
-                }
-                
-                case 's':     // relative smooth cubic curveto
-                {
-                    break;
-                }
-
-                case 'Q':     // quadratic Bezier curve
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    newPathSegment.x1String = newAbsoluteX1String;
-                    newPathSegment.y1String = newAbsoluteY1String;
-                    break;
-                }
-                
-                case 'q':     // quadratic Bezier curve
-                {
-                    break;
-                }
-
-                case 'T':     // smooth quadratic Bezier curve
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-                    break;
-
-                case 't':     // smooth quadratic Bezier curve
-                {
-                    break;
-                }
-
-                case 'A':     // elliptical arc
-                {
-                    newPathSegment.xString = newAbsoluteXString;
-                    newPathSegment.yString = newAbsoluteYString;
-
-                    NSString * rxString = pathSegment.rxString;
-                    NSString * ryString = pathSegment.ryString;
-                    NSString * xAxisRotationString = pathSegment.xAxisRotationString;
-                    NSString * largeArcFlagString = pathSegment.largeArcFlagString;
-                    NSString * sweepFlagString = pathSegment.sweepFlagString;
-                    
-                    newPathSegment.rxString = rxString;
-                    newPathSegment.ryString = ryString;
-                    newPathSegment.xAxisRotationString = xAxisRotationString;
-                    newPathSegment.largeArcFlagString = largeArcFlagString;
-                    newPathSegment.sweepFlagString = sweepFlagString;
-                    
-                    break;
-                }
-                case 'a':     // elliptical arc
-                {
-                    break;
-                }
-
-                case 'Z':     // closepath
-                case 'z':     // closepath
-                    break;
-            }
-            
-            [newSegmentsArray addObject:newPathSegment];
-            
-            currentIndex++;
-        }
-        
-        [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:newSegmentsArray];
-    }
-    
-    return newSegmentsArray;
 }
 
 // BEGIN relative conversion, split and join
@@ -4164,12 +593,76 @@ typedef struct
 }
 
 //==================================================================================
+//    transformArcSegment:transform:
+//==================================================================================
+
+// The ellipse of an arc after a transform. Its end point is not changed here.
+
+- (void)transformArcSegment:(PathSegment *)segment transform:(CGAffineTransform)transform
+{
+    double degrees = segment.xAxisRotationString.doubleValue;
+    double rx = fabs(segment.rxString.doubleValue);
+    double ry = fabs(segment.ryString.doubleValue);
+    BOOL mirrors = ((transform.a * transform.d) - (transform.b * transform.c)) < 0;
+
+    if ((transform.b == 0) && (transform.c == 0) && ((degrees == 0) || (fabs(transform.a) == fabs(transform.d))))
+    {
+        // the same ellipse, only larger, smaller or mirrored
+        if (fabs(transform.a) != 1)
+        {
+            segment.rxString = [self pathNumberString:rx * fabs(transform.a)];
+        }
+        if (fabs(transform.d) != 1)
+        {
+            segment.ryString = [self pathNumberString:ry * fabs(transform.d)];
+        }
+        if (mirrors && (degrees != 0))
+        {
+            segment.xAxisRotationString = [self pathNumberString:-degrees];
+        }
+    }
+    else
+    {
+        // map the ellipse's axes through the linear part of the transform
+        double phi = degrees * M_PI / 180.0;
+
+        double ux = rx * cos(phi), uy = rx * sin(phi);
+        double vx = -ry * sin(phi), vy = ry * cos(phi);
+
+        double e = (transform.a * ux) + (transform.c * uy);
+        double f = (transform.a * vx) + (transform.c * vy);
+        double g = (transform.b * ux) + (transform.d * uy);
+        double h = (transform.b * vx) + (transform.d * vy);
+
+        double p = (e * e) + (f * f);
+        double q = (e * g) + (f * h);
+        double r = (g * g) + (h * h);
+
+        double middle = (p + r) / 2.0;
+        double spread = hypot((p - r) / 2.0, q);
+        double newRx = sqrt(MAX(middle + spread, 0.0));
+        double newRy = sqrt(MAX(middle - spread, 0.0));
+        double newPhi = (spread < (1e-9 * middle)) ? 0.0 : atan2(2.0 * q, p - r) / 2.0;
+
+        segment.rxString = [self pathNumberString:newRx];
+        segment.ryString = [self pathNumberString:newRy];
+        segment.xAxisRotationString = [self pathNumberString:newPhi * 180.0 / M_PI];
+    }
+
+    if (mirrors)
+    {
+        segment.sweepFlagString = (segment.sweepFlagString.intValue == 0) ? @"1" : @"0";
+    }
+}
+
+//==================================================================================
 //    transformPathSegmentsArray:transform:selectedKeys:
 //==================================================================================
 
 // Apply an affine transform to the points named by selectedKeys, or to the whole
 // path when selectedKeys is nil.  A selected anchor carries its Bezier handles
-// with it.  The result uses absolute M, L, C, Q, A and Z commands.
+// with it.  The result is absolute, without H and V. S and T stay only when the
+// whole path is transformed.
 
 - (NSMutableArray *)transformPathSegmentsArray:(NSArray *)pathSegmentsArray
         transform:(CGAffineTransform)transform selectedKeys:(NSSet *)selectedKeys
@@ -4215,8 +708,8 @@ typedef struct
     {
         PathSegment * original = pathSegmentsArray[i];
         unichar command = (unichar)toupper(original.pathCommand);
-        if (command == 'S') command = 'C';
-        if (command == 'T') command = 'Q';
+        if ((command == 'S') && (selectedKeys != nil)) command = 'C';
+        if ((command == 'T') && (selectedKeys != nil)) command = 'Q';
         if ((command == 'H') || (command == 'V')) command = 'L';
 
         if (command == 'M')
@@ -4253,7 +746,13 @@ typedef struct
         segment.xString = [self pathNumberString:end.x];
         segment.yString = [self pathNumberString:end.y];
 
-        if (command == 'C')
+        if (command == 'S')
+        {
+            NSPoint control2 = moved(geometry[i].control2, YES);
+            segment.x2String = [self pathNumberString:control2.x];
+            segment.y2String = [self pathNumberString:control2.y];
+        }
+        else if (command == 'C')
         {
             NSPoint control1 = moved(geometry[i].control1, startMoves || isSelected(@"c1"));
             NSPoint control2 = moved(geometry[i].control2, endMoves || isSelected(@"c2"));
@@ -4270,37 +769,7 @@ typedef struct
         }
         else if ((command == 'A') && startMoves && endMoves)
         {
-            // map the ellipse's axes through the linear part of the transform
-            double phi = original.xAxisRotationString.doubleValue * M_PI / 180.0;
-            double rx = fabs(original.rxString.doubleValue);
-            double ry = fabs(original.ryString.doubleValue);
-
-            double ux = rx * cos(phi), uy = rx * sin(phi);
-            double vx = -ry * sin(phi), vy = ry * cos(phi);
-
-            double e = (transform.a * ux) + (transform.c * uy);
-            double f = (transform.a * vx) + (transform.c * vy);
-            double g = (transform.b * ux) + (transform.d * uy);
-            double h = (transform.b * vx) + (transform.d * vy);
-
-            double p = (e * e) + (f * f);
-            double q = (e * g) + (f * h);
-            double r = (g * g) + (h * h);
-
-            double middle = (p + r) / 2.0;
-            double spread = hypot((p - r) / 2.0, q);
-            double newRx = sqrt(MAX(middle + spread, 0.0));
-            double newRy = sqrt(MAX(middle - spread, 0.0));
-            double newPhi = (spread < (1e-9 * middle)) ? 0.0 : atan2(2.0 * q, p - r) / 2.0;
-
-            segment.rxString = [self pathNumberString:newRx];
-            segment.ryString = [self pathNumberString:newRy];
-            segment.xAxisRotationString = [self pathNumberString:newPhi * 180.0 / M_PI];
-
-            if (((transform.a * transform.d) - (transform.b * transform.c)) < 0)
-            {
-                segment.sweepFlagString = (original.sweepFlagString.intValue == 0) ? @"1" : @"0";
-            }
+            [self transformArcSegment:segment transform:transform];
         }
     }
 
@@ -4451,379 +920,426 @@ typedef struct
 // END relative conversion, split and join
 
 //==================================================================================
+//	path commands
+//==================================================================================
+
+// All of these work with the exact points from geometryForPathSegmentsArray:
+
+- (unichar)commandOfSegment:(PathSegment *)segment
+{
+    return (unichar)toupper(segment.pathCommand);
+}
+
+- (BOOL)isRelativeSegmentAtIndex:(NSUInteger)index inArray:(NSArray *)pathSegmentsArray
+{
+    return (index > 0) && (islower(((PathSegment *)pathSegmentsArray[index]).pathCommand) != 0);     // a first m is absolute
+}
+
+- (void)updateAbsoluteValues:(NSMutableArray *)pathSegmentsArray
+{
+    [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:pathSegmentsArray];
+}
+
+// Writes the points that the command needs. For a relative command, they count from geometry.start.
+- (void)setCommand:(unichar)command geometry:(PathSegmentGeometry)geometry isRelative:(BOOL)isRelative
+        ofSegment:(PathSegment *)segment
+{
+    NSPoint base = isRelative ? geometry.start : NSZeroPoint;
+    segment.pathCommand = isRelative ? (unichar)tolower(command) : command;
+
+    if (command != 'V')
+    {
+        segment.xString = [self pathNumberString:geometry.end.x - base.x];
+    }
+    if (command != 'H')
+    {
+        segment.yString = [self pathNumberString:geometry.end.y - base.y];
+    }
+    if ((command == 'C') || (command == 'Q'))
+    {
+        segment.x1String = [self pathNumberString:geometry.control1.x - base.x];
+        segment.y1String = [self pathNumberString:geometry.control1.y - base.y];
+    }
+    if ((command == 'C') || (command == 'S'))
+    {
+        segment.x2String = [self pathNumberString:geometry.control2.x - base.x];
+        segment.y2String = [self pathNumberString:geometry.control2.y - base.y];
+    }
+}
+
+- (void)makeSegmentsAbsolute:(NSArray *)pathSegmentsArray
+{
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * geometry = data.bytes;
+
+    for (NSUInteger i = 0; i < pathSegmentsArray.count; i++)
+    {
+        PathSegment * segment = pathSegmentsArray[i];
+        unichar command = [self commandOfSegment:segment];
+        if (i == 0)
+        {
+            segment.pathCommand = command;
+        }
+        else if ((segment.pathCommand != command) && (command != 'Z'))
+        {
+            [self setCommand:command geometry:geometry[i] isRelative:NO ofSegment:segment];
+        }
+    }
+}
+
+- (NSMutableArray *)convertToAbsoluteCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    [self makeSegmentsAbsolute:pathSegmentsArray];
+    [self updateAbsoluteValues:pathSegmentsArray];
+    return pathSegmentsArray;
+}
+
+//==================================================================================
+//	conversion to cubic curves
+//==================================================================================
+
+- (NSMutableArray *)convertToCubicWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray includingLines:(BOOL)includingLines
+{
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * geometry = data.bytes;
+
+    [self makeSegmentsAbsolute:pathSegmentsArray];
+
+    for (NSUInteger i = 0; i < pathSegmentsArray.count; i++)
+    {
+        PathSegment * segment = pathSegmentsArray[i];
+        PathSegmentGeometry cubic = geometry[i];
+
+        switch ([self commandOfSegment:segment])
+        {
+            case 'S':
+                break;
+            case 'Q':
+            case 'T':
+            {
+                NSPoint control = cubic.control1;
+                cubic.control1 = NSMakePoint((cubic.start.x + (2 * control.x)) / 3, (cubic.start.y + (2 * control.y)) / 3);
+                cubic.control2 = NSMakePoint((cubic.end.x + (2 * control.x)) / 3, (cubic.end.y + (2 * control.y)) / 3);
+                break;
+            }
+            case 'L':
+            case 'H':
+            case 'V':
+                if (includingLines == NO)
+                {
+                    continue;
+                }
+                cubic.control1 = cubic.end;
+                cubic.control2 = cubic.end;
+                break;
+            default:
+                continue;       // arcs stay arcs
+        }
+        [self setCommand:'C' geometry:cubic isRelative:NO ofSegment:segment];
+    }
+
+    [self updateAbsoluteValues:pathSegmentsArray];
+    return pathSegmentsArray;
+}
+
+- (NSMutableArray *)convertCurvesToAbsoluteCubicBezierWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    return [self convertToCubicWithPathSegmentsArray:pathSegmentsArray includingLines:NO];
+}
+
+- (NSMutableArray *)convertPathToAbsoluteCubicBezierWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    return [self convertToCubicWithPathSegmentsArray:pathSegmentsArray includingLines:YES];
+}
+
+//==================================================================================
+//	reversePathWithPathSegmentsArray:
+//==================================================================================
+
+// The last subpath comes first. The result is absolute; S and T become C and Q, because the segment
+// that they continue now comes after them.
+
+- (NSMutableArray *)reversePathWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * geometry = data.bytes;
+
+    NSMutableArray * result = [NSMutableArray array];
+    NSInteger last = (NSInteger)pathSegmentsArray.count - 1;
+
+    while (last >= 0)
+    {
+        PathSegment * closePath = nil;
+        if ([self commandOfSegment:pathSegmentsArray[last]] == 'Z')
+        {
+            closePath = [self duplicatePathSegment:pathSegmentsArray[last]];
+            last--;
+        }
+
+        // the segments that this subpath draws are first...last
+        NSInteger first = last + 1;
+        unichar before = ' ';
+        while (first > 0)
+        {
+            before = [self commandOfSegment:pathSegmentsArray[first - 1]];
+            if ((before == 'M') || (before == 'Z'))
+            {
+                break;
+            }
+            first--;
+        }
+
+        NSPoint start = (last >= 0) ? geometry[last].end : NSZeroPoint;
+        [result addObject:[self segmentWithCommand:'M' point:start]];
+
+        for (NSInteger i = last; i >= first; i--)
+        {
+            PathSegment * segment = [self duplicatePathSegment:pathSegmentsArray[i]];
+            unichar command = [self commandOfSegment:segment];
+            command = (command == 'S') ? 'C' : (command == 'T') ? 'Q' : command;
+
+            PathSegmentGeometry reversed = geometry[i];
+            reversed.start = geometry[i].end;
+            reversed.end = geometry[i].start;
+            if (command == 'C')
+            {
+                reversed.control1 = geometry[i].control2;
+                reversed.control2 = geometry[i].control1;
+            }
+            if (command == 'A')
+            {
+                segment.sweepFlagBool = !segment.sweepFlagBool;
+            }
+            [self setCommand:command geometry:reversed isRelative:NO ofSegment:segment];
+            [result addObject:segment];
+        }
+
+        if (closePath != nil)
+        {
+            [result addObject:closePath];
+        }
+        last = (before == 'M') ? first - 2 : first - 1;
+    }
+
+    [self updateAbsoluteValues:result];
+    return result;
+}
+
+//==================================================================================
+//	mirrorPathHorizontallyWithPathSegmentsArray:
+//==================================================================================
+
+// The segments to add to the end of the path: its mirror image about its last point, drawn backwards,
+// so that the line continues.
+
+- (NSMutableArray *)mirrorPathSegmentsArray:(NSMutableArray *)pathSegmentsArray scaleX:(double)scaleX scaleY:(double)scaleY
+{
+    if (pathSegmentsArray.count == 0)
+    {
+        return [NSMutableArray array];
+    }
+
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    NSPoint center = ((const PathSegmentGeometry *)data.bytes)[pathSegmentsArray.count - 1].end;
+
+    NSMutableArray * result = [self mapPathSegmentsArray:[self reversePathWithPathSegmentsArray:pathSegmentsArray]
+            scaleX:scaleX scaleY:scaleY center:center];
+
+    if ([self commandOfSegment:pathSegmentsArray.lastObject] != 'Z')
+    {
+        [result removeObjectAtIndex:0];
+
+        NSPoint start = ((const PathSegmentGeometry *)data.bytes)[0].end;
+        [result addObject:[self segmentWithCommand:'M' point:NSMakePoint(center.x + ((start.x - center.x) * scaleX),
+                center.y + ((start.y - center.y) * scaleY))]];
+    }
+
+    // The caller adds the result to the path, so these values count from its last point
+    NSMutableArray * wholePath = [self copyPathSegmentsArray:pathSegmentsArray];
+    [wholePath addObjectsFromArray:result];
+    [self updateAbsoluteValues:wholePath];
+    return result;
+}
+
+- (NSMutableArray *)mirrorPathHorizontallyWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    return [self mirrorPathSegmentsArray:pathSegmentsArray scaleX:-1 scaleY:1];
+}
+
+- (NSMutableArray *)mirrorPathVerticallyWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    return [self mirrorPathSegmentsArray:pathSegmentsArray scaleX:1 scaleY:-1];
+}
+
+//==================================================================================
+//	mapPathSegmentsArray:scaleX:scaleY:center:
+//==================================================================================
+
+// Changes only the numbers. Every command stays as it is, also H, V, S, T and relative ones.
+
+- (NSMutableArray *)mapPathSegmentsArray:(NSArray *)pathSegmentsArray scaleX:(double)scaleX scaleY:(double)scaleY
+        moveX:(double)moveX moveY:(double)moveY
+{
+    NSMutableArray * result = [NSMutableArray array];
+
+    for (NSUInteger i = 0; i < pathSegmentsArray.count; i++)
+    {
+        PathSegment * segment = [self duplicatePathSegment:pathSegmentsArray[i]];
+        BOOL isRelative = [self isRelativeSegmentAtIndex:i inArray:pathSegmentsArray];
+        unichar command = [self commandOfSegment:segment];
+        [result addObject:segment];
+
+        if (i == 0)
+        {
+            segment.pathCommand = command;
+        }
+        if (command == 'Z')
+        {
+            continue;
+        }
+
+        NSString * (^map)(NSString *, double, double) = ^(NSString * number, double scale, double move) {
+            double offset = isRelative ? 0 : move;
+            return ((scale == 1) && (offset == 0)) ? number : [self pathNumberString:(number.doubleValue * scale) + offset];
+        };
+
+        if (command != 'V')
+        {
+            segment.xString = map(segment.xString, scaleX, moveX);
+        }
+        if (command != 'H')
+        {
+            segment.yString = map(segment.yString, scaleY, moveY);
+        }
+        if ((command == 'C') || (command == 'Q'))
+        {
+            segment.x1String = map(segment.x1String, scaleX, moveX);
+            segment.y1String = map(segment.y1String, scaleY, moveY);
+        }
+        if ((command == 'C') || (command == 'S'))
+        {
+            segment.x2String = map(segment.x2String, scaleX, moveX);
+            segment.y2String = map(segment.y2String, scaleY, moveY);
+        }
+        if (command == 'A')
+        {
+            [self transformArcSegment:segment transform:CGAffineTransformMakeScale(scaleX, scaleY)];
+        }
+    }
+
+    [self updateAbsoluteValues:result];
+    return result;
+}
+
+- (NSMutableArray *)mapPathSegmentsArray:(NSArray *)pathSegmentsArray scaleX:(double)scaleX scaleY:(double)scaleY
+        center:(NSPoint)center
+{
+    return [self mapPathSegmentsArray:pathSegmentsArray scaleX:scaleX scaleY:scaleY
+            moveX:center.x - (center.x * scaleX) moveY:center.y - (center.y * scaleY)];
+}
+
+- (NSPoint)startOfPathSegmentsArray:(NSArray *)pathSegmentsArray
+{
+    PathSegment * first = pathSegmentsArray.firstObject;
+    return NSMakePoint(first.xString.doubleValue, first.yString.doubleValue);
+}
+
+- (NSMutableArray *)flipPathHorizontallyWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    return [self mapPathSegmentsArray:pathSegmentsArray scaleX:-1 scaleY:1 center:[self startOfPathSegmentsArray:pathSegmentsArray]];
+}
+
+- (NSMutableArray *)flipPathVerticallyWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
+{
+    NSPoint center = [self startOfPathSegmentsArray:pathSegmentsArray];
+    if (pathSegmentsArray.count > 0)
+    {
+        NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+        NSPoint end = ((const PathSegmentGeometry *)data.bytes)[pathSegmentsArray.count - 1].end;
+        center.y = (center.y + end.y) / 2;
+    }
+    return [self mapPathSegmentsArray:pathSegmentsArray scaleX:1 scaleY:-1 center:center];
+}
+
+- (NSMutableArray *)translatePathCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray x:(float)translateX y:(float)translateY
+{
+    return [self mapPathSegmentsArray:pathSegmentsArray scaleX:1 scaleY:1 moveX:translateX moveY:translateY];
+}
+
+- (NSMutableArray *)scalePathCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray scaleX:(float)scaleX scaleY:(float)scaleY
+{
+    return [self mapPathSegmentsArray:pathSegmentsArray scaleX:scaleX scaleY:scaleY center:[self startOfPathSegmentsArray:pathSegmentsArray]];
+}
+
+- (NSMutableArray *)rotatePathCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray x:(float)rotateX y:(float)rotateY degrees:(float)degrees
+{
+    CGAffineTransform transform = CGAffineTransformMakeTranslation(rotateX, rotateY);
+    transform = CGAffineTransformRotate(transform, degrees * M_PI / 180.0);
+    transform = CGAffineTransformTranslate(transform, -rotateX, -rotateY);
+
+    NSMutableArray * result = [self transformPathSegmentsArray:pathSegmentsArray transform:transform selectedKeys:nil];
+    [self updateAbsoluteValues:result];
+    return result;
+}
+
+//==================================================================================
 //	closePathWithPathSegmentsArray:
 //==================================================================================
 
+// Moves the end of the last subpath to its start and adds a closepath, in the same array. A curve also
+// turns its control point, so that it joins smoothly, if the subpath starts with the same kind of curve.
+
 - (NSMutableArray *)closePathWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray
 {
-    // returns the original array
-    // if last command is not 'Z' or 'z', can modify existing attribute values of last command
-    // also adds a 'Z' or 'z' command if none exists
-
-    MacSVGDocument * macSVGDocument = (self.macSVGDocumentWindowController).document;
-
-    NSInteger pathSegmentsArrayCount = pathSegmentsArray.count;
-    if (pathSegmentsArrayCount > 2)
+    NSInteger lastIndex = (NSInteger)pathSegmentsArray.count - 1;
+    NSInteger firstIndex = lastIndex;       // the first segment that the last subpath draws
+    while (firstIndex >= 0)
     {
-        NSInteger firstSegmentIndex = 0;
-        NSInteger secondSegmentIndex = 1;
-        NSInteger lastSegmentIndex = pathSegmentsArrayCount - 1;
-        
-        for (PathSegment * aPathSegment in pathSegmentsArray)
+        unichar command = [self commandOfSegment:pathSegmentsArray[firstIndex]];
+        if ((command == 'M') || (command == 'Z'))
         {
-            unichar aPathSegmentCommand = aPathSegment.pathCommand;
-            NSInteger aPathSegmentIndex = [pathSegmentsArray indexOfObject:aPathSegment];
-            
-            if (aPathSegmentIndex < lastSegmentIndex - 2)
-            {
-                switch (aPathSegmentCommand)
-                {
-                    case 'Z':
-                    case 'z':
-                    {
-                        firstSegmentIndex = aPathSegmentIndex + 1;
-                        secondSegmentIndex = aPathSegmentIndex + 2;
-                        break;
-                    }
-                }
-            }
+            break;
         }
-    
-        
-        PathSegment * firstPathSegment = [pathSegmentsArray objectAtIndex:firstSegmentIndex];
-        unichar firstPathSegmentCommand = firstPathSegment.pathCommand;
-        
-        float firstXFloat = firstPathSegment.xFloat;
-        float firstYFloat = firstPathSegment.yFloat;
-
-        float firstAbsoluteXFloat = firstPathSegment.absoluteXFloat;
-        float firstAbsoluteYFloat = firstPathSegment.absoluteYFloat;
-
-        PathSegment * secondPathSegment = [pathSegmentsArray objectAtIndex:secondSegmentIndex];
-        unichar secondPathSegmentCommand = secondPathSegment.pathCommand;
-        
-        float secondX1Float = secondPathSegment.x1Float;
-        float secondY1Float = secondPathSegment.y1Float;
-
-        float secondX2Float = secondPathSegment.x2Float;
-        float secondY2Float = secondPathSegment.y2Float;
-
-        float secondAbsoluteX1Float = secondPathSegment.absoluteX1Float;
-        float secondAbsoluteY1Float = secondPathSegment.absoluteY1Float;
-
-        PathSegment * lastPathSegment = [pathSegmentsArray objectAtIndex:lastSegmentIndex];
-        unichar lastPathSegmentCommand = lastPathSegment.pathCommand;
-        
-        float lastAbsoluteStartXFloat = lastPathSegment.absoluteStartXFloat;
-        float lastAbsoluteStartYFloat = lastPathSegment.absoluteStartYFloat;
-        
-        if ((lastPathSegmentCommand != 'Z') && (lastPathSegmentCommand != 'z'))
-        {
-            if (firstPathSegmentCommand == 'M')
-            {
-                switch (lastPathSegmentCommand)
-                {
-                    case 'M':     // moveto
-                    {
-                        break;
-                    }
-
-                    case 'm':     // moveto
-                    {
-                        break;
-                    }
-                    case 'L':     // lineto
-                    {
-                        NSString * newXString = [macSVGDocument allocFloatString:firstXFloat];
-                        NSString * newYString = [macSVGDocument allocFloatString:firstYFloat];
-
-                        lastPathSegment.xString = newXString;
-                        lastPathSegment.yString = newYString;
-                        lastPathSegment.pathCommand = 'L';
-
-                        break;
-                    }
-                    
-                    case 'l':     // lineto
-                    {
-                        float newXFloat = firstAbsoluteXFloat - lastAbsoluteStartXFloat;
-                        float newYFloat = firstAbsoluteYFloat - lastAbsoluteStartYFloat;
-
-                        NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                        NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-
-                        lastPathSegment.xString = newXString;
-                        lastPathSegment.yString = newYString;
-                        lastPathSegment.pathCommand = 'l';
-
-                        break;
-                    }
-
-                    case 'H':     // horizontal lineto
-                    {
-                        NSString * newXString = [macSVGDocument allocFloatString:firstXFloat];
-                        NSString * newYString = [macSVGDocument allocFloatString:firstYFloat];
-
-                        lastPathSegment.xString = newXString;
-                        lastPathSegment.yString = newYString;
-                        lastPathSegment.pathCommand = 'L';
-
-                        break;
-                    }
-
-                    case 'h':     // horizontal lineto
-                    {
-                        float newXFloat = firstAbsoluteXFloat - lastAbsoluteStartXFloat;
-                        float newYFloat = firstAbsoluteYFloat - lastAbsoluteStartYFloat;
-
-                        NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                        NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-
-                        lastPathSegment.xString = newXString;
-                        lastPathSegment.yString = newYString;
-                        lastPathSegment.pathCommand = 'l';
-
-                        break;
-                    }
-
-                    case 'V':     // vertical lineto
-                    {
-                        NSString * newXString = [macSVGDocument allocFloatString:firstXFloat];
-                        NSString * newYString = [macSVGDocument allocFloatString:firstYFloat];
-
-                        lastPathSegment.xString = newXString;
-                        lastPathSegment.yString = newYString;
-                        lastPathSegment.pathCommand = 'L';
-
-                        break;
-                    }
-                    
-                    case 'v':     // vertical lineto
-                    {
-                        float newXFloat = firstAbsoluteXFloat - lastAbsoluteStartXFloat;
-                        float newYFloat = firstAbsoluteYFloat - lastAbsoluteStartYFloat;
-
-                        NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                        NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-
-                        lastPathSegment.xString = newXString;
-                        lastPathSegment.yString = newYString;
-                        lastPathSegment.pathCommand = 'l';
-
-                        break;
-                    }
-
-                    case 'C':     // absolute curveto
-                    {
-                        if (secondPathSegmentCommand == 'C')
-                        {
-                            NSString * newXString = [macSVGDocument allocFloatString:firstXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:firstYFloat];
-
-                            float newX2Float = firstXFloat - (secondX1Float - firstXFloat);
-                            float newY2Float = firstYFloat - (secondY1Float - firstYFloat);
-                            
-                            NSString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                            NSString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                            
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                            lastPathSegment.x2String = newX2String;
-                            lastPathSegment.y2String = newY2String;
-                        }
-
-                        break;
-                    }
-
-                    case 'c':     // relative curveto
-                    {
-                        if (secondPathSegmentCommand == 'c')
-                        {
-                            float newXFloat = firstAbsoluteXFloat - lastAbsoluteStartXFloat;
-                            float newYFloat = firstAbsoluteYFloat - lastAbsoluteStartYFloat;
-                        
-                            NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-
-                            float newX2Float = (firstAbsoluteXFloat - secondAbsoluteX1Float) + (firstAbsoluteXFloat - lastAbsoluteStartXFloat);
-                            float newY2Float = (firstAbsoluteYFloat - secondAbsoluteY1Float) + (firstAbsoluteYFloat -lastAbsoluteStartYFloat);
-                            
-                            NSString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                            NSString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                            
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                            lastPathSegment.x2String = newX2String;
-                            lastPathSegment.y2String = newY2String;
-                        }
-
-                        break;
-                    }
-
-                    case 'S':     // absolute smooth cubic curveto
-                    {
-                        if (secondPathSegmentCommand == 'S')
-                        {
-                            NSString * newXString = [macSVGDocument allocFloatString:firstXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:firstYFloat];
-
-                            float newX2Float = firstXFloat - (secondX2Float - firstXFloat);
-                            float newY2Float = firstYFloat - (secondY2Float - firstYFloat);
-                            
-                            NSString * newX2String = [macSVGDocument allocFloatString:newX2Float];
-                            NSString * newY2String = [macSVGDocument allocFloatString:newY2Float];
-                            
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                            lastPathSegment.x2String = newX2String;
-                            lastPathSegment.y2String = newY2String;
-                        }
-                        break;
-                    }
-                    
-                    case 's':     // relative smooth cubic curveto
-                    {
-                        if (secondPathSegmentCommand == 's')
-                        {
-                            float newXFloat = firstAbsoluteXFloat - lastAbsoluteStartXFloat;
-                            float newYFloat = firstAbsoluteYFloat - lastAbsoluteStartYFloat;
-
-                            NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-
-                            NSString * newX2String = [macSVGDocument allocFloatString:newXFloat];
-                            NSString * newY2String = [macSVGDocument allocFloatString:newYFloat];
-                            
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                            lastPathSegment.x2String = newX2String;
-                            lastPathSegment.y2String = newY2String;
-                        }
-                        break;
-                    }
-
-                    case 'Q':     // quadratic Bezier curve
-                    {
-                        if (secondPathSegmentCommand == 'Q')
-                        {
-                            NSString * newXString = [macSVGDocument allocFloatString:firstXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:firstYFloat];
-
-                            float newX1Float = firstXFloat - (secondX1Float - firstXFloat);
-                            float newY1Float = firstYFloat - (secondY1Float - firstYFloat);
-                            
-                            NSString * newX1String = [macSVGDocument allocFloatString:newX1Float];
-                            NSString * newY1String = [macSVGDocument allocFloatString:newY1Float];
-
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                            lastPathSegment.x1String = newX1String;
-                            lastPathSegment.y1String = newY1String;
-                        }
-                        break;
-                    }
-                    
-                    case 'q':     // quadratic Bezier curve
-                    {
-                        if (secondPathSegmentCommand == 'q')
-                        {
-                            float newXFloat = firstAbsoluteXFloat - lastAbsoluteStartXFloat;
-                            float newYFloat = firstAbsoluteYFloat - lastAbsoluteStartYFloat;
-
-                            NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-
-                            NSString * newX1String = [macSVGDocument allocFloatString:newXFloat];
-                            NSString * newY1String = [macSVGDocument allocFloatString:newYFloat];
-
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                            lastPathSegment.x1String = newX1String;
-                            lastPathSegment.y1String = newY1String;
-                        }
-
-                        break;
-                    }
-
-                    case 'T':     // smooth quadratic Bezier curve
-                        if (secondPathSegmentCommand == 'T')
-                        {
-                            NSString * newXString = [macSVGDocument allocFloatString:firstXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:firstYFloat];
-
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                        }
-                        break;
-
-                    case 't':     // smooth quadratic Bezier curve
-                    {
-                        if (secondPathSegmentCommand == 't')
-                        {
-                            float newXFloat = firstAbsoluteXFloat - lastAbsoluteStartXFloat;
-                            float newYFloat = firstAbsoluteYFloat - lastAbsoluteStartYFloat;
-
-                            NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                        }
-
-                        break;
-                    }
-
-                    case 'A':     // elliptical arc
-                    {
-                        if (secondPathSegmentCommand == 'A')
-                        {
-                            NSString * newXString = [macSVGDocument allocFloatString:firstXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:firstYFloat];
-
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                        }
-                        
-                        break;
-                    }
-                    case 'a':     // elliptical arc
-                    {
-                        if (secondPathSegmentCommand == 'a')
-                        {
-                            float newXFloat = firstAbsoluteXFloat - lastAbsoluteStartXFloat;
-                            float newYFloat = firstAbsoluteYFloat - lastAbsoluteStartYFloat;
-
-                            NSString * newXString = [macSVGDocument allocFloatString:newXFloat];
-                            NSString * newYString = [macSVGDocument allocFloatString:newYFloat];
-
-                            lastPathSegment.xString = newXString;
-                            lastPathSegment.yString = newYString;
-                        }
-
-                        break;
-                    }
-
-                    case 'Z':     // closepath
-                    case 'z':     // closepath
-                        break;
-                }
-            }
-
-            PathSegment * closePathSegment = [[PathSegment alloc] init];
-            
-            if ((lastPathSegmentCommand >= 'a') && (lastPathSegmentCommand <= 'z'))
-            {
-                closePathSegment.pathCommand = 'z';
-            }
-            else
-            {
-                closePathSegment.pathCommand = 'Z';
-            }
-            
-            [pathSegmentsArray addObject:closePathSegment];
-        }
+        firstIndex--;
     }
-    
+    firstIndex++;
+
+    if (lastIndex <= firstIndex)
+    {
+        return pathSegmentsArray;       // closed already, or too short
+    }
+
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * geometry = data.bytes;
+
+    PathSegment * lastSegment = pathSegmentsArray[lastIndex];
+    BOOL isRelative = [self isRelativeSegmentAtIndex:lastIndex inArray:pathSegmentsArray];
+    unichar command = [self commandOfSegment:lastSegment];
+    BOOL isLine = (command == 'L') || (command == 'H') || (command == 'V');
+
+    if (isLine || (command == [self commandOfSegment:pathSegmentsArray[firstIndex]]))
+    {
+        PathSegmentGeometry closed = geometry[lastIndex];
+        NSPoint start = closed.subpathStart;
+        NSPoint control = (command == 'S') ? geometry[firstIndex].control2 : geometry[firstIndex].control1;
+        NSPoint opposite = NSMakePoint((2 * start.x) - control.x, (2 * start.y) - control.y);
+
+        closed.end = start;
+        if (command == 'Q')
+        {
+            closed.control1 = opposite;
+        }
+        else
+        {
+            closed.control2 = opposite;
+        }
+        [self setCommand:(isLine ? 'L' : command) geometry:closed isRelative:isRelative ofSegment:lastSegment];
+    }
+
+    PathSegment * closePathSegment = [[PathSegment alloc] init];
+    closePathSegment.pathCommand = isRelative ? 'z' : 'Z';
+    [pathSegmentsArray addObject:closePathSegment];
+
     return pathSegmentsArray;
 }
 
@@ -4831,152 +1347,204 @@ typedef struct
 //	rotateSegmentsWithPathSegmentsArray:offset:
 //==================================================================================
 
+// Lets a closed shape start at another of its points: -1 for the next one, 1 for the one before.
+// The result is absolute. Other paths only become absolute, because their drawing would change.
+
 - (NSMutableArray *)rotateSegmentsWithPathSegmentsArray:(NSMutableArray *)mixedPathSegmentsArray offset:(NSInteger)offset
 {
-    // this method will convert the path segments to use absolute coordinates before segment rotation.
-    // Typical offset values: 1 = rotate segments to right one position, -1 = rotate segments to left one position
-    
-    NSMutableArray * pathSegmentsArray = [self convertToAbsoluteCoordinatesWithPathSegmentsArray:mixedPathSegmentsArray];
-    
-    NSInteger pathSegmentsArrayCount = pathSegmentsArray.count;
-    
-    NSMutableArray * newSegmentsArray = NULL;
-    
-    if ((pathSegmentsArrayCount > 3) && (offset < pathSegmentsArrayCount))
+    NSMutableArray * absoluteSegments = [self convertToAbsoluteCoordinatesWithPathSegmentsArray:mixedPathSegmentsArray];
+    NSMutableArray * segments = [self copyPathSegmentsArray:absoluteSegments];
+    if ((segments.count <= 3) || ([self commandOfSegment:segments[0]] != 'M'))
     {
-        PathSegment * firstPathSegment = [pathSegmentsArray objectAtIndex:0];
-        unichar firstSegmentCommand = firstPathSegment.pathCommand;
-        
-        if (firstSegmentCommand == 'M')
+        return absoluteSegments;
+    }
+
+    PathSegment * closePath = nil;
+    if ([self commandOfSegment:segments.lastObject] == 'Z')
+    {
+        closePath = segments.lastObject;
+        [segments removeLastObject];
+    }
+
+    NSData * data = [self geometryForPathSegmentsArray:segments];
+    const PathSegmentGeometry * geometry = data.bytes;
+    for (NSUInteger i = 1; i < segments.count; i++)
+    {
+        unichar command = [self commandOfSegment:segments[i]];
+        if ((command == 'M') || (command == 'Z'))
         {
-            BOOL lastSegmentIsClosePath = NO;
-            NSInteger lastSegmentIndex = pathSegmentsArrayCount - 1;
-
-            PathSegment * lastPathSegment = [pathSegmentsArray objectAtIndex:lastSegmentIndex];
-            unichar lastSegmentCommand = lastPathSegment.pathCommand;
-            if ((lastSegmentCommand == 'Z') || (lastSegmentCommand == 'z'))
-            {
-                lastSegmentIsClosePath = YES;
-                lastSegmentIndex--;
-            }
-        
-            newSegmentsArray = [NSMutableArray array];
-
-            if (offset < 0)
-            {
-                // left rotation
-
-                PathSegment * startPathSegment = [pathSegmentsArray objectAtIndex:-offset];
-                float startX = startPathSegment.absoluteXFloat;
-                float startY = startPathSegment.absoluteYFloat;
-                
-                NSString * startXString = [self allocFloatString:startX];
-                NSString * startYString = [self allocFloatString:startY];
-                
-                PathSegment * newFirstPathSegment = [[PathSegment alloc] init];
-                newFirstPathSegment.pathCommand = 'M';
-                newFirstPathSegment.absoluteXFloat = startX;
-                newFirstPathSegment.absoluteYFloat = startY;
-                newFirstPathSegment.absoluteStartXFloat = startX;
-                newFirstPathSegment.absoluteStartYFloat = startY;
-                newFirstPathSegment.xString = startXString;
-                newFirstPathSegment.yString = startYString;
-                                
-                [newSegmentsArray addObject:newFirstPathSegment];
-                
-                for (NSInteger i = -offset + 1; i <= lastSegmentIndex; i++)
-                {
-                    PathSegment * pathSegment = [pathSegmentsArray objectAtIndex:i];
-                    
-                    PathSegment * newPathSegment = [[PathSegment alloc] init];
-                    [newPathSegment copyValuesFromPathSegment:pathSegment];
-
-                    [newSegmentsArray addObject:newPathSegment];
-                }
-
-                for (NSInteger i = 1; i <= -offset; i++)
-                {
-                    PathSegment * pathSegment = [pathSegmentsArray objectAtIndex:i];
-                    
-                    PathSegment * newPathSegment = [[PathSegment alloc] init];
-                    [newPathSegment copyValuesFromPathSegment:pathSegment];
-
-                    [newSegmentsArray addObject:newPathSegment];
-                }
-                
-                if (lastSegmentIsClosePath == YES)
-                {
-                    PathSegment * closePathSegment = [[PathSegment alloc] init];
-                    closePathSegment.pathCommand = 'Z';
-                    
-                    [newSegmentsArray addObject:closePathSegment];
-                }
-
-            }
-            else if (offset > 0)
-            {
-                // right rotation
-                
-                NSInteger startSegmentIndex = lastSegmentIndex - offset;
-
-                PathSegment * startPathSegment = [pathSegmentsArray objectAtIndex:startSegmentIndex];
-                float startX = startPathSegment.absoluteXFloat;
-                float startY = startPathSegment.absoluteYFloat;
-                
-                NSString * startXString = [self allocFloatString:startX];
-                NSString * startYString = [self allocFloatString:startY];
-                
-                PathSegment * newFirstPathSegment = [[PathSegment alloc] init];
-                newFirstPathSegment.pathCommand = 'M';
-                newFirstPathSegment.absoluteXFloat = startX;
-                newFirstPathSegment.absoluteYFloat = startY;
-                newFirstPathSegment.absoluteStartXFloat = startX;
-                newFirstPathSegment.absoluteStartYFloat = startY;
-                newFirstPathSegment.xString = startXString;
-                newFirstPathSegment.yString = startYString;
-                
-                [newSegmentsArray addObject:newFirstPathSegment];
-                
-                for (NSInteger i = startSegmentIndex + 1; i <= lastSegmentIndex; i++)
-                {
-                    PathSegment * pathSegment = [pathSegmentsArray objectAtIndex:i];
-
-                    PathSegment * newPathSegment = [[PathSegment alloc] init];
-                    [newPathSegment copyValuesFromPathSegment:pathSegment];
-
-                    [newSegmentsArray addObject:newPathSegment];
-                }
-
-                for (NSInteger i = 1; i < lastSegmentIndex - offset + 1; i++)
-                {
-                    PathSegment * pathSegment = [pathSegmentsArray objectAtIndex:i];
-                    
-                    PathSegment * newPathSegment = [[PathSegment alloc] init];
-                    [newPathSegment copyValuesFromPathSegment:pathSegment];
-
-                    [newSegmentsArray addObject:newPathSegment];
-                }
-                
-                if (lastSegmentIsClosePath == YES)
-                {
-                    PathSegment * closePathSegment = [[PathSegment alloc] init];
-                    
-                    [newSegmentsArray addObject:closePathSegment];
-                }
-            }
-            
-            [self.macSVGDocumentWindowController.svgWebKitController updatePathSegmentsAbsoluteValues:newSegmentsArray];
+            return absoluteSegments;        // several subpaths
         }
+        [self makeSmoothSegmentExplicit:segments[i] geometry:geometry[i]];
     }
-    
-    if (newSegmentsArray == NULL)
+
+    NSPoint start = geometry[0].end;
+    NSPoint end = geometry[segments.count - 1].end;
+    if ((fabs(start.x - end.x) > 0.001) || (fabs(start.y - end.y) > 0.001))
     {
-        newSegmentsArray = pathSegmentsArray;   // rotation failed, but return the absolute path instead of original
+        if (closePath == nil)
+        {
+            return absoluteSegments;        // an open line
+        }
+        [segments addObject:[self segmentWithCommand:'L' point:start]];     // the line that the closepath drew
     }
-    
-    return newSegmentsArray;
+
+    [segments removeObjectAtIndex:0];
+    NSInteger count = (NSInteger)segments.count;
+    NSInteger shift = ((-offset % count) + count) % count;
+    NSArray * moved = [segments subarrayWithRange:NSMakeRange(0, shift)];
+    [segments removeObjectsInRange:NSMakeRange(0, shift)];
+    [segments addObjectsFromArray:moved];
+
+    BOOL startsAtAddedLine = (shift >= (NSInteger)(data.length / sizeof(PathSegmentGeometry)));
+    NSPoint newStart = startsAtAddedLine ? start : geometry[shift].end;
+    [segments insertObject:[self segmentWithCommand:'M' point:newStart] atIndex:0];
+
+    if (closePath != nil)
+    {
+        closePath.pathCommand = 'Z';
+        [segments addObject:closePath];
+    }
+
+    [self updateAbsoluteValues:segments];
+    return segments;
 }
 
+//==================================================================================
+//	subdividePathSegmentsArray:atIndex:
+//==================================================================================
+
+// Divides one segment into two that draw the same. Returns nil for a moveto or closepath.
+
+- (NSMutableArray *)subdividePathSegmentsArray:(NSArray *)pathSegmentsArray atIndex:(NSInteger)index
+{
+    if ((index <= 0) || (index >= (NSInteger)pathSegmentsArray.count))
+    {
+        return nil;
+    }
+
+    NSPoint (^middle)(NSPoint, NSPoint) = ^(NSPoint a, NSPoint b) {
+        return NSMakePoint((a.x + b.x) / 2, (a.y + b.y) / 2);
+    };
+
+    NSData * data = [self geometryForPathSegmentsArray:pathSegmentsArray];
+    const PathSegmentGeometry * geometry = data.bytes;
+    NSMutableArray * result = [self copyPathSegmentsArray:(NSMutableArray *)pathSegmentsArray];
+
+    PathSegment * first = result[index];
+    PathSegment * second = [self duplicatePathSegment:first];
+    BOOL isRelative = [self isRelativeSegmentAtIndex:index inArray:pathSegmentsArray];
+    unichar command = [self commandOfSegment:first];
+
+    PathSegmentGeometry whole = geometry[index];
+    PathSegmentGeometry half1 = whole;
+    PathSegmentGeometry half2 = whole;
+    half1.end = middle(whole.start, whole.end);
+
+    switch (command)
+    {
+        case 'L':
+        case 'H':
+        case 'V':
+            break;
+        case 'S':
+            command = 'C';
+            // fall through
+        case 'C':
+        {
+            NSPoint center = middle(whole.control1, whole.control2);
+            half1.control1 = middle(whole.start, whole.control1);
+            half1.control2 = middle(half1.control1, center);
+            half2.control2 = middle(whole.control2, whole.end);
+            half2.control1 = middle(center, half2.control2);
+            half1.end = middle(half1.control2, half2.control1);
+            break;
+        }
+        case 'T':
+            command = 'Q';
+            // fall through
+        case 'Q':
+            half1.control1 = middle(whole.start, whole.control1);
+            half2.control1 = middle(whole.control1, whole.end);
+            half1.end = middle(half1.control1, half2.control1);
+            break;
+        case 'A':
+            if (NSEqualPoints(whole.start, whole.end))
+            {
+                return nil;     // draws nothing
+            }
+            half1.end = [self divideArcSegment:first geometry:whole];
+            second.rxString = first.rxString;
+            second.ryString = first.ryString;
+            second.largeArcFlagString = first.largeArcFlagString;
+            break;
+        default:
+            return nil;
+    }
+    half2.start = half1.end;
+
+    [self setCommand:command geometry:half1 isRelative:isRelative ofSegment:first];
+    [self setCommand:command geometry:half2 isRelative:isRelative ofSegment:second];
+    [result insertObject:second atIndex:(index + 1)];
+
+    // S and T continue the curve before them, and that has another control point now
+    if (index + 1 < (NSInteger)pathSegmentsArray.count)
+    {
+        PathSegment * next = result[index + 2];
+        unichar nextCommand = [self commandOfSegment:next];
+        if (((nextCommand == 'S') && (command == 'C')) || ((nextCommand == 'T') && (command == 'Q')))
+        {
+            [self setCommand:((nextCommand == 'S') ? 'C' : 'Q') geometry:geometry[index + 1]
+                    isRelative:[self isRelativeSegmentAtIndex:index + 1 inArray:pathSegmentsArray] ofSegment:next];
+        }
+    }
+
+    [self updateAbsoluteValues:result];
+    return result;
+}
+
+// Returns the point halfway along the arc, and changes the radii and flags of the segment to those of one half.
+// See https://www.w3.org/TR/SVG11/implnote.html#ArcImplementationNotes
+
+- (NSPoint)divideArcSegment:(PathSegment *)segment geometry:(PathSegmentGeometry)geometry
+{
+    double rx = fabs(segment.rxString.doubleValue);
+    double ry = fabs(segment.ryString.doubleValue);
+    NSPoint middle = NSMakePoint((geometry.start.x + geometry.end.x) / 2, (geometry.start.y + geometry.end.y) / 2);
+    if ((rx == 0) || (ry == 0))
+    {
+        return middle;      // a straight line
+    }
+
+    double phi = segment.xAxisRotationString.doubleValue * M_PI / 180.0;
+    double dx = (geometry.start.x - geometry.end.x) / 2;
+    double dy = (geometry.start.y - geometry.end.y) / 2;
+
+    // half of the line between the ends, as if the ellipse was a circle with radius 1
+    double ux = ((cos(phi) * dx) + (sin(phi) * dy)) / rx;
+    double uy = ((cos(phi) * dy) - (sin(phi) * dx)) / ry;
+    double length = hypot(ux, uy);
+    if (length > 1)
+    {
+        rx *= length;       // the radii are too small to reach both ends
+        ry *= length;
+        ux /= length;
+        uy /= length;
+        length = 1;
+        segment.rxString = [self pathNumberString:rx];
+        segment.ryString = [self pathNumberString:ry];
+    }
+
+    // the middle of the arc is straight above the middle of that line, on one side or on the other
+    double height = sqrt(1 - (length * length));
+    double distance = segment.largeArcFlagString.intValue != 0 ? 1 + height : 1 - height;
+    double side = segment.sweepFlagString.intValue != 0 ? 1 : -1;
+    double mx = -uy / length * distance * side * rx;
+    double my = ux / length * distance * side * ry;
+
+    segment.largeArcFlagString = @"0";
+    return NSMakePoint(middle.x + (cos(phi) * mx) - (sin(phi) * my), middle.y + (sin(phi) * mx) + (cos(phi) * my));
+}
 
 //==================================================================================
 //	degreesToRadians()
@@ -5019,14 +1587,14 @@ float radiansToDegrees(float radians)
     CGPoint start = CGPointZero;
     float rxcos = rx * cosf(radStart);
     float rysin = ry * sinf(radStart);
-    start.x = (cosRotation * rxcos) + (-sinRotation * rxcos) + cx;
-    start.y = (sinRotation * rysin) + (cosRotation * rysin) + cy;
+    start.x = (cosRotation * rxcos) - (sinRotation * rysin) + cx;
+    start.y = (sinRotation * rxcos) + (cosRotation * rysin) + cy;
     
     CGPoint end = CGPointZero;
     rxcos = rx * cosf(radStart + radExtent);
     rysin = ry * sinf(radStart + radExtent);
-    end.x = (cosRotation * rxcos) + (-sinRotation * rxcos) + cx;
-    end.y = (sinRotation * rysin) + (cosRotation * rysin) + cy;
+    end.x = (cosRotation * rxcos) - (sinRotation * rysin) + cx;
+    end.y = (sinRotation * rxcos) + (cosRotation * rysin) + cy;
     
     BOOL isLarge = (fabs(angleExtent) > 180);
     BOOL isCounterClockwise = (angleExtent > 0);
