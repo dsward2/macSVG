@@ -34,9 +34,20 @@ private enum SharingPort {
         set { UserDefaults.standard.set(newValue, forKey: "SharingInternetAddress") }
     }
 
-    static var isManual: Bool {
-        get { UserDefaults.standard.bool(forKey: "SharingRouterIsManual") }
-        set { UserDefaults.standard.set(newValue, forKey: "SharingRouterIsManual") }
+    static var way: ShareWindow.Way {
+        get { UserDefaults.standard.string(forKey: "SharingInternetWay").flatMap(ShareWindow.Way.init) ?? .router }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "SharingInternetWay") }
+    }
+
+    static var relayAddress: String {
+        get { UserDefaults.standard.string(forKey: "SharingRelayAddress") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "SharingRelayAddress") }
+    }
+
+    /// Only allows using the relay. It does not protect any document.
+    static var relayKey: String {
+        get { UserDefaults.standard.string(forKey: "SharingRelayKey") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "SharingRelayKey") }
     }
 }
 
@@ -56,11 +67,15 @@ final class ShareWindow: NSObject, NSWindowDelegate {
     fileprivate var host: SharingHost?
     var name = SharingName.current
     var allowsInternet = false
-    var isManual = SharingPort.isManual
+    enum Way: String { case router, manual, relay }
+
+    var way = SharingPort.way
+    var relayAddress = SharingPort.relayAddress
+    var relayKey = SharingPort.relayKey
     var port = SharingPort.current
     var address = SharingPort.address
 
-    fileprivate var usesFixedPort: Bool { allowsInternet && isManual }
+    fileprivate var usesFixedPort: Bool { allowsInternet && way == .manual }
 
     /// Ports below 1024 are for the system.
     fileprivate var fixedPort: UInt16? {
@@ -73,7 +88,10 @@ final class ShareWindow: NSObject, NSWindowDelegate {
 
     var canStart: Bool {
         !name.allSatisfy(\.isWhitespace) && (!usesFixedPort || fixedPort != nil && isAddressValid)
+            && (!usesRelay || SharingRelay.endpoint(relayAddress) != nil && SharingRelay.isKey(relayKey))
     }
+
+    fileprivate var usesRelay: Bool { allowsInternet && way == .relay }
 
     @objc(showForDocument:)
     static func show(for document: SharableDocument) {
@@ -132,13 +150,22 @@ final class ShareWindow: NSObject, NSWindowDelegate {
     func start() {
         guard let document, canStart else { return }
         SharingName.current = name
-        if allowsInternet { SharingPort.isManual = isManual }
+        if allowsInternet { SharingPort.way = way }
+        if usesRelay {
+            SharingPort.relayAddress = relayAddress
+            SharingPort.relayKey = relayKey
+        }
         if usesFixedPort {
             SharingPort.current = port
             SharingPort.address = address
         }
-        host = DocumentSharing.share(document, name: name, port: usesFixedPort ? fixedPort : nil,
-                                     internet: !allowsInternet ? .none : isManual ? .manual(address: address) : .router)
+        let internet: SharingHost.InternetWay = switch way {
+        case _ where !allowsInternet: .none
+        case .router: .router
+        case .manual: .manual(address: address)
+        case .relay: .relay(address: relayAddress, key: relayKey)
+        }
+        host = DocumentSharing.share(document, name: name, port: usesFixedPort ? fixedPort : nil, internet: internet)
         host?.didAsk = { [weak self] _ in
             // In front, but not the key window: what someone types must not answer the question
             self?.window?.orderFront(nil)
@@ -184,14 +211,35 @@ private struct ShareView: View {
         }
     }
 
+    private var note: String {
+        switch share.way {
+        case .router: "The port is closed again when you stop sharing or quit macSVG."
+        case .manual: "The router must pass this TCP port on to this Mac. macSVG accepts connections only while you share."
+        case .relay: "A relay is a small program on a computer that everyone can reach. It prints its key when it starts. It passes on what you send, but cannot read it."
+        }
+    }
+
     @ViewBuilder private var internet: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("Router", selection: $share.isManual) {
-                Text("macSVG opens a port in the router").tag(false)
-                Text("I have opened a port in the router myself").tag(true)
+            Picker("Router", selection: $share.way) {
+                Text("macSVG opens a port in the router").tag(ShareWindow.Way.router)
+                Text("I have opened a port in the router myself").tag(ShareWindow.Way.manual)
+                Text("Use a relay").tag(ShareWindow.Way.relay)
             }
             .pickerStyle(.radioGroup).labelsHidden()
-            if share.isManual {
+            if share.way == .relay {
+                LabeledContent("Relay address:") {
+                    TextField("Relay address", text: $share.relayAddress, prompt: Text("relay.example.com")).labelsHidden()
+                }
+                if !share.relayAddress.isEmpty, SharingRelay.endpoint(share.relayAddress) == nil {
+                    Text("This is not an address.").font(.callout).foregroundStyle(.red)
+                }
+                LabeledContent("Access key:") { TextField("Access key", text: $share.relayKey).labelsHidden() }
+                if !share.relayKey.isEmpty, !SharingRelay.isKey(share.relayKey) {
+                    Text("The key has at least \(SharingRelay.shortestKey) letters and digits.").font(.callout).foregroundStyle(.red)
+                }
+            }
+            if share.way == .manual {
                 LabeledContent("Port:") { TextField("Port", text: $share.port).labelsHidden().frame(width: 80) }
                 if share.fixedPort == nil {
                     Text("Use a number from 1024 to 65535.").font(.callout).foregroundStyle(.red)
@@ -201,8 +249,7 @@ private struct ShareView: View {
                 }
                 if !share.isAddressValid { Text("This is not an address.").font(.callout).foregroundStyle(.red) }
             }
-            Text(share.isManual ? "The router must pass this TCP port on to this Mac. macSVG accepts connections only while you share."
-                 : "The port is closed again when you stop sharing or quit macSVG.")
+            Text(note)
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -281,13 +328,13 @@ private struct HostView: View {
 
     @ViewBuilder private var internet: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if case .manual = host.internetWay {} else {
+            if host.internetWay == .none || host.internetWay == .router {
                 Toggle("Allow people on the internet", isOn: Binding(get: { host.internetWay != .none },
                                                                     set: { host.setInternetWay($0 ? .router : .none) }))
             }
             switch host.internetStatus {
             case .off: EmptyView()
-            case .asking: Text("Asking the router…").font(.callout).foregroundStyle(.secondary)
+            case .asking: Text(host.usesRelay ? "Asking the relay…" : "Asking the router…").font(.callout).foregroundStyle(.secondary)
             case let .open(address):
                 let isInLink = SharingNetwork.endpoint(address: address, allowsNames: false) != nil
                 Text(isInLink ? "People on the internet can use the link, or type the address:"

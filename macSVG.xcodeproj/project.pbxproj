@@ -18,6 +18,7 @@
 		0E5C7A812F0A1B2C003D4E62 /* ServerPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A832F0A1B2C003D4E62 /* ServerPath.swift */; };
 		0E5C7A912F0A1B2C003D4E62 /* ServerIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E62 /* ServerIdentity.swift */; };
 		0E5C7A962F0A1B2C003D4E62 /* SharingInternet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A982F0A1B2C003D4E62 /* SharingInternet.swift */; };
+		0E5C7AE02F0A1B2C003D4E62 /* SharingRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AE22F0A1B2C003D4E62 /* SharingRelay.swift */; };
 		0E5C7A972F0A1B2C003D4E51 /* DocumentSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A962F0A1B2C003D4E51 /* DocumentSharing.swift */; };
 		0E5C7A942F0A1B2C003D4E51 /* SharedDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */; };
 		0E5C7A912F0A1B2C003D4E51 /* SharedEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */; };
@@ -43,6 +44,7 @@
 		0E5C7A822F0A1B2C003D4E62 /* ServerPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A832F0A1B2C003D4E62 /* ServerPath.swift */; };
 		0E5C7A922F0A1B2C003D4E62 /* ServerIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E62 /* ServerIdentity.swift */; };
 		0E5C7A972F0A1B2C003D4E62 /* SharingInternet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A982F0A1B2C003D4E62 /* SharingInternet.swift */; };
+		0E5C7AE12F0A1B2C003D4E62 /* SharingRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AE22F0A1B2C003D4E62 /* SharingRelay.swift */; };
 		0E5C7A952F0A1B2C003D4E51 /* SharedDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */; };
 		0E5C7A922F0A1B2C003D4E51 /* SharedEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */; };
 		0E5C7A9D2F0A1B2C003D4E63 /* AttributeParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A9B2F0A1B2C003D4E63 /* AttributeParts.swift */; };
@@ -56,6 +58,7 @@
 		0E5C7A742F0A1B2C003D4E62 /* TextAndPathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A752F0A1B2C003D4E62 /* TextAndPathTests.swift */; };
 		0E5C7A942F0A1B2C003D4E62 /* ServerIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A952F0A1B2C003D4E62 /* ServerIdentityTests.swift */; };
 		0E5C7A992F0A1B2C003D4E62 /* SharingInternetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A9A2F0A1B2C003D4E62 /* SharingInternetTests.swift */; };
+		0E5C7AE32F0A1B2C003D4E62 /* SharingRelayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AE42F0A1B2C003D4E62 /* SharingRelayTests.swift */; };
 		0E5C7A9E2F0A1B2C003D4E63 /* AttributePartsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A9F2F0A1B2C003D4E63 /* AttributePartsTests.swift */; };
 		0E5C7A9E2F0A1B2C003D4E64 /* SharedChatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A9F2F0A1B2C003D4E64 /* SharedChatTests.swift */; };
 		0E5C7A992F0A1B2C003D4E51 /* SharedDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A982F0A1B2C003D4E51 /* SharedDocumentTests.swift */; };
@@ -2650,6 +2653,7 @@
 		0E5C7A832F0A1B2C003D4E62 /* ServerPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerPath.swift; sourceTree = "<group>"; };
 		0E5C7A932F0A1B2C003D4E62 /* ServerIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerIdentity.swift; sourceTree = "<group>"; };
 		0E5C7A982F0A1B2C003D4E62 /* SharingInternet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingInternet.swift; sourceTree = "<group>"; };
+		0E5C7AE22F0A1B2C003D4E62 /* SharingRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingRelay.swift; sourceTree = "<group>"; };
 		0E5C7A962F0A1B2C003D4E51 /* DocumentSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentSharing.swift; sourceTree = "<group>"; };
 		0E5C7A932F0A1B2C003D4E51 /* SharedDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedDocument.swift; sourceTree = "<group>"; };
 		0E5C7A902F0A1B2C003D4E51 /* SharedEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedEdit.swift; sourceTree = "<group>"; };
@@ -3729,6 +3733,7 @@
 		0E5C7A752F0A1B2C003D4E62 /* TextAndPathTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextAndPathTests.swift; sourceTree = "<group>"; };
 		0E5C7A952F0A1B2C003D4E62 /* ServerIdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerIdentityTests.swift; sourceTree = "<group>"; };
 		0E5C7A9A2F0A1B2C003D4E62 /* SharingInternetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingInternetTests.swift; sourceTree = "<group>"; };
+		0E5C7AE42F0A1B2C003D4E62 /* SharingRelayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingRelayTests.swift; sourceTree = "<group>"; };
 		0E5C7A9F2F0A1B2C003D4E63 /* AttributePartsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttributePartsTests.swift; sourceTree = "<group>"; };
 		0E5C7A9F2F0A1B2C003D4E64 /* SharedChatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedChatTests.swift; sourceTree = "<group>"; };
 		0E5C7AA12F0A1B2C003D4E64 /* CanvasStructureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasStructureTests.swift; sourceTree = "<group>"; };
@@ -4882,6 +4887,7 @@
 				0E5C7AA02F0A1B2C003D4E51 /* SharingWindows.swift */,
 				0E5C7A9D2F0A1B2C003D4E51 /* SharingSession.swift */,
 				0E5C7A982F0A1B2C003D4E62 /* SharingInternet.swift */,
+				0E5C7AE22F0A1B2C003D4E62 /* SharingRelay.swift */,
 				0E5C7A9A2F0A1B2C003D4E51 /* SharingConnection.swift */,
 				0E5C7A552F0A1B2C003D4E51 /* OutlineXMLElement.swift */,
 				0E5C7A152F0A1B2C003D4E51 /* MacSVGToolModes.h */,
@@ -6353,6 +6359,7 @@
 				0E5C7A752F0A1B2C003D4E62 /* TextAndPathTests.swift */,
 				0E5C7A952F0A1B2C003D4E62 /* ServerIdentityTests.swift */,
 				0E5C7A9A2F0A1B2C003D4E62 /* SharingInternetTests.swift */,
+				0E5C7AE42F0A1B2C003D4E62 /* SharingRelayTests.swift */,
 				0E5C7A9F2F0A1B2C003D4E63 /* AttributePartsTests.swift */,
 				0E5C7A9F2F0A1B2C003D4E64 /* SharedChatTests.swift */,
 				0E5C7AA12F0A1B2C003D4E64 /* CanvasStructureTests.swift */,
@@ -7018,6 +7025,7 @@
 				0E5C7A812F0A1B2C003D4E62 /* ServerPath.swift in Sources */,
 				0E5C7A912F0A1B2C003D4E62 /* ServerIdentity.swift in Sources */,
 				0E5C7A962F0A1B2C003D4E62 /* SharingInternet.swift in Sources */,
+				0E5C7AE02F0A1B2C003D4E62 /* SharingRelay.swift in Sources */,
 				0E5C7A972F0A1B2C003D4E51 /* DocumentSharing.swift in Sources */,
 				0E5C7A942F0A1B2C003D4E51 /* SharedDocument.swift in Sources */,
 				0E5C7A912F0A1B2C003D4E51 /* SharedEdit.swift in Sources */,
@@ -7096,6 +7104,7 @@
 				0E5C7A822F0A1B2C003D4E62 /* ServerPath.swift in Sources */,
 				0E5C7A922F0A1B2C003D4E62 /* ServerIdentity.swift in Sources */,
 				0E5C7A972F0A1B2C003D4E62 /* SharingInternet.swift in Sources */,
+				0E5C7AE12F0A1B2C003D4E62 /* SharingRelay.swift in Sources */,
 				0E5C7A952F0A1B2C003D4E51 /* SharedDocument.swift in Sources */,
 				0E5C7A922F0A1B2C003D4E51 /* SharedEdit.swift in Sources */,
 				0E5C7A9D2F0A1B2C003D4E63 /* AttributeParts.swift in Sources */,
@@ -7110,6 +7119,7 @@
 				0E5C7A742F0A1B2C003D4E62 /* TextAndPathTests.swift in Sources */,
 				0E5C7A942F0A1B2C003D4E62 /* ServerIdentityTests.swift in Sources */,
 				0E5C7A992F0A1B2C003D4E62 /* SharingInternetTests.swift in Sources */,
+				0E5C7AE32F0A1B2C003D4E62 /* SharingRelayTests.swift in Sources */,
 				0E5C7A9E2F0A1B2C003D4E63 /* AttributePartsTests.swift in Sources */,
 				0E5C7A9E2F0A1B2C003D4E64 /* SharedChatTests.swift in Sources */,
 				0E5C7AA02F0A1B2C003D4E64 /* CanvasStructureTests.swift in Sources */,

@@ -41,7 +41,11 @@ final class SharingHost {
         case router
         /// The person has set up the router for `fixedPort`. An empty address is asked from the router.
         case manual(address: String)
+        /// Everyone connects to a relay. No port is open on this side.
+        case relay(address: String, key: String)
     }
+
+    var usesRelay: Bool { if case .relay = internetWay { true } else { false } }
 
     enum InternetStatus: Hashable {
         case off, asking
@@ -89,6 +93,7 @@ final class SharingHost {
     @ObservationIgnored private var strangers: [ObjectIdentifier: SharingConnection] = [:]
     @ObservationIgnored private var attempts = SharingAttempts()
     @ObservationIgnored private var routerPort: RouterPort?
+    @ObservationIgnored private var relay: SharingRelay?
     /// The fixed ports of all documents
     private static var portsInUse: Set<UInt16> = []
     @ObservationIgnored private var portInUse: UInt16?
@@ -163,9 +168,7 @@ final class SharingHost {
         listener.newConnectionHandler = { [weak self, weak listener] connection in
             MainActor.assumeIsolated {
                 guard let self, let listener, listener === self.listener else { return connection.cancel() }
-                let new = SharingConnection(connection, timeToConnect: 8)
-                guard self.attempts.begin(from: new.host) else { return connection.cancel() }
-                self.accept(new)
+                self.accept(connection)
             }
         }
         self.listener = listener
@@ -198,6 +201,8 @@ final class SharingHost {
         internetWay = way
         routerPort?.stop()
         routerPort = nil
+        relay?.stop()
+        relay = nil
         openPort = nil
         internetStatus = .off
         updateInternet()
@@ -208,6 +213,8 @@ final class SharingHost {
 
     private func updateInternet() {
         guard case let .ready(port) = status, internetWay != .none, openPort != port else { return }
+        // It does not use the port of this Mac
+        if case let .relay(address, key) = internetWay { return relay == nil ? startRelay(address, key) : () }
         openPort = port
         routerPort?.stop()
         routerPort = nil
@@ -234,6 +241,28 @@ final class SharingHost {
         router.start(port: asksForAddressOnly ? nil : port)
     }
 
+    private func startRelay(_ address: String, _ key: String) {
+        let relay = SharingRelay(address: address, key: key, isOnThisMacOnly: isOnThisMacOnly)
+        self.relay = relay
+        relay.didChange = { [weak self, weak relay] state in
+            guard let self, let relay, relay === self.relay else { return }
+            self.internetStatus = switch state {
+            case .asking: .asking
+            case let .open(address): .open(address)
+            case let .failed(reason, _): .failed(reason)
+            }
+        }
+        relay.parameters = { [weak self] in
+            guard let self, self.status != .ended else { return nil }
+            return SharingNetwork.parameters(code: self.code, tickets: Array(self.tickets.values), isOnThisMacOnly: true)
+        }
+        relay.didAccept = { [weak self] connection, host in
+            // Without an address, limits would count everyone together with those on this Mac
+            if let self { self.accept(connection, relayedFrom: host ?? .name("relay", nil)) } else { connection.cancel() }
+        }
+        relay.start()
+    }
+
     /// What someone has typed, with the port if there is none. Nil if it is not an address.
     static func outsideAddress(_ typed: String, port: UInt16) -> String? {
         let typed = typed.trimmingCharacters(in: .whitespaces)
@@ -247,6 +276,12 @@ final class SharingHost {
     }
 
     // MARK: people
+
+    private func accept(_ connection: NWConnection, relayedFrom host: NWEndpoint.Host? = nil) {
+        let new = SharingConnection(connection, timeToConnect: 8, host: host)
+        guard status != .ended, attempts.begin(from: new.host) else { return connection.cancel() }
+        accept(new)
+    }
 
     private func accept(_ connection: SharingConnection) {
         let key = ObjectIdentifier(connection)

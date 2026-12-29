@@ -137,7 +137,20 @@ enum SharingNetwork {
         sec_protocol_options_set_min_tls_protocol_version(options, .TLSv12)
         sec_protocol_options_set_max_tls_protocol_version(options, .TLSv12)
 
-        // Finds out within about 15 seconds that the other Mac is gone
+        let parameters = NWParameters(tls: tls, tcp: tcpOptions)
+        configure(parameters, isOnThisMacOnly: isOnThisMacOnly)
+        return parameters
+    }
+
+    /// For the connection to a relay. What the two Macs send is encrypted in it.
+    static func plainParameters(isOnThisMacOnly: Bool) -> NWParameters {
+        let parameters = NWParameters(tls: nil, tcp: tcpOptions)
+        configure(parameters, isOnThisMacOnly: isOnThisMacOnly)
+        return parameters
+    }
+
+    /// Finds out within about 15 seconds that the other Mac is gone
+    private static var tcpOptions: NWProtocolTCP.Options {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         tcp.enableKeepalive = true
@@ -145,10 +158,7 @@ enum SharingNetwork {
         tcp.keepaliveInterval = 3
         tcp.keepaliveCount = 3
         tcp.connectionTimeout = 10
-
-        let parameters = NWParameters(tls: tls, tcp: tcp)
-        configure(parameters, isOnThisMacOnly: isOnThisMacOnly)
-        return parameters
+        return tcp
     }
 
     static func browserParameters(isOnThisMacOnly: Bool) -> NWParameters {
@@ -278,15 +288,20 @@ final class SharingConnection: @unchecked Sendable {
     /// Part of a large message is here, or the receiver has not seen it yet.
     @MainActor private(set) var isReceivingLargeMessage = false
 
-    init(_ connection: NWConnection, timeToConnect: Double = 15) {
+    /// `host` is the address of the other Mac, if it is connected through a relay.
+    init(_ connection: NWConnection, timeToConnect: Double = 15, host: NWEndpoint.Host? = nil) {
         self.connection = connection
+        relayedHost = host
         self.timeToConnect = timeToConnect
     }
 
     deinit { signals?.cancel() }
 
+    private let relayedHost: NWEndpoint.Host?
+
     /// The address of the other Mac
     var host: NWEndpoint.Host? {
+        if let relayedHost { return relayedHost }
         guard case let .hostPort(host, _) = connection.endpoint else { return nil }
         return host
     }
