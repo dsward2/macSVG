@@ -2883,7 +2883,10 @@
     
     NSOutlineView * svgXmlOutlineView = self.xmlOutlineController.xmlOutlineView;
     
-    [svgXmlOutlineView.window makeFirstResponder:svgXmlOutlineView];
+    if (self.editorUIFrameController.isShowingChangesOfOthers == NO)     // someone may be typing
+    {
+        [svgXmlOutlineView.window makeFirstResponder:svgXmlOutlineView];
+    }
 
     [self setWebViewCursor];
 }

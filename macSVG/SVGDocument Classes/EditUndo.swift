@@ -27,6 +27,13 @@ final class EditUndoStep: NSObject {
     /// The commands that take back all changes if nothing else has changed, the last change first.
     @objc var inverse: EditCommandList { EditCommandList(inverses: changes.reversed()) }
 
+    /// The person did not make this change, so they can be typing somewhere while they take it back.
+    @objc var isByAIApp = false
+
+    /// Set if this is the opposite of an Undo that did not happen, because of a change of someone else that came first.
+    /// Then that step takes the place of this one.
+    @objc var stepNotTakenBack: EditUndoStep?
+
     /// For the next `takeBack`
     @objc var answer = EditUndoAnswer.none
 
@@ -147,7 +154,7 @@ final class EditUndoStep: NSObject {
             do {
                 guard let inverse else { throw EditConflict.deletedBefore }
                 guard let command = try inverse.command(for: document, index: index, rule: rule, changedTexts: &changedTexts) else { continue }
-                let placed = sharing ? PlacedCommand(sharing: command, in: document, index: index) : nil
+                let placed = sharing ? PlacedCommand(sharing: command, in: document, index: index, isComplete: rule == .undo) : nil
                 let next = try command.apply(to: document, index: index)
                 opposite.append(PlacedCommand(next, in: document, index: index))
                 applied.append(command)
@@ -159,8 +166,25 @@ final class EditUndoStep: NSObject {
             }
         }
         return EditUndoResult(commands: EditCommandList(applied), inverse: EditCommandList(inverses: opposite.reversed()),
-                              conflicts: conflicts, shared: shared, canGoBack: canGoBack)
+                              conflicts: conflicts, shared: shared, mustFit: rule == .undo, canGoBack: canGoBack)
     }
+}
+
+/// An Undo or Redo that is on its way to the owner of a shared document. It can turn out that it did not happen.
+@objc(MacSVGSharedUndo)
+final class SharedUndo: NSObject {
+    @objc let step: EditUndoStep
+    /// What is on the other list since then
+    @objc fileprivate(set) var oppositeStep: EditUndoStep?
+    @objc let isRedo: Bool
+
+    init(_ step: EditUndoStep, isRedo: Bool) {
+        self.step = step
+        self.isRedo = isRedo
+    }
+
+    /// Call this when the result is complete.
+    func didTakeBack(_ result: EditUndoResult) { oppositeStep = result.oppositeStep }
 }
 
 @objc(MacSVGEditUndoResult)
@@ -172,13 +196,19 @@ final class EditUndoResult: NSObject {
     /// What stays as it is because something else has changed it, for a message
     @objc let conflicts: [String]
 
+    /// The step for Redo
+    @objc private(set) lazy var oppositeStep = EditUndoStep(inverse: inverse)
+
     /// The commands for others, if asked for
     let shared: [PlacedCommand]
+    /// Whether the owner must check that nobody has changed the same thing, see `SharedEdit`
+    let mustFit: Bool
 
     /// Whether `EditUndoAnswer.goBack` would take back more
     let canGoBack: Bool
 
-    fileprivate init(commands: EditCommandList, inverse: EditCommandList, conflicts: [String], shared: [PlacedCommand], canGoBack: Bool) {
+    fileprivate init(commands: EditCommandList, inverse: EditCommandList, conflicts: [String], shared: [PlacedCommand], mustFit: Bool, canGoBack: Bool) {
+        self.mustFit = mustFit
         self.canGoBack = canGoBack
         self.shared = shared
         self.commands = commands
@@ -304,8 +334,9 @@ struct PlacedCommand: Codable, Hashable, Sendable {
         case share
     }
 
-    /// For a command to share, which can be applied to the document now. Does not hold what `Rule.share` does not need.
-    init(sharing command: EditCommand, in document: XMLDocument, index: ElementIndex?) {
+    /// For a command to share, which can be applied to the document now. Does not hold what `Rule.share` does not need,
+    /// unless it has to be complete.
+    init(sharing command: EditCommand, in document: XMLDocument, index: ElementIndex?, isComplete: Bool = false) {
         /// By its `macsvgid` if it is an element, because its place can change
         func name(_ reference: EditNodeReference) -> EditNodeReference {
             let element = (try? document.node(for: reference, index: index)) as? XMLElement
@@ -317,7 +348,7 @@ struct PlacedCommand: Codable, Hashable, Sendable {
         default: command
         }
         switch command {
-        case .setAttribute, .setName, .remove(.element):
+        case .setAttribute where !isComplete, .setName where !isComplete, .remove(.element) where !isComplete:
             self.init(command: command, found: Found())
         default:
             self.init(command, in: document, index: index)

@@ -19,6 +19,8 @@ protocol SharableDocument: AnyObject {
     func replaceSvgXmlDocument(byCopy document: XMLDocument)
     /// A line that says why own edits were not kept
     func showRefusals(_ reasons: [String], texts: [String])
+    /// These did not happen, because someone else was faster, or for the reason. Puts the steps back on their lists.
+    func didNotUndo(_ undos: [SharedUndo], reason: String?)
     /// The canvas shows again what the XML has: a drag changes the canvas first, but someone else holds the element.
     func showUnchangedElements(of commands: EditCommandList)
     /// The `macsvgid` of the selected elements
@@ -423,17 +425,18 @@ final class DocumentSharing: NSObject {
     }
 
     /// Undo and Redo are edits too.
-    @objc(takeBackEditStep:)
-    func takeBack(_ step: EditUndoStep) -> EditUndoResult? {
+    @objc(takeBackEditStep:whileRedoing:)
+    func takeBack(_ step: EditUndoStep, isRedoing: Bool) -> EditUndoResult? {
         guard let xml = document?.svgXmlDocument else { return nil }
-        let result = step.takeBack(in: xml, sharing: true)
-        didEdit(result.shared, result.inverse)
+        let result = step.takeBack(in: xml, sharing: true), undo = SharedUndo(step, isRedo: isRedoing)
+        didEdit(result.shared, result.inverse, undo: undo, mustFit: result.mustFit)
+        undo.didTakeBack(result)
         return result
     }
 
-    private func didEdit(_ commands: [PlacedCommand], _ inverse: EditCommandList) {
+    private func didEdit(_ commands: [PlacedCommand], _ inverse: EditCommandList, undo: SharedUndo? = nil, mustFit: Bool = false) {
         owner?.didEdit(commands)
-        inverse.origin = follower?.didEdit(commands, inverse: inverse.commands)
+        inverse.origin = follower?.didEdit(commands, inverse: inverse.commands, undo: undo, mustFit: mustFit)
     }
 
     /// For another XML document in the shared document, such as after reverting to the saved file. A document that
@@ -474,6 +477,10 @@ extension DocumentSharing: SharedDocumentDelegate {
             document?.showRefusals(reasons, texts: texts)
             NSLog("Shared document: %@", reasons.joined(separator: " "))
         }
+    }
+
+    nonisolated func sharedDocumentDidNotUndo(_ undos: [SharedUndo], reason: String?) {
+        MainActor.assumeIsolated { document?.didNotUndo(undos, reason: reason) }
     }
 
     nonisolated var sharedDocumentIsBusy: Bool {

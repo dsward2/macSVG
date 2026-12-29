@@ -14,8 +14,31 @@ import Foundation
 struct SharedEdit: Codable, Hashable, Sendable {
     private(set) var commands: [PlacedCommand]
 
-    init(_ commands: [PlacedCommand] = []) {
+    /// For Undo: the edit only counts if nobody else has changed the same thing before it. Older versions of macSVG
+    /// do not know this, so it is not there in other edits.
+    private var mustFit: Bool?
+
+    init(_ commands: [PlacedCommand] = [], mustFit: Bool = false) {
         self.commands = commands
+        self.mustFit = mustFit ? true : nil
+    }
+
+    /// False if someone else has changed what this Undo takes back. Does not change the document.
+    func fits(_ document: XMLDocument) -> Bool {
+        guard mustFit ?? false else { return true }
+        // One command can depend on the ones before it. Not if each one is for another attribute, the usual case.
+        var attributes: Set<Attribute> = []
+        let areSeparate = commands.allSatisfy { Attribute($0.command).map { attributes.insert($0).inserted } ?? false }
+        guard let document = areSeparate ? document : document.copy() as? XMLDocument else { return true }
+        let index = ElementIndex(document, for: commands.map(\.command))
+        var changedTexts: Set<String?> = []
+        do {
+            for placed in commands {
+                guard let command = try placed.command(for: document, index: index, rule: .undo, changedTexts: &changedTexts) else { continue }
+                if !areSeparate { _ = try command.apply(to: document, index: index) }
+            }
+            return true
+        } catch { return false }
     }
 
     struct Result {
@@ -82,7 +105,7 @@ struct SharedEdit: Codable, Hashable, Sendable {
     /// take back this edit, and then takes back both. Returns false if the edits must stay apart.
     mutating func merge(_ other: SharedEdit, inverse: inout [EditCommand], otherInverse: [EditCommand]) -> Bool {
         // Other edits expect the document as it is between them
-        guard changesOnlyAttributes, other.changesOnlyAttributes else { return false }
+        guard changesOnlyAttributes, other.changesOnlyAttributes, mustFit == nil, other.mustFit == nil else { return false }
         var last: [Attribute: Int] = [:]
         for (index, command) in commands.enumerated() {
             if let attribute = Attribute(command.command) { last[attribute] = index }

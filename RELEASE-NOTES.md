@@ -1,5 +1,12 @@
 # macSVG Release Notes
 
+## macSVG v2.0 beta 3 - not released yet
+
+### Changed
+
+* What you are typing stays when an AI app changes the drawing on the same Mac. If the AI app changes the same value or deletes the element, macSVG tells you. An AI app no longer switches back to the arrow tool, unless you are drawing something at that moment.
+* Undo and Redo in a shared drawing: if someone else's change was on its way when you pressed Undo, macSVG now also asks before going back past it. This works when the Mac that shares the drawing has this version.
+
 ## macSVG v2.0 beta 2 - December 2026
 
 This is a test version. People who join a shared drawing can now edit it with you, if you allow it. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of 2.0 beta 1 below.

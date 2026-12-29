@@ -63,7 +63,12 @@ final class SharedDocumentTests: XCTestCase {
         /// No more losses and edits, until everything has arrived.
         func settle() {
             loss = 0
-            for number in 1...60 + 10 * delay { run(checks: number.isMultiple(of: 3)) }
+            // Each Undo waits for the answer to the edit before it
+            var rounds = 0
+            repeat {
+                for number in 1...60 + 10 * delay { run(checks: number.isMultiple(of: 3)) }
+                rounds += 1
+            } while rounds < 30 && followers.contains { $0.follower.hasUnconfirmedEdits }
         }
 
         /// 0 is the owner.
@@ -87,17 +92,19 @@ final class SharedDocumentTests: XCTestCase {
 
         /// Returns the step for Redo, and what stays.
         @discardableResult
-        func undo(_ index: Int, _ step: EditUndoStep? = nil) -> (redo: EditUndoStep, conflicts: [String])? {
+        func undo(_ index: Int, _ step: EditUndoStep? = nil, isRedo: Bool = false) -> (redo: EditUndoStep, conflicts: [String])? {
             guard let document = documents[index], let step = step ?? apps[index].steps.popLast() else { return nil }
             let result = step.takeBack(in: document, sharing: true)
             apps[index].didApply(result.commands.commands)
-            didEdit(index, result.shared, result.inverse)
-            return (EditUndoStep(inverse: result.inverse), result.conflicts)
+            let undo = SharedUndo(step, isRedo: isRedo)
+            didEdit(index, result.shared, result.inverse, undo, mustFit: result.mustFit)
+            undo.didTakeBack(result)
+            return (result.oppositeStep, result.conflicts)
         }
 
-        private func didEdit(_ index: Int, _ placed: [PlacedCommand], _ inverse: EditCommandList) {
+        private func didEdit(_ index: Int, _ placed: [PlacedCommand], _ inverse: EditCommandList, _ undo: SharedUndo? = nil, mustFit: Bool = false) {
             if index == 0 { owner.didEdit(placed) } else {
-                inverse.origin = followers[index - 1].follower.didEdit(placed, inverse: inverse.commands)
+                inverse.origin = followers[index - 1].follower.didEdit(placed, inverse: inverse.commands, undo: undo, mustFit: mustFit)
             }
         }
     }
@@ -120,6 +127,12 @@ final class SharedDocumentTests: XCTestCase {
         func sharedDocumentWillChange() {}
         func sharedDocumentDidChange(_ commands: [EditCommand]) { changes.append(commands); didApply(commands) }
         func sharedDocumentWasReplaced(by document: XMLDocument) { shown = document.copy() as? XMLDocument }
+        var notUndone: [SharedUndo] = [], reasons: [String?] = []
+        func sharedDocumentDidNotUndo(_ undos: [SharedUndo], reason: String?) {
+            notUndone += undos
+            steps += undos.reversed().map(\.step)
+            reasons.append(reason)
+        }
         func sharedDocumentDidRefuse(_ reasons: [String], texts: [String]) { refused += reasons; refusedTexts += texts }
     }
 
@@ -202,6 +215,7 @@ final class SharedDocumentTests: XCTestCase {
         for app in network.apps { app.sharedDocumentIsBusy = false }
         network.settle()
         try checkSame(network, "seed \(seed)")
+        XCTAssertFalse(network.followers.contains { $0.follower.hasUnconfirmedEdits }, "seed \(seed)")
         return (network.copies - people, edits)
     }
 
@@ -406,6 +420,150 @@ final class SharedDocumentTests: XCTestCase {
         try checkUndo(owner: [remove("a")], follower: [remove("a"), remove("b")], g + t, conflicts: 1)
         // To the place where the other person moved it
         try checkUndo(owner: [move("a", "g", 0)], follower: [move("a", "root", 3)], b + g + t + a)
+    }
+
+    private func value(_ network: Network, _ name: String = "x", of id: String = "a") -> String? {
+        network.owner.document.element(withID: id, index: nil)?.attributeValue(name)
+    }
+
+    /// A follower takes back its edit before the change of the owner has arrived.
+    func testUndoBeforeTheOtherChangeArrives() throws {
+        let network = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 2)
+        network.settle()
+        let app = network.apps[1]
+        network.edit(1, [change("a", "x", "20")])
+        network.settle()
+        network.edit(0, [change("a", "x", "30")])
+        let step = try XCTUnwrap(app.steps.last)
+        network.undo(1)
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(value(network), "30")
+        XCTAssertTrue(app.notUndone.count == 1 && app.notUndone[0].step === step && !app.notUndone[0].isRedo)
+        XCTAssertEqual(app.reasons, [nil])
+        XCTAssertEqual(app.refused, [])
+        // Now there is a question
+        let document = try XCTUnwrap(network.documents[1])
+        XCTAssertNotNil(step.question(in: document))
+        step.answer = .goBack
+        network.undo(1, step)
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(value(network), "1")
+        XCTAssertEqual(app.notUndone.count, 1)
+    }
+
+    /// The same for Redo, and for a change of the other follower
+    func testRedoBeforeTheOtherChangeArrives() throws {
+        let network = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 2)
+        network.settle()
+        network.edit(1, [change("a", "x", "20")])
+        network.settle()
+        let redo = try XCTUnwrap(network.undo(1)).redo
+        network.settle()
+        XCTAssertEqual(value(network), "1")
+        network.edit(2, [change("a", "x", "30")])
+        network.run()
+        network.undo(1, redo, isRedo: true)
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(value(network), "30")
+        XCTAssertEqual(network.apps[1].notUndone.map(\.isRedo), [true])
+    }
+
+    /// The other change comes even before the edit that Undo takes back, so Undo goes back to that.
+    func testUndoWaitsForItsEdit() throws {
+        let network = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 1)
+        network.settle()
+        let app = network.apps[1]
+        network.edit(0, [change("a", "x", "30")])
+        network.edit(1, [change("a", "x", "20")])
+        network.undo(1)
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(app.notUndone.count, 1)
+        let step = try XCTUnwrap(app.notUndone.first?.step), document = try XCTUnwrap(network.documents[1])
+        XCTAssertNil(step.question(in: document))
+        network.undo(1, step)
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(value(network), "30")
+        // And its numbers go on
+        network.edit(1, [change("a", "x", "40")])
+        network.settle()
+        XCTAssertEqual(value(network), "40")
+    }
+
+    func testManyUndosBeforeTheOtherChangeArrives() throws {
+        let network = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 1)
+        network.settle()
+        let app = network.apps[1]
+        for x in ["20", "21", "22"] {
+            network.edit(1, [change("a", "x", x)])
+            network.settle()
+        }
+        let steps = app.steps
+        network.edit(0, [change("a", "x", "30")])
+        network.followers[0].follower.flush()
+        for _ in 1...2 { network.undo(1); network.followers[0].follower.flush() }
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(value(network), "30")
+        XCTAssertEqual(app.notUndone.map(\.step), [steps[2], steps[1]])
+        // An edit after the Undo: that stays, and there is a message, because the step has no place on the list
+        app.notUndone = []
+        network.edit(1, [change("a", "x", "40")])
+        network.settle()
+        network.edit(0, [change("a", "x", "50")])
+        network.undo(1)
+        network.edit(1, [change("a", "y", "60")])
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual([value(network), value(network, "y")], ["50", "60"])
+        XCTAssertEqual(app.notUndone.count, 0)
+        XCTAssertEqual(app.refused.count, 1)
+    }
+
+    /// Undo of a new group must not delete what someone else has just put into it.
+    func testUndoKeepsNewContent() throws {
+        for isOnlyAttribute in [false, true] {
+            let network = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 1)
+            network.settle()
+            network.edit(1, [rect("n", "root", 0)])
+            network.settle()
+            network.edit(0, [isOnlyAttribute ? change("a", "x", "30") : rect("m", "n", 0)])
+            network.undo(1)
+            network.settle()
+            try checkSame(network)
+            XCTAssertEqual(network.apps[1].notUndone.count, isOnlyAttribute ? 0 : 1)
+            XCTAssertEqual(network.owner.document.element(withID: "n", index: nil) == nil, isOnlyAttribute)
+        }
+    }
+
+    /// Undo that the owner refuses for another reason goes back on the list, with the reason.
+    func testRefusedUndo() throws {
+        let network = Network(try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace), followers: 1)
+        network.settle()
+        network.edit(1, [change("a", "x", "20")])
+        network.settle()
+        network.owner.reasonToRefuse = { _, _ in "Held" }
+        network.undo(1)
+        network.settle()
+        try checkSame(network)
+        XCTAssertEqual(value(network), "20")
+        XCTAssertEqual(network.apps[1].reasons, ["Held"])
+    }
+
+    /// Versions before this do not know the new fields.
+    func testUndoForOlderVersions() throws {
+        struct OldEdit: Codable { var commands: [PlacedCommand] }
+        let document = try OutlineXMLDocument(xmlString: Self.shared, options: .nodePreserveWhitespace)
+        let commands = [PlacedCommand(sharing: change("a", "x", "2"), in: document, index: nil, isComplete: true)]
+        let old = try JSONDecoder().decode(OldEdit.self, from: JSONEncoder().encode(SharedEdit(commands, mustFit: true)))
+        XCTAssertEqual(old.commands, commands)
+        XCTAssertEqual(try JSONDecoder().decode(SharedEdit.self, from: JSONEncoder().encode(OldEdit(commands: commands))), SharedEdit(commands))
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(SharingMessage.step(SharingStep(number: 1, kind: .refused(edit: 1, reason: "a")))), as: UTF8.self).contains("isLate"))
+        XCTAssertNoThrow(try JSONDecoder().decode(SharingStep.Kind.self, from: Data(#"{"refused":{"edit":1,"reason":"a"}}"#.utf8)))
     }
 
     /// Some Undo steps can be sent as one edit, and one drag as many.

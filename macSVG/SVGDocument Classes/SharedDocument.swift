@@ -37,7 +37,8 @@ struct SharingStep: Codable, Hashable, Sendable {
         /// An edit of the receiver, by its number. It still has the commands.
         case own(edit: Int)
         /// An edit of the receiver that does not count, with the reason for the person
-        case refused(edit: Int, reason: String)
+        /// `isLate` if it is an Undo, and someone else has changed the same thing before it
+        case refused(edit: Int, reason: String, isLate: Bool? = nil)
     }
 }
 
@@ -51,6 +52,9 @@ protocol SharedDocumentDelegate: AnyObject {
     /// Own changes that are not in the document anymore, or a part of them, because of edits of others
     /// `texts` are the texts of the edit, because someone may have typed them
     func sharedDocumentDidRefuse(_ reasons: [String], texts: [String])
+    /// Each `SharedUndo` did not happen, and the document is as it was before the first one. If they can happen again
+    /// now, `reason` is nil. Not if there are later edits.
+    func sharedDocumentDidNotUndo(_ undos: [SharedUndo], reason: String?)
     /// True while a drag goes on that the change of anything but attributes would interrupt
     var sharedDocumentIsBusy: Bool { get }
     /// For the one in charge: false while edits of others have to wait, until the document is protected
@@ -94,6 +98,7 @@ final class SharedDocumentOwner {
         var editNumber = 0
         /// Why it does not count
         var refusal: String?
+        var isLate = false
     }
 
     private struct Person {
@@ -178,8 +183,10 @@ final class SharedDocumentOwner {
             let number = person.lastEdit + 1
             people[name]?.lastEdit = number
             people[name]?.waiting[number] = nil
-            let refusal = person.mayEdit ? reasonToRefuse(edit, name) : "The owner of the document does not allow changes."
-            addStep(Step(edit: edit, author: name, editNumber: number, refusal: refusal))
+            var refusal = person.mayEdit ? reasonToRefuse(edit, name) : "The owner of the document does not allow changes."
+            let isLate = refusal == nil && !edit.fits(document)
+            if isLate { refusal = "Someone else changed the same thing right before your Undo or Redo, so it was not done." }
+            addStep(Step(edit: edit, author: name, editNumber: number, refusal: refusal, isLate: isLate))
             guard refusal == nil else { continue }
             delegate?.sharedDocumentWillChange()
             let result = edit.apply(to: document)
@@ -205,7 +212,7 @@ final class SharedDocumentOwner {
                 for number in person.sentStep + 1 ... step {
                     let step = steps[number - firstKept]
                     let kind: SharingStep.Kind = step.author == name
-                        ? step.refusal.map { .refused(edit: step.editNumber, reason: $0) } ?? .own(edit: step.editNumber)
+                        ? step.refusal.map { .refused(edit: step.editNumber, reason: $0, isLate: step.isLate ? true : nil) } ?? .own(edit: step.editNumber)
                         : .edit(step.refusal == nil ? step.edit : SharedEdit())
                     send(.step(SharingStep(number: number, kind: kind)), name)
                 }
@@ -281,21 +288,23 @@ final class SharedDocumentFollower {
         var checksSinceSent = 0
         /// For Undo
         let origin = SharedEditOrigin()
+        /// If this edit is an Undo or Redo
+        var undo: SharedUndo?
     }
 
     /// Call this after an own edit has changed the document. `inverse` has the commands that take it back, in the
     /// order to apply them. The result is the `origin` for the Undo step.
     @discardableResult
-    func didEdit(_ commands: [PlacedCommand], inverse: [EditCommand]) -> EditCommandList.Origin? {
+    func didEdit(_ commands: [PlacedCommand], inverse: [EditCommand], undo: SharedUndo? = nil, mustFit: Bool = false) -> EditCommandList.Origin? {
         guard !commands.isEmpty else { return nil }
-        let edit = SharedEdit(commands)
-        if var last = unconfirmed.last, !last.isSent, last.conflicts.isEmpty,
+        let edit = SharedEdit(commands, mustFit: mustFit)
+        if var last = unconfirmed.last, !last.isSent, last.undo == nil, undo == nil, last.conflicts.isEmpty,
            last.edit.merge(edit, inverse: &last.inverse, otherInverse: inverse) {
             unconfirmed[unconfirmed.count - 1] = last
             return (last.origin, last.origin.add(inverse))
         }
         lastEdit += 1
-        let own = OwnEdit(number: lastEdit, edit: edit, inverse: inverse)
+        let own = OwnEdit(number: lastEdit, edit: edit, inverse: inverse, undo: undo)
         unconfirmed.append(own)
         return (own.origin, own.origin.add(inverse))
     }
@@ -328,6 +337,8 @@ final class SharedDocumentFollower {
     func flush() {
         applyWaiting()
         for index in unconfirmed.indices where !unconfirmed[index].isSent {
+            // What Undo has to do can change until the edits before it are confirmed
+            if unconfirmed[index].undo != nil && index > 0 { break }
             unconfirmed[index].isSent = true
             send(.edit(number: unconfirmed[index].number, unconfirmed[index].edit))
         }
@@ -382,11 +393,17 @@ final class SharedDocumentFollower {
             unconfirmed.removeFirst()
             if !own.conflicts.isEmpty { delegate?.sharedDocumentDidRefuse(own.conflicts, texts: own.edit.texts) }
 
-        case let .refused(number, reason):
+        case let .refused(number, reason, isLate):
             guard let own = unconfirmed.first, own.number == number else { requestCopy(); return true }
             guard !isBusy || unconfirmed.allSatisfy(\.edit.changesOnlyAttributes) else { return false }
-            change(document) { unconfirmed.removeFirst(); return [] }
-            delegate?.sharedDocumentDidRefuse([String(reason.prefix(300))], texts: own.edit.texts)
+            let reason = String(reason.prefix(300))
+            // With later edits, the step does not fit on the list anymore
+            guard let undo = own.undo, unconfirmed.allSatisfy({ $0.undo != nil }) else {
+                change(document) { unconfirmed.removeFirst(); return [] }
+                delegate?.sharedDocumentDidRefuse([reason], texts: own.edit.texts)
+                return true
+            }
+            change(document, undo: undo, reason: isLate ?? false ? nil : reason) { unconfirmed.removeFirst(); return [] }
 
         case let .edit(edit):
             guard !edit.commands.isEmpty else { return true }
@@ -403,8 +420,9 @@ final class SharedDocumentFollower {
         return true
     }
 
-    /// Takes back the own edits, makes a change, and makes the own edits again.
-    private func change(_ document: XMLDocument, _ change: () -> [EditCommand]) {
+    /// Takes back the own edits, makes a change, and makes the own edits again. But an Undo at the end that was not
+    /// sent yet has to start again, because now it can have to do something else. `undo` is one that was refused.
+    private func change(_ document: XMLDocument, undo: SharedUndo? = nil, reason: String? = nil, _ change: () -> [EditCommand]) {
         delegate?.sharedDocumentWillChange()
         var commands: [EditCommand] = []
         for own in unconfirmed.reversed() {
@@ -422,8 +440,22 @@ final class SharedDocumentFollower {
             }
         }
         commands += change()
+        let undos = [undo].compactMap { $0 } + removeUnsentUndos()
         for index in unconfirmed.indices { commands += applyAgain(index, to: document) }
         if !commands.isEmpty { delegate?.sharedDocumentDidChange(commands) }
+        if !undos.isEmpty { delegate?.sharedDocumentDidNotUndo(undos, reason: reason) }
+    }
+
+    private func removeUnsentUndos() -> [SharedUndo] {
+        // The answer to an earlier Undo comes first
+        if unconfirmed.contains(where: { $0.undo != nil && $0.isSent }) { return [] }
+        var undos: [SharedUndo] = []
+        while let last = unconfirmed.last, !last.isSent, let undo = last.undo {
+            unconfirmed.removeLast()
+            lastEdit = last.number - 1
+            undos.insert(undo, at: 0)
+        }
+        return undos
     }
 
     private func applyAgain(_ index: Int, to document: XMLDocument) -> [EditCommand] {
@@ -445,8 +477,10 @@ final class SharedDocumentFollower {
         waiting = waiting.filter { $0.key > newStep }
         unconfirmed.removeAll { $0.number <= confirmedEdit }
         lastEdit = max(lastEdit, confirmedEdit)
+        let undos = removeUnsentUndos()
         for index in unconfirmed.indices { _ = applyAgain(index, to: newDocument) }
         delegate?.sharedDocumentWasReplaced(by: newDocument)
+        if !undos.isEmpty { delegate?.sharedDocumentDidNotUndo(undos, reason: nil) }
     }
 
     /// True if the edit gives the same result before and after the own unconfirmed edits. Then the canvas does not
