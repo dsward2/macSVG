@@ -1,5 +1,24 @@
 # macSVG Release Notes
 
+## macSVG v2.0 beta 4 - December 2026
+
+This is a test version. It fixes drawing and path editing faults in 2.0 beta 3. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of 2.0 beta 3 and 2.0 beta 1 below.
+
+Sharing works as in 2.0 beta 3, and the two versions can share a drawing with each other.
+
+### Changed
+
+* The tool palette has a new order. The third row is now Text, Image, Freehand and Path, and the fourth row is Magnifier, Hand, Plugin and Transform. The first two rows are the same.
+* Path editor, Segments tab: Edit, Delete and Subdivide are dimmed until you select a segment. Add is always available. Without a selection, it adds after the last segment.
+
+### Fixed
+
+* A shape drawn while another element was selected went right after that element in the file, but the canvas showed it on top of everything until the drawing was loaded again. The canvas now shows it in the right place at once. To draw on top, select nothing first.
+* Crosshair tool: dragging the point after a smooth curve could write invalid numbers (`nan`) into the path, and the rest of the path disappeared.
+* Crosshair tool: dragging a point also moved or bent the segment after it, if that segment used relative (lower case) commands. It now stays in place, also after horizontal and vertical lines and in closed paths.
+* Path tool, Freestyle Path: with relative coordinates, the curve was drawn far from the mouse. With both kinds of coordinates, the first curve had a large bulge.
+* Path editor, Segments tab: Add did nothing for a path without segments.
+
 ## macSVG v2.0 beta 3 - December 2026
 
 This is a test version. People who join a shared drawing can now edit it with you, also over the internet. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of 2.0 beta 1 below. Beta 2 was never released.
