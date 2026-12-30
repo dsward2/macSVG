@@ -1,6 +1,6 @@
 # macSVG Release Notes
 
-## macSVG v2.0 beta 3 - not released yet
+## macSVG v2.0 beta 3 - December 2026
 
 This is a test version. People who join a shared drawing can now edit it with you, also over the internet. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of 2.0 beta 1 below. Beta 2 was never released.
 
