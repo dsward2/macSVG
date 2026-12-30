@@ -1201,6 +1201,11 @@ height=\"269px\" viewBox=\"0 0 744 744\" preserveAspectRatio=\"xMidYMid meet\">"
                 break;
             }
         }
+        // Only what was in the table and was removed there. Someone else may have added others.
+        if ((loadedAnimateElements[macsvgid] != NULL) && ([keptElements containsObject:macsvgid] == NO))
+        {
+            [oldAnimateElement detach];
+        }
     }
     for (NSXMLElement * aAnimateElement in self.masterAnimateElementsArray)
     {
@@ -1535,8 +1540,31 @@ NSComparisonResult pathSort(id element1, id element2, void *context)
 //	removeAnimateButtonAction
 //==================================================================================
 
+// Done removes it from the document
 - (IBAction)removeAnimateButtonAction:(id)sender
 {
+    NSInteger rowIndex = animateElementsTableView.selectedRow;
+    if (rowIndex == -1)
+    {
+        NSBeep();
+        return;
+    }
+
+    [animateElementsTableView.window makeFirstResponder:NULL];     // a value that is being typed belongs to this row
+    [self.masterAnimateElementsArray removeObjectAtIndex:rowIndex];
+    [animateElementsTableView reloadData];      // This clears the selection
+
+    NSInteger nextRowIndex = MIN(rowIndex, (NSInteger)self.masterAnimateElementsArray.count - 1);
+    if (nextRowIndex >= 0)
+    {
+        [animateElementsTableView selectRowIndexes:[NSIndexSet indexSetWithIndex:nextRowIndex] byExtendingSelection:NO];
+    }
+    else
+    {
+        [self loadSettingsForAnimateElement];
+        [self makeTextPathPreviewSVG];
+        [textPathPreviewWebView.mainFrame loadHTMLString:(self.textPathPreviewXMLDocument).XMLString forPlugin:textElementEditor];
+    }
 }
 
 //==================================================================================

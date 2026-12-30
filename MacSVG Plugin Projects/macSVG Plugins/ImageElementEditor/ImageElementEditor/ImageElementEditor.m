@@ -294,61 +294,45 @@
                 embeddedDataFound = YES;
             }
 
-            BOOL hrefLinkFound = NO;
-
-            if (xlinkHrefAttributeString != NULL)
+            // An embedded image can have its address in xlink:role. Without an address, the field must not keep
+            // that of the image shown before, because Set would use that image.
+            NSString * imageAddress = @"";
+            if ([self isImageAddress:xlinkHrefAttributeString])
             {
-                NSRange hrefHttpRange = [xlinkHrefAttributeString rangeOfString:@"http://"];
-                NSRange hrefHttpsRange = [xlinkHrefAttributeString rangeOfString:@"https://"];
-                NSRange hrefFileRange = [xlinkHrefAttributeString rangeOfString:@"file://"];
-
-                if (hrefHttpRange.location == 0)
-                {
-                    self.imageURLTextField.stringValue = xlinkHrefAttributeString;
-                    hrefLinkFound = YES;
-                }
-                else if (hrefHttpsRange.location == 0)
-                {
-                    self.imageURLTextField.stringValue = xlinkHrefAttributeString;
-                    hrefLinkFound = YES;
-                }
-                else if (hrefFileRange.location == 0)
-                {
-                    self.imageURLTextField.stringValue = xlinkHrefAttributeString;
-                    hrefLinkFound = YES;
-                }
+                imageAddress = xlinkHrefAttributeString;
             }
-            
-            if ((hrefLinkFound == NO) && (embeddedDataFound == YES))
+            else if (embeddedDataFound && [self isImageAddress:xlinkRoleAttributeString])
             {
-                NSXMLNode * xlinkRoleAttributeNode = [self.pluginTargetXMLElement attributeForName:@"xlink:role"];
-                if (xlinkRoleAttributeNode != NULL)
-                {
-                    xlinkRoleAttributeString = [xlinkRoleAttributeNode stringValue];
-
-                    NSRange roleHttpRange = [xlinkRoleAttributeString rangeOfString:@"http://"];
-                    NSRange roleHttpsRange = [xlinkRoleAttributeString rangeOfString:@"https://"];
-                    NSRange roleFileRange = [xlinkRoleAttributeString rangeOfString:@"file://"];
-
-                    if (roleHttpRange.location == 0)
-                    {
-                        self.imageURLTextField.stringValue = xlinkRoleAttributeString;
-                    }
-                    else if (roleHttpsRange.location == 0)
-                    {
-                        self.imageURLTextField.stringValue = xlinkRoleAttributeString;
-                    }
-                    else if (roleFileRange.location == 0)
-                    {
-                        self.imageURLTextField.stringValue = xlinkRoleAttributeString;
-                    }
-                }
+                imageAddress = xlinkRoleAttributeString;
             }
+            self.imageURLTextField.stringValue = imageAddress;
 
             shownImageURL = [self.imageURLTextField.stringValue copy];
-            [self getImageFromURLButtonAction:self];
+            if (imageAddress.length > 0)
+            {
+                [self getImageFromURLButtonAction:self];
+            }
+            else
+            {
+                // the picture in the document, or an empty preview
+                NSURL * dataURL = [xlinkHrefAttributeString hasPrefix:@"data:"] ? [NSURL URLWithString:
+                        [xlinkHrefAttributeString stringByReplacingOccurrencesOfString:@"\\s" withString:@""
+                        options:NSRegularExpressionSearch range:NSMakeRange(0, xlinkHrefAttributeString.length)]] : NULL;
+                self.imageDictionary = NULL;
+                [imageWebView.mainFrame loadImageRequest:
+                        [NSURLRequest requestWithURL:dataURL ?: [NSURL URLWithString:@"about:blank"]] forPlugin:self];
+            }
         }
     }
+}
+
+//==================================================================================
+//	isImageAddress:
+//==================================================================================
+
+- (BOOL)isImageAddress:(NSString *)string
+{
+    return [string hasPrefix:@"http://"] || [string hasPrefix:@"https://"] || [string hasPrefix:@"file://"];
 }
 
 //==================================================================================
@@ -592,11 +576,16 @@
         [NSThread detachNewThreadSelector:@selector(calculateEmbedImageSize:) toTarget:self withObject:imageDictionary];
     }
     
-    (self.macSVGPluginCallbacks).imageDictionary = self.imageDictionary;
-    
     self.imageDictionary = imageDictionary;
+    if (previewImage != NULL)
+    {
+        (self.macSVGPluginCallbacks).imageDictionary = imageDictionary;     // for the image tool
+    }
     
-    self.imageURLTextField.stringValue = requestURL.absoluteString;
+    if ([self isImageAddress:requestURL.absoluteString])       // not the data of an embedded or pasted image
+    {
+        self.imageURLTextField.stringValue = requestURL.absoluteString;
+    }
 }
 
 //==================================================================================
@@ -765,6 +754,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
                 NSURLRequest * imageURLRequest = [NSURLRequest requestWithURL:imageURL];
                 if (imageURLRequest != NULL)
                 {
+                    self.imageDictionary = NULL;        // Set must not use the picture shown before
                     [imageWebView.mainFrame loadImageRequest:imageURLRequest forPlugin:self];
                     
                     NSString * urlScheme = imageURL.scheme;
@@ -941,6 +931,8 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
         [self.imageReferenceOptionMatrix selectCellAtRow:2 column:0];    // for clipboard, set JPEG image embed option
         [self selectEmbedSettingForPathExtension:@""];
         
+        self.imageURLTextField.stringValue = @"";       // the pasted image has no address
+        self.imageDictionary = NULL;
         [imageWebView.mainFrame loadData:pngImageData MIMEType:@"image/png" textEncodingName:nil baseURL:nil];
 
         //[self scalePreviewContentToFit];
@@ -1017,7 +1009,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
     NSCell * imageReferenceOptionButton = self.imageReferenceOptionMatrix.selectedCell;
     NSString * imageReferenceOptionString = imageReferenceOptionButton.title;
 
-    NSImage * previewImage = (self.macSVGPluginCallbacks).imageDictionary[@"previewImage"];
+    NSImage * previewImage = self.imageDictionary[@"previewImage"];     // none while it is loading
 
     // get the element's existing xlink:href value
     NSString * xlinkHrefAttributeString = NULL;

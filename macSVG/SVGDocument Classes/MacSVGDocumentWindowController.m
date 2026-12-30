@@ -2155,6 +2155,23 @@
 
 - (void)showStructureChangesByEditCommands:(MacSVGEditCommandList *)commands      // nil if everything can be different
 {
+    NSUInteger toolMode = self.currentToolMode;
+    if (self.editorUIFrameController.isShowingChangesOfOthers == NO && self.creatingNewElement == NO &&
+            (toolMode == toolModeArrowCursor || toolMode == toolModeCrosshairCursor || toolMode == toolModePlugin))
+    {
+        // Such as a color stop, which the color editor adds or deletes for the selected element
+        [self.editorUIFrameController keepEditorDuringChanges:^{
+            [self updateViewsForStructureChanges:commands];
+        }];
+    }
+    else
+    {
+        [self updateViewsForStructureChanges:commands];
+    }
+}
+
+- (void)updateViewsForStructureChanges:(MacSVGEditCommandList *)commands
+{
     XMLOutlineView * outlineView = self.xmlOutlineController.xmlOutlineView;
     NSXMLDocument * xmlDocument = [self.document svgXmlDocument];
     
@@ -5177,7 +5194,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 // Returns a copy of the document that fills the exported picture or video frame, without the editor's zoom
 - (NSString *)svgXmlString:(NSString *)svgXmlString sizedForExportWidth:(NSInteger)exportWidth height:(NSInteger)exportHeight
 {
-    NSXMLDocument * xmlDocument = [[NSXMLDocument alloc] initWithXMLString:svgXmlString
+    NSXMLDocument * xmlDocument = [MacSVGLongValueReader documentWithXMLString:svgXmlString
             options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | ((MacSVGDocument *)self.document).xmlReadingOptions error:NULL];
     NSXMLElement * rootElement = xmlDocument.rootElement;
     if (rootElement == nil)

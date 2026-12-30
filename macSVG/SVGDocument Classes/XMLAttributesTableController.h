@@ -47,6 +47,7 @@
 
 - (NSString *)selectedAttributeName;
 - (void)selectAttributeWithName:(NSString *)attributeName;
+- (void)selectRowOfShownAttribute:(NSString *)attributeName;     // does not change the editor
 
 - (void)removeAllTableRows;
 

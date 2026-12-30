@@ -5,6 +5,7 @@
 
 #import "MCPSnapshotRenderer.h"
 #import <WebKit/WebKit.h>
+#import "macSVG-Swift.h"
 
 static const NSTimeInterval kRenderTimeout = 10.0;
 
@@ -209,7 +210,7 @@ static const NSTimeInterval kRenderTimeout = 10.0;
         completion:(MCPSnapshotCompletion)completion
 {
     NSError * error = nil;
-    NSXMLDocument * document = [[NSXMLDocument alloc] initWithXMLString:svgString
+    NSXMLDocument * document = [MacSVGLongValueReader documentWithXMLString:svgString
             options:NSXMLNodePreserveCDATA error:&error];
     NSXMLElement * root = document.rootElement;
 

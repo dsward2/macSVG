@@ -388,9 +388,7 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
     // Reloading the table view deselects the row without a notification, so the editors still show the attribute
     if (selectedAttributeName != nil)
     {
-        self.restoringSelection = YES;
-        [self selectAttributeWithName:selectedAttributeName];
-        self.restoringSelection = NO;
+        [self selectRowOfShownAttribute:selectedAttributeName];
     }
 }
 
@@ -1004,6 +1002,14 @@ NSComparisonResult nameSort(id attribute1, id attribute2, void *context)
 //==================================================================================
 //	selectAttributeWithName:
 //==================================================================================
+
+// The editors already show the attribute
+- (void)selectRowOfShownAttribute:(NSString *)attributeName
+{
+    self.restoringSelection = YES;
+    [self selectAttributeWithName:attributeName];
+    self.restoringSelection = NO;
+}
 
 - (void)selectAttributeWithName:(NSString *)attributeName
 {

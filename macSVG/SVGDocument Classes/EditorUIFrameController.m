@@ -30,6 +30,8 @@
 @property(strong, readwrite) MacSVGTypingKeeper * typingKeeper;
 @property(assign) BOOL typedValueWasChanged;
 @property(copy) NSString * lostText;
+@property(assign) BOOL isKeepingEditor;
+@property(copy) void (^showSkippedEditors)(void);      // what would have replaced the kept editor
 
 @end
 
@@ -283,6 +285,50 @@
 //==================================================================================
 //	showChangesOfOthers:
 //==================================================================================
+
+- (void)keepEditorDuringChanges:(NS_NOESCAPE void (^)(void))changes
+{
+    NSXMLElement * element = self.xmlAttributesTableController.xmlElementForAttributesTable;
+    NSString * title = self.editorArea.titleOfSelectedItem;
+    NSString * kind = self.currentEditorKind;
+    NSString * attributeName = [self.editorContext isEqualToString:@"attribute"] ? self.attributeName : @"";
+    if (self.isKeepingEditor || element == nil || title.length == 0)
+    {
+        changes();
+        return;
+    }
+    
+    self.showSkippedEditors = nil;
+    self.isKeepingEditor = YES;
+    changes();
+    self.isKeepingEditor = NO;
+    
+    void (^showSkippedEditors)(void) = self.showSkippedEditors;
+    self.showSkippedEditors = nil;
+    if (showSkippedEditors == nil)
+    {
+        return;
+    }
+    if (self.xmlAttributesTableController.xmlElementForAttributesTable != element ||
+            (attributeName.length > 0 && [element attributeForName:attributeName] == nil))
+    {
+        showSkippedEditors();
+        return;
+    }
+    
+    if (attributeName.length > 0)
+    {
+        // An edit in the editor can have deselected the row, and the editor needs it
+        [self.xmlAttributesTableController selectRowOfShownAttribute:attributeName];
+    }
+    MacSVGPlugin * plugin = [kind isEqualToString:@"attribute"] ? self.attributeEditorPlugInController.currentPlugin :
+            [kind isEqualToString:@"element"] ? self.elementEditorPlugInController.currentPlugin : nil;
+    SEL update = @selector(attributesDidChange);
+    if (plugin == nil || [plugin methodForSelector:update] == [NSClassFromString(@"MacSVGPlugin") instanceMethodForSelector:update])
+    {
+        [self setCurrentEditor:title kind:kind];        // it does not update itself
+    }
+}
 
 - (NSString *)macsvgidInTable
 {
@@ -640,6 +686,15 @@
         attributeName:(NSString *)aAttributeName context:(NSString *)aContext;
 {
     //NSLog(@"setValidEditorsForXMLNode:%@ elementName:%@ attributeName:%@ context:%@", node, aElementName, aAttributeName, aContext);
+    
+    if (self.isKeepingEditor)
+    {
+        __weak EditorUIFrameController * weakSelf = self;
+        self.showSkippedEditors = ^{
+            [weakSelf setValidEditorsForXMLNode:node elementName:aElementName attributeName:aAttributeName context:aContext];
+        };
+        return;
+    }
     
     BOOL disableEditors = self.macSVGDocumentWindowController.editorState.isViewOnly;
     

@@ -11,6 +11,7 @@
 		0E5C7A422F0A1B2C003D4E51 /* EditCommandList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A412F0A1B2C003D4E51 /* EditCommandList.swift */; };
 		0E5C7A8A2F0A1B2C003D4E51 /* EditCommandCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A892F0A1B2C003D4E51 /* EditCommandCheck.swift */; };
 		0E5C7AC02F0A1B2C003D4E70 /* ElementLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AC22F0A1B2C003D4E70 /* ElementLock.swift */; };
+		0E5E71802F0A1B2C003D4E70 /* LongValueReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5E71822F0A1B2C003D4E70 /* LongValueReader.swift */; };
 		0E5D51702F0A1B2C003D4E70 /* DocumentSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5D51722F0A1B2C003D4E70 /* DocumentSize.swift */; };
 		0E5C7AD02F0A1B2C003D4E70 /* PictureLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AD22F0A1B2C003D4E70 /* PictureLoader.swift */; };
 		0E5C7A8F2F0A1B2C003D4E51 /* CanvasStructure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A8E2F0A1B2C003D4E51 /* CanvasStructure.swift */; };
@@ -39,6 +40,7 @@
 		0E5C7A432F0A1B2C003D4E51 /* EditCommandList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A412F0A1B2C003D4E51 /* EditCommandList.swift */; };
 		0E5C7A8B2F0A1B2C003D4E51 /* EditCommandCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A892F0A1B2C003D4E51 /* EditCommandCheck.swift */; };
 		0E5C7AC12F0A1B2C003D4E70 /* ElementLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AC22F0A1B2C003D4E70 /* ElementLock.swift */; };
+		0E5E71812F0A1B2C003D4E70 /* LongValueReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5E71822F0A1B2C003D4E70 /* LongValueReader.swift */; };
 		0E5D51712F0A1B2C003D4E70 /* DocumentSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5D51722F0A1B2C003D4E70 /* DocumentSize.swift */; };
 		0E5C7AD12F0A1B2C003D4E70 /* PictureLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AD22F0A1B2C003D4E70 /* PictureLoader.swift */; };
 		0E5C7A462F0A1B2C003D4E51 /* EditUndo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A452F0A1B2C003D4E51 /* EditUndo.swift */; };
@@ -67,6 +69,7 @@
 		0E5C7AA32F0A1B2C003D4E51 /* SharingSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AA22F0A1B2C003D4E51 /* SharingSessionTests.swift */; };
 		0E5C7A8D2F0A1B2C003D4E51 /* EditCommandCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7A8C2F0A1B2C003D4E51 /* EditCommandCheckTests.swift */; };
 		0E5C7AC32F0A1B2C003D4E70 /* ElementLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AC42F0A1B2C003D4E70 /* ElementLockTests.swift */; };
+		0E5E71832F0A1B2C003D4E70 /* LongValueReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5E71842F0A1B2C003D4E70 /* LongValueReaderTests.swift */; };
 		0E5D51732F0A1B2C003D4E70 /* DocumentSizeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5D51742F0A1B2C003D4E70 /* DocumentSizeTests.swift */; };
 		0E5C7AD32F0A1B2C003D4E70 /* PictureLoaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5C7AD42F0A1B2C003D4E70 /* PictureLoaderTests.swift */; };
 		0E1D0C0129000001000D0002 /* spirograph.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000D0001 /* spirograph.macsvgutility.js */; };
@@ -2649,6 +2652,7 @@
 		0E5C7A412F0A1B2C003D4E51 /* EditCommandList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandList.swift; sourceTree = "<group>"; };
 		0E5C7A892F0A1B2C003D4E51 /* EditCommandCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandCheck.swift; sourceTree = "<group>"; };
 		0E5C7AC22F0A1B2C003D4E70 /* ElementLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementLock.swift; sourceTree = "<group>"; };
+		0E5E71822F0A1B2C003D4E70 /* LongValueReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LongValueReader.swift; sourceTree = "<group>"; };
 		0E5D51722F0A1B2C003D4E70 /* DocumentSize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentSize.swift; sourceTree = "<group>"; };
 		0E5C7AD22F0A1B2C003D4E70 /* PictureLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureLoader.swift; sourceTree = "<group>"; };
 		0E5C7A8E2F0A1B2C003D4E51 /* CanvasStructure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasStructure.swift; sourceTree = "<group>"; };
@@ -3745,6 +3749,7 @@
 		0E5C7AA22F0A1B2C003D4E51 /* SharingSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingSessionTests.swift; sourceTree = "<group>"; };
 		0E5C7A8C2F0A1B2C003D4E51 /* EditCommandCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCommandCheckTests.swift; sourceTree = "<group>"; };
 		0E5C7AC42F0A1B2C003D4E70 /* ElementLockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElementLockTests.swift; sourceTree = "<group>"; };
+		0E5E71842F0A1B2C003D4E70 /* LongValueReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LongValueReaderTests.swift; sourceTree = "<group>"; };
 		0E5D51742F0A1B2C003D4E70 /* DocumentSizeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentSizeTests.swift; sourceTree = "<group>"; };
 		0E5C7AD42F0A1B2C003D4E70 /* PictureLoaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureLoaderTests.swift; sourceTree = "<group>"; };
 		0E5C7A222F0A1B2C003D4E51 /* macSVGTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = macSVGTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -4876,6 +4881,7 @@
 				0E5C7A412F0A1B2C003D4E51 /* EditCommandList.swift */,
 				0E5C7A892F0A1B2C003D4E51 /* EditCommandCheck.swift */,
 				0E5C7AC22F0A1B2C003D4E70 /* ElementLock.swift */,
+				0E5E71822F0A1B2C003D4E70 /* LongValueReader.swift */,
 				0E5D51722F0A1B2C003D4E70 /* DocumentSize.swift */,
 				0E5C7AD22F0A1B2C003D4E70 /* PictureLoader.swift */,
 				0E5C7A8E2F0A1B2C003D4E51 /* CanvasStructure.swift */,
@@ -6373,6 +6379,7 @@
 				0E5C7AA22F0A1B2C003D4E51 /* SharingSessionTests.swift */,
 				0E5C7A8C2F0A1B2C003D4E51 /* EditCommandCheckTests.swift */,
 				0E5C7AC42F0A1B2C003D4E70 /* ElementLockTests.swift */,
+				0E5E71842F0A1B2C003D4E70 /* LongValueReaderTests.swift */,
 				0E5D51742F0A1B2C003D4E70 /* DocumentSizeTests.swift */,
 				0E5C7AD42F0A1B2C003D4E70 /* PictureLoaderTests.swift */,
 			);
@@ -7025,6 +7032,7 @@
 				0E5C7A422F0A1B2C003D4E51 /* EditCommandList.swift in Sources */,
 				0E5C7A8A2F0A1B2C003D4E51 /* EditCommandCheck.swift in Sources */,
 				0E5C7AC02F0A1B2C003D4E70 /* ElementLock.swift in Sources */,
+				0E5E71802F0A1B2C003D4E70 /* LongValueReader.swift in Sources */,
 				0E5D51702F0A1B2C003D4E70 /* DocumentSize.swift in Sources */,
 				0E5C7AD02F0A1B2C003D4E70 /* PictureLoader.swift in Sources */,
 				0E5C7A8F2F0A1B2C003D4E51 /* CanvasStructure.swift in Sources */,
@@ -7106,6 +7114,7 @@
 				0E5C7A432F0A1B2C003D4E51 /* EditCommandList.swift in Sources */,
 				0E5C7A8B2F0A1B2C003D4E51 /* EditCommandCheck.swift in Sources */,
 				0E5C7AC12F0A1B2C003D4E70 /* ElementLock.swift in Sources */,
+				0E5E71812F0A1B2C003D4E70 /* LongValueReader.swift in Sources */,
 				0E5D51712F0A1B2C003D4E70 /* DocumentSize.swift in Sources */,
 				0E5C7AD12F0A1B2C003D4E70 /* PictureLoader.swift in Sources */,
 				0E5C7A462F0A1B2C003D4E51 /* EditUndo.swift in Sources */,
@@ -7136,6 +7145,7 @@
 				0E5C7AA32F0A1B2C003D4E51 /* SharingSessionTests.swift in Sources */,
 				0E5C7A8D2F0A1B2C003D4E51 /* EditCommandCheckTests.swift in Sources */,
 				0E5C7AC32F0A1B2C003D4E70 /* ElementLockTests.swift in Sources */,
+				0E5E71832F0A1B2C003D4E70 /* LongValueReaderTests.swift in Sources */,
 				0E5D51732F0A1B2C003D4E70 /* DocumentSizeTests.swift in Sources */,
 				0E5C7AD32F0A1B2C003D4E70 /* PictureLoaderTests.swift in Sources */,
 				0E5C7A382F0A1B2C003D4E51 /* AnimationTimespan.swift in Sources */,

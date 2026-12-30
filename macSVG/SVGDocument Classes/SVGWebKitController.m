@@ -559,8 +559,8 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     NSData * xmlData = svgXmlDocument.XMLData;
     NSError * xmlError = nil;
     // The page shows white space between two <tspan> elements
-    NSXMLDocument * pageDocument = [[NSXMLDocument alloc] initWithData:xmlData
-            options:NSXMLNodePreserveWhitespace | macSVGDocument.xmlReadingOptions error:&xmlError];
+    NSXMLDocument * pageDocument = [MacSVGLongValueReader documentWithData:xmlData
+            options:NSXMLNodePreserveWhitespace | macSVGDocument.xmlReadingOptions forOutline:NO error:&xmlError];
     NSXMLElement * rootElement = [pageDocument rootElement];
     if (rootElement == nil)
     {

@@ -122,8 +122,8 @@
     
     MacSVGDocument * document = self.macSVGDocumentWindowController.document;
     NSError * xmlError;
-    NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:xmlData
-            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | document.xmlReadingOptions error:&xmlError];
+    NSXMLDocument * tempXMLDocument = [MacSVGLongValueReader documentWithData:xmlData
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | document.xmlReadingOptions forOutline:NO error:&xmlError];
     
     xmlData = tempXMLDocument.XMLData;
     

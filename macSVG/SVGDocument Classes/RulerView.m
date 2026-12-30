@@ -11,6 +11,12 @@
 
 #define kRulerMarkerMaxSize 20
 
+@interface RulerView ()
+
+@property (assign) BOOL isOutdated;     // the size or position changed while the ruler was loading
+
+@end
+
 @implementation RulerView
 
 
@@ -66,8 +72,41 @@
 
 
 
+// A window or divider that changes size resizes the ruler after the web view that tells its size
+- (void)setFrameSize:(NSSize)newSize
+{
+    BOOL isChanged = (NSEqualSizes(newSize, self.frame.size) == NO);
+    [super setFrameSize:newSize];
+    if (isChanged)
+    {
+        [self createRulerWebViewSoon];
+    }
+}
+
+
+
+- (void)createRulerWebViewSoon
+{
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(createRulerWebView) object:nil];
+    [self performSelector:@selector(createRulerWebView) withObject:nil afterDelay:0 inModes:@[NSRunLoopCommonModes]];
+}
+
+
+
+- (void)viewWillMoveToWindow:(NSWindow *)newWindow
+{
+    [super viewWillMoveToWindow:newWindow];
+    if (newWindow == nil)
+    {
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(createRulerWebView) object:nil];
+    }
+}
+
+
+
 - (void)createRulerWebView
 {
+    self.isOutdated = self.rulerWebView.isLoading;     // then it is drawn again after loading
     if (self.rulerWebView.isLoading == NO)
     {
         self.rulerWebView.drawsBackground = NO;
@@ -121,7 +160,10 @@
 
 - (void)webView:(WebView *)sender didFinishLoadForFrame:(WebFrame *)frame 
 {
-    //[self.rulerWebView setNeedsDisplay:YES];
+    if (self.isOutdated)
+    {
+        [self createRulerWebViewSoon];
+    }
 }
 
 #pragma clang diagnostic pop
