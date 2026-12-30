@@ -25,17 +25,36 @@
 }
 
 //==================================================================================
+//	segmentBeingEdited
+//==================================================================================
+
+// The selected segment, or a moveto if a segment is added to a path that has none
+- (PathSegment *)segmentBeingEdited
+{
+    NSArray * pathSegmentsArray = self.pathElementEditor.pathSegmentsArray;
+    NSInteger selectedRow = (self.pathElementEditor.pathTableView).selectedRow;
+
+    if ((selectedRow >= 0) && (selectedRow < (NSInteger)pathSegmentsArray.count))
+    {
+        return pathSegmentsArray[selectedRow];
+    }
+    if ((pathSegmentsArray.count == 0) && (self.pathElementEditor.pathSegmentEditorMode == kAddPathSegment))
+    {
+        return [self.pathElementEditor firstMovetoSegment];
+    }
+    return nil;
+}
+
+//==================================================================================
 //	segmentTypePopUpButtonAction:
 //==================================================================================
 
 - (IBAction)segmentTypePopUpButtonAction:(id)sender
 {
-    NSInteger selectedRow = (self.pathElementEditor.pathTableView).selectedRow;
+    PathSegment * pathSegment = [self segmentBeingEdited];
 
-    if (selectedRow >= 0)
+    if (pathSegment != nil)
     {
-        PathSegment * pathSegment = (self.pathElementEditor.pathSegmentsArray)[selectedRow];
-        
         PathSegment * newPathSegment = [[PathSegment alloc] init];
         [newPathSegment copyValuesFromPathSegment:pathSegment];
         
@@ -414,10 +433,10 @@
 {
     NSInteger selectedRow = (self.pathElementEditor.pathTableView).selectedRow;
 
-    if ((selectedRow >= 0) && (selectedRow < self.pathElementEditor.pathSegmentsArray.count))
+    PathSegment * pathSegment = [self segmentBeingEdited];
+
+    if (pathSegment != nil)
     {
-        PathSegment * pathSegment = (self.pathElementEditor.pathSegmentsArray)[selectedRow];
-        
         PathSegment * newPathSegment = [[PathSegment alloc] init];
         
         NSInteger selectedSegmentTypeIndex = segmentTypePopUpButton.indexOfSelectedItem;
@@ -657,7 +676,16 @@
             }
         }
         
-        NSMutableArray * newPathSegmentsArray = [self.pathElementEditor.pathSegmentsArray mutableCopy];
+        NSMutableArray * newPathSegmentsArray = [self.pathElementEditor.pathSegmentsArray mutableCopy] ?: [NSMutableArray array];
+
+        if (newPathSegmentsArray.count == 0)
+        {
+            if ((newCommand != 'M') && (newCommand != 'm'))
+            {
+                [newPathSegmentsArray addObject:pathSegment];
+            }
+            selectedRow = (NSInteger)newPathSegmentsArray.count - 1;      // add it after the moveto, or as the first one
+        }
         
         if (self.pathElementEditor.pathSegmentEditorMode == kEditPathSegment)
         {
@@ -677,6 +705,14 @@
 
     [pathSegmentEditorPopover performClose:self];
 
+    if (selectedRow < 0)
+    {
+        selectedRow = 0;        // the first segment of a path
+    }
+    if (selectedRow >= (self.pathElementEditor.pathTableView).numberOfRows)
+    {
+        return;
+    }
     NSIndexSet * selectedIndexSet = [NSIndexSet indexSetWithIndex:selectedRow];
     [self.pathElementEditor.pathTableView selectRowIndexes:selectedIndexSet byExtendingSelection:NO];
     

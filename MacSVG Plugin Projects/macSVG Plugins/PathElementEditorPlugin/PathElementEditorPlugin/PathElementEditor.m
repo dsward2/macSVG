@@ -101,6 +101,8 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
     [self.pathTableView registerForDraggedTypes:@[PathTableViewDataType]];
 
     [self.pathFunctions setInputFieldsForFunction];
+
+    [self updateSegmentButtons];
 }
 
 //==================================================================================
@@ -172,6 +174,7 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
     }
     
     [self.pathTableView reloadData];
+    [self updateSegmentButtons];
 
     if (updatePathLength == YES)
     {
@@ -434,6 +437,7 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
     (self.macSVGPluginCallbacks).pathSegmentsArray = pathSegmentsArray;     // showing a path does not write it again
 
     [self.pathTableView reloadData];
+    [self updateSegmentButtons];
 }
 
 //==================================================================================
@@ -1142,7 +1146,23 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
 	if (aTableView == self.pathTableView)
 	{
         [self refreshSelectedRow];
+        [self updateSegmentButtons];
     }
+}
+
+//==================================================================================
+//	updateSegmentButtons
+//==================================================================================
+
+// Add is always enabled: without a selected segment it adds after the last one
+- (void)updateSegmentButtons
+{
+    NSInteger selectedRow = (self.pathTableView).selectedRow;
+    BOOL segmentIsSelected = (selectedRow >= 0) && (selectedRow < (NSInteger)[self pathSegmentsArray].count);
+
+    editSegmentButton.enabled = segmentIsSelected;
+    deleteSegmentButton.enabled = segmentIsSelected;
+    subdivideSegmentButton.enabled = segmentIsSelected;
 }
 
 //==================================================================================
@@ -1244,30 +1264,16 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
     
     NSMutableArray * pathSegmentsArray = [self pathSegmentsArray];
     
-    if (pathSegmentsArray.count == 0)
-    {
-        PathSegment * newPathSegment = [[PathSegment alloc] init];
-        newPathSegment.pathCommand = 'M';
-        newPathSegment.xFloat = 0;
-        newPathSegment.yFloat = 0;
-        newPathSegment.absoluteStartXFloat = 0;
-        newPathSegment.absoluteStartYFloat = 0;
-        newPathSegment.xFloat = 0;
-        newPathSegment.yFloat = 0;
-        
-        [pathSegmentsArray addObject:newPathSegment];
-    }
-
     NSInteger rowIndex = (self.pathTableView).selectedRow;
     
-    if (rowIndex == -1)
+    if ((rowIndex == -1) && (pathSegmentsArray.count > 0))
     {
         rowIndex = pathSegmentsArray.count - 1;
         NSIndexSet * rowIndexSet = [NSIndexSet indexSetWithIndex:rowIndex];
         [self.pathTableView selectRowIndexes:rowIndexSet byExtendingSelection:NO];
     }
 
-    PathSegment * pathSegment = pathSegmentsArray[rowIndex];
+    PathSegment * pathSegment = (pathSegmentsArray.count > 0) ? pathSegmentsArray[rowIndex] : [self firstMovetoSegment];
     
     [self.pathSegmentEditorPopoverViewController loadPathSegmentData:pathSegment];
 
@@ -1275,6 +1281,20 @@ static NSString * const HighlightSelectedSegmentDefaultsKey = @"PathElementEdito
     
     // configure the preferred position of the popover
     [pathSegmentEditorPopover showRelativeToRect:targetButton.bounds ofView:sender preferredEdge:NSMaxYEdge];
+}
+
+// -------------------------------------------------------------------------------
+//  firstMovetoSegment
+// -------------------------------------------------------------------------------
+
+// A path without segments has to start with a moveto
+- (PathSegment *)firstMovetoSegment
+{
+    PathSegment * result = [[PathSegment alloc] init];
+    result.pathCommand = 'M';
+    result.xString = @"0";
+    result.yString = @"0";
+    return result;
 }
 
 // -------------------------------------------------------------------------------
