@@ -57,13 +57,13 @@ private struct ToolPaletteTool: Identifiable {
          ToolPaletteTool("Polyline Tool", toolModePolyline, icon: 5),
          ToolPaletteTool("Polygon Tool", toolModePolygon, icon: 6),
          ToolPaletteTool("Line Tool", toolModeLine, icon: 7)],
-        [ToolPaletteTool("Plugin Tool", toolModePlugin, icon: 8),
-         ToolPaletteTool("Text Tool", toolModeText, icon: 9),
+        [ToolPaletteTool("Text Tool", toolModeText, icon: 9),
          ToolPaletteTool("Image Tool", toolModeImage, icon: 10),
+         ToolPaletteTool("Freehand Tool", toolModeFreehand, icon: 20, hint: "drag to draw a smooth curve"),
          ToolPaletteTool("Path Tool", toolModePath, icon: 11)],
         [ToolPaletteTool("Magnifier Tool", toolModeMagnifier, icon: 18, hint: "click to zoom in, Option-click to zoom out"),
          ToolPaletteTool("Hand Tool", toolModeHand, icon: 19, hint: "drag to move the view"),
-         ToolPaletteTool("Freehand Tool", toolModeFreehand, icon: 20, hint: "drag to draw a smooth curve"),
+         ToolPaletteTool("Plugin Tool", toolModePlugin, icon: 8),
          ToolPaletteTool("Transform Tool", nil, icon: 12, hint: "edit the transform attribute of the selected element")]
     ]
 }
