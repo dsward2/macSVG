@@ -22,7 +22,7 @@ This is a test version. People who join a shared drawing can now edit it with yo
 
 ### New: editing
 
-* **Lock elements.** The padlock checkboxes in the outline now work. A locked element, with everything in it, cannot be selected or moved on the canvas: a click goes to what is behind it. Attributes, plug-ins, Delete and AI apps cannot change it either. Lock and Unlock can be undone. The lock is saved in the file as `data-locked="true"`, which other apps ignore, and a lock made in Inkscape works too.
+* **Lock elements.** The padlock checkboxes in the outline now work. A locked element, with everything in it, can be selected, but not changed: not by dragging, attributes, plug-ins, Delete or AI apps. Lock and Unlock can be undone. The lock is saved in the file as `data-locked="true"`, which other apps ignore, and a lock made in Inkscape works too.
 * **Transform matrixes.** For a `matrix(a b c d e f)` in `transform`, the Transform editor shows a small grid with the six numbers, which you can change.
 
 ### Changed

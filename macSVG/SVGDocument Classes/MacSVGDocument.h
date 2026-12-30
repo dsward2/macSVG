@@ -96,6 +96,9 @@
 // and no edit command is applied, except those of others.
 @property (assign, nonatomic) BOOL isViewOnly;
 
+// Says above the editors why something was not changed
+- (void)showRefusals:(NSArray<NSString *> *)reasons texts:(NSArray<NSString *> *)texts;
+
 // While the XML text of an element is open, nobody else can change it in a shared document. Returns NO, and says why in
 // the window, if someone else changes it now.
 - (BOOL)beginEditingTextOfElement:(NSString *)macsvgid;
