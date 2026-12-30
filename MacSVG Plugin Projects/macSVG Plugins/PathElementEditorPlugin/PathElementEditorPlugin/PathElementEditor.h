@@ -16,6 +16,8 @@
 #define kEditPathSegment 0
 #define kAddPathSegment 1
 
+@class PathSegment;
+
 @interface PathElementEditor : MacSVGPlugin
 {
     // path element
@@ -77,6 +79,7 @@
 
 - (IBAction)editPathSegmentButtonAction:(id)sender;
 - (IBAction)addPathSegmentButtonAction:(id)sender;
+- (PathSegment *)firstMovetoSegment;
 - (IBAction)deletePathSegmentButtonAction:(id)sender;
 
 - (IBAction)closePathNowButtonAction:(id)sender;

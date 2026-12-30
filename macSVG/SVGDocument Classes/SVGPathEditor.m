@@ -2982,121 +2982,43 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
     // Changed to Quadratic Beziers
     // based on https://github.com/levinunnink/Smooth-Line-View/blob/master/Smooth%20Line%20View/SmoothLineView.m
 
-    NSString * newXString = [self allocFloatString:domMouseEventsController.transformedCurrentMousePagePoint.x];
-    NSString * newYString = [self allocFloatString:domMouseEventsController.transformedCurrentMousePagePoint.y];
+    // Everything here is absolute, also when the last segment is written with relative coordinates
+    PathSegment * lastPathSegment = (self.pathSegmentsArray)[self.pathSegmentIndex];
+    NSPoint lastPoint = NSMakePoint(lastPathSegment.absoluteXFloat, lastPathSegment.absoluteYFloat);
+    NSPoint newPoint = domMouseEventsController.transformedCurrentMousePagePoint;
 
-    float newX = newXString.floatValue;
-    float newY = newYString.floatValue;
-
-
-
-    
-    PathSegment * pathSegment = (self.pathSegmentsArray)[self.pathSegmentIndex];
-
-    NSString * existingXString = pathSegment.xString;     // endpoint x
-    NSString * existingYString = pathSegment.yString;     // endpoint y
-    
-    NSString * existingX1String = newXString;
-    NSString * existingY1String = newYString;
-
-    NSString * tempExistingX1String = pathSegment.x1String;     // endpoint x
-    NSString * tempExistingY1String = pathSegment.y1String;     // endpoint y
-    
-    if (tempExistingX1String != NULL) existingX1String = tempExistingX1String;
-    if (tempExistingY1String != NULL) existingY1String = tempExistingY1String;
-
-
-
-    
-    float existingX = existingXString.floatValue;
-    float existingY = existingYString.floatValue;
-    float existingX1 = existingX1String.floatValue;
-    float existingY1 = existingY1String.floatValue;
-    
-    NSString * previousExistingXString = existingXString;
-    NSString * previousExistingYString = existingYString;
-    
-    if (self.pathSegmentIndex > 1)
+    const CGFloat kPointMinDistance = 30.0f;
+    if (hypot(lastPoint.x - newPoint.x, lastPoint.y - newPoint.y) < kPointMinDistance)
     {
-        PathSegment * pathSegment2 = (self.pathSegmentsArray)[(self.pathSegmentIndex - 1)];
-        
-        NSString * tempPreviousExistingXString = pathSegment2.xString;     // endpoint x
-        NSString * tempPreviousExistingYString = pathSegment2.yString;     // endpoint y
-
-        if (tempPreviousExistingXString != NULL) previousExistingXString = tempPreviousExistingXString;
-        if (tempPreviousExistingYString != NULL) previousExistingYString = tempPreviousExistingYString;
+        return;
     }
-    
-    float previousExistingX = previousExistingXString.floatValue;
-    float previousExistingY = previousExistingYString.floatValue;
-    
-    
 
-    float deltaX = existingX - newX;
-    float deltaY = existingY - newY;
-    
-    const float kPointMinDistance = 30.0f;
-    const float kPointMinDistanceSquared = kPointMinDistance * kPointMinDistance;
-
-
-    if (((deltaX * deltaX) + (deltaY * deltaY)) >= kPointMinDistanceSquared)
+    NSPoint controlPoint = midPoint(lastPoint, newPoint);       // a straight line, if there is no curve to continue
+    unichar lastCommand = lastPathSegment.pathCommand;
+    if ((lastCommand == 'Q') || (lastCommand == 'q'))
     {
-        PathSegment * newPathSegment = [[PathSegment alloc] init];
-
-        if (self.useRelativePathCoordinates == YES)
-        {
-            NSPoint existingPoint = NSMakePoint(existingX, existingY);
-            NSPoint previousExistingPoint = NSMakePoint(previousExistingX, previousExistingY);
-            
-            NSPoint existingControlPoint = NSMakePoint(existingX1, existingY1);
-            NSPoint existingMidPoint = bezierMidPoint(previousExistingPoint, existingControlPoint, existingPoint);
-        
-            float newX1 = (existingX + (existingX - existingMidPoint.x));
-            float newY1 = (existingY + (existingY - existingMidPoint.y));
-            
-            NSString * newX1String = [self allocFloatString:newX1];
-            NSString * newY1String = [self allocFloatString:newY1];
-
-            newPathSegment.pathCommand = 'q';
-            
-            newPathSegment.xString = newXString;
-            newPathSegment.yString = newYString;
-            
-            newPathSegment.x1String = newX1String;
-            newPathSegment.y1String = newY1String;
-        }
-        else
-        {
-            NSPoint existingPoint = NSMakePoint(existingX, existingY);
-            NSPoint previousExistingPoint = NSMakePoint(previousExistingX, previousExistingY);
-            
-            NSPoint existingControlPoint = NSMakePoint(existingX1, existingY1);
-            NSPoint existingMidPoint = bezierMidPoint(previousExistingPoint, existingControlPoint, existingPoint);
-        
-            float newX1 = (existingX + (existingX - existingMidPoint.x));
-            float newY1 = (existingY + (existingY - existingMidPoint.y));
-            
-            NSString * newX1String = [self allocFloatString:newX1];
-            NSString * newY1String = [self allocFloatString:newY1];
-
-            newPathSegment.pathCommand = 'Q';
-            
-            newPathSegment.xString = newXString;
-            newPathSegment.yString = newYString;
-            
-            newPathSegment.x1String = newX1String;
-            newPathSegment.y1String = newY1String;
-        }
-
-        [self.pathSegmentsArray addObject:newPathSegment];
-        self.pathSegmentIndex = (self.pathSegmentsArray).count - 1;
-        
-        //NSLog(@"pathSegmentsArray - %@", pathSegmentsArray);
-        
-        [self updatePathSegmentsAbsoluteValues:self.pathSegmentsArray];
-
-        [self updateActivePathInDOM:YES];
+        NSPoint lastStartPoint = NSMakePoint(lastPathSegment.absoluteStartXFloat, lastPathSegment.absoluteStartYFloat);
+        NSPoint lastControlPoint = NSMakePoint(lastPathSegment.absoluteX1Float, lastPathSegment.absoluteY1Float);
+        NSPoint lastMidPoint = bezierMidPoint(lastStartPoint, lastControlPoint, lastPoint);
+        controlPoint = NSMakePoint(lastPoint.x + (lastPoint.x - lastMidPoint.x), lastPoint.y + (lastPoint.y - lastMidPoint.y));
     }
+
+    BOOL isRelative = self.useRelativePathCoordinates;
+    NSPoint origin = isRelative ? lastPoint : NSZeroPoint;
+
+    PathSegment * newPathSegment = [[PathSegment alloc] init];
+    newPathSegment.pathCommand = isRelative ? 'q' : 'Q';
+    newPathSegment.xString = [self allocFloatString:newPoint.x - origin.x];
+    newPathSegment.yString = [self allocFloatString:newPoint.y - origin.y];
+    newPathSegment.x1String = [self allocFloatString:controlPoint.x - origin.x];
+    newPathSegment.y1String = [self allocFloatString:controlPoint.y - origin.y];
+
+    [self.pathSegmentsArray addObject:newPathSegment];
+    self.pathSegmentIndex = (self.pathSegmentsArray).count - 1;
+
+    [self updatePathSegmentsAbsoluteValues:self.pathSegmentsArray];
+
+    [self updateActivePathInDOM:YES];
 }
 
 //==================================================================================
@@ -5171,10 +5093,11 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
                 }
             }
         }
-        else if ((previousSegmentCommandCharacter != 'C') && (previousSegmentCommandCharacter != 'c'))
+        else if ((previousSegmentCommandCharacter != 'C') && (previousSegmentCommandCharacter != 'c') &&
+                (previousSegmentCommandCharacter != 'S') && (previousSegmentCommandCharacter != 's'))
         {
             // Neither current nor previous segment are cubic curve, so previous segment
-            // should not contain x2,y2 values
+            // should not contain x2,y2 values. A smooth curve is one too, and x2,y2 are written in its command.
             
             previousPathSegment.x2Float = NAN;
             previousPathSegment.y2Float = NAN;
@@ -5211,11 +5134,13 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
         float nextPathSegmentX = nextPathSegment.xFloat;
         float nextPathSegmentY = nextPathSegment.yFloat;
 
-        NSPoint  transformedCurrentMousePoint = domMouseEventsController.transformedCurrentMousePagePoint;
-        float deltaX = transformedCurrentMousePoint.x - originalPathSegmentAbsoluteXFloat;
-        float deltaY = transformedCurrentMousePoint.y - originalPathSegmentAbsoluteYFloat;
+        // How far the end of the current segment moved. A horizontal line only moves in x, a vertical line only in y.
+        float deltaX = currentPathSegment.absoluteXFloat - originalPathSegmentAbsoluteXFloat;
+        float deltaY = currentPathSegment.absoluteYFloat - originalPathSegmentAbsoluteYFloat;
 
-        if ([self.pathEditingKey isEqualToString:@"xy"] == YES)
+        if (([self.pathEditingKey isEqualToString:@"xy"] == YES) ||
+                ([self.pathEditingKey isEqualToString:@"x"] == YES) ||
+                ([self.pathEditingKey isEqualToString:@"y"] == YES))
         {
             if ((nextPathSegmentCommandCharacter >= 'a') && (nextPathSegmentCommandCharacter <= 'z'))
             {
@@ -5224,8 +5149,6 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
                 {
                     case 'm':     // moveto
                     case 'l':     // lineto
-                    case 's':     // smooth curveto
-                    case 'q':     // quadratic Bezier curve
                     case 't':     // smooth quadratic Bezier curve
                     case 'a':     // elliptical arc
                     {
@@ -5237,7 +5160,18 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
 
                         break;
                     }
+                    case 'q':     // quadratic Bezier curve
+                    {
+                        nextPathSegment.x1Float = nextPathSegment.x1Float - deltaX;
+                        nextPathSegment.y1Float = nextPathSegment.y1Float - deltaY;
+
+                        nextPathSegment.xFloat = nextPathSegmentX - deltaX;
+                        nextPathSegment.yFloat = nextPathSegmentY - deltaY;
+
+                        break;
+                    }
                     case 'c':     // curveto
+                    case 's':     // smooth curveto
                     {
                         float nextPathSegmentX2 = nextPathSegment.x2Float;
                         float nextPathSegmentY2 = nextPathSegment.y2Float;
@@ -5260,14 +5194,14 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
                     }
                     case 'h':     // horizontal lineto
                     {
-                        float newNextPathSegmentX = nextPathSegmentX + deltaX;
+                        float newNextPathSegmentX = nextPathSegmentX - deltaX;
                         nextPathSegment.xFloat = newNextPathSegmentX;
 
                         break;
                     }
                     case 'v':     // vertical lineto
                     {
-                        float newNextPathSegmentY = nextPathSegmentY + deltaY;
+                        float newNextPathSegmentY = nextPathSegmentY - deltaY;
                         nextPathSegment.yFloat = newNextPathSegmentY;
 
                         break;
@@ -5398,7 +5332,10 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
                                 // and the first segment, but this seems to work for subpath matches too.
                                 NSInteger tempPathSegmentIndex = self.pathSegmentIndex;
                                 self.pathSegmentIndex = i;
+                                PathSegment * originalMoveto = [[PathSegment alloc] init];
+                                [originalMoveto copyValuesFromPathSegment:aPathSegment];
                                 [self editPathSegmentMoveto:aPathSegment];
+                                [self fixNextPathSegment:aPathSegment originalSegment:originalMoveto];
                                 self.pathSegmentIndex = tempPathSegmentIndex;
      
                                 [self updatePathSegmentsAbsoluteValues:self.pathSegmentsArray];
@@ -5425,7 +5362,10 @@ NSPoint bezierMidPoint(NSPoint p0, NSPoint p1, NSPoint p2)
                                 // and the first segment, but this seems to work for subpath matches too.
                                 NSInteger tempPathSegmentIndex = self.pathSegmentIndex;
                                 self.pathSegmentIndex = i;
+                                PathSegment * originalMoveto = [[PathSegment alloc] init];
+                                [originalMoveto copyValuesFromPathSegment:aPathSegment];
                                 [self editPathSegmentMoveto:aPathSegment];
+                                [self fixNextPathSegment:aPathSegment originalSegment:originalMoveto];
                                 self.pathSegmentIndex = tempPathSegmentIndex;
      
                                 [self updatePathSegmentsAbsoluteValues:self.pathSegmentsArray];
