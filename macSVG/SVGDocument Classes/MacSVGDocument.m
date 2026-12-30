@@ -618,8 +618,8 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     NSData * originalXmlData = [self.svgXmlDocument XMLDataWithOptions:NSXMLNodePreserveCDATA];
     
     NSError * xmlError;
-    NSXMLDocument * tempXMLDocument = [[NSXMLDocument alloc] initWithData:originalXmlData
-            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | self.xmlReadingOptions error:&xmlError];
+    NSXMLDocument * tempXMLDocument = [MacSVGLongValueReader documentWithData:originalXmlData
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | self.xmlReadingOptions forOutline:NO error:&xmlError];
     
     [self removeMacsvgidAtElement:[tempXMLDocument rootElement]];
 
@@ -969,7 +969,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     if (contentKind != NSXMLDocumentHTMLKind)
     {
         NSUInteger options = NSXMLNodePreserveCDATA | NSXMLNodeLoadExternalEntitiesNever;
-        NSXMLDocument * document = [[MacSVGOutlineXMLDocument alloc] initWithData:data options:options error:NULL];
+        NSXMLDocument * document = [MacSVGLongValueReader documentWithData:data options:options forOutline:YES error:NULL];
         
         if (document.rootElement != nil)
         {
@@ -995,8 +995,8 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         return;
     }
     
-    NSXMLDocument * preserved = [[MacSVGOutlineXMLDocument alloc] initWithData:data
-            options:options | NSXMLNodePreserveWhitespace error:NULL];
+    NSXMLDocument * preserved = [MacSVGLongValueReader documentWithData:data
+            options:options | NSXMLNodePreserveWhitespace forOutline:YES error:NULL];
     NSArray * sources = [preserved nodesForXPath:textElements error:NULL];
     if (sources.count != targets.count)
     {
@@ -1846,6 +1846,24 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         }];
         return;
     }
+    NSUInteger toolMode = self.macSVGDocumentWindowController.currentToolMode;
+    if (editorUIFrameController.isShowingChangesOfOthers == NO &&
+            (toolMode == toolModeArrowCursor || toolMode == toolModeCrosshairCursor || toolMode == toolModePlugin))
+    {
+        [editorUIFrameController keepEditorDuringChanges:^{
+            [self takeBackEditStep:step];
+        }];
+    }
+    else
+    {
+        [self takeBackEditStep:step];
+    }
+}
+
+- (void)takeBackEditStep:(MacSVGEditUndoStep *)step
+{
+    NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
+    BOOL wasEditingPoints = (self.macSVGDocumentWindowController.currentToolMode == toolModeCrosshairCursor) && (self.isBusyWithDrag == NO);
     if (step.isByAIApp == NO || self.isBusyWithDrag)
     {
         [self.macSVGDocumentWindowController beginArrowToolMode];
@@ -1869,6 +1887,12 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         MacSVGEditUndoStep * oppositeStep = result.oppositeStep;
         oppositeStep.isByAIApp = step.isByAIApp;
         [[undoManager prepareWithInvocationTarget:self] undoEditStep:oppositeStep];
+        
+        if (wasEditingPoints && result.commands.changedAttributes != nil)
+        {
+            // the point handles at their new places
+            [self.macSVGDocumentWindowController setToolMode:toolModeCrosshairCursor];
+        }
     }
     if (result.conflicts.count > 0 && didAskAboutRest == NO)
     {
@@ -2483,7 +2507,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
         
         NSError * xmlError = NULL;
 
-        imageElement = [[NSXMLElement alloc] initWithXMLString:imageXmlString error:&xmlError];
+        imageElement = [MacSVGLongValueReader elementWithXMLString:imageXmlString error:&xmlError];
         
         if (xmlError != NULL)
         {
@@ -2541,7 +2565,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
         
         NSError * xmlError = NULL;
 
-        imageElement = [[NSXMLElement alloc] initWithXMLString:imageXmlString error:&xmlError];
+        imageElement = [MacSVGLongValueReader elementWithXMLString:imageXmlString error:&xmlError];
         
         [imageElement addNamespace:[NSXMLNode namespaceWithName:@"xlink" stringValue:@"http://www.w3.org/1999/xlink"]];
         
@@ -2606,7 +2630,7 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
         
         NSError * xmlError = NULL;
 
-        imageElement = [[NSXMLElement alloc] initWithXMLString:imageXmlString error:&xmlError];
+        imageElement = [MacSVGLongValueReader elementWithXMLString:imageXmlString error:&xmlError];
 
         [imageElement addNamespace:[NSXMLNode namespaceWithName:@"xlink" stringValue:@"http://www.w3.org/1999/xlink"]];
         

@@ -188,6 +188,7 @@
 - (void)loadHTMLString:(NSString *)html forPlugin:(MacSVGPlugin *)plugin;
 - (void)loadSVGString:(NSString *)svg forPlugin:(MacSVGPlugin *)plugin;
 - (void)loadImageRequest:(NSURLRequest *)request forPlugin:(MacSVGPlugin *)plugin;
+- (void)loadEmbeddedPicture:(NSString *)dataAddress forPlugin:(MacSVGPlugin *)plugin;     // "data:image/…", or nil for an empty view
 
 @end
 

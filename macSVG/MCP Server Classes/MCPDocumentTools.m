@@ -23,6 +23,7 @@
 #import "SVGWebKitController.h"
 #import "SVGWebView.h"
 #import <WebKit/WebKit.h>
+#import "macSVG-Swift.h"
 
 static const NSUInteger kMaxOutlineLines = 500;
 static const NSUInteger kMaxSourceCharacters = 45000;     // clients limit the size of tool results
@@ -577,8 +578,8 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
 // A copy of the document in which everything but the element, its ancestors and definitions is hidden
 - (NSString *)svgString:(MacSVGDocument *)document showingOnly:(NSXMLElement *)element
 {
-    NSXMLDocument * copy = [[NSXMLDocument alloc] initWithData:document.svgXmlDocument.XMLData
-            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | document.xmlReadingOptions error:NULL];
+    NSXMLDocument * copy = [MacSVGLongValueReader documentWithData:document.svgXmlDocument.XMLData
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | document.xmlReadingOptions forOutline:NO error:NULL];
     NSXMLElement * current = [self findMacsvgid:[element attributeForName:@"macsvgid"].stringValue
             under:copy.rootElement];
 

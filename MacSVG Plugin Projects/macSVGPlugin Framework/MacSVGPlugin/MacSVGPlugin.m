@@ -875,6 +875,33 @@
     }
 }
 
+// WebKit never releases the delegates of a web view that has loaded a data: address, so this loads the bytes
+- (void)loadEmbeddedPicture:(NSString *)dataAddress forPlugin:(MacSVGPlugin *)plugin
+{
+    NSString * address = [dataAddress stringByReplacingOccurrencesOfString:@"\\s" withString:@""
+            options:NSRegularExpressionSearch range:NSMakeRange(0, dataAddress.length)];
+    NSRange typeRange = (address != nil) ? [address rangeOfString:@"(?<=^data:)image/(png|jpeg|jpg|gif|webp)(?=[;,])"
+            options:NSRegularExpressionSearch | NSCaseInsensitiveSearch] : NSMakeRange(NSNotFound, 0);
+    NSURL * url = (address != nil) ? [NSURL URLWithString:address] : nil;
+    NSData * data = (url != nil && typeRange.location != NSNotFound) ? [NSData dataWithContentsOfURL:url] : nil;
+    if (data != nil)
+    {
+        if (plugin.documentIsProtected)
+        {
+            self.webView.policyDelegate = nil;      // it kept the web view on a safe page
+        }
+        [self loadData:data MIMEType:[address substringWithRange:typeRange].lowercaseString textEncodingName:nil baseURL:nil];
+    }
+    else if ([address hasPrefix:@"data:"] && url != nil)
+    {
+        [self loadImageRequest:[NSURLRequest requestWithURL:url] forPlugin:plugin];      // such as an SVG picture
+    }
+    else
+    {
+        [self loadHTMLString:@"" forPlugin:plugin];
+    }
+}
+
 - (void)loadImageRequest:(NSURLRequest *)request forPlugin:(MacSVGPlugin *)plugin
 {
     NSURL * url = request.URL;

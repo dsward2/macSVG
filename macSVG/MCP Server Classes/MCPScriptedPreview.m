@@ -7,6 +7,7 @@
 #import "MCPSnapshotRenderer.h"
 #import "ScriptNetworkPolicy.h"
 #import <WebKit/WebKit.h>
+#import "macSVG-Swift.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -94,7 +95,7 @@ static NSString * const kClockScript =
         completion(nil, nil, NSZeroSize, nil, @"Another preview with scripts is still playing. Try again when it has finished.");
         return;
     }
-    NSXMLDocument * document = [[NSXMLDocument alloc] initWithXMLString:svgString
+    NSXMLDocument * document = [MacSVGLongValueReader documentWithXMLString:svgString
             options:NSXMLNodePreserveCDATA error:NULL];
     if (![document.rootElement.localName isEqualToString:@"svg"])
     {

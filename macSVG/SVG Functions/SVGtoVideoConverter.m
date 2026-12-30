@@ -16,6 +16,7 @@
 //#import "CoreGraphics/CoreGraphics.h"
 #import <VideoToolbox/VTCompressionProperties.h>
 #import <ImageIO/ImageIO.h>
+#import "macSVG-Swift.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -137,7 +138,7 @@
 
     // the web view does not retain its delegates
     self.networkPolicy = [ScriptNetworkPolicy policyForDocument:self.document xmlDocument:
-            [[NSXMLDocument alloc] initWithData:xmlData options:self.document.xmlReadingOptions error:NULL]];
+            [MacSVGLongValueReader documentWithData:xmlData options:self.document.xmlReadingOptions forOutline:NO error:NULL]];
     self.clock = [[HiddenPageClock alloc] initWithWebView:self.hiddenWebView networkPolicy:self.networkPolicy];
 
     if ([self.document loadSafePage:xmlData MIMEType:mimeType inFrame:self.hiddenWebView.mainFrame ownScripts:nil] == NO)

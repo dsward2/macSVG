@@ -237,6 +237,26 @@
 
 - (IBAction)deleteAnimateElementButtonAction:(id)sender
 {
+    NSInteger rowIndex = self.animateElementsTableView.selectedRow;
+    NSXMLElement * animateElement = [self animateElementAtCount:rowIndex];
+    if (animateElement == NULL)
+    {
+        NSBeep();
+        return;
+    }
+
+    NSXMLElement * changedCopy = [[self pathElement] copy];
+    [changedCopy removeChildAtIndex:animateElement.index];
+    if ([self.macSVGPluginCallbacks changeElementsToCopies:@[changedCopy] actionName:@"Remove Animation"] == NO)
+    {
+        return;     // for example because the path is locked
+    }
+
+    // select the next one, or the last one
+    NSInteger nextRowIndex = MIN(rowIndex, (NSInteger)[self animateElements].count - 1);
+    [self.animateElementsTableView reloadData];
+    [self selectAnimateElementWithMacsvgid:
+            [[self animateElementAtCount:nextRowIndex] attributeForName:@"macsvgid"].stringValue];
 }
 
 //==================================================================================

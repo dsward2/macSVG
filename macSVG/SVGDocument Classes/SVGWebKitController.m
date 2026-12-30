@@ -559,8 +559,8 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     NSData * xmlData = svgXmlDocument.XMLData;
     NSError * xmlError = nil;
     // The page shows white space between two <tspan> elements
-    NSXMLDocument * pageDocument = [[NSXMLDocument alloc] initWithData:xmlData
-            options:NSXMLNodePreserveWhitespace | macSVGDocument.xmlReadingOptions error:&xmlError];
+    NSXMLDocument * pageDocument = [MacSVGLongValueReader documentWithData:xmlData
+            options:NSXMLNodePreserveWhitespace | macSVGDocument.xmlReadingOptions forOutline:NO error:&xmlError];
     NSXMLElement * rootElement = [pageDocument rootElement];
     if (rootElement == nil)
     {
@@ -1449,7 +1449,15 @@ static JSValueRef runNamedScript(JSContextRef context, JSObjectRef function, JSO
     {
         if (svgElement != NULL)
         {
-            [self refreshSelectionRectsAndHandles];
+            NSXMLElement * selectedElement = [self.svgXMLDOMSelectionManager.selectedElementsManager firstXmlElement];
+            if ([self hasPointsOfXMLElement:selectedElement])
+            {
+                [self updatePointHandlesOfXMLElement:selectedElement];      // the new page has none
+            }
+            else
+            {
+                [self refreshSelectionRectsAndHandles];
+            }
         }
 
         if (self.scrollToPointAfterMainFrameLoad == YES)
@@ -2419,6 +2427,15 @@ function deltaTransformPoint(matrix, x, y) {
 }
 
 // ================================================================
+
+- (BOOL)hasPointsOfXMLElement:(NSXMLElement *)element       // if the crosshair tool is editing them
+{
+    DOMMouseEventsController * controller = self.domMouseEventsController;
+    return element != nil && self.macSVGDocumentWindowController.currentToolMode == toolModeCrosshairCursor &&
+            (element == controller.svgPathEditor.selectedPathElement ||
+            element == controller.svgPolylineEditor.selectedPolylineElement ||
+            element == controller.svgLineEditor.selectedLineElement);
+}
 
 - (void)updatePointHandlesOfXMLElement:(NSXMLElement *)element
 {

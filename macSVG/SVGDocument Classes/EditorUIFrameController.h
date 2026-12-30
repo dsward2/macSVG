@@ -76,6 +76,9 @@
 
 - (NSMutableArray *) contextMenuItemsForPlugin;
 
+// The editor stays, unless the changes remove the element or attribute that it shows or select another one
+- (void)keepEditorDuringChanges:(NS_NOESCAPE void (^)(void))changes;
+
 // What others typed or drew is shown in the block. The text that someone is typing here stays.
 - (void)showChangesOfOthers:(NS_NOESCAPE void (^)(void))show;     // of other people
 - (void)showChangesBy:(NSString *)who changes:(NS_NOESCAPE void (^)(void))show;     // who starts a sentence
