@@ -7,8 +7,8 @@
 
 import Foundation
 
-/// The padlock in the outline. A locked element cannot be selected on the canvas, and neither it nor anything in it
-/// can be changed, until it is unlocked. The lock is an attribute, so it is saved in the file and shared with others.
+/// The padlock in the outline. A locked element can be selected, but neither it nor anything in it can be changed,
+/// until it is unlocked. The lock is an attribute, so it is saved in the file and shared with others.
 ///
 /// Undo and Redo are not refused: they only go back to what was there before.
 @objc(MacSVGElementLock)

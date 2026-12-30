@@ -39,6 +39,7 @@
 
 @interface DOMMouseEventsController()
 @property (assign) BOOL isEndingPathDrawing;
+@property (assign) BOOL hasExplainedLock;    // in this drag
 @property (strong) id nudgeGesture;     // the same for an arrow key that is held down
 @property (strong) id dragGesture;      // a new object for each drag, see changeWithEditCommands:actionName:gesture:error:
 @end
@@ -1151,7 +1152,8 @@
 //	unlockedElementForMouseEvent:
 //==================================================================================
 
-// A click goes through what has a padlock in the outline, to what is behind it
+// Drawing goes through what has a padlock in the outline, such as a background. The path tool would otherwise
+// extend a locked path. The arrow and crosshair tools do select what is locked.
 - (DOMElement *)unlockedElementForMouseEvent:(DOMMouseEvent *)mouseEvent
 {
     DOMElement * targetElement = (DOMElement *)mouseEvent.target;
@@ -1192,6 +1194,40 @@
 }
 
 //==================================================================================
+//	isSelectingTool
+//==================================================================================
+
+- (BOOL)isSelectingTool
+{
+    NSUInteger toolMode = macSVGDocumentWindowController.currentToolMode;
+    return (toolMode == toolModeArrowCursor) || (toolMode == toolModeCrosshairCursor);
+}
+
+//==================================================================================
+//	refusesToDragLockedElement
+//==================================================================================
+
+// What is locked can be selected, but not moved. A real drag, not the small movement in a click, says why, once.
+- (BOOL)refusesToDragLockedElement
+{
+    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+    NSXMLElement * xmlElement = self.svgXMLDOMSelectionManager.activeXMLElement;
+    NSString * explanation = [self isSelectingTool] ? [MacSVGElementLock explanationForElement:xmlElement] : nil;
+    if (explanation == nil)
+    {
+        return NO;
+    }
+    CGFloat distance = hypot(self.currentMousePagePoint.x - self.clickMousePagePoint.x,
+            self.currentMousePagePoint.y - self.clickMousePagePoint.y);
+    if ((self.hasExplainedLock == NO) && (distance >= 4) && (xmlElement != macSVGDocument.svgXmlDocument.rootElement))
+    {
+        self.hasExplainedLock = YES;
+        [macSVGDocument showRefusals:@[explanation] texts:@[]];
+    }
+    return YES;
+}
+
+//==================================================================================
 //	handleMouseDownEvent:
 //==================================================================================
 
@@ -1209,7 +1245,10 @@
 
         MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
         
-        DOMElement * targetElement = [self unlockedElementForMouseEvent:mouseEvent];    // either a document node, or an editing handle node
+        // either a document node, or an editing handle node
+        DOMElement * targetElement = [self isSelectingTool] ? (DOMElement *)mouseEvent.target :
+                [self unlockedElementForMouseEvent:mouseEvent];
+        self.hasExplainedLock = NO;
 
         DOMElement * parentElement = targetElement.parentElement;
 
@@ -2975,6 +3014,11 @@
     [event stopPropagation];
 
     if (macSVGDocumentWindowController.editorState.isViewOnly)
+    {
+        return;
+    }
+
+    if ([self refusesToDragLockedElement])
     {
         return;
     }

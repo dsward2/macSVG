@@ -2211,7 +2211,7 @@
         checkboxButton.enabled = (self.macSVGDocumentWindowController.editorState.isViewOnly == NO)
                 && (node.kind == NSXMLElementKind) && ([MacSVGElementLock isLocked:node.parent] == NO);
         checkboxButton.toolTip = (checkboxButton.state == NSControlStateValueOn) ?
-                @"Locked: cannot be selected on the canvas or changed" : @"Lock";
+                @"Locked: can be selected, but not changed" : @"Lock";
         checkboxButton.accessibilityLabel = @"Locked";
     }
     else if ([tableColumnIdentifier isEqualToString:COLUMNID_ELEMENT_NAME] == YES)
