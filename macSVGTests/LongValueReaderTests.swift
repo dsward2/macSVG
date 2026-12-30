@@ -4,7 +4,6 @@
 //
 
 import XCTest
-@testable import macSVG
 
 final class LongValueReaderTests: XCTestCase {
     private let options: XMLNode.Options = [.nodePreserveCDATA, .nodePreserveWhitespace]

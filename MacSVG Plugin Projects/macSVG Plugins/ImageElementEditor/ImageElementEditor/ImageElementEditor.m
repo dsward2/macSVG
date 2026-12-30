@@ -315,12 +315,9 @@
             else
             {
                 // the picture in the document, or an empty preview
-                NSURL * dataURL = [xlinkHrefAttributeString hasPrefix:@"data:"] ? [NSURL URLWithString:
-                        [xlinkHrefAttributeString stringByReplacingOccurrencesOfString:@"\\s" withString:@""
-                        options:NSRegularExpressionSearch range:NSMakeRange(0, xlinkHrefAttributeString.length)]] : NULL;
                 self.imageDictionary = NULL;
-                [imageWebView.mainFrame loadImageRequest:
-                        [NSURLRequest requestWithURL:dataURL ?: [NSURL URLWithString:@"about:blank"]] forPlugin:self];
+                [imageWebView.mainFrame loadEmbeddedPicture:
+                        embeddedDataFound ? xlinkHrefAttributeString : NULL forPlugin:self];
             }
         }
     }
