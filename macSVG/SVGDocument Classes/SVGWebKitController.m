@@ -2502,7 +2502,21 @@ function deltaTransformPoint(matrix, x, y) {
     
     newDOMElement.textContent = copyStringValue;
     
-    [domParentElement appendChild:newDOMElement];
+    // The same place as in the document, which decides what is in front
+    DOMElement * nextDOMElement = nil;
+    for (NSXMLNode * sibling = aXMLElement.nextSibling; (sibling != nil) && (nextDOMElement == nil); sibling = sibling.nextSibling)
+    {
+        if (sibling.kind == NSXMLElementKind)
+        {
+            NSString * siblingID = [(NSXMLElement *)sibling attributeForName:@"macsvgid"].stringValue;
+            DOMElement * siblingDOMElement = (siblingID.length > 0) ? [self domElementForMacsvgid:siblingID] : nil;
+            if (siblingDOMElement.parentNode == domParentElement)
+            {
+                nextDOMElement = siblingDOMElement;     // animation elements may not be on the canvas
+            }
+        }
+    }
+    [domParentElement insertBefore:newDOMElement refChild:nextDOMElement];      // at the end if there is none
 }
 
 // ================================================================
