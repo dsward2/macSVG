@@ -16,12 +16,14 @@
 @class MacSVGEditCommandList;
 @class MacSVGEditUndoStep;
 @class MacSVGSharedUndo;
+@class MacSVGDocumentSize;
 
 @interface MacSVGDocument : NSDocument
 {
 }
 
 @property(strong) MacSVGDocumentWindowController * macSVGDocumentWindowController;
+@property(readonly, strong) MacSVGDocumentSize * documentSize;      // for the title of the window
 @property(strong) NSXMLDocument * svgXmlDocument;
 @property(strong) MacSVGPluginCallbacks * macSVGPluginCallbacks;
 

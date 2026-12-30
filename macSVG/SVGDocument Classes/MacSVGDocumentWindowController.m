@@ -2702,8 +2702,19 @@
 
 // ================================================================
 
+- (NSString *)windowTitleForDocumentDisplayName:(NSString *)displayName
+{
+    NSString * title = [super windowTitleForDocumentDisplayName:displayName];
+    NSString * size = ((MacSVGDocument *)self.document).documentSize.text;
+    return (size != nil) ? [NSString stringWithFormat:@"%@ (%@)", title, size] : title;
+}
+
+// ================================================================
+
 - (void)windowWillClose:(NSNotification *)notification
 {
+    [((MacSVGDocument *)self.document).documentSize stop];
+
     if (modifierKeyMonitor != NULL)
     {
         [NSEvent removeMonitor:modifierKeyMonitor];
