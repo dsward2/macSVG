@@ -31,6 +31,7 @@
 @interface MacSVGDocument () <MacSVGSharableDocument>
 
 @property(assign) BOOL isJoinedCopy;
+@property(readwrite, strong) MacSVGDocumentSize * documentSize;
 @property(strong) MacSVGContentPermission * contentPermission;
 @property(assign) BOOL othersMayEdit;           // of the owner's document. Stays YES until it is closed
 @property(copy) NSSet<NSString *> * refusedAddresses;       // of others, in the owner's document
@@ -226,6 +227,10 @@
     
     __weak MacSVGDocument * weakSelf = self;
     self.editCommandCheck = [MacSVGEditCommandCheck checkOfDocument:^{ return weakSelf.svgXmlDocument; }];
+
+    self.documentSize = [[MacSVGDocumentSize alloc] initWithDocument:^{ return weakSelf.svgXmlDocument; }
+            didChange:^{ [weakSelf.macSVGDocumentWindowController synchronizeWindowTitleWithDocumentName]; }];
+    [self.documentSize documentDidChange];
 }
 
 //==================================================================================
@@ -1773,6 +1778,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 - (void)updateChangeCount:(NSDocumentChangeType)change
 {
     [super updateChangeCount:change];
+    [self.documentSize documentDidChange];
     if (change == NSChangeCleared)
     {
         self.gestureOfLastUndoStep = nil;
@@ -1782,6 +1788,7 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 - (void)updateChangeCountWithToken:(id)changeCountToken forSaveOperation:(NSSaveOperationType)saveOperation
 {
     [super updateChangeCountWithToken:changeCountToken forSaveOperation:saveOperation];
+    [self.documentSize documentDidChange];
     if (self.isDocumentEdited == NO)
     {
         self.gestureOfLastUndoStep = nil;
