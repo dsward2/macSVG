@@ -24,7 +24,8 @@ final class LongValueReaderTests: XCTestCase {
             XCTAssertTrue(document.xmlString(options: .nodePreserveCDATA) == expected, "different", line: line)
         }
         let fromString = try LongValueReader.document(xmlString: xml, options: options)
-        XCTAssertTrue(fromString.xmlString(options: .nodePreserveCDATA) == expected, "different", line: line)
+        let expectedFromString = try XMLDocument(xmlString: xml, options: options).xmlString(options: .nodePreserveCDATA)
+        XCTAssertTrue(fromString.xmlString(options: .nodePreserveCDATA) == expectedFromString, "different", line: line)
     }
 
     func testReadsVeryLargePictureQuickly() throws {
@@ -35,7 +36,12 @@ final class LongValueReaderTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
         let image = document.rootElement()?.elements(forName: "image").first
         XCTAssertTrue(image?.attribute(forName: "xlink:href")?.stringValue == picture)
-        XCTAssertTrue(image is OutlineXMLElement)
+    }
+
+    func testOutlineElementsHaveTheirClass() throws {
+        let xml = svg("<image xlink:href=\"\(base64(2_500_000))\"/>")
+        let document = try LongValueReader.document(data: Data(xml.utf8), options: [], forOutline: true)
+        XCTAssertTrue(document.rootElement()?.elements(forName: "image").first is OutlineXMLElement)
     }
 
     func testSameAsOrdinaryReader() throws {
