@@ -77,7 +77,8 @@
 - (NSMutableArray *) contextMenuItemsForPlugin;
 
 // What others typed or drew is shown in the block. The text that someone is typing here stays.
-- (void)showChangesOfOthers:(NS_NOESCAPE void (^)(void))show;
+- (void)showChangesOfOthers:(NS_NOESCAPE void (^)(void))show;     // of other people
+- (void)showChangesBy:(NSString *)who changes:(NS_NOESCAPE void (^)(void))show;     // who starts a sentence
 @property(readonly) BOOL isShowingChangesOfOthers;
 @property(readonly) MacSVGTypingKeeper * typingKeeper;
 - (void)didKeepTypedValue;                              // while changes of others are shown: they changed the same value

@@ -197,27 +197,59 @@ final class EditCommandList: NSObject {
         return result
     }
 
-    /// If the commands only add, remove and move elements: their `macsvgid`. Otherwise nil.
-    /// Moved elements are in both sets: removed from the old place, and added at the new one.
-    var elementChanges: (removed: Set<String>, added: Set<String>)? {
+    /// What the commands change in the page on the canvas, by the `macsvgid` of the elements
+    struct PageChanges: Equatable {
+        /// Moved and renamed elements are in both sets: removed from the old place, and added at the new one.
         var removed: Set<String> = []
         var added: Set<String> = []
+        /// The elements whose own texts can be different. They can also be new or removed ones.
+        var texts: Set<String> = []
+        /// The names of the attributes that can be different
+        var attributes: [String: Set<String>] = [:]
+    }
+
+    /// Nil if the page has to be loaded again to show the changes.
+    var pageChanges: PageChanges? {
+        var changes = PageChanges()
+        func replace(_ id: String) {
+            // Not in the page yet if these commands have added it
+            if changes.added.insert(id).inserted { changes.removed.insert(id) }
+        }
         for command in commands {
             switch command {
-            case let .insert(node, _):
-                guard let id = node.identifier else { return nil }
-                added.insert(id)
+            case let .setAttribute(id, name, _, _):
+                changes.attributes[id, default: []].insert(name)
+            case let .setName(id, _):
+                replace(id)
+            case let .insert(node, place):
+                if let id = node.identifier {
+                    changes.added.insert(id)
+                } else if case .processingInstruction = node.content {
+                    return nil      // can be a link to a style sheet
+                } else if let parent = place.parent {
+                    changes.texts.insert(parent)
+                }
             case let .remove(node: .element(id)):
-                // Not in the page yet if these commands have added it
-                if added.remove(id) == nil { removed.insert(id) }
+                if changes.added.remove(id) == nil { changes.removed.insert(id) }
             case let .move(node: .element(id), _):
-                if added.insert(id).inserted { removed.insert(id) }
-            default:
+                replace(id)
+            case let .setText(node: .child(place), _), let .remove(node: .child(place)):
+                // Outside the root element, it can be a link to a style sheet
+                guard let parent = place.parent else { return nil }
+                changes.texts.insert(parent)
+            case let .move(node: .child(place), to: newPlace):
+                guard let parent = place.parent, let newParent = newPlace.parent else { return nil }
+                changes.texts.formUnion([parent, newParent])
+            case .setText(node: .element, _):
                 return nil
             }
         }
-        return (removed, added)
+        return changes
     }
+
+    /// The names of the attributes that the commands set or remove, by the `macsvgid` of their elements, also if the
+    /// commands change other things too.
+    @objc var attributesInPage: [String: Set<String>] { pageChanges?.attributes ?? [:] }
 
     /// The elements in `changedAttributes`, by their `macsvgid`.
     @objc(changedElementsInXMLDocument:)

@@ -835,8 +835,6 @@
     float subpathAbsoluteStartX = NAN;
     float subpathAbsoluteStartY = NAN;
     
-    unichar previousCommandChar = 'Z';
-    
     NSInteger pathSegmentsArrayCount = aPathSegmentsArray.count;
 
     
@@ -908,11 +906,8 @@
                 currentPathSegment.absoluteStartXFloat = segmentAbsoluteX;
                 currentPathSegment.absoluteStartYFloat = segmentAbsoluteY;
                 
-                if ((previousCommandChar == 'Z') || (previousCommandChar == 'z'))
-                {
-                    subpathAbsoluteStartX = segmentAbsoluteStartX;
-                    subpathAbsoluteStartY = segmentAbsoluteStartY;
-                }
+                subpathAbsoluteStartX = segmentAbsoluteX;
+                subpathAbsoluteStartY = segmentAbsoluteY;
                 
                 break;
             }
@@ -1169,18 +1164,19 @@
                 segmentAbsoluteStartX = subpathAbsoluteStartX;
                 segmentAbsoluteStartY = subpathAbsoluteStartY;
                 
+                segmentAbsoluteX = subpathAbsoluteStartX;       // the next segment starts there
+                segmentAbsoluteY = subpathAbsoluteStartY;
+                
                 currentPathSegment.absoluteXFloat = segmentAbsoluteStartX;
                 currentPathSegment.absoluteYFloat = segmentAbsoluteStartY;
                 break;
             }
         }
         
-        previousCommandChar = commandChar;
-        
         if (isnan(subpathAbsoluteStartX) == true)
         {
             subpathAbsoluteStartX = segmentAbsoluteStartX;
-            subpathAbsoluteStartX = segmentAbsoluteStartY;
+            subpathAbsoluteStartY = segmentAbsoluteStartY;
         }
         
         segmentAbsoluteStartX = segmentAbsoluteX;
@@ -1204,6 +1200,28 @@
     [self.pathSegmentsArray setArray:activePathSegmentsArray];
     
     self.selectedPathElement = pathElement;
+}
+
+//==================================================================================
+//	updateOtherPointsFromXMLElement
+//==================================================================================
+
+// While a point is dragged: takes the points of the document, where someone else can have moved another one.
+// Returns NO if someone else has added or removed points.
+- (BOOL)updateOtherPointsFromXMLElement:(NSXMLElement *)pathElement
+{
+    NSString * pathString = [pathElement attributeForName:@"d"].stringValue;
+    if ([pathString isEqualToString:[self buildPathStringWithPathSegmentsArray:self.pathSegmentsArray]])
+    {
+        return YES;
+    }
+    NSMutableArray * newPathSegmentsArray = [self buildPathSegmentsArrayWithPathString:pathString];
+    if (newPathSegmentsArray.count == self.pathSegmentsArray.count)
+    {
+        [self.pathSegmentsArray setArray:newPathSegmentsArray];
+        return YES;
+    }
+    return NO;
 }
 
 //==================================================================================
@@ -2301,6 +2319,12 @@
 
 -(void) makePathHandlesForXMLElement:(NSXMLElement *)pathXMLElement
 {
+    if ([svgXMLDOMSelectionManager.domSelectionControlsManager isLockedElement:pathXMLElement])
+    {
+        [self removePathHandles];
+        return;
+    }
+
     // called to create or update path handles
     // pathSegmentArray should already be populated with data from pathXMLElement
     

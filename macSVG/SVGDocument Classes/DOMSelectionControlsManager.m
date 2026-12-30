@@ -1221,14 +1221,28 @@ static const float PluginHandleStrokeWidth = 1.25f;
 }
 
 //==================================================================================
+//	isLockedElement:
+//==================================================================================
+
+// A locked element has no handles, because it cannot be changed
+- (BOOL)isLockedElement:(NSXMLElement *)xmlElement
+{
+    return [MacSVGElementLock isLocked:xmlElement];
+}
+
+//==================================================================================
 //	makeDOMSelectionHandles
 //==================================================================================
 
 -(void) makeDOMSelectionHandles:(DOMElement *)aDomElement
 {
-    if (macSVGDocumentWindowController.editorState.isViewOnly)
+    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+    NSXMLElement * xmlElement = [macSVGDocument xmlElementForMacsvgid:[aDomElement getAttribute:@"macsvgid"]];
+    if (macSVGDocumentWindowController.editorState.isViewOnly || [self isLockedElement:xmlElement])
     {
         [self removeMacsvgTopGroupChildByID:@"_macsvg_selectionHandlesGroup"];
+        self.domElementForHandles = NULL;       // otherwise, the next update shows handles for an earlier element
+        self.domElementForHandlesCreationTime = 0;
         return;
     }
 
@@ -2970,7 +2984,10 @@ static const float PluginHandleStrokeWidth = 1.25f;
         {
             NSString * key_Macsvgid = [domSelectedRectsGroup getAttribute:@"key_Macsvgid"];
             
-            keyDOMElement = [svgWebKitController domElementForMacsvgid:key_Macsvgid];
+            if (key_Macsvgid.length > 0)    // otherwise, that would find the selection rectangle
+            {
+                keyDOMElement = [svgWebKitController domElementForMacsvgid:key_Macsvgid];
+            }
         }
     }
     

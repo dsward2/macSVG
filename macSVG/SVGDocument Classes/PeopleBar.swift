@@ -42,9 +42,12 @@ final class PeopleBar {
 
     fileprivate private(set) var entries: [Entry] = []
     fileprivate private(set) var ownColor = 0
+    fileprivate private(set) var unreadLines = 0
     @ObservationIgnored let accessory = NSTitlebarAccessoryViewController()
+    @ObservationIgnored fileprivate let openChat: () -> Void
 
-    init() {
+    init(openChat: @escaping () -> Void) {
+        self.openChat = openChat
         accessory.view = NSHostingView(rootView: PeopleView(bar: self))
         accessory.layoutAttribute = .right
     }
@@ -56,6 +59,10 @@ final class PeopleBar {
         self.ownColor = ownColor
         accessory.view.setFrameSize(accessory.view.fittingSize)
     }
+
+    func showUnreadLines(_ count: Int) {
+        if count != unreadLines { unreadLines = count }
+    }
 }
 
 private struct PeopleView: View {
@@ -63,6 +70,7 @@ private struct PeopleView: View {
 
     var body: some View {
         HStack(spacing: 4) {
+            chat
             PersonCircle(text: "You", color: bar.ownColor).help("You").accessibilityLabel("You")
             ForEach(bar.entries) { person in
                 PersonCircle(text: person.name.first.map { String($0).uppercased() } ?? "", color: person.color)
@@ -75,6 +83,27 @@ private struct PeopleView: View {
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("People in this document")
+    }
+
+    private var chat: some View {
+        Button(action: bar.openChat) {
+            Image(systemName: bar.unreadLines > 0 ? "bubble.left.fill" : "bubble.left")
+                .foregroundStyle(bar.unreadLines > 0 ? Color.accentColor : .secondary)
+                .frame(width: 34, height: 24)
+                .contentShape(Rectangle())
+                .overlay(alignment: .topTrailing) {
+                    if bar.unreadLines > 0 {
+                        Text(bar.unreadLines > 9 ? "9+" : String(bar.unreadLines))
+                            .font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 3).frame(minWidth: 13, minHeight: 13)
+                            .background(Capsule().fill(.red))
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .help("Chat")
+        .accessibilityLabel("Chat")
+        .accessibilityValue(bar.unreadLines > 0 ? "\(bar.unreadLines) unread" : "")
     }
 }
 

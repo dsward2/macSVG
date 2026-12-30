@@ -2,12 +2,8 @@
 //  PathTests.m
 //  macSVGTests
 //
-//  How the path code behaves today, so that a Swift version can be checked against it. The expected path
-//  data is what macSVG writes. Where possible, the drawing is also compared with PathTestDrawing, which
-//  reads path data separately.
-//
-//  The tests named testKnownFault... say what the code should do, and are expected to fail. Xcode reports
-//  one of them when its fault is fixed: then remove its XCTExpectFailure line.
+//  The expected path data is what macSVG writes. Where possible, the drawing is also compared with
+//  PathTestDrawing, which reads path data separately.
 //
 
 #import <XCTest/XCTest.h>
@@ -207,7 +203,7 @@ typedef NSArray * (^PathOperation)(PathFunctions * functions, NSMutableArray * s
     [self check:@{
         @"M10 20l20 0h5": @"M10,20 L30,20 H35",
         @"M10 20c10 10 30 30 50 0s20-20 40 0": @"M10,20 C20,30 40,50 60,20 C80,-10 80,0 100,20",
-        @"M10 20Q30 60 50 20T90 20": @"M10,20 C23.333334,46.666668 36.666668,46.666668 50,20 C63.333332,-6.666667 76.666664,-6.666667 90,20",
+        @"M10 20Q30 60 50 20T90 20": @"M10,20 C23.333333,46.666667 36.666667,46.666667 50,20 C63.333333,-6.666667 76.666667,-6.666667 90,20",
         @"M10 20S30 40 60 20": @"M10,20 C10,20 30,40 60,20",
         @"M10 20a30 20 30 1 0 50 20": @"M10,20 A30,20 30 1 0 60,40",       // arcs stay arcs
     } transform:&same operation:^(PathFunctions * functions, NSMutableArray * segments) {
@@ -220,7 +216,7 @@ typedef NSArray * (^PathOperation)(PathFunctions * functions, NSMutableArray * s
     // both control points of a line are at its end, so it has the same shape but not the same evenly spaced points
     [self check:@{
         @"M10 20l20 0l0 20z": @"M10,20 C30,20 30,20 30,20 C30,40 30,40 30,40  z",
-        @"M10 20L50 20Q70 40 50 60": @"M10,20 C50,20 50,20 50,20 C63.333332,33.333332 63.333332,46.666668 50,60",
+        @"M10 20L50 20Q70 40 50 60": @"M10,20 C50,20 50,20 50,20 C63.333333,33.333333 63.333333,46.666667 50,60",
     } transform:NULL operation:^(PathFunctions * functions, NSMutableArray * segments) {
         return [functions convertPathToAbsoluteCubicBezierWithPathSegmentsArray:segments];
     }];
@@ -435,111 +431,283 @@ typedef NSArray * (^PathOperation)(PathFunctions * functions, NSMutableArray * s
     XCTAssertEqualObjects(join(@"", @"M30 5L50 40"), @"M30,5 L50,40");
 }
 
-#pragma mark - known faults
-
-- (void)expect:(PathOperation)operation of:(NSString *)path toDraw:(NSString *)expected fault:(NSString *)fault
+- (void)testSubdivide
 {
-    XCTExpectFailure(fault);
+    NSString * (^divide)(NSString *, NSInteger) = ^(NSString * path, NSInteger index) {
+        NSArray * segments = [self.window.pathFunctions subdividePathSegmentsArray:[self.window segments:path] atIndex:index];
+        return segments ? [self.window string:segments] : @"none";
+    };
+    XCTAssertEqualObjects(divide(@"M10 20L30 40", 1), @"M10,20 L20,30 L30,40");
+    XCTAssertEqualObjects(divide(@"M10 20l30 40h10", 1), @"M10,20 l15,20 l15,20 h10");
+    XCTAssertEqualObjects(divide(@"M10 20H50v8", 2), @"M10,20 H50 v4 v4");
+    XCTAssertEqualObjects(divide(@"M0 0C0 40 40 40 40 0", 1), @"M0,0 C0,20 10,30 20,30 C30,30 40,20 40,0");
+    XCTAssertEqualObjects(divide(@"M0 0Q20 40 40 0", 1), @"M0,0 Q10,20 20,20 Q30,20 40,0");
+    XCTAssertEqualObjects(divide(@"M10 10q20 40 40 0t40 0", 1), @"M10,10 q10,20 20,20 q10,0 20,-20 q20,-40 40,0", @"t must keep its shape");
+    XCTAssertEqualObjects(divide(@"M0 0A10 10 0 0 1 20 0", 1), @"M0,0 A10,10 0 0 1 10,-10 A10,10 0 0 1 20,0");
+    XCTAssertEqualObjects(divide(@"M0 0a10 10 0 0 0 20 0", 1), @"M0,0 a10,10 0 0 0 10,10 a10,10 0 0 0 10,-10");
+    XCTAssertEqualObjects(divide(@"M0 0L20 0L20 20z", 0), @"none");
+    XCTAssertEqualObjects(divide(@"M0 0L20 0L20 20z", 3), @"none");
+    XCTAssertEqualObjects(divide(@"M0 0L20 0", 2), @"none");
+    XCTAssertEqualObjects(divide(@"M0 0L20 0", -1), @"none");
+}
+
+#pragma mark - random paths
+
+- (NSString *)randomPathWithCommands:(NSString *)commands
+{
+    NSMutableString * path = [NSMutableString stringWithFormat:@"%@%ld %ld", random() % 2 ? @"M" : @"m", random() % 100, random() % 100];
+    NSInteger count = 1 + random() % 8;
+    for (NSInteger i = 0; i < count; i++)
+    {
+        unichar command = [commands characterAtIndex:random() % commands.length];
+        [path appendFormat:@"%C", command];
+        unichar kind = (unichar)toupper(command);
+        NSInteger numbers = kind == 'Z' ? 0 : (kind == 'H' || kind == 'V') ? 1 : (kind == 'S' || kind == 'Q') ? 4 : kind == 'C' ? 6 : 2;
+        if (kind == 'A')
+        {
+            [path appendFormat:@"%ld %ld %ld %ld %ld ", 5 + random() % 60, 5 + random() % 60, random() % 3 ? random() % 180 : 0, random() % 2, random() % 2];
+        }
+        for (NSInteger n = 0; n < numbers; n++)
+        {
+            [path appendFormat:@"%g ", (random() % 2000 - 1000) / 10.0];
+        }
+    }
+    return path;
+}
+
+// the points of a drawing in one list for each subpath, the other way round
+static NSArray * Backwards(NSArray<NSArray *> * drawing)
+{
+    NSMutableArray * result = [NSMutableArray array];
+    for (NSArray * subpath in drawing.reverseObjectEnumerator)
+    {
+        [result addObject:subpath.reverseObjectEnumerator.allObjects];
+    }
+    return result;
+}
+
+// Whether two closed subpaths have the same points, from any start
+static BOOL IsSameLoop(NSArray<NSValue *> * first, NSArray<NSValue *> * second)
+{
+    if (first.count != second.count) return NO;
+    NSUInteger count = first.count - 1;
+    for (NSUInteger shift = 0; shift < MAX(count, 1); shift += 8)
+    {
+        NSMutableArray * moved = [NSMutableArray array];
+        for (NSUInteger i = 0; i <= count; i++) [moved addObject:first[count ? (i + shift) % count : 0]];
+        if (PathTestDistance(@[moved], @[second]) < 0.01) return YES;
+    }
+    return NO;
+}
+
+- (void)testRandomPaths
+{
+    srandom((unsigned)[NSProcessInfo.processInfo.environment[@"PATH_SEED"] intValue]);
+    NSString * all = @"LlHhVvCcSsQqTtAaMmZzLlCcQqAa";
+    CGAffineTransform same = CGAffineTransformIdentity;
+    CGAffineTransform turned = CGAffineTransformTranslate(CGAffineTransformRotate(CGAffineTransformMakeTranslation(30, 7), 25 * M_PI / 180), -30, -7);
+    CGAffineTransform skewed = CGAffineTransformMake(1.5, 0.5, -0.25, 2, 7, -3);
+
+    for (int round = 0; round < 500; round++)
+    {
+        NSString * path = [self randomPathWithCommands:all];
+        NSArray<PathSegment *> * segments = [self.window segments:path];
+        NSPoint start = NSMakePoint(segments[0].xString.doubleValue, segments[0].yString.doubleValue);
+        CGAffineTransform flipped = CGAffineTransformMake(-1, 0, 0, 1, 2 * start.x, 0);
+        CGAffineTransform scaled = CGAffineTransformMake(-0.5, 0, 0, 3, 1.5 * start.x, -2 * start.y);
+        CGAffineTransform moved = CGAffineTransformMakeTranslation(5, -3);
+
+        void (^check)(CGAffineTransform, PathOperation) = ^(CGAffineTransform transform, PathOperation operation) {
+            NSArray<PathSegment *> * result = operation(self.window.pathFunctions, [self.window segments:path]);
+            NSString * written = [self.window string:result];
+            [self check:written draws:path transform:transform];
+
+            // the values for the canvas, against those of a new list
+            NSArray<PathSegment *> * again = [self.window segments:written];
+            for (NSUInteger i = 0; i < MIN(result.count, again.count); i++)
+            {
+                XCTAssertEqualWithAccuracy(result[i].absoluteXFloat, again[i].absoluteXFloat, 0.01, @"%lu in %@", i, written);
+                XCTAssertEqualWithAccuracy(result[i].absoluteStartYFloat, again[i].absoluteStartYFloat, 0.01, @"%lu in %@", i, written);
+            }
+        };
+        check(same, ^(PathFunctions * f, NSMutableArray * s) { return [f convertToAbsoluteCoordinatesWithPathSegmentsArray:s]; });
+        check(same, ^(PathFunctions * f, NSMutableArray * s) { return [f convertCurvesToAbsoluteCubicBezierWithPathSegmentsArray:s]; });
+        check(flipped, ^(PathFunctions * f, NSMutableArray * s) { return [f flipPathHorizontallyWithPathSegmentsArray:s]; });
+        check(scaled, ^(PathFunctions * f, NSMutableArray * s) { return [f scalePathCoordinatesWithPathSegmentsArray:s scaleX:-0.5 scaleY:3]; });
+        check(moved, ^(PathFunctions * f, NSMutableArray * s) { return [f translatePathCoordinatesWithPathSegmentsArray:s x:5 y:-3]; });
+        check(turned, ^(PathFunctions * f, NSMutableArray * s) { return [f rotatePathCoordinatesWithPathSegmentsArray:s x:30 y:7 degrees:25]; });
+        [self check:[self apply:^(PathFunctions * f, NSMutableArray * s) { return [f transformPathSegmentsArray:s transform:skewed selectedKeys:nil]; } to:path]
+                draws:path transform:skewed];
+        [self check:[self apply:^(PathFunctions * f, NSMutableArray * s) { return [f convertToRelativeCoordinatesWithPathSegmentsArray:s]; } to:path]
+                draws:path transform:same];
+
+        NSString * cubic = [self apply:^(PathFunctions * f, NSMutableArray * s) { return [f convertPathToAbsoluteCubicBezierWithPathSegmentsArray:s]; } to:path];
+        XCTAssertEqual([cubic rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"nNLlHhVvSsQqTt"]].location, NSNotFound, @"%@", cubic);
+
+        // two halves have twice as many points; every second one is a point of the original
+        NSArray<NSArray *> * drawing = PathTestDrawing(path);
+        for (NSUInteger index = 1; index < segments.count; index++)
+        {
+            NSArray * divided = [self.window.pathFunctions subdividePathSegmentsArray:segments atIndex:index];
+            NSString * written = [self.window string:divided];
+            unichar command = (unichar)toupper(segments[index].pathCommand);
+            XCTAssertEqual(divided == nil, command == 'M' || command == 'Z', @"%lu in %@", index, path);
+            if (divided == nil) continue;
+
+            NSUInteger drawn = 0, before = 0;       // drawing segments before the divided one, in all subpaths
+            for (NSUInteger i = 1; i < index; i++) before += toupper(segments[i].pathCommand) != 'M';
+            NSMutableArray * thinned = [NSMutableArray array];
+            for (NSArray * subpath in PathTestDrawing(written))
+            {
+                NSMutableArray * points = [NSMutableArray arrayWithObject:subpath[0]];
+                for (NSUInteger p = 1; p < subpath.count; p++)
+                {
+                    BOOL isHalf = drawn >= before * 8 && drawn < (before + 2) * 8;
+                    if (!isHalf || (drawn - before * 8) % 2 == 1) [points addObject:subpath[p]];
+                    drawn++;
+                }
+                [thinned addObject:points];
+            }
+            XCTAssertLessThan(PathTestDistance(thinned, drawing), 0.01, @"%lu in %@ became %@", index, path, written);
+        }
+
+        // reversed, a closed subpath starts at another point
+        NSArray<NSArray *> * reversed = PathTestDrawing([self apply:^(PathFunctions * f, NSMutableArray * s) { return [f reversePathWithPathSegmentsArray:s]; } to:path]);
+        NSArray<NSArray *> * backwards = Backwards(drawing);
+        XCTAssertEqual(reversed.count, backwards.count, @"%@", path);
+        for (NSUInteger i = 0; i < MIN(reversed.count, backwards.count); i++)
+        {
+            XCTAssertTrue(PathTestDistance(@[reversed[i]], @[backwards[i]]) < 0.01 || IsSameLoop(backwards[i], reversed[i]), @"%@", path);
+        }
+
+        // an open line and its mirror image, about the last point
+        NSString * line = [self randomPathWithCommands:@"LlHhVvCcSsQqTtAa"];
+        NSArray<NSArray *> * original = PathTestDrawing(line);
+        CGPoint end = [original[0].lastObject pointValue];
+        NSArray * image = PathTestTransform(Backwards(original), CGAffineTransformMake(1, 0, 0, -1, 0, 2 * end.y));
+        NSString * mirrored = [self apply:^(PathFunctions * f, NSMutableArray * s) { return [f mirrorPathVerticallyWithPathSegmentsArray:s]; } to:line];
+        XCTAssertLessThan(PathTestDistance(@[PathTestDrawing([line stringByAppendingString:mirrored])[0]],
+                @[[original[0] arrayByAddingObjectsFromArray:[image[0] subarrayWithRange:NSMakeRange(1, [image[0] count] - 1)]]]), 0.01, @"%@ + %@", line, mirrored);
+
+        // the start of a closed shape
+        NSString * shape = [line stringByAppendingString:@"z"];
+        for (NSInteger offset = -1; offset <= 1; offset += 2)
+        {
+            NSString * other = [self apply:^(PathFunctions * f, NSMutableArray * s) { return [f rotateSegmentsWithPathSegmentsArray:s offset:offset]; } to:shape];
+            NSMutableArray * loop = [PathTestDrawing(other)[0] mutableCopy];
+            if (loop.count > [PathTestDrawing(shape)[0] count])
+            {
+                [loop removeObjectsInRange:NSMakeRange(loop.count - 8, 8)];     // the new closepath has no length
+            }
+            XCTAssertTrue(IsSameLoop(PathTestDrawing(shape)[0], loop), @"%@ became %@", shape, other);
+        }
+
+        // a closed path ends where its last subpath starts
+        NSString * closed = [self apply:^(PathFunctions * f, NSMutableArray * s) { return [f closePathWithPathSegmentsArray:s]; } to:path];
+        XCTAssertEqual([closed rangeOfString:@"nan" options:NSCaseInsensitiveSearch].location, NSNotFound, @"%@", closed);
+        XCTAssertEqual(PathTestDrawing(closed).count, drawing.count, @"%@ became %@", path, closed);
+    }
+}
+
+#pragma mark - faults of version 1.9
+
+- (void)expect:(PathOperation)operation of:(NSString *)path toDraw:(NSString *)expected
+{
     NSString * result = [self apply:operation to:path];
     [self check:result draws:expected transform:CGAffineTransformIdentity];
 }
 
-- (void)testKnownFaultAbsoluteAfterSmallMoveto
+- (void)testFixedAbsoluteAfterSmallMoveto
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions convertToAbsoluteCoordinatesWithPathSegmentsArray:segments]; }
-            of:@"m10 20l30 40" toDraw:@"M10 20L40 60" fault:@"The first point is added twice when the path starts with a small m"];
+            of:@"m10 20l30 40" toDraw:@"M10 20L40 60"];   // was: The first point is added twice when the path starts with a small m
 }
 
-- (void)testKnownFaultAbsoluteAfterClose
+- (void)testFixedAbsoluteAfterClose
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions convertToAbsoluteCoordinatesWithPathSegmentsArray:segments]; }
-            of:@"M10 20L50 20L50 60zl5 5" toDraw:@"M10 20L50 20L50 60ZL15 25" fault:@"A relative command after z must count from the start of the subpath"];
+            of:@"M10 20L50 20L50 60zl5 5" toDraw:@"M10 20L50 20L50 60ZL15 25"];   // was: A relative command after z must count from the start of the subpath
 }
 
-- (void)testKnownFaultHorizontalLineToCubic
+- (void)testFixedHorizontalLineToCubic
 {
-    XCTExpectFailure(@"H and V have only one coordinate, so the other becomes NAN");
     NSString * result = [self apply:^(PathFunctions * functions, NSMutableArray * segments) {
         return [functions convertPathToAbsoluteCubicBezierWithPathSegmentsArray:segments];
     } to:@"M10 20H50V60"];
     XCTAssertFalse([result.lowercaseString containsString:@"nan"], @"%@", result);
 }
 
-- (void)testKnownFaultReverseRelative
+- (void)testFixedReverseRelative
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions reversePathWithPathSegmentsArray:segments]; }
-            of:@"M10 20l20 0l0 20" toDraw:@"M30 40L30 20L10 20" fault:@"Relative commands become zero length"];
+            of:@"M10 20l20 0l0 20" toDraw:@"M30 40L30 20L10 20"];   // was: Relative commands become zero length
 }
 
-- (void)testKnownFaultReverseArc
+- (void)testFixedReverseArc
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions reversePathWithPathSegmentsArray:segments]; }
-            of:@"M10 20A30 20 0 0 1 60 40" toDraw:@"M60 40A30 20 0 0 0 10 20" fault:@"The sweep flag of an absolute arc must change"];
+            of:@"M10 20A30 20 0 0 1 60 40" toDraw:@"M60 40A30 20 0 0 0 10 20"];   // was: The sweep flag of an absolute arc must change
 }
 
-- (void)testKnownFaultReverseSmoothCurveAfterMoveto
+- (void)testFixedReverseSmoothCurveAfterMoveto
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions reversePathWithPathSegmentsArray:segments]; }
-            of:@"M10 20S30 40 60 20" toDraw:@"M60 20C30 40 10 20 10 20" fault:@"A control point becomes 0,0"];
+            of:@"M10 20S30 40 60 20" toDraw:@"M60 20C30 40 10 20 10 20"];   // was: A control point becomes 0,0
 }
 
-- (void)testKnownFaultMirrorRelative
+- (void)testFixedMirrorRelative
 {
-    XCTExpectFailure(@"Relative curves are given absolute control points");
     NSString * result = [self apply:^(PathFunctions * functions, NSMutableArray * segments) {
         return [functions mirrorPathHorizontallyWithPathSegmentsArray:segments];
     } to:@"M10 20c10 10 30 30 50 0"];
     [self check:[@"M60 20" stringByAppendingString:result] draws:@"M60 20C80 50 100 30 110 20M110 20" transform:CGAffineTransformIdentity];
 }
 
-- (void)testKnownFaultMirrorEmptyPath
+- (void)testFixedMirrorEmptyPath
 {
-    XCTExpectFailure(@"An empty path raises an exception");
     XCTAssertNoThrow([self.window.pathFunctions mirrorPathHorizontallyWithPathSegmentsArray:[NSMutableArray array]]);
 }
 
-- (void)testKnownFaultFlipArc
+- (void)testFixedFlipArc
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions flipPathHorizontallyWithPathSegmentsArray:segments]; }
-            of:@"M10 20A30 20 0 0 1 60 40" toDraw:@"M10 20A30 20 0 0 0 -40 40" fault:@"The sweep flag of an arc must change"];
+            of:@"M10 20A30 20 0 0 1 60 40" toDraw:@"M10 20A30 20 0 0 0 -40 40"];   // was: The sweep flag of an arc must change
 }
 
-- (void)testKnownFaultFlipQuadratic
+- (void)testFixedFlipQuadratic
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions flipPathHorizontallyWithPathSegmentsArray:segments]; }
-            of:@"M10 20Q30 60 50 20" toDraw:@"M10 20Q-10 60 -30 20" fault:@"The control point of an absolute Q goes to the end point's x"];
+            of:@"M10 20Q30 60 50 20" toDraw:@"M10 20Q-10 60 -30 20"];   // was: The control point of an absolute Q goes to the end point's x
 }
 
-- (void)testKnownFaultFlipAfterSmallMoveto
+- (void)testFixedFlipAfterSmallMoveto
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions flipPathHorizontallyWithPathSegmentsArray:segments]; }
-            of:@"m10 20l30 40" toDraw:@"M10 20l-30 40" fault:@"A path that starts with a small m moves"];
+            of:@"m10 20l30 40" toDraw:@"M10 20l-30 40"];   // was: A path that starts with a small m moves
 }
 
-- (void)testKnownFaultScaleAfterSmallMoveto
+- (void)testFixedScaleAfterSmallMoveto
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions scalePathCoordinatesWithPathSegmentsArray:segments scaleX:2 scaleY:3]; }
-            of:@"m10 20l30 40" toDraw:@"M10 20l60 120" fault:@"A path that starts with a small m moves"];
+            of:@"m10 20l30 40" toDraw:@"M10 20l60 120"];   // was: A path that starts with a small m moves
 }
 
-- (void)testKnownFaultRotateArc
+- (void)testFixedRotateArc
 {
     [self expect:^(PathFunctions * functions, NSMutableArray * segments) { return [functions rotatePathCoordinatesWithPathSegmentsArray:segments x:10 y:20 degrees:90]; }
-            of:@"M10 20A30 20 0 0 1 60 40" toDraw:@"M10 20A30 20 90 0 1 -10 70" fault:@"The ellipse of an arc must turn too"];
+            of:@"M10 20A30 20 0 0 1 60 40" toDraw:@"M10 20A30 20 90 0 1 -10 70"];   // was: The ellipse of an arc must turn too
 }
 
-- (void)testKnownFaultRotateSegmentsRightOpensPath
+- (void)testFixedRotateSegmentsRightOpensPath
 {
-    XCTExpectFailure(@"Moving the start to the right loses the Z of a closed path");
     NSString * result = [self apply:^(PathFunctions * functions, NSMutableArray * segments) {
         return [functions rotateSegmentsWithPathSegmentsArray:segments offset:1];
     } to:@"M10 20L50 20L50 60L10 60L10 20Z"];
     XCTAssertTrue([result hasSuffix:@"Z"], @"%@", result);
 }
 
-- (void)testKnownFaultCloseSecondSubpath
+- (void)testFixedCloseSecondSubpath
 {
-    XCTExpectFailure(@"A short second subpath is closed at the start of the first one");
     NSString * result = [self apply:^(PathFunctions * functions, NSMutableArray * segments) {
         return [functions closePathWithPathSegmentsArray:segments];
     } to:@"M10 20L30 40ZM50 60L70 80"];

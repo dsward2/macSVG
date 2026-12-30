@@ -39,6 +39,7 @@
 @property(assign) float segmentStrokeWidth;
 @property(strong) NSString * segmentStrokeHexColor;
 
+- (BOOL)isLockedElement:(NSXMLElement *)xmlElement;
 - (void)connectToPane:(MacSVGCanvasPaneController *)pane;     // called once, before the other methods here
 
 - (void) makeDOMSelectionRects;

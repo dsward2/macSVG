@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0E4CF18F14D9182500A94168 /* skewY.png in Resources */ = {isa = PBXBuildFile; fileRef = 0E4CF18E14D9182500A94168 /* skewY.png */; };
 		0E693CFC1D7054FE00006B21 /* MacSVGPlugin.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E693CFB1D7054FE00006B21 /* MacSVGPlugin.framework */; };
+		0E693CFD1D7054FE00006B21 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0EDF158614D1FCD000E872DA /* Cocoa.framework */; };
 		0EDF159114D1FCD000E872DA /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0EDF158F14D1FCD000E872DA /* InfoPlist.strings */; };
 		0EDF159C14D1FEC900E872DA /* TransformAttributeEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EDF159B14D1FEC900E872DA /* TransformAttributeEditor.m */; };
 		0EDF159E14D1FFB000E872DA /* TransformAttributeEditor.xib in Resources */ = {isa = PBXBuildFile; fileRef = 0EDF159D14D1FFB000E872DA /* TransformAttributeEditor.xib */; };
@@ -44,6 +45,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0E693CFC1D7054FE00006B21 /* MacSVGPlugin.framework in Frameworks */,
+				0E693CFD1D7054FE00006B21 /* Cocoa.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

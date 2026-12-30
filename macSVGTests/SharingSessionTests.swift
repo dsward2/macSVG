@@ -250,6 +250,8 @@ final class SharingSessionTests: XCTestCase {
         private let queue = DispatchQueue(label: "wire")
         private var connections: [NWConnection] = []
         private var isCut = false
+        private var isClosing = false
+        private var closings = 0
         private var isFrozen = false, isFrozenToGuest = false
         /// Connections from before a freeze never work again.
         private var frozen: Set<ObjectIdentifier> = []
@@ -262,7 +264,15 @@ final class SharingSessionTests: XCTestCase {
             parameters.requiredInterfaceType = .loopback
             listener = try NWListener(using: parameters)
             listener.newConnectionHandler = { [unowned self] one in
-                if isCut { return one.cancel() }
+                if isCut {
+                    if !isClosing { return one.cancel() }
+                    // Accepts it, and closes it in the regular way after the first bytes
+                    closings += 1
+                    one.start(queue: queue)
+                    return one.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { _, _, _, _ in
+                        one.send(content: nil, contentContext: .finalMessage, completion: .contentProcessed { _ in one.cancel() })
+                    }
+                }
                 let other = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
                 connections += [one, other]
                 one.start(queue: queue)
@@ -304,8 +314,11 @@ final class SharingSessionTests: XCTestCase {
             }
         }
 
-        func cut(_ isCut: Bool) {
+        var numberOfClosings: Int { queue.sync { closings } }
+
+        func cut(_ isCut: Bool, isClosing: Bool = false) {
             queue.sync {
+                self.isClosing = isClosing
                 self.isCut = isCut
                 if isCut {
                     connections.forEach { $0.forceCancel() }
@@ -473,6 +486,67 @@ final class SharingSessionTests: XCTestCase {
         XCTAssertEqual(guest.status, .joined, "The end of the old connection does not matter")
         XCTAssertEqual(host.people.map(\.state), [.joined])
         XCTAssertEqual(left, 0)
+    }
+
+    /// A router accepts connections although the Mac behind it is not there. That is not a wrong code, which would
+    /// make the next attempts rare.
+    func testReturningWhileARouterClosesConnections() async throws {
+        let wire = try Wire(to: port!), wirePort = await wire.start()
+        defer { wire.stop() }
+        let guest = guest("Ann", port: wirePort)
+        await wait("asking") { self.host.people.count == 1 }
+        host.accept(host.people[0].id, mayEdit: true)
+        await wait("joined") { guest.status == .joined }
+        wire.cut(true, isClosing: true)
+        await wait("many attempts") { wire.numberOfClosings >= 8 }
+        XCTAssertEqual(guest.status, .returning)
+        wire.cut(false)
+        await wait("back", seconds: 3) { guest.status == .joined }
+
+        // Someone new does not hear that the code is wrong for sure
+        wire.cut(true, isClosing: true)
+        let new = self.guest("Ben", port: wirePort)
+        await wait("told") { self.reason(new)?.contains("closed the connection") ?? false }
+    }
+
+    /// The one who is away does not know the new code. The ticket is enough, but not a wrong one.
+    func testReturningAfterANewCode() async throws {
+        let wire = try Wire(to: port!), wirePort = await wire.start()
+        defer { wire.stop() }
+        let guest = guest("Ann", port: wirePort)
+        await wait("asking") { self.host.people.count == 1 }
+        host.accept(host.people[0].id, mayEdit: true)
+        await wait("joined") { guest.status == .joined }
+        let ben = await joined("Ben")
+        wire.cut(true)
+        await wait("away") { guest.status == .returning && self.host.people[0].state == .away }
+        for _ in 1...2 {
+            host.makeNewCode()
+            await wait("listening again") { self.port != nil }
+        }
+        wire.cut(false)
+        await wait("back") { guest.status == .joined && self.host.people[0].state == .joined }
+        XCTAssertEqual(ben.status, .joined)
+
+        // It has the new code now
+        wire.cut(true)
+        await wait("away again") { guest.status == .returning }
+        wire.cut(false)
+        await wait("back again") { guest.status == .joined }
+
+        let other = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port!)!,
+                                 using: SharingNetwork.parameters(ticket: Data(count: 32), isOnThisMacOnly: true))
+        var isRefused = false
+        other.stateUpdateHandler = { state in
+            switch state {
+            case .waiting, .failed: isRefused = true
+            case .ready: XCTFail("A wrong ticket is not a key")
+            default: break
+            }
+        }
+        other.start(queue: .main)
+        await wait("refused") { isRefused }
+        other.cancel()
     }
 
     func testNotReturning() async throws {

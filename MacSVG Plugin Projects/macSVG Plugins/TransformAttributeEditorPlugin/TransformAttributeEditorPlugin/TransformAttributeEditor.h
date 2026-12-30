@@ -47,6 +47,9 @@
     IBOutlet NSButton * functionButton;
     
     IBOutlet NSTableView * transformsTableView;
+
+    NSGridView * matrixGrid;
+    NSDictionary<NSString *, NSTextField *> * matrixFields;     // by the keys of a matrix in transformsArray
         
     NSUInteger currentTransformToolMode;
     BOOL selectingExistingRow;

@@ -110,6 +110,7 @@
 - (NSMutableArray *)reversePathWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray;
 - (NSMutableArray *)convertToRelativeCoordinatesWithPathSegmentsArray:(NSMutableArray *)pathSegmentsArray;
 - (NSArray *)splitPathSegmentsArray:(NSMutableArray *)pathSegmentsArray atIndex:(NSInteger)splitIndex;
+- (NSMutableArray *)subdividePathSegmentsArray:(NSArray *)pathSegmentsArray atIndex:(NSInteger)index;
 - (NSArray *)pointsForPathSegmentsArray:(NSArray *)pathSegmentsArray;
 - (NSMutableArray *)transformPathSegmentsArray:(NSArray *)pathSegmentsArray
         transform:(CGAffineTransform)transform selectedKeys:(NSSet *)selectedKeys;

@@ -14,8 +14,37 @@ import Foundation
 struct SharedEdit: Codable, Hashable, Sendable {
     private(set) var commands: [PlacedCommand]
 
-    init(_ commands: [PlacedCommand] = []) {
+    /// For Undo: the edit only counts if nobody else has changed the same thing before it. Older versions of macSVG
+    /// do not know this, so it is not there in other edits.
+    private var mustFit: Bool?
+
+    /// Made without a connection. Others can have worked on the same thing for hours since, and did not see this edit.
+    /// So their changes stay, and this only changes what is still as it was. Each command needs `isOffline` too.
+    private var wasOffline: Bool?
+    var isOffline: Bool { wasOffline ?? false }
+
+    init(_ commands: [PlacedCommand] = [], mustFit: Bool = false, isOffline: Bool = false) {
         self.commands = commands
+        self.mustFit = mustFit ? true : nil
+        wasOffline = isOffline ? true : nil
+    }
+
+    /// False if someone else has changed what this Undo takes back. Does not change the document.
+    func fits(_ document: XMLDocument) -> Bool {
+        guard mustFit ?? false else { return true }
+        // One command can depend on the ones before it. Not if each one is for another attribute, the usual case.
+        var attributes: Set<Attribute> = []
+        let areSeparate = commands.allSatisfy { Attribute($0.command).map { attributes.insert($0).inserted } ?? false }
+        guard let document = areSeparate ? document : document.copy() as? XMLDocument else { return true }
+        let index = ElementIndex(document, for: commands.map(\.command))
+        var changedTexts: Set<String?> = []
+        do {
+            for placed in commands {
+                guard let command = try placed.command(for: document, index: index, rule: .undo, changedTexts: &changedTexts) else { continue }
+                if !areSeparate { _ = try command.apply(to: document, index: index) }
+            }
+            return true
+        } catch { return false }
     }
 
     struct Result {
@@ -34,11 +63,12 @@ struct SharedEdit: Codable, Hashable, Sendable {
         let index = ElementIndex(document, for: commands.map(\.command))
         var result = Result()
         var changedTexts: Set<String?> = [], deleted: Set<String> = []
+        let rule = isOffline ? PlacedCommand.Rule.offline : .share
 
         for placed in commands {
             do {
                 if case let .insert(node, _) = placed.command, let id = node.identifier, deleted.contains(id) { throw EditConflict.deleted }
-                guard let command = try placed.command(for: document, index: index, rule: .share, changedTexts: &changedTexts) else {
+                guard let command = try placed.command(for: document, index: index, rule: rule, changedTexts: &changedTexts) else {
                     if case let .remove(.element(id)) = placed.command { deleted.insert(id) }
                     continue
                 }
@@ -49,6 +79,8 @@ struct SharedEdit: Codable, Hashable, Sendable {
             } catch {
                 let text = (error as? EditConflict ?? .notPossible).text
                 if !result.conflicts.contains(text) { result.conflicts.append(text) }
+                // It stays, so the edit must not add it again
+                if case let .remove(.element(id)) = placed.command { deleted.insert(id) }
                 // The edit can have removed the element that this puts back changed, so without this the element is lost
                 if case .insert = placed.command {
                     for inverse in result.inverse.reversed() { _ = try? inverse.apply(to: document) }
@@ -82,7 +114,8 @@ struct SharedEdit: Codable, Hashable, Sendable {
     /// take back this edit, and then takes back both. Returns false if the edits must stay apart.
     mutating func merge(_ other: SharedEdit, inverse: inout [EditCommand], otherInverse: [EditCommand]) -> Bool {
         // Other edits expect the document as it is between them
-        guard changesOnlyAttributes, other.changesOnlyAttributes else { return false }
+        guard changesOnlyAttributes, other.changesOnlyAttributes, mustFit == nil, other.mustFit == nil,
+              isOffline == other.isOffline else { return false }
         var last: [Attribute: Int] = [:]
         for (index, command) in commands.enumerated() {
             if let attribute = Attribute(command.command) { last[attribute] = index }
@@ -94,6 +127,7 @@ struct SharedEdit: Codable, Hashable, Sendable {
             // An attribute that was removed in between is at another place, so then both are needed
             if value != nil, let index = last[attribute], case let .setAttribute(_, _, .some, position) = commands[index].command {
                 commands[index].command = .setAttribute(element: id, name: name, value: value, position: position)
+                commands[index].addChangedParts(of: placed)
                 continue
             }
             last[attribute] = commands.count
@@ -268,7 +302,7 @@ final class SharedEditOrigin {
         }
         switch target {
         // The step can have changed the value again since
-        case .attribute, .name: return inverse.finding(change)
+        case .attribute, .name: return inverse.restoringOnly(change)
         case .place, .removed: return inverse
         }
     }

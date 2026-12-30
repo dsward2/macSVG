@@ -98,8 +98,8 @@ struct SharingInvitation: Hashable, Sendable {
 enum SharingNetwork {
     static let bonjourType = "_macsvg._tcp"
     /// How long someone whose connection is lost can come back without asking again. A Mac can need more than a minute
-    /// to find its network again.
-    static let timeToReturn = 600.0
+    /// to find its network again, and people work offline for a day.
+    static let timeToReturn = 86400.0
 
     /// Both Macs prove that they know the code, without sending it. Each connection has keys of its own (ECDHE), so
     /// someone who learns the code later still cannot read what they recorded. TLS 1.3 has no such codes on macOS.
@@ -107,14 +107,50 @@ enum SharingNetwork {
 
     /// `isOnThisMacOnly` is for tests. macOS does not ask for permission then, except for Bonjour.
     static func parameters(code: InvitationCode, isOnThisMacOnly: Bool) -> NWParameters {
+        parameters(keys: [(code.key, Data("macSVG".utf8))], isOnThisMacOnly: isOnThisMacOnly)
+    }
+
+    /// Also lets those come back who have a ticket, but do not know that there is a new code.
+    static func parameters(code: InvitationCode, tickets: [Data], isOnThisMacOnly: Bool) -> NWParameters {
+        parameters(keys: [(code.key, Data("macSVG".utf8))] + tickets.map(key), isOnThisMacOnly: isOnThisMacOnly)
+    }
+
+    static func parameters(ticket: Data, isOnThisMacOnly: Bool) -> NWParameters {
+        parameters(keys: [key(ticket)], isOnThisMacOnly: isOnThisMacOnly)
+    }
+
+    /// The name of the key is not secret, and does not tell the ticket.
+    private static func key(_ ticket: Data) -> (key: Data, name: Data) {
+        func derive(_ info: String, _ count: Int) -> Data {
+            HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: ticket), salt: Data("macSVG sharing".utf8),
+                                   info: Data(info.utf8), outputByteCount: count).withUnsafeBytes { Data($0) }
+        }
+        let name = derive("ticket name 1", 12).map { String(format: "%02x", $0) }.joined()
+        return (derive("ticket key 1", 32), Data("macSVG-\(name)".utf8))
+    }
+
+    private static func parameters(keys: [(key: Data, name: Data)], isOnThisMacOnly: Bool) -> NWParameters {
         let tls = NWProtocolTLS.Options()
         let options = tls.securityProtocolOptions
-        sec_protocol_options_add_pre_shared_key(options, code.key.dispatchData, Data("macSVG".utf8).dispatchData)
+        for (key, name) in keys { sec_protocol_options_add_pre_shared_key(options, key.dispatchData, name.dispatchData) }
         if let suite = tls_ciphersuite_t(rawValue: cipherSuite) { sec_protocol_options_append_tls_ciphersuite(options, suite) }
         sec_protocol_options_set_min_tls_protocol_version(options, .TLSv12)
         sec_protocol_options_set_max_tls_protocol_version(options, .TLSv12)
 
-        // Finds out within about 15 seconds that the other Mac is gone
+        let parameters = NWParameters(tls: tls, tcp: tcpOptions)
+        configure(parameters, isOnThisMacOnly: isOnThisMacOnly)
+        return parameters
+    }
+
+    /// For the connection to a relay. What the two Macs send is encrypted in it.
+    static func plainParameters(isOnThisMacOnly: Bool) -> NWParameters {
+        let parameters = NWParameters(tls: nil, tcp: tcpOptions)
+        configure(parameters, isOnThisMacOnly: isOnThisMacOnly)
+        return parameters
+    }
+
+    /// Finds out within about 15 seconds that the other Mac is gone
+    private static var tcpOptions: NWProtocolTCP.Options {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         tcp.enableKeepalive = true
@@ -122,10 +158,7 @@ enum SharingNetwork {
         tcp.keepaliveInterval = 3
         tcp.keepaliveCount = 3
         tcp.connectionTimeout = 10
-
-        let parameters = NWParameters(tls: tls, tcp: tcp)
-        configure(parameters, isOnThisMacOnly: isOnThisMacOnly)
-        return parameters
+        return tcp
     }
 
     static func browserParameters(isOnThisMacOnly: Bool) -> NWParameters {
@@ -180,7 +213,7 @@ private extension Data {
 /// The first message of the person who wants to join. Newer versions of macSVG must keep the present fields.
 struct SharingRequest: Codable, Hashable, Sendable {
     /// Changes when older versions could not understand the messages anymore
-    static let currentFormat = 3
+    static let currentFormat = 4
 
     var format = currentFormat
     var name: String
@@ -220,6 +253,8 @@ enum SharingPacket: Codable, Sendable {
 final class SharingConnection: @unchecked Sendable {
     enum Problem: Error, Hashable {
         case wrongCode, notAllowed, unreachable, lost, notSecure, badMessage
+        /// Before it was encrypted. A router can do that when the Mac behind it is not there, so it does not mean a wrong code.
+        case closed
     }
 
     @MainActor var didConnect: () -> Void = {}
@@ -253,12 +288,23 @@ final class SharingConnection: @unchecked Sendable {
     /// Part of a large message is here, or the receiver has not seen it yet.
     @MainActor private(set) var isReceivingLargeMessage = false
 
-    init(_ connection: NWConnection, timeToConnect: Double = 15) {
+    /// `host` is the address of the other Mac, if it is connected through a relay.
+    init(_ connection: NWConnection, timeToConnect: Double = 15, host: NWEndpoint.Host? = nil) {
         self.connection = connection
+        relayedHost = host
         self.timeToConnect = timeToConnect
     }
 
     deinit { signals?.cancel() }
+
+    private let relayedHost: NWEndpoint.Host?
+
+    /// The address of the other Mac
+    var host: NWEndpoint.Host? {
+        if let relayedHost { return relayedHost }
+        guard case let .hostPort(host, _) = connection.endpoint else { return nil }
+        return host
+    }
 
     @MainActor func start() {
         connection.stateUpdateHandler = { [weak self] in self?.stateDidChange($0) }
@@ -341,6 +387,7 @@ final class SharingConnection: @unchecked Sendable {
         case let .waiting(error), let .failed(error):
             if isConnected { return end(.lost) }
             switch error {
+            case .tls(errSSLClosedGraceful), .tls(errSSLClosedAbort), .tls(errSSLClosedNoNotify): end(.closed)
             case .tls: end(.wrongCode)
             case _ where connection.currentPath?.unsatisfiedReason == .localNetworkDenied: end(.notAllowed)
             // It can still work, such as after someone has answered the question of macOS about the local network

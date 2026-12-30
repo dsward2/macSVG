@@ -91,3 +91,6 @@ xcuserdata/
 *.moved-aside
 *.xccheckout
 *.xcscmblueprint
+# The access key of the relay
+macsvg-relay-key.txt
+__pycache__/

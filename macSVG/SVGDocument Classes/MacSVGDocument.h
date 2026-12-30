@@ -14,6 +14,8 @@
 @class WebFrame;
 @class MacSVGPluginCallbacks;
 @class MacSVGEditCommandList;
+@class MacSVGEditUndoStep;
+@class MacSVGSharedUndo;
 
 @interface MacSVGDocument : NSDocument
 {
@@ -55,8 +57,12 @@
 // Then all its changes are one Undo step. Otherwise pass nil: then the changes of one event are one step.
 - (BOOL)changeWithEditCommands:(MacSVGEditCommandList *)commands actionName:(NSString *)actionName
         gesture:(id)gesture error:(NSError **)error;
+// If the canvas shows a change that was refused
+- (void)showUnchangedElementsOf:(MacSVGEditCommandList *)commands;
 // For a change that applyEditCommands:error: made: inverse is what it returned
 - (void)addUndoStepWithInverse:(MacSVGEditCommandList *)inverse actionName:(NSString *)actionName;
+@property(readonly, strong) MacSVGEditUndoStep * lastUndoStep;
+- (void)didNotUndo:(NSArray<MacSVGSharedUndo *> *)undos reason:(NSString *)reason;
 
 - (IBAction)openFollowingCopy:(id)sender;       // for developers: another window with a copy that shares all edits
 - (IBAction)shareDocument:(id)sender;           // with others on the local network

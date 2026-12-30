@@ -291,6 +291,11 @@
 
 - (void)showChangesOfOthers:(NS_NOESCAPE void (^)(void))show
 {
+    [self showChangesBy:@"Someone else" changes:show];
+}
+
+- (void)showChangesBy:(NSString *)who changes:(NS_NOESCAPE void (^)(void))show
+{
     if (self.isShowingChangesOfOthers)
     {
         show();
@@ -312,14 +317,14 @@
         NSString * typedText = (typing.hasTypedText && typing.isUntouched == NO) ? typing.text : textInPanel;
         if (typedText != nil)
         {
-            [self.editorArea showNotice:@"Someone else deleted the element that you were editing." typedText:typedText];
+            [self.editorArea showNotice:[who stringByAppendingString:@" deleted the element that you were editing."] typedText:typedText];
         }
         return;
     }
     
     if (self.lostText != nil)
     {
-        [self.editorArea showNotice:@"Someone else deleted the attribute that you were editing." typedText:self.lostText];
+        [self.editorArea showNotice:[who stringByAppendingString:@" deleted the attribute that you were editing."] typedText:self.lostText];
         return;
     }
     
@@ -329,7 +334,7 @@
         MacSVGTypingResult result = [self.typingKeeper restoreTyping:typing];
         if (result == MacSVGTypingResultLost)
         {
-            [self.editorArea showNotice:@"Someone else changed this list, so what you typed has no place anymore." typedText:typing.text];
+            [self.editorArea showNotice:[who stringByAppendingString:@" changed this list, so what you typed has no place anymore."] typedText:typing.text];
             return;
         }
         if (result == MacSVGTypingResultValueChanged)
@@ -339,7 +344,7 @@
     }
     if (self.typedValueWasChanged)
     {
-        [self.editorArea showNotice:@"Someone else changed this value too. What you typed replaces it when you apply it." typedText:nil];
+        [self.editorArea showNotice:[who stringByAppendingString:@" changed this value too. What you typed replaces it when you apply it."] typedText:nil];
     }
 }
 

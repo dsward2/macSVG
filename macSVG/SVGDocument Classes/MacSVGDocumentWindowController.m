@@ -593,6 +593,22 @@
             ([firstResponder isKindOfClass:[NSText class]] && ((NSText *)firstResponder).editable);
 }
 
+// Call after something was locked or unlocked, or after View Only: then the selection has no handles, or has them again.
+- (void)updateHandles
+{
+    if (self.currentToolMode == toolModeArrowCursor)
+    {
+        [self.svgWebKitController refreshSelectionRectsAndHandles];
+    }
+    else if (self.currentToolMode == toolModeCrosshairCursor)
+    {
+        for (NSString * macsvgid in self.editorState.selectedElementIDs)
+        {
+            [self.svgWebKitController updatePointHandlesOfXMLElement:[self.document xmlElementForMacsvgid:macsvgid]];
+        }
+    }
+}
+
 - (void)changeToViewOnly:(BOOL)isViewOnly
 {
     DOMMouseEventsController * mouseEventsController = self.svgWebKitController.domMouseEventsController;
@@ -633,8 +649,12 @@
         [mouseEventsController.svgLineEditor removeLineHandles];
     }
     [self.xmlAttributesTableController reloadForEditingChange];
-    [self.xmlOutlineController reloadVisibilityCheckboxes];
+    [self.xmlOutlineController reloadCheckboxes];
     [self.svgWebKitController updateSelections];
+    if (isViewOnly == NO)
+    {
+        [self updateHandles];
+    }
     [self.animationTimelineView setNeedsDisplay:YES];
     if (self.timelinePopover.shown)
     {
@@ -1999,6 +2019,11 @@
     }
     [outlineView reloadDataForRowIndexes:changedRows
             columnIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, outlineView.numberOfColumns)]];
+    if ([MacSVGElementLock canChangeByCommands:commands])
+    {
+        [self.xmlOutlineController reloadCheckboxes];       // also of everything in the element
+        [self updateHandles];
+    }
     
     // Leave the table alone if it shows another element, because someone may be typing there
     NSXMLElement * elementInTable = self.xmlAttributesTableController.xmlElementForAttributesTable;
@@ -2883,7 +2908,10 @@
     
     NSOutlineView * svgXmlOutlineView = self.xmlOutlineController.xmlOutlineView;
     
-    [svgXmlOutlineView.window makeFirstResponder:svgXmlOutlineView];
+    if (self.editorUIFrameController.isShowingChangesOfOthers == NO)     // someone may be typing
+    {
+        [svgXmlOutlineView.window makeFirstResponder:svgXmlOutlineView];
+    }
 
     [self setWebViewCursor];
 }
@@ -5139,7 +5167,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 - (NSString *)svgXmlString:(NSString *)svgXmlString sizedForExportWidth:(NSInteger)exportWidth height:(NSInteger)exportHeight
 {
     NSXMLDocument * xmlDocument = [[NSXMLDocument alloc] initWithXMLString:svgXmlString
-            options:NSXMLNodePreserveCDATA | ((MacSVGDocument *)self.document).xmlReadingOptions error:NULL];
+            options:NSXMLNodePreserveCDATA | NSXMLNodePreserveWhitespace | ((MacSVGDocument *)self.document).xmlReadingOptions error:NULL];
     NSXMLElement * rootElement = xmlDocument.rootElement;
     if (rootElement == nil)
     {

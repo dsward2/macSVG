@@ -1,5 +1,35 @@
 # macSVG Release Notes
 
+## macSVG v2.0 beta 3 - not released yet
+
+### New
+
+* **Share a drawing over the internet, without a VPN.** In the Share window, turn on "Allow people on the internet". It is off each time you start. macSVG asks your router to open one port, puts the internet address in the invitation link, and closes the port when you stop sharing or quit. If your router cannot do that, open a port yourself and type its number. When someone asks to join from the internet, macSVG shows their address. This does not work if your internet provider shares one address among several customers; macSVG says so if the router reports it.
+* **Use a relay if your router cannot open a port.** The relay is one small Python file, `relay/macsvg-relay.py` in the macSVG source code. It runs on any computer that everyone can reach, such as a small rented server, and needs only Python 3.8 or later. In the Share window, choose "Use a relay", and type its address and the access key that it prints. The people who join need nothing new. The relay passes on encrypted data and cannot read your drawing.
+* After ten wrong invitation codes, or three requests that you declined, macSVG ignores that address for 10 minutes. Those who have joined stay.
+* **Two people can change the same path.** Each one can drag other points of the same path, polyline or polygon at the same time, and Undo only takes back your own points. The same goes for different properties in a `style` attribute. Before, the later change replaced the whole path or style.
+* **See where the others point.** While someone's mouse pointer is over a shared drawing, everyone else sees an arrow with their name and color at the same place in the drawing, at any zoom. It is never part of the drawing. To hide the arrows, turn off "Show where others point" in the chat.
+* **Chat in a shared drawing.** Click the speech bubble in the title bar, or choose File > Show Chat. People with View Only can write too. If the chat is closed, a new message appears at the bottom of the canvas for a few seconds, and the speech bubble shows how many you have not read. People who join later see only new messages, and macSVG does not save the chat.
+* **Go on without a connection.** If a Mac that joined loses the connection, you can keep editing. The window shows "Offline" and how many changes wait. When the connection is back within 24 hours, macSVG sends them by itself, and the owner is not asked again. If others changed the same thing meanwhile, theirs stays, and all your other changes are added. macSVG then lists what did not fit, and can open your version as a separate document. If the owner stops sharing or quits meanwhile, your changes cannot be sent, but you can save your copy.
+* **Lock elements.** The padlock checkboxes in the outline now work. A locked element, with everything in it, cannot be selected or moved on the canvas: a click goes to what is behind it. Attributes, plug-ins, Delete and AI apps cannot change it either, and macSVG says why. Lock and Unlock can be undone. The lock is saved in the file as `data-locked="true"`, which other apps ignore, and a lock made in Inkscape works too.
+* **Transform matrixes.** For a `matrix(a b c d e f)` in `transform`, the Transform editor shows a small grid with the six numbers, which you can change.
+
+### Changed
+
+* Sharing needs macSVG 2.0 beta 3 on all Macs. A Mac with an earlier beta gets a message that the versions do not fit.
+* A Mac that joined could stop getting changes, if it needed a new copy of the drawing just while a drag of its own was going on.
+* The canvas loads the drawing again much less often. Changes of texts, style sheets, gradients, patterns, filters and embedded pictures now show in place, for your own edits, for those of others, for AI apps and for Undo. Running animations continue, and the canvas does not flash. A drawing with scripts still loads again after most changes, and so do changes of animations, of pictures from the internet, and of style sheets that contain animations or fonts.
+* A space between two differently formatted parts of a text (`<tspan>`) was missing on the canvas and in exported pictures, although it was in the file. In version 1.9, that only happened while animations were off.
+* What you are typing stays when an AI app changes the drawing on the same Mac. If the AI app changes the same value or deletes the element, macSVG tells you. An AI app no longer switches back to the arrow tool, unless you are drawing something at that moment.
+* Undo and Redo in a shared drawing: if someone else's change was on its way when you pressed Undo, macSVG now also asks before going back past it.
+
+### Fixed
+
+* Path editor: Subdivide drew a wrong curve for smooth, quadratic and tilted elliptical segments, and for relative (lower case) commands. The path now always keeps its shape.
+* Path functions: Convert to Absolute, Convert to Cubic, Reverse, Mirror, Flip, Scale, Rotate, Close and changing the start of a path gave wrong results for some paths, mainly for paths with relative commands, arcs, or several parts.
+* Pictures from the internet sometimes stayed empty, or showed an icon with a question mark, until the page was loaded again. The server had refused them because macSVG asked for them too often: it downloaded every picture again each time it showed the page. Now it keeps them for a while, and asks again when a server refuses one for a moment.
+* Transform editor: transforms written without spaces between the numbers, such as `matrix(1 0 0-1 0 0)`, were left out of the list, and the next change removed them from the drawing.
+
 ## macSVG v2.0 beta 2 - December 2026
 
 This is a test version. People who join a shared drawing can now edit it with you, if you allow it. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of 2.0 beta 1 below.

@@ -35,9 +35,11 @@
 @property(assign) BOOL othersMayEdit;           // of the owner's document. Stays YES until it is closed
 @property(copy) NSSet<NSString *> * refusedAddresses;       // of others, in the owner's document
 @property(assign) BOOL didAskAboutLinks;
-@property(strong) MacSVGEditUndoStep * lastUndoStep;
+@property(readwrite, strong) MacSVGEditUndoStep * lastUndoStep;
 @property(strong) id gestureOfLastUndoStep;     // nil if nothing more can be added to that step
 @property(assign) NSUInteger countOfUndoSteps;
+@property(assign) NSUInteger countOfKeptSteps;      // that keepEditStep: is about to put back
+@property(assign) BOOL isPuttingBackSteps;
 @property(assign) BOOL hasChangesOfOthers;      // stays YES until the document is closed
 @property(strong) MacSVGEditCommandCheck * editCommandCheck;    // nil for normal use
 
@@ -1044,6 +1046,10 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     {
         return self.fileURL.isFileURL;     // dimmed until the document has a file
     }
+    if (anItem.action == @selector(showSharedChat:))
+    {
+        return self.sharing != nil;
+    }
 
     return YES;
 }
@@ -1688,6 +1694,17 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         }
         return nil;
     }
+    NSError * lockError = nil;
+    if ([MacSVGElementLock checkCommands:commands inXMLDocument:self.svgXmlDocument error:&lockError] == NO)
+    {
+        [self showRefusals:@[lockError.localizedDescription] texts:@[]];
+        [self showUnchangedElementsOf:commands];        // a drag or a plug-in may have changed the canvas already
+        if (error != NULL)
+        {
+            *error = lockError;
+        }
+        return nil;
+    }
     [self.editCommandCheck look];
     MacSVGEditCommandList * inverse = (self.sharing != nil) ? [self.sharing applyEditCommands:commands error:error] :
             [commands applyToXMLDocument:self.svgXmlDocument error:error];
@@ -1777,12 +1794,35 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (void)undoEditStep:(MacSVGEditUndoStep *)step     // also for Redo
 {
+    if (step.stepNotTakenBack != nil)
+    {
+        // There is nothing to change
+        [self putBackEditStep:step.stepNotTakenBack];
+        if (self.isPuttingBackSteps == NO)
+        {
+            NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
+            BOOL isRedoing = undoManager.isRedoing;
+            dispatch_async(dispatch_get_main_queue(), ^{    // after Undo is finished
+                if (isRedoing ? undoManager.canRedo : undoManager.canUndo) isRedoing ? [undoManager redo] : [undoManager undo];
+            });
+        }
+        return;
+    }
     if (self.isViewOnly)
     {
         NSBeep();
         return;
     }
     NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
+    EditorUIFrameController * editorUIFrameController = self.macSVGDocumentWindowController.editorUIFrameController;
+    if (step.isByAIApp && editorUIFrameController.isShowingChangesOfOthers == NO)
+    {
+        // The person did not make the change, and may be typing
+        [editorUIFrameController showChangesBy:undoManager.isRedoing ? @"Redo" : @"Undo" changes:^{
+            [self undoEditStep:step];
+        }];
+        return;
+    }
     if ([self.sharing isUndoStepHeld:step])
     {
         step.answer = MacSVGEditUndoAnswerNone;
@@ -1799,11 +1839,14 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
         }];
         return;
     }
-    [self.macSVGDocumentWindowController beginArrowToolMode];
+    if (step.isByAIApp == NO || self.isBusyWithDrag)
+    {
+        [self.macSVGDocumentWindowController beginArrowToolMode];
+    }
     self.gestureOfLastUndoStep = nil;
     
     [self.editCommandCheck look];
-    MacSVGEditUndoResult * result = (self.sharing != nil) ? [self.sharing takeBackEditStep:step] :
+    MacSVGEditUndoResult * result = (self.sharing != nil) ? [self.sharing takeBackEditStep:step whileRedoing:undoManager.isRedoing] :
             [step takeBackInXMLDocument:self.svgXmlDocument];
     BOOL didAskAboutRest = (step.answer == MacSVGEditUndoAnswerRest);      // the question has listed the conflicts
     step.answer = MacSVGEditUndoAnswerNone;
@@ -1816,7 +1859,8 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
             [self extendContentPermission];
         }
         
-        MacSVGEditUndoStep * oppositeStep = [[MacSVGEditUndoStep alloc] initWithInverse:result.inverse];
+        MacSVGEditUndoStep * oppositeStep = result.oppositeStep;
+        oppositeStep.isByAIApp = step.isByAIApp;
         [[undoManager prepareWithInvocationTarget:self] undoEditStep:oppositeStep];
     }
     if (result.conflicts.count > 0 && didAskAboutRest == NO)
@@ -1831,7 +1875,9 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     NSUndoManager * undoManager = self.macSVGDocumentWindowController.window.undoManager;
     BOOL isRedoing = undoManager.isRedoing;
     [[undoManager prepareWithInvocationTarget:self] putBackEditStep:step];
+    self.countOfKeptSteps += 1;
     dispatch_async(dispatch_get_main_queue(), ^{    // after Undo is finished
+        self.countOfKeptSteps -= 1;
         isRedoing ? [undoManager undo] : [undoManager redo];
         if (completionHandler != nil) completionHandler();
     });
@@ -1862,6 +1908,41 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [[self.macSVGDocumentWindowController.window.undoManager prepareWithInvocationTarget:self] undoEditStep:step];
 }
 
+// Someone else was faster, so these did not happen. Puts the steps back on their lists, and then does the same again,
+// which asks if necessary. The person has done nothing else since then.
+- (void)didNotUndo:(NSArray<MacSVGSharedUndo *> *)undos reason:(NSString *)reason
+{
+    NSWindow * window = self.macSVGDocumentWindowController.window;
+    NSUndoManager * undoManager = window.undoManager;
+    self.isPuttingBackSteps = YES;
+    for (MacSVGSharedUndo * undo in undos.reverseObjectEnumerator)
+    {
+        undo.oppositeStep.stepNotTakenBack = undo.step;
+        undo.isRedo ? [undoManager undo] : [undoManager redo];
+    }
+    self.isPuttingBackSteps = NO;
+    self.gestureOfLastUndoStep = nil;
+    self.countOfUndoSteps += 1;     // an open question is about another step now
+    
+    if (reason == nil && (window.attachedSheet != nil || self.isBusyWithDrag))
+    {
+        reason = @"Someone else changed the document right before your Undo or Redo, so it was not done.";
+    }
+    if (reason != nil)
+    {
+        [self showRefusals:@[reason] texts:@[]];
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{    // after the change of the other person is finished
+        NSUInteger countOfUndoSteps = self.countOfUndoSteps;
+        for (MacSVGSharedUndo * undo in undos)
+        {
+            undo.isRedo ? [undoManager redo] : [undoManager undo];
+            if (self.countOfKeptSteps > 0 || self.countOfUndoSteps != countOfUndoSteps || window.attachedSheet != nil) break;
+        }
+    });
+}
+
 // Something else has changed the document after the step, so a part of it stays as it is
 - (void)showUndoConflicts:(NSString *)message whileRedoing:(BOOL)isRedoing
 {
@@ -1889,7 +1970,9 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     [self.editCommandCheck didApply:commands];
     self.hasChangesOfOthers = YES;
     [self.macSVGDocumentWindowController.editorUIFrameController showChangesOfOthers:^{
-        [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+        [self.macSVGDocumentWindowController.svgWebKitController.domMouseEventsController keepHeldPointWhile:^{
+            [self.macSVGDocumentWindowController showChangesByEditCommands:commands];
+        }];
     }];
     if (commands.canChangeScripts || (self.othersMayEdit && commands.canAddLinks))
     {
@@ -1917,7 +2000,8 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 
 - (BOOL)beginEditingTextOfElement:(NSString *)macsvgid
 {
-    NSString * problem = [self.sharing beginEditingTextOfElement:macsvgid];
+    NSXMLElement * element = [self xmlElementForMacsvgid:macsvgid];
+    NSString * problem = [MacSVGElementLock explanationForElement:element] ?: [self.sharing beginEditingTextOfElement:macsvgid];
     if (problem != nil)
     {
         [self showRefusals:@[problem] texts:@[]];
@@ -2227,6 +2311,15 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
 - (IBAction)shareDocument:(id)sender
 {
     [MacSVGShareWindow showForDocument:self];
+}
+
+//==================================================================================
+//	showSharedChat:
+//==================================================================================
+
+- (IBAction)showSharedChat:(id)sender
+{
+    [self.sharing showChat];
 }
 
 //==================================================================================

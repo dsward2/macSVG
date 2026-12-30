@@ -70,7 +70,7 @@
 - (void)setSelectedXMLDOMElements:(NSArray *)selectedXMLDOMElements;
 
 - (void)deleteSelectedNodesWithActionName:(NSString *)actionName;
-- (void)reloadVisibilityCheckboxes;
+- (void)reloadCheckboxes;
 
 - (IBAction)visibilityCheckboxAction:(id)sender;
 

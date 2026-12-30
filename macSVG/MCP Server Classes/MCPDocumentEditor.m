@@ -9,6 +9,7 @@
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
 #import "SVGWebKitController.h"
+#import "EditorUIFrameController.h"
 #import "DOMMouseEventsController.h"
 #import "AnimationLoopEstimator.h"
 #import "macSVG-Swift.h"
@@ -61,6 +62,7 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     undoManager.groupsByEvent = NO;
     [undoManager beginUndoGrouping];
     [document addUndoStepWithInverse:inverse actionName:actionName];
+    document.lastUndoStep.isByAIApp = YES;
     [undoManager endUndoGrouping];
     undoManager.groupsByEvent = groupsByEvent;
 }
@@ -73,8 +75,22 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
         return MacSVGDocument.viewOnlyExplanation;
     }
 
-    // end any path or shape editing in progress, as Undo does
-    [document.macSVGDocumentWindowController beginArrowToolMode];
+    // Someone may be typing in a field, which stays so
+    __block NSString * problem = nil;
+    [document.macSVGDocumentWindowController.editorUIFrameController showChangesBy:@"An AI app" changes:^{
+        problem = [self applyChangeToDocument:document actionName:actionName commands:makeCommands];
+    }];
+    return problem;
+}
+
++ (NSString *)applyChangeToDocument:(MacSVGDocument *)document actionName:(NSString *)actionName
+        commands:(MacSVGEditCommandList * (^)(NSError ** error))makeCommands
+{
+    // end the drawing of a path or shape, as Undo does. That also ends typing.
+    if (document.macSVGDocumentWindowController.isBusyWithDrag)
+    {
+        [document.macSVGDocumentWindowController beginArrowToolMode];
+    }
 
     NSError * error = nil;
     MacSVGEditCommandList * commands = makeCommands(&error);
@@ -87,7 +103,7 @@ static NSString * const kXLinkNamespace = @"http://www.w3.org/1999/xlink";
     if (inverse == nil)
     {
         NSLog(@"%@ failed: %@", actionName, error);
-        return @"The change is not possible in this document.";
+        return [MacSVGElementLock explanationOfRefusal:error] ?: @"The change is not possible in this document.";
     }
     if ([commands changeNothingWithInverse:inverse] == NO)
     {

@@ -15,6 +15,7 @@
 @class SVGWebView;
 @class MacSVGCanvasPaneController;
 @class ScriptNetworkPolicy;
+@class MacSVGPictureLoader;
 @class DOMMouseEventsController;
 @class DOMNode;
 @class DOMElement;
@@ -50,6 +51,7 @@
 @property (assign) BOOL webKitInspectorIsAttached;
 @property (assign) BOOL javaScriptIsDisabled;
 @property (strong) ScriptNetworkPolicy * networkPolicy;   // for the page that was loaded last
+@property (strong) MacSVGPictureLoader * pictureLoader;
 @property (assign) double lastBreakpointCheckTime;   // the animation time at the previous timer tick
 @property (assign) BOOL pageClockPaused;   // YES: the drawing's scripts are held by the pause button, and a reload starts paused
 

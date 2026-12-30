@@ -1148,6 +1148,50 @@
 }
 
 //==================================================================================
+//	unlockedElementForMouseEvent:
+//==================================================================================
+
+// A click goes through what has a padlock in the outline, to what is behind it
+- (DOMElement *)unlockedElementForMouseEvent:(DOMMouseEvent *)mouseEvent
+{
+    DOMElement * targetElement = (DOMElement *)mouseEvent.target;
+    MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+    DOMDocument * domDocument = svgWebView.mainFrame.DOMDocument;
+    NSMutableArray<DOMElement *> * lockedElements = [NSMutableArray array];
+    NSMutableArray<NSString *> * styles = [NSMutableArray array];
+
+    while ([targetElement isKindOfClass:[DOMElement class]] && targetElement != domDocument.documentElement)
+    {
+        NSXMLElement * xmlElement = [macSVGDocument xmlElementForMacsvgid:[targetElement getAttribute:@"macsvgid"]];
+        if ([MacSVGElementLock isLocked:xmlElement] == NO || [lockedElements containsObject:targetElement])
+        {
+            break;
+        }
+        [lockedElements addObject:targetElement];
+        [styles addObject:[targetElement hasAttribute:@"style"] ? [targetElement getAttribute:@"style"] : @""];
+        [targetElement.style setProperty:@"pointer-events" value:@"none" priority:@"important"];
+        targetElement = [domDocument elementFromPoint:mouseEvent.clientX y:mouseEvent.clientY];
+    }
+
+    if (lockedElements.count == 0)
+    {
+        return targetElement;
+    }
+    [lockedElements enumerateObjectsUsingBlock:^(DOMElement * element, NSUInteger index, BOOL * stop)
+    {
+        if (styles[index].length > 0)
+        {
+            [element setAttribute:@"style" value:styles[index]];
+        }
+        else
+        {
+            [element removeAttribute:@"style"];
+        }
+    }];
+    return [targetElement isKindOfClass:[DOMElement class]] ? targetElement : domDocument.documentElement;
+}
+
+//==================================================================================
 //	handleMouseDownEvent:
 //==================================================================================
 
@@ -1165,7 +1209,7 @@
 
         MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
         
-        DOMElement * targetElement = event.target;    // either a document node, or an editing handle node
+        DOMElement * targetElement = [self unlockedElementForMouseEvent:mouseEvent];    // either a document node, or an editing handle node
 
         DOMElement * parentElement = targetElement.parentElement;
 
@@ -1684,6 +1728,12 @@
                 
                 self.svgXMLDOMSelectionManager.activeXMLElement = newXMLElement;
             }
+            else
+            {
+                // such as in a locked group. Dragging must not change the clicked element instead.
+                self.svgXMLDOMSelectionManager.activeXMLElement = NULL;
+                self.mouseMode = MOUSE_DISENGAGED;
+            }
             
             macSVGDocumentWindowController.creatingNewElement = NO;
             
@@ -1733,8 +1783,49 @@
 
 - (BOOL)isMovingPoint
 {
+    return self.isHoldingPoint && (mouseMoveCount > 0);
+}
+
+// The mouse button is down on a point, which may not have moved yet.
+- (BOOL)isHoldingPoint
+{
     return (macSVGDocumentWindowController.currentToolMode == toolModeCrosshairCursor) &&
-            (self.mouseMode == MOUSE_DRAGGING) && (mouseMoveCount > 0);
+            (self.mouseMode == MOUSE_DRAGGING);
+}
+
+//==================================================================================
+//	keepHeldPointWhile:
+//==================================================================================
+
+// The changes of others also reload the editors, and the Path Element Editor then selects another point.
+- (void)keepHeldPointWhile:(void (NS_NOESCAPE ^)(void))changes
+{
+    BOOL isHoldingPoint = self.isHoldingPoint;
+    NSXMLElement * pathElement = self.svgPathEditor.selectedPathElement;
+    NSUInteger segmentCount = self.svgPathEditor.pathSegmentsArray.count;
+    NSInteger pathSegmentIndex = self.svgPathEditor.pathSegmentIndex;
+    NSString * pathEditingKey = self.svgPathEditor.pathEditingKey;
+    NSInteger polylinePointIndex = self.svgPolylineEditor.polylinePointIndex;
+    NSXMLElement * polylineElement = self.svgPolylineEditor.selectedPolylineElement;
+    NSUInteger pointCount = self.svgPolylineEditor.polylinePointsArray.count;
+    
+    changes();
+    
+    if (isHoldingPoint == NO || self.isHoldingPoint == NO)
+    {
+        return;
+    }
+    if (pathElement != nil && self.svgPathEditor.selectedPathElement == pathElement
+            && self.svgPathEditor.pathSegmentsArray.count == segmentCount)
+    {
+        self.svgPathEditor.pathSegmentIndex = pathSegmentIndex;
+        self.svgPathEditor.pathEditingKey = pathEditingKey;
+    }
+    if (polylineElement != nil && self.svgPolylineEditor.selectedPolylineElement == polylineElement
+            && self.svgPolylineEditor.polylinePointsArray.count == pointCount)
+    {
+        self.svgPolylineEditor.polylinePointIndex = polylinePointIndex;
+    }
 }
 
 //==================================================================================
@@ -1796,11 +1887,12 @@
     if (commands.count > 0)
     {
         NSError * error = nil;
-        if ([(MacSVGDocument *)macSVGDocumentWindowController.document
-                changeWithEditCommands:[[MacSVGEditCommandList alloc] initWithLists:commands]
-                actionName:actionName gesture:self.dragGesture error:&error] == NO)
+        MacSVGDocument * macSVGDocument = macSVGDocumentWindowController.document;
+        MacSVGEditCommandList * allCommands = [[MacSVGEditCommandList alloc] initWithLists:commands];
+        if ([macSVGDocument changeWithEditCommands:allCommands actionName:actionName gesture:self.dragGesture error:&error] == NO)
         {
             NSLog(@"%@ is not possible: %@", actionName, error);
+            [macSVGDocument showUnchangedElementsOf:allCommands];   // the canvas shows the change already
         }
     }
 }

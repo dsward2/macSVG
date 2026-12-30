@@ -1858,7 +1858,7 @@
         if (commands == nil)
         {
             NSLog(@"applyEditXMLText: %@", commandError);
-            BOOL hasReason = macSVGDocument.isViewOnly || [commandError.domain hasSuffix:@"ElementIsHeldError"];
+            BOOL hasReason = macSVGDocument.isViewOnly || [MacSVGElementLock explanationOfRefusal:commandError] != nil;
             (self.editErrorTextField).stringValue = hasReason ? commandError.localizedDescription :
                     @"Error: This change is not possible.";
             NSBeep();
@@ -1982,18 +1982,40 @@
 }
 
 //==================================================================================
-//	reloadVisibilityCheckboxes
+//	lockedCheckboxAction:
 //==================================================================================
 
-- (void)reloadVisibilityCheckboxes
+- (IBAction)lockedCheckboxAction:(id)sender
 {
-    NSInteger column = [self.xmlOutlineView columnWithIdentifier:COLUMNID_IS_VISIBLE];
-    if (column >= 0)
+    NSInteger row = [self.xmlOutlineView rowForView:sender];
+    NSXMLNode * node = (row >= 0) ? [self.xmlOutlineView itemAtRow:row] : nil;
+    if (node.kind == NSXMLElementKind && [self.macSVGDocumentWindowController refusesEditing] == NO)
     {
-        NSRange rows = NSMakeRange(0, self.xmlOutlineView.numberOfRows);
-        [self.xmlOutlineView reloadDataForRowIndexes:[NSIndexSet indexSetWithIndexesInRange:rows]
-                columnIndexes:[NSIndexSet indexSetWithIndex:column]];
+        NSXMLElement * element = (NSXMLElement *)node;
+        BOOL isLocked = ([MacSVGElementLock hasOwnLock:element] == NO);
+        [self.macSVGDocumentWindowController changeWithEditCommands:[MacSVGElementLock commandsToLock:isLocked element:element]
+                actionName:isLocked ? @"Lock" : @"Unlock"];
     }
+    [self reloadCheckboxes];    // if nothing was changed, the click has changed the checkbox
+}
+
+//==================================================================================
+//	reloadCheckboxes
+//==================================================================================
+
+- (void)reloadCheckboxes
+{
+    NSMutableIndexSet * columns = [NSMutableIndexSet indexSet];
+    for (NSString * identifier in @[COLUMNID_IS_VISIBLE, COLUMNID_IS_LOCKED])
+    {
+        NSInteger column = [self.xmlOutlineView columnWithIdentifier:identifier];
+        if (column >= 0)
+        {
+            [columns addIndex:column];
+        }
+    }
+    NSRange rows = NSMakeRange(0, self.xmlOutlineView.numberOfRows);
+    [self.xmlOutlineView reloadDataForRowIndexes:[NSIndexSet indexSetWithIndexesInRange:rows] columnIndexes:columns];
 }
 
 //==================================================================================
@@ -2178,13 +2200,19 @@
     }
     else if ([tableColumnIdentifier isEqualToString:COLUMNID_IS_LOCKED] == YES)
     {
-        NSButton * checkboxButton = (NSButton *)controlView;    // FIXME: item lock checkbox not implemented
+        NSButton * checkboxButton = (NSButton *)controlView;
         checkboxButton.refusesFirstResponder = YES;
-        // object locking is not implemented yet
-        //[checkboxButton setTarget:self];
-        //[checkboxButton setAction:@selector(lockedCheckboxAction:)];
-
+        [checkboxButton setTarget:self];
+        [checkboxButton setAction:@selector(lockedCheckboxAction:)];
         [checkboxButton setIntValue:[resultValue intValue]];
+
+        // What is inside a locked element is locked with it
+        NSXMLNode * node = item;
+        checkboxButton.enabled = (self.macSVGDocumentWindowController.editorState.isViewOnly == NO)
+                && (node.kind == NSXMLElementKind) && ([MacSVGElementLock isLocked:node.parent] == NO);
+        checkboxButton.toolTip = (checkboxButton.state == NSControlStateValueOn) ?
+                @"Locked: cannot be selected on the canvas or changed" : @"Lock";
+        checkboxButton.accessibilityLabel = @"Locked";
     }
     else if ([tableColumnIdentifier isEqualToString:COLUMNID_ELEMENT_NAME] == YES)
     {
@@ -2304,7 +2332,7 @@
     else if ([tableColumn.identifier isEqualToString:COLUMNID_IS_LOCKED])
     {
         // Again -- this object value will set the state of the check box.
-        objectValue = @NO;
+        objectValue = @([MacSVGElementLock isLocked:item]);
     }
     else if ([tableColumn.identifier isEqualToString:COLUMNID_ICON])
     {

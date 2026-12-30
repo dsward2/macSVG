@@ -627,6 +627,13 @@
     return [pathFunctions splitPathSegmentsArray:pathSegmentsArray atIndex:splitIndex];
 }
 
+- (NSMutableArray *)subdividePathSegmentsArray:(NSArray *)pathSegmentsArray atIndex:(NSInteger)index
+{
+    id macSVGDocumentWindowController = [self.macSVGDocument macSVGDocumentWindowController];
+    id pathFunctions = [macSVGDocumentWindowController pathFunctions];
+    return [pathFunctions subdividePathSegmentsArray:pathSegmentsArray atIndex:index];
+}
+
 
 - (NSArray *)pointsForPathSegmentsArray:(NSArray *)pathSegmentsArray
 {
