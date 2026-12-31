@@ -234,6 +234,13 @@ static NSArray<NSNumber *> * sliderRange(id slider)
             field.delegate = self;
             [accessory addSubview:field];
             BOOL isNumber = [type isEqualToString:@"number"];
+            if (isNumber == NO)
+            {
+                // text can be long, such as a list of colors
+                field.frame = NSMakeRect(198, y, 182, 22);
+                field.usesSingleLineMode = YES;
+                field.cell.scrollable = YES;
+            }
             NSArray<NSNumber *> * range = isNumber ? sliderRange(parameter[@"slider"]) : nil;
             if (range != nil)
             {
@@ -263,7 +270,9 @@ static NSArray<NSNumber *> * sliderRange(id slider)
     if (usesSelection)
     {
         y -= rowHeight;
-        selectionCheckbox = [NSButton checkboxWithTitle:@"Use only the selected elements" target:nil action:nil];
+        NSString * selectionLabel = self.utility[@"selectionLabel"];
+        selectionCheckbox = [NSButton checkboxWithTitle:(selectionLabel.length > 0) ? selectionLabel :
+                @"Use only the selected elements" target:nil action:nil];
         selectionCheckbox.frame = NSMakeRect(0, y, 380, 22);
         selectionCheckbox.enabled = (selectedIds.count > 0);
         selectionCheckbox.state = (selectedIds.count > 0) ? NSControlStateValueOn : NSControlStateValueOff;   // a selection is probably meant
