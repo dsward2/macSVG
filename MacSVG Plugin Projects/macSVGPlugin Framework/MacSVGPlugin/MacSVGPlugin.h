@@ -19,6 +19,7 @@
 #import "WebKitInterface.h"
 #import "MacSVGPlugin/SZJsonParser.h"
 #import "MacSVGPlugin/KeySplinesView.h"
+#import "MacSVGPlugin/ProportionalLinkView.h"
 #import "MacSVGPlugin/KeyValuesPopoverViewController.h"
 
 @class WebView;

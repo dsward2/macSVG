@@ -11,30 +11,6 @@
 
 #define svgNamespace @"http://www.w3.org/2000/svg"
 
-//==================================================================================
-//	ProportionalLinkView
-//==================================================================================
-
-// A bracket with a link symbol, from the middle of the upper field to the middle of the lower field
-@interface ProportionalLinkView : NSView
-@end
-
-@implementation ProportionalLinkView
-
-- (void)drawRect:(NSRect)dirtyRect
-{
-    [NSColor.secondaryLabelColor set];
-    NSBezierPath * bracket = [NSBezierPath bezierPath];
-    [bracket moveToPoint:NSMakePoint(0, 0.5)];
-    [bracket lineToPoint:NSMakePoint(4.5, 0.5)];
-    [bracket lineToPoint:NSMakePoint(4.5, NSHeight(self.bounds) - 0.5)];
-    [bracket lineToPoint:NSMakePoint(0, NSHeight(self.bounds) - 0.5)];
-    [bracket stroke];
-}
-
-@end
-
-
 @implementation CoordinatesAttributeEditor
 
 
@@ -119,24 +95,7 @@
         return;
     }
 
-    NSRect upperFrame = stepper3.frame;
-    NSRect lowerFrame = stepper4.frame;
-    proportionalLinkView = [[ProportionalLinkView alloc] initWithFrame:NSMakeRect(NSMaxX(upperFrame) + 1,
-            NSMidY(lowerFrame), 17, NSMidY(upperFrame) - NSMidY(lowerFrame))];
-    proportionalLinkView.autoresizingMask = stepper3.autoresizingMask;
-    
-    NSImage * linkImage = [NSImage imageWithSystemSymbolName:@"link" accessibilityDescription:NULL];
-    NSImageView * linkImageView = [NSImageView imageViewWithImage:[linkImage imageWithSymbolConfiguration:
-            [NSImageSymbolConfiguration configurationWithPointSize:8 weight:NSFontWeightSemibold]]];
-    linkImageView.contentTintColor = NSColor.secondaryLabelColor;
-    linkImageView.frame = NSMakeRect(6, 0, 11, NSHeight(proportionalLinkView.bounds));
-    linkImageView.accessibilityElement = NO;
-    [proportionalLinkView addSubview:linkImageView];
-    
-    proportionalLinkView.accessibilityElement = YES;
-    proportionalLinkView.accessibilityRole = NSAccessibilityImageRole;
-    [stepper3.superview addSubview:proportionalLinkView];
-    
+    proportionalLinkView = [[ProportionalLinkView alloc] initBesideUpperControl:stepper3 lowerControl:stepper4];
     proportionalWidthHeightCheckboxButton.target = self;
     proportionalWidthHeightCheckboxButton.action = @selector(updateProportionalLinkView);
     [self updateProportionalLinkView];
@@ -157,9 +116,7 @@
     proportionalLinkView.hidden = (proportionalWidthHeightCheckboxButton.state == NSControlStateValueOff)
             || (isSize == NO) || (attribute4.hidden == YES);
     
-    NSString * description = [NSString stringWithFormat:@"%@ and %@ change together", name3, name4];
-    proportionalLinkView.toolTip = description;
-    proportionalLinkView.accessibilityLabel = description;
+    [proportionalLinkView setUpperName:name3 lowerName:name4];
 }
 
 //==================================================================================

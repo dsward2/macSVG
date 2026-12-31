@@ -9,8 +9,9 @@
 #import <Cocoa/Cocoa.h>
 
 @class TransformElementsDialog;
+@class ProportionalLinkView;
 
-@interface TransformElementsDialogWindowController : NSWindowController
+@interface TransformElementsDialogWindowController : NSWindowController <NSTextFieldDelegate>
 {
     __weak IBOutlet TransformElementsDialog * transformElementsDialog;
     
@@ -28,6 +29,10 @@
     
     IBOutlet NSButton * applyButton;
     IBOutlet NSButton * cancelButton;
+
+    NSButton * proportionalCheckbox;                // for Scale: x and y change together
+    ProportionalLinkView * proportionalLinkView;
+    NSPoint scaleProportion;                        // the x and y that give the proportion
 }
 
 - (IBAction)transformPopUpButtonAction:(id)sender;

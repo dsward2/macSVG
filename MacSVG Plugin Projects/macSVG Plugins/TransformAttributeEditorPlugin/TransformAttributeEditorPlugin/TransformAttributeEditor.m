@@ -690,6 +690,94 @@ enum {
     value6Stepper.increment = 1;
 
     [self makeMatrixGrid];
+    [self makeProportionalScaleCheckbox];
+}
+
+//==================================================================================
+//	makeProportionalScaleCheckbox
+//==================================================================================
+
+- (void)makeProportionalScaleCheckbox
+{
+    if (proportionalScaleCheckbox != NULL)
+    {
+        return;
+    }
+
+    proportionalScaleCheckbox = [NSButton checkboxWithTitle:@"Proportional x/y" target:self
+            action:@selector(proportionalScaleCheckboxAction:)];
+    proportionalScaleCheckbox.controlSize = NSControlSizeSmall;
+    proportionalScaleCheckbox.font = [NSFont systemFontOfSize:[NSFont systemFontSizeForControlSize:NSControlSizeSmall]];
+    proportionalScaleCheckbox.state = NSControlStateValueOn;
+    [proportionalScaleCheckbox sizeToFit];
+    [proportionalScaleCheckbox setFrameOrigin:NSMakePoint(NSMinX(value3TextField.frame), NSMinY(value3TextField.frame))];
+    proportionalScaleCheckbox.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+    [value3TextField.superview addSubview:proportionalScaleCheckbox];
+
+    proportionalLinkView = [[ProportionalLinkView alloc] initBesideUpperControl:value1Stepper lowerControl:value2Stepper];
+    [proportionalLinkView setUpperName:@"x" lowerName:@"y"];
+    [self showProportionalScale:NO];
+}
+
+- (void)showProportionalScale:(BOOL)isScale
+{
+    proportionalScaleCheckbox.hidden = (isScale == NO);
+    proportionalLinkView.hidden = (isScale == NO) || (proportionalScaleCheckbox.state == NSControlStateValueOff);
+    if (isScale == YES)
+    {
+        // A step through 0 does not lose the proportion
+        NSPoint scale = NSMakePoint(value1TextField.doubleValue, value2TextField.doubleValue);
+        if (((scale.x != 0) && (scale.y != 0)) || NSEqualPoints(scaleProportion, NSZeroPoint))
+        {
+            scaleProportion = scale;
+        }
+    }
+}
+
+- (IBAction)proportionalScaleCheckboxAction:(id)sender
+{
+    [self showProportionalScale:YES];
+}
+
+//==================================================================================
+//	linkScaleFieldsForTransformDictionary:
+//==================================================================================
+
+// After x or y was edited, scales the other field too. Dragging a handle in the drawing does not come here.
+- (void)linkScaleFieldsForTransformDictionary:(NSDictionary *)transformDictionary
+{
+    if (([transformDictionary[@"function"] isEqualToString:@"scale"] == NO) ||
+            (proportionalScaleCheckbox.state == NSControlStateValueOff) ||
+            (value1TextField.stringValue.length == 0) || (value2TextField.stringValue.length == 0))
+    {
+        return;
+    }
+
+    NSString * previousXString = transformDictionary[@"x"];
+    NSString * previousYString = transformDictionary[@"y"];
+    if (previousYString.length == 0)
+    {
+        previousYString = previousXString;      // scale(2) is scale(2 2)
+    }
+    double x = value1TextField.doubleValue;
+    double y = value2TextField.doubleValue;
+    BOOL xChanged = (value1TextField.floatValue != previousXString.floatValue);
+    BOOL yChanged = (value2TextField.floatValue != previousYString.floatValue);
+
+    if ((xChanged == YES) && (yChanged == NO))
+    {
+        y = [ProportionalLinkView valueLinkedToValue:x startValue:scaleProportion.x
+                linkedStartValue:scaleProportion.y linkedValue:y];
+        value2TextField.stringValue = [self allocFloatString:y];
+        value2Stepper.doubleValue = y;
+    }
+    else if ((yChanged == YES) && (xChanged == NO))
+    {
+        x = [ProportionalLinkView valueLinkedToValue:y startValue:scaleProportion.y
+                linkedStartValue:scaleProportion.x linkedValue:x];
+        value1TextField.stringValue = [self allocFloatString:x];
+        value1Stepper.doubleValue = x;
+    }
 }
 
 //==================================================================================
@@ -825,6 +913,8 @@ enum {
 
 - (void)setNextKeyViews
 {
+    [self showProportionalScale:NO];     // beginScaleTransform shows it again
+
     value1TextField.nextKeyView = NULL;
     value2TextField.nextKeyView = NULL;
     value3TextField.nextKeyView = NULL;
@@ -1149,6 +1239,7 @@ enum {
     value6Stepper.doubleValue = 0;
 
     [self setNextKeyViews];
+    [self showProportionalScale:YES];
 
     functionButton.hidden = YES;
 
@@ -1991,6 +2082,7 @@ enum {
             {
                 if (newValues[@"x"] != NULL) value1TextField.stringValue = transformDictionary[@"x"];
                 if (newValues[@"y"] != NULL) value2TextField.stringValue = transformDictionary[@"y"];
+                scaleProportion = NSMakePoint(value1TextField.doubleValue, value2TextField.doubleValue);
             }
 
             [self setTransformAttribute];
@@ -2707,6 +2799,8 @@ enum {
     value6Stepper.floatValue = 0;
 
     functionButton.hidden = YES;
+    [self showProportionalScale:NO];
+    scaleProportion = NSZeroPoint;
 
     //[transformsTableView deselectAll:self];
 
@@ -2833,10 +2927,12 @@ enum {
 {
     NSInteger selectedRow = transformsTableView.selectedRow;
 
-    if (selectedRow != -1)
+    // Hiding a field ends its editing, also when the list is being made again
+    if ((selectedRow != -1) && (selectedRow < (NSInteger)self.transformsArray.count))
     {
         NSMutableDictionary * transformDictionary = (self.transformsArray)[selectedRow];
 
+        [self linkScaleFieldsForTransformDictionary:transformDictionary];
         [self copyTextFieldValuesToTransformDictionary:transformDictionary];
     }    
 }

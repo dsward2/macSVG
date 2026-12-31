@@ -45,6 +45,10 @@
     IBOutlet NSStepper * value6Stepper;
 
     IBOutlet NSButton * functionButton;
+
+    NSButton * proportionalScaleCheckbox;           // for a scale: x and y change together
+    ProportionalLinkView * proportionalLinkView;
+    NSPoint scaleProportion;                        // the x and y that give the proportion
     
     IBOutlet NSTableView * transformsTableView;
 

@@ -28,6 +28,10 @@ final class ExportImagesSettings: NSObject {
 
     @objc var width = ""
     @objc var height = ""
+    /// Editing the width or height also changes the other one.
+    @objc var isProportional = true { didSet { rememberProportion() } }
+    /// The width and height that give the proportion. They stay the same while a size is typed.
+    @ObservationIgnored private var proportion: (width: Double, height: Double)?
     @objc var startTime = "0.0"
     @objc var endTime = ""
     @objc var framesPerSecond = ""
@@ -39,6 +43,33 @@ final class ExportImagesSettings: NSObject {
     @objc var isAnimation: Bool { output == .animation }
     /// JPEG has no alpha channel. The other formats always include it.
     @objc var includesAlpha: Bool { format != .jpeg }
+
+    /// Call this when the size is set, not typed.
+    func rememberProportion() {
+        guard let width = Double(width), let height = Double(height), width > 0, height > 0 else {
+            proportion = nil
+            return
+        }
+        proportion = (width, height)
+    }
+
+    func typeWidth(_ text: String) {
+        guard text != width else { return }
+        width = text
+        guard isProportional, let proportion, let value = Double(text), value > 0 else { return }
+        height = Self.pixels(value * proportion.height / proportion.width)
+    }
+
+    func typeHeight(_ text: String) {
+        guard text != height else { return }
+        height = text
+        guard isProportional, let proportion, let value = Double(text), value > 0 else { return }
+        width = Self.pixels(value * proportion.width / proportion.height)
+    }
+
+    private static func pixels(_ value: Double) -> String {
+        String(format: "%.0f", max(1, value.rounded()))
+    }
 }
 
 /// What the progress sheet shows. The converter sets it for each frame.
@@ -108,19 +139,19 @@ private struct ExportImagesSettingsView: View {
                 ForEach(ExportImagesSettings.Output.allCases, id: \.self) { Text($0.rawValue) }
             }
             .fixedSize()
-            Picker("Image Output Format:", selection: $settings.format) {
-                ForEach(ExportImagesSettings.Format.allCases, id: \.self) { Text($0.rawValue) }
-            }
-            .fixedSize()
             HStack(spacing: 14) {
-                field("Width:", text: $settings.width)
-                    .focused($widthIsFocused)
-                field("Height:", text: $settings.height)
-                Spacer()
+                Picker("Image Output Format:", selection: $settings.format) {
+                    ForEach(ExportImagesSettings.Format.allCases, id: \.self) { Text($0.rawValue) }
+                }
+                .fixedSize()
                 if settings.includesAlpha {
                     Toggle("Include Alpha Channel", isOn: .constant(true))
                         .disabled(true)
                 }
+            }
+            HStack(spacing: 14) {
+                sizeFields
+                Toggle("Proportional Width/Height", isOn: $settings.isProportional)
             }
             // Keeps its space, so that the sheet does not change its size
             VStack(alignment: .leading, spacing: 6) {
@@ -150,7 +181,25 @@ private struct ExportImagesSettingsView: View {
         }
         .padding(20)
         .frame(width: 520)
-        .onAppear { widthIsFocused = true }
+        .onAppear {
+            settings.rememberProportion()
+            widthIsFocused = true
+        }
+    }
+
+    private var sizeFields: some View {
+        HStack(spacing: 3) {
+            VStack(alignment: .trailing, spacing: 6) {
+                field("Width:", text: Binding { settings.width } set: { settings.typeWidth($0) })
+                    .focused($widthIsFocused)
+                field("Height:", text: Binding { settings.height } set: { settings.typeHeight($0) })
+            }
+            // Keeps its space, so that nothing moves
+            ProportionalLink(names: "Width and Height")
+                .opacity(settings.isProportional ? 1 : 0)
+                .accessibilityHidden(!settings.isProportional)
+        }
+        .fixedSize()
     }
 
     private func field(_ title: String, text: Binding<String>) -> some View {
@@ -161,6 +210,37 @@ private struct ExportImagesSettingsView: View {
             TextField("", text: text)
                 .accessibilityLabel(title)
                 .frame(width: 57)
+        }
+    }
+}
+
+/// A bracket with a link symbol beside two fields that change together, like ProportionalLinkView in the plug-ins.
+private struct ProportionalLink: View {
+    let names: String
+
+    var body: some View {
+        HStack(spacing: 2) {
+            BracketShape()
+                .stroke(.secondary, lineWidth: 1)
+                .frame(width: 5, height: 28)
+            Image(systemName: "link")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.secondary)
+        }
+        .help("\(names) change together")
+        .accessibilityElement()
+        .accessibilityAddTraits(.isImage)
+        .accessibilityLabel("\(names) change together")
+    }
+
+    private struct BracketShape: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: rect.minY + 0.5))
+                path.addLine(to: CGPoint(x: rect.maxX - 0.5, y: rect.minY + 0.5))
+                path.addLine(to: CGPoint(x: rect.maxX - 0.5, y: rect.maxY - 0.5))
+                path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - 0.5))
+            }
         }
     }
 }
