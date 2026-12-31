@@ -69,5 +69,6 @@ final class ServerIdentityTests: XCTestCase {
         XCTAssertEqual(ServerPath.transferPath(for: "~/my files/é.svg"), "my files/é.svg")
         XCTAssertEqual(ServerPath.transferPath(for: "/a/~/b.svg"), "/a/~/b.svg")
         XCTAssertEqual(ServerPath.transferPath(for: "b.svg"), "b.svg")
+        XCTAssertEqual(["", "~", "~/", "~/a", "/a/", "a"].map { ServerPath.transferPath(forFolder: $0) }, [".", ".", ".", "a", "/a/", "a"])
     }
 }

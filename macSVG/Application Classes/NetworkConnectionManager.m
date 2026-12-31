@@ -26,6 +26,8 @@
 #import "macSVG-Swift.h"
 
 
+static NSComparisonResult directoryListingSort(id listing1, id listing2, void *context);
+
 @implementation NetworkConnectionManager
 
 //==================================================================================
@@ -956,12 +958,6 @@
 {
     //NSString * connectionTypeString = [connectionDictionary objectForKey:@"connectionType"];
     NSString * urlFilePathString = connectionDictionary[@"urlFilePath"];
-    NSString * hostNameString = connectionDictionary[@"hostName"];
-    NSString * portNumberString = connectionDictionary[@"portNumber"];
-    NSString * userNameString = connectionDictionary[@"userName"];
-    NSString * passwordString = connectionDictionary[@"password"];
-
-    NSString * hostAddrString = hostNameString;
 
     NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
@@ -1010,179 +1006,8 @@
     }
     NSInteger lastItemIndex = networkFileBrowserDirectoryPopUpButton.numberOfItems - 1;
     [networkFileBrowserDirectoryPopUpButton selectItemAtIndex:lastItemIndex];
- 
-/*
-    int portNumber = [portNumberString intValue];
 
-    DFSSHServer *server = [[DFSSHServer alloc] init];   
-
-    [server setSSHHost:hostNameString port:portNumber user:userNameString key:@"" keypub:@"" password:passwordString];
-
-    DFSSHConnector *connection = [[DFSSHConnector alloc] init];
-
-    [connection connect:server connectionType:[DFSSHConnectionType auto]];
-
-    if ([server connectionStatus] == YES)
-    {
-    }
-    else
-    {
-        [connection closeSSH:server];
-    }
-*/
-
-    SFTPReadDir * sftpReadDir = [[SFTPReadDir alloc] init];
-    
-    NSError * sftpError = NULL;
-    
-    NSString * lsDirectoryResult = [sftpReadDir execSFTPReadDir:hostAddrString port:portNumberString user:userNameString
-            password:passwordString sftppath:urlFilePathString sftpError:&sftpError];
-    
-    if (sftpError != NULL)
-    {
-        [self showConnectionError:sftpError forHost:hostNameString];
-    }
-    
-    NSArray * directoryListingArray = [lsDirectoryResult componentsSeparatedByString:@"\n"];
-    //NSInteger directoryListingArrayCount = [directoryListingArray count];
-
-    //NSLog(@"lsCommandString = %@", lsCommandString);
-    //NSLog(@"directoryListingArrayCount = %ld", (long)directoryListingArrayCount);
-    
-    // -rw-r--r--.  1 dsward   apache     74241 Nov 28  2011 firstsvg.svg
-    // -rw-r--r--. 1 dsward dsward   19327 Feb 11  2012 Accelerate_Graphic_for_Animation2.svg
-    // -rw-r--r--. 1 dsward dsward   19327 Feb 11  2012 Accelerate_Graphic_for_Animation2.svg
-    // 0....5...10...15...20...25...30...35...40...45...50...55...60...65...70...75
-    
-    NSMutableArray * formattedDirectoryArray = [NSMutableArray array];
-    
-    for (NSString * listingString in directoryListingArray)
-    {
-        NSArray * listingArray = [listingString componentsSeparatedByString:@" "];
-        
-        //NSLog(@"listingArray = %@", listingArray);
-        
-        NSInteger listingArrayCount = listingArray.count;
-        
-        if (listingArrayCount > 6)
-        {
-            NSString * flagsString = @"";
-            NSString * ownerString = @"";
-            NSString * groupString = @"";
-            NSString * sizeString = @"";
-            NSString * dateTimeString = @"";
-            NSString * nameString = @"";
-
-            NSInteger fieldIndex = 0;
-            for (NSInteger i = 0; i < listingArrayCount; i++)
-            {
-                NSString * listingComponent = listingArray[i];
-                
-                if (listingComponent.length > 0)
-                {
-                    switch (fieldIndex)
-                    {
-                        case 0:
-                            flagsString = listingComponent;
-                            fieldIndex++;
-                            break;
-
-                        case 1:
-                            fieldIndex++;
-                            break;
-
-                        case 2:
-                            ownerString = listingComponent;
-                            fieldIndex++;
-                            break;
-
-                        case 3:
-                            groupString = listingComponent;
-                            fieldIndex++;
-                            break;
-
-                        case 4:
-                            sizeString = listingComponent;
-                            fieldIndex++;
-                            break;
-
-                        case 5:
-                            if (dateTimeString.length > 0)
-                            {
-                                dateTimeString = [dateTimeString stringByAppendingString:@" "];
-                            }
-                            dateTimeString = [dateTimeString stringByAppendingString:listingComponent];
-                            if (dateTimeString.length > 9)
-                            {
-                                fieldIndex++;
-                            }
-                            break;
-
-                        case 6:
-                            if (nameString.length > 0)
-                            {
-                                nameString = [nameString stringByAppendingString:@" "];
-                            }
-                            nameString = [nameString stringByAppendingString:listingComponent];
-                            break;
-                        default:
-                            break;
-                    }
-                    
-                }
-            }
-            
-            NSString * fileNameExtension = nameString.pathExtension;
-            
-            BOOL displayListing = NO;
-            
-            if ([fileNameExtension isEqualToString:@"svg"] == YES)
-            {
-                displayListing = YES;
-            }
-            else if ([fileNameExtension isEqualToString:@"svgz"] == YES)
-            {
-                displayListing = YES;
-            }
-            else if ([fileNameExtension isEqualToString:@"xhtml"] == YES)
-            {
-                displayListing = YES;
-            }
-            else if ([fileNameExtension isEqualToString:@"html"] == YES)
-            {
-                displayListing = YES;
-            }
-            
-            unichar fileTypeChar = [flagsString characterAtIndex:0];
-            if (fileTypeChar == 'd')
-            {
-                displayListing = YES;
-            }
-
-            unichar fileNameChar = [nameString characterAtIndex:0];
-            if (fileNameChar == '.')
-            {
-                displayListing = NO;
-            }
-
-            if (displayListing == YES)
-            {
-                NSDictionary * formattedListingDictionary = @{@"flags": flagsString,
-                        @"owner": ownerString,
-                        @"group": groupString,
-                        @"size": sizeString,
-                        @"dateTime": dateTimeString,
-                        @"name": nameString};
-
-                [formattedDirectoryArray addObject:formattedListingDictionary];
-            }
-        }
-    }
-    
-    NSArray * sortedDirectoryArray = [formattedDirectoryArray
-            sortedArrayUsingFunction:directoryListingSort context:NULL];
-
-    self.networkFileDirectoryArray = sortedDirectoryArray;
+    self.networkFileDirectoryArray = [self listingOfFolder:urlFilePathString withSFTPConnection:connectionDictionary];
 
     networkFileBrowserTableView.target = self;
     networkFileBrowserTableView.doubleAction = @selector(openFileListingItem:);
@@ -1190,10 +1015,44 @@
 }
 
 //==================================================================================
+//	listingOfFolder:withSFTPConnection:
+//==================================================================================
+
+// The folders and the files that macSVG can open. Shows an alert if the folder can't be read.
+- (NSArray *)listingOfFolder:(NSString *)path withSFTPConnection:(NSDictionary *)connectionDictionary
+{
+    NSError * sftpError = NULL;
+    NSArray<NSDictionary *> * files = [[[SFTPReadDir alloc] init] execSFTPReadDir:connectionDictionary[@"hostName"]
+            port:connectionDictionary[@"portNumber"] user:connectionDictionary[@"userName"]
+            password:connectionDictionary[@"password"] sftppath:[MacSVGServerPath transferPathForFolder:path] sftpError:&sftpError];
+
+    if (sftpError.code == MacSVGFolderErrorCode)
+    {
+        [self showOpenError:sftpError forFilePath:path];
+    }
+    else if (sftpError != NULL)
+    {
+        [self showConnectionError:sftpError forHost:connectionDictionary[@"hostName"]];
+    }
+
+    NSArray * fileTypes = @[@"svg", @"svgz", @"xhtml", @"html"];
+    NSMutableArray * listing = [NSMutableArray array];
+    for (NSDictionary * file in files)
+    {
+        NSString * name = file[@"name"];
+        if (([name hasPrefix:@"."] == NO) && ([file[@"flags"] hasPrefix:@"d"] || [fileTypes containsObject:name.pathExtension]))
+        {
+            [listing addObject:file];
+        }
+    }
+    return [listing sortedArrayUsingFunction:directoryListingSort context:NULL];
+}
+
+//==================================================================================
 //	directoryListingSort()
 //==================================================================================
 
-NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
+static NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
 {
     NSComparisonResult sortResult = NSOrderedSame;
 
@@ -2308,13 +2167,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
 {
     //NSString * connectionTypeString = [connectionDictionary objectForKey:@"connectionType"];
     NSString * urlFilePathString = connectionDictionary[@"urlFilePath"];
-    NSString * hostNameString = connectionDictionary[@"hostName"];
-    NSString * portNumberString = connectionDictionary[@"portNumber"];
-    NSString * userNameString = connectionDictionary[@"userName"];
-    NSString * passwordString = connectionDictionary[@"password"];
     //NSString * compressFileOption = [connectionDictionary objectForKey:@"compressFileOption"];
-
-    NSString * hostAddrString = hostNameString;
 
     NSImage * iconImage = [[NSWorkspace sharedWorkspace] iconForContentType:UTTypeFolder];
     iconImage.size = NSMakeSize(16,16);
@@ -2364,193 +2217,13 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSInteger lastItemIndex = saveNetworkDirectoryBrowserDirectoryPopUpButton.numberOfItems - 1;
     [saveNetworkDirectoryBrowserDirectoryPopUpButton selectItemAtIndex:lastItemIndex];
     
-    int portNumber = portNumberString.intValue;
-
-    DFSSHServer *server = [[DFSSHServer alloc] init];   
-
-    [server setSSHHost:hostAddrString port:portNumber user:userNameString key:@"" keypub:@"" password:passwordString];
-
-    DFSSHConnector *connection = [[DFSSHConnector alloc] init];
-
-    [connection connect:server connectionType:[DFSSHConnectionType auto]];
-
-    if ([server connectionStatus] == YES)
+    // The path can end with the name of the file to save
+    NSString * folderPath = urlFilePathString;
+    if ([@[@"svg", @"svgz", @"xhtml", @"html"] containsObject:folderPath.pathExtension])
     {
-        NSString * directoryPathString = urlFilePathString;
-    
-        NSString * lastPathComponent = urlFilePathString.lastPathComponent;
-        NSString * pathExtension = lastPathComponent.pathExtension;
-        BOOL omitFileName = NO;
-        
-        if ([pathExtension isEqualToString:@"svg"] == YES)
-        {
-            omitFileName = YES;
-        }
-        else if ([pathExtension isEqualToString:@"svgz"] == YES)
-        {
-            omitFileName = YES;
-        }
-        else if ([pathExtension isEqualToString:@"xhtml"] == YES)
-        {
-            omitFileName = YES;
-        }
-        else if ([pathExtension isEqualToString:@"html"] == YES)
-        {
-            omitFileName = YES;
-        }
-        
-        if (omitFileName == YES)
-        {
-            NSInteger directoryPathStringLength = directoryPathString.length;
-            NSInteger fileNameLength = lastPathComponent.length;
-            NSInteger trimIndex = directoryPathStringLength - fileNameLength;
-            directoryPathString = [directoryPathString substringToIndex:trimIndex];
-        }
-    
-        NSString * lsCommandString = [NSString stringWithFormat:@"ls -l -w 160 %@", [MacSVGServerPath wordForPath:directoryPathString]];
-        
-        NSNumber * timeoutNumber = @60.0;
-        NSError * sshError = NULL;
-        NSString * lsDirectoryResult = [SSHCommand execCommand:lsCommandString server:server timeout:timeoutNumber sshError:&sshError];
-
-        [connection closeSSH:server];
-        
-        NSArray * directoryListingArray = [lsDirectoryResult componentsSeparatedByString:@"\n"];
-        //NSInteger directoryListingArrayCount = [directoryListingArray count];
-
-        //NSLog(@"lsCommandString = %@", lsCommandString);
-        //NSLog(@"directoryListingArrayCount = %ld", (long)directoryListingArrayCount);
-        
-        // -rw-r--r--.  1 dsward   apache     74241 Nov 28  2011 firstsvg.svg
-        // -rw-r--r--. 1 dsward dsward   19327 Feb 11  2012 Accelerate_Graphic_for_Animation2.svg
-        // 0....5...10...15...20...25...30...35...40...45...50...55...60...65...70...75
-        
-        NSMutableArray * formattedDirectoryArray = [NSMutableArray array];
-        
-        for (NSString * listingString in directoryListingArray)
-        {
-            NSArray * listingArray = [listingString componentsSeparatedByString:@" "];
-            
-            //NSLog(@"listingArray = %@", listingArray);
-            
-            NSInteger listingArrayCount = listingArray.count;
-            
-            if (listingArrayCount > 6)
-            {
-                NSString * flagsString = @"";
-                NSString * ownerString = @"";
-                NSString * groupString = @"";
-                NSString * sizeString = @"";
-                NSString * dateTimeString = @"";
-                NSString * nameString = @"";
-
-                NSInteger fieldIndex = 0;
-                for (NSInteger i = 0; i < listingArrayCount; i++)
-                {
-                    NSString * listingComponent = listingArray[i];
-                    
-                    if (listingComponent.length > 0)
-                    {
-                        switch (fieldIndex)
-                        {
-                            case 0:
-                                flagsString = listingComponent;
-                                fieldIndex++;
-                                break;
-
-                            case 1:
-                                fieldIndex++;
-                                break;
-
-                            case 2:
-                                ownerString = listingComponent;
-                                fieldIndex++;
-                                break;
-
-                            case 3:
-                                groupString = listingComponent;
-                                fieldIndex++;
-                                break;
-
-                            case 4:
-                                sizeString = listingComponent;
-                                fieldIndex++;
-                                break;
-
-                            case 5:
-                                if (dateTimeString.length > 0)
-                                {
-                                    dateTimeString = [dateTimeString stringByAppendingString:@" "];
-                                }
-                                dateTimeString = [dateTimeString stringByAppendingString:listingComponent];
-                                if (dateTimeString.length > 9)
-                                {
-                                    fieldIndex++;
-                                }
-                                break;
-
-                            case 6:
-                                if (nameString.length > 0)
-                                {
-                                    nameString = [nameString stringByAppendingString:@" "];
-                                }
-                                nameString = [nameString stringByAppendingString:listingComponent];
-                                break;
-                            default:
-                                break;
-                        }
-                        
-                    }
-                }
-                
-                NSString * fileNameExtension = nameString.pathExtension;
-                
-                BOOL displayListing = NO;
-                
-                if ([fileNameExtension isEqualToString:@"svg"] == YES)
-                {
-                    displayListing = YES;
-                }
-                else if ([fileNameExtension isEqualToString:@"svgz"] == YES)
-                {
-                    displayListing = YES;
-                }
-                else if ([fileNameExtension isEqualToString:@"xhtml"] == YES)
-                {
-                    displayListing = YES;
-                }
-                else if ([fileNameExtension isEqualToString:@"html"] == YES)
-                {
-                    displayListing = YES;
-                }
-                
-                unichar fileTypeChar = [flagsString characterAtIndex:0];
-                if (fileTypeChar == 'd')
-                {
-                    displayListing = YES;
-                }
-
-                if (displayListing == YES)
-                {
-                    NSDictionary * formattedListingDictionary = @{@"flags": flagsString,
-                            @"owner": ownerString,
-                            @"group": groupString,
-                            @"size": sizeString,
-                            @"dateTime": dateTimeString,
-                            @"name": nameString};
-
-                    [formattedDirectoryArray addObject:formattedListingDictionary];
-                }
-            }
-        }
-
-        self.networkFileDirectoryArray = formattedDirectoryArray;
+        folderPath = folderPath.stringByDeletingLastPathComponent;
     }
-    else
-    {
-        [connection closeSSH:server];
-        [self showConnectionError:server.connectionError forHost:hostNameString];
-    }
+    self.networkFileDirectoryArray = [self listingOfFolder:folderPath withSFTPConnection:connectionDictionary];
 
     saveNetworkDirectoryBrowserTableView.target = self;
     saveNetworkDirectoryBrowserTableView.doubleAction = @selector(openDirectoryListingItem:);
@@ -3282,9 +2955,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
         withSSHConnection:connectionDictionary
 {
     NSError * directoryError = NULL;
-    NSString * oldNetworkDirectoryPath = (self.workingConnectionDictionary)[@"urlFilePath"];
-
-    NSString * newDirectoryPath = [oldNetworkDirectoryPath stringByAppendingPathComponent:directoryName];
+    NSString * newDirectoryPath = [pathString stringByAppendingPathComponent:directoryName];
     NSString * mkdirCommandString = [NSString stringWithFormat:@"mkdir %@", [MacSVGServerPath wordForPath:newDirectoryPath]];
     [self runServerCommand:mkdirCommandString networkConnectionDictionary:self.workingConnectionDictionary error:&directoryError];
     
@@ -3312,7 +2983,7 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSError * directoryError = [sftpMkdir execSFTPMkdir:directoryName
             hostaddr:hostAddrString port:portNumberString
             user:usernameString password:passwordString
-            sftppath:pathString];
+            sftppath:[MacSVGServerPath transferPathForFolder:pathString]];
 
     return directoryError;
 }

@@ -42,6 +42,8 @@
 @property (assign) BOOL codeIsEdited;
 @property (assign) BOOL loadingCode;
 @property (strong) NSString * loadedMacsvgid;     // the script that the panel shows
+@property (copy) NSString * selectedMacsvgid;       // another script that waits for the question about unapplied code
+@property (assign) BOOL isAskingAboutCode;
 @property (strong) NSArray * loadedState;           // its link and code in the document, see stateOfScriptElement:
 @property (strong) NSArray * stateBeforeDownload;
 @property (strong) NSUndoManager * codeUndoManager;
