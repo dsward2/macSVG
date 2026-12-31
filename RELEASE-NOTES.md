@@ -1,5 +1,28 @@
 # macSVG Release Notes
 
+## macSVG v2.0 beta 6 - December 2026
+
+This is a test version. It adds previews to six more utilities and links width and height in more places, and it fixes faults in 2.0 beta 5. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of [2.0 beta 5](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.5), [beta 4](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.4), [beta 3](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.3) and [beta 1](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.1).
+
+Sharing works as in 2.0 beta 3, 4 and 5.
+
+### New
+
+* **Previews in more utilities.** Align and Distribute, Crop to Contents, Round Numbers, Remove Unused IDs, Convert Shapes to Paths and Merge Paths now show the result beside their options before you click Run. The margin and the number of decimals have sliders. All the utilities that come with macSVG now have a preview.
+* **Linked width and height.** The Proportional Width/Height option is now also in Export Images, in the video and GIF export, and for scaling in the Transform editors. A bracket with a link symbol joins the two values while the option is on. The Coordinates editor shows the bracket too.
+* **Unapplied script code.** The script editor asks before it discards code that you typed and did not apply, when you select another script, close the drawing or quit.
+
+### Fixed
+
+* Round Numbers could damage a path or a list of points whose numbers are written without spaces between them, such as "1.999.5".
+* Saving to a server that allows only file transfer (SFTP) and no commands now works, and Save As lists its folders. The file is sent under a temporary name and checked before it replaces the old one.
+* New Folder failed on a server when the path in Save As ended with a file name.
+* The outline no longer offers to drop an element inside a locked group.
+* Polyline and polygon: ending a drawing could remove a real point or leave an extra one.
+* Transform Elements Base Coordinates lost units such as "cm" and "%".
+* Style attribute editor: a semicolon inside quotes or brackets split the declaration.
+* Transform editor: Undo could fail while the cursor was in a value field.
+
 ## macSVG v2.0 beta 5 - December 2026
 
 This is a test version. It repairs Find and the server file preview, and fixes faults in 2.0 beta 4. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of 2.0 beta 4, 2.0 beta 3 and 2.0 beta 1 below.

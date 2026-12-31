@@ -6,6 +6,7 @@ macsvgUtility({
         'url(#id), href, style rule or animation timing refers to. Scripts are not checked, since they ' +
         'are not available to utilities, so documents with scripts are skipped unless you allow them.',
     usesSelection: true,
+    preview: true,
     parameters: [
         {name: 'allowScripts', label: 'Allow documents that have scripts', type: 'boolean', default: false}
     ],

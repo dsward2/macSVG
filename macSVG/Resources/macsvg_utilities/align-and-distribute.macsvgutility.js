@@ -6,6 +6,7 @@ macsvgUtility({
         'them evenly across or down. Select two or more elements first (three or more to distribute). Each ' +
         'element is moved with a transform, so the shapes themselves are not rewritten.',
     usesSelection: true,
+    preview: true,
     parameters: [
         {name: 'action', label: 'Action', type: 'choice', default: 'Align left edges',
             options: ['Align left edges', 'Center horizontally', 'Align right edges', 'Align top edges',

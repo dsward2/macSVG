@@ -9,9 +9,10 @@ macsvgUtility({
         'paths that another element refers to, are left alone. When you cut holes, a place where two holes overlap ' +
         'is filled again.',
     usesSelection: true,
+    preview: true,
     parameters: [
         {name: 'holes', label: 'Cut holes where the paths overlap', type: 'boolean', default: false},
-        {name: 'decimals', label: 'Decimals', type: 'number', default: 3, min: 0, max: 6}
+        {name: 'decimals', label: 'Decimals', type: 'number', default: 3, min: 0, max: 6, slider: [0, 6, 1]}
     ],
 
     run: function (context) {

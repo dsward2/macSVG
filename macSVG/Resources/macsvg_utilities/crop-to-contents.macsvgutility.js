@@ -6,8 +6,10 @@ macsvgUtility({
         'including stroke widths. Elements keep their coordinates and the width and height keep the ' +
         "document's scale. A background rectangle that fills the document counts as part of the drawing.",
     usesSelection: true,
+    preview: true,
     parameters: [
-        {name: 'margin', label: 'Margin (user units)', type: 'number', default: 0, min: 0}
+        {name: 'margin', label: 'Margin (user units)', type: 'number', default: 0, min: 0,
+            slider: [0, 100, 1]}
     ],
 
     run: function (context) {
@@ -40,6 +42,7 @@ macsvgUtility({
         if (oldHeight && !isPercent) {
             set.height = macsvg.formatNumber(height * scaleY) + oldHeight.unit;
         }
-        return {changes: [{target: 'root', set: set}]};
+        return {changes: [{target: 'root', set: set}], message: 'The drawing area is now ' +
+            macsvg.formatNumber(width) + ' by ' + macsvg.formatNumber(height) + ' user units.'};
     }
 });

@@ -8,8 +8,9 @@ macsvgUtility({
         'Shapes with an animation of their size or position (cx, r, width, points and so on) are left alone, ' +
         'because the animation would no longer work.',
     usesSelection: true,
+    preview: true,
     parameters: [
-        {name: 'decimals', label: 'Decimals', type: 'number', default: 3, min: 0, max: 6}
+        {name: 'decimals', label: 'Decimals', type: 'number', default: 3, min: 0, max: 6, slider: [0, 6, 1]}
     ],
 
     run: function (context) {
