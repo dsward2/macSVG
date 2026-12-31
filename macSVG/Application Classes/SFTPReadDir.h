@@ -17,9 +17,14 @@
 
 #import <Foundation/Foundation.h>
 
+// The folder could not be opened. The connection and the login were good.
+extern const NSInteger MacSVGFolderErrorCode;
+
 @interface SFTPReadDir : NSObject
 
-- (NSString *)execSFTPReadDir:(NSString *)hostaddrString port:(NSString *)portString user:(NSString *)usernameString
+// One dictionary for each file, with the keys flags, owner, group, size, dateTime and name. Needs no commands, because some
+// servers allow only SFTP.
+- (NSArray<NSDictionary *> *)execSFTPReadDir:(NSString *)hostaddrString port:(NSString *)portString user:(NSString *)usernameString
         password:(NSString *)passwordString sftppath:(NSString *)sftppathString sftpError:(NSError **)sftpError;
 
 @end

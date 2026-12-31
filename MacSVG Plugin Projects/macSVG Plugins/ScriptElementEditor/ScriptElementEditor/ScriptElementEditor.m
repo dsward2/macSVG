@@ -972,6 +972,10 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     // Keep the user's unapplied edits then, and the place of the insertion point.
     NSString * macsvgid = [scriptElement attributeForName:@"macsvgid"].stringValue;
     NSArray * state = [self stateOfScriptElement:scriptElement];
+    if ([self keepsUnappliedCodeWhenSelecting:scriptElement])
+    {
+        return;
+    }
     if ([macsvgid isEqualToString:self.loadedMacsvgid])
     {
         if ([state isEqualToArray:self.loadedState])
@@ -1048,6 +1052,93 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
     [self scheduleSyntaxCheck];
 
     [self setCodeIsEdited:NO];
+}
+
+//==================================================================================
+//	keepsUnappliedCodeWhenSelecting:
+//==================================================================================
+
+// The panel stays with its script while the user answers what to do with code that was not applied
+- (BOOL)keepsUnappliedCodeWhenSelecting:(NSXMLElement *)scriptElement
+{
+    NSString * macsvgid = [scriptElement attributeForName:@"macsvgid"].stringValue;
+    if ((self.loadedMacsvgid == NULL) || [macsvgid isEqualToString:self.loadedMacsvgid])
+    {
+        self.selectedMacsvgid = NULL;
+        return NO;
+    }
+
+    NSXMLElement * loadedScript = [self.macSVGPluginCallbacks xmlElementForMacsvgid:self.loadedMacsvgid];
+    if (loadedScript != NULL)
+    {
+        self.pluginTargetXMLElement = loadedScript;
+        if (self.isAskingAboutCode || ([self unappliedText] != NULL))
+        {
+            self.selectedMacsvgid = macsvgid;
+            if (self.isAskingAboutCode == NO)
+            {
+                // Not during a click in the outline, which ends in this mode
+                SEL question = @selector(askAboutUnappliedCode);
+                [NSObject cancelPreviousPerformRequestsWithTarget:self selector:question object:NULL];
+                [self performSelector:question withObject:NULL afterDelay:0 inModes:@[NSDefaultRunLoopMode]];
+            }
+            return YES;
+        }
+        self.pluginTargetXMLElement = scriptElement;
+    }
+    self.selectedMacsvgid = NULL;
+    return NO;
+}
+
+//==================================================================================
+//	askAboutUnappliedCode
+//==================================================================================
+
+- (void)askAboutUnappliedCode
+{
+    if ((self.selectedMacsvgid == NULL) || self.isAskingAboutCode)
+    {
+        return;
+    }
+
+    NSString * macsvgid = self.selectedMacsvgid;
+    self.isAskingAboutCode = YES;
+    BOOL showsSelectedScript = YES;
+    if ([self unappliedText] != NULL)
+    {
+        NSString * identifier = [[self targetElement] attributeForName:@"id"].stringValue;
+        NSAlert * alert = [[NSAlert alloc] init];
+        alert.messageText = (identifier.length > 0)
+                ? [NSString stringWithFormat:@"Do you want to apply your changes to the script \u201c%@\u201d?", identifier]
+                : @"Do you want to apply your changes to the script?";
+        alert.informativeText = @"You selected another script. Your changes are not in the document yet. They are lost if you don\u2019t apply them.";
+        [alert addButtonWithTitle:@"Apply"];
+        [alert addButtonWithTitle:@"Cancel"];
+        [alert addButtonWithTitle:@"Don\u2019t Apply"];
+        NSModalResponse response = [alert runModal];
+
+        if (response == NSAlertThirdButtonReturn)
+        {
+            [self setCodeIsEdited:NO];
+        }
+        else
+        {
+            showsSelectedScript = (response == NSAlertFirstButtonReturn) && [self applyUnappliedText];
+        }
+    }
+    self.selectedMacsvgid = NULL;
+    self.isAskingAboutCode = NO;
+
+    NSXMLElement * selectedScript = [self.macSVGPluginCallbacks xmlElementForMacsvgid:macsvgid];
+    if (showsSelectedScript == NO)
+    {
+        [self.macSVGPluginCallbacks selectXMLElement:[self targetElement]];
+    }
+    else if (selectedScript != NULL)
+    {
+        self.pluginTargetXMLElement = selectedScript;
+        [self loadCodeFromTargetElement];
+    }
 }
 
 //==================================================================================

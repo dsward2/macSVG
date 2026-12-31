@@ -18,6 +18,8 @@
 #import "SFTPReadDir.h"
 #import "NetworkSocket.h"
 
+const NSInteger MacSVGFolderErrorCode = 7;
+
 @implementation SFTPReadDir
 
 
@@ -78,7 +80,7 @@
 
 - (void)outputPermissions:(LIBSSH2_SFTP_ATTRIBUTES)attrs resultString:(NSMutableString *)resultString;
 {
-    if (attrs.permissions & LIBSSH2_SFTP_S_IFDIR)
+    if ((attrs.permissions & LIBSSH2_SFTP_S_IFMT) == LIBSSH2_SFTP_S_IFDIR)
     {
         [resultString appendString:@"d"];
     }
@@ -170,17 +172,15 @@
     {
         [resultString appendString:@"-"];
     }
-
-    [resultString appendString:@" "];
 }
 
 
 
 - (void)outputDateTime:(LIBSSH2_SFTP_ATTRIBUTES)attrs resultString:(NSMutableString *)resultString;
 {
-    unsigned long atime = attrs.atime;
+    unsigned long mtime = attrs.mtime;      // when the file was changed, as ls shows it
 
-    NSDate * aDate = [NSDate dateWithTimeIntervalSince1970:atime];
+    NSDate * aDate = [NSDate dateWithTimeIntervalSince1970:mtime];
 
     NSDateComponents *weekdayComponents = [[NSCalendar currentCalendar]
             components:(NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour | NSCalendarUnitMinute)
@@ -246,19 +246,19 @@
     
     time_t yearTime = 60 * 60 * 24 * 365;
     NSString * outputString = NULL;
-    if (currentTime - atime > yearTime)
+    if (currentTime - (time_t)mtime > yearTime)
     {
-        outputString = [NSString stringWithFormat:@"%@ %@ %@ ", monthString, dayString, yearString];
+        outputString = [NSString stringWithFormat:@"%@ %@ %@", monthString, dayString, yearString];
     }
     else
     {
-        outputString = [NSString stringWithFormat:@"%@ %@ %@ ", monthString, dayString, timeString];
+        outputString = [NSString stringWithFormat:@"%@ %@ %@", monthString, dayString, timeString];
     }
     
     [resultString appendString:outputString];
 }
 
-- (NSString *)execSFTPReadDir:(NSString *)hostaddrString port:(NSString *)portString user:(NSString *)usernameString
+- (NSArray<NSDictionary *> *)execSFTPReadDir:(NSString *)hostaddrString port:(NSString *)portString user:(NSString *)usernameString
         password:(NSString *)passwordString sftppath:(NSString *)sftppathString sftpError:(NSError **)sftpError
 {
     //int sock, i, auth_pw = 1;
@@ -298,7 +298,7 @@
     username = [usernameString UTF8String];
     password = [passwordString UTF8String];
     sftppath = [sftppathString UTF8String];
-    NSMutableString * resultString = [NSMutableString string];
+    NSMutableArray<NSDictionary *> * files = [NSMutableArray array];
 
     rc = libssh2_init (0);
     if (rc != 0) {
@@ -391,8 +391,16 @@
         if ((!sftp_handle) && (libssh2_session_last_errno(session) !=
                                LIBSSH2_ERROR_EAGAIN)) {
             fprintf(stderr, "Unable to open dir with SFTP\n");
-            NSString * errorString = [NSString stringWithFormat:@"SFTP open directory failed (%d)", rc];
-            *sftpError = [NSError errorWithDomain:errorString code:7 userInfo:NULL];
+            NSString * errorString = @"The connection to the server was lost.";
+            if (libssh2_session_last_errno(session) == LIBSSH2_ERROR_SFTP_PROTOCOL)
+            {
+                unsigned long reason = libssh2_sftp_last_error(sftp_session);
+                errorString = (reason == LIBSSH2_FX_PERMISSION_DENIED) ? @"Permission denied."
+                        : ((reason == LIBSSH2_FX_NO_SUCH_FILE) || (reason == LIBSSH2_FX_NO_SUCH_PATH))
+                        ? @"There is no such folder on the server." : @"The server could not open the folder.";
+            }
+            *sftpError = [NSError errorWithDomain:@"MacSVGNetworkError" code:MacSVGFolderErrorCode
+                    userInfo:@{NSLocalizedDescriptionKey: errorString}];
             goto shutdown;
         }
     } while (!sftp_handle);
@@ -414,55 +422,25 @@
             /* rc is the length of the file name in the mem
                buffer */
 
-            if(attrs.flags & LIBSSH2_SFTP_ATTR_PERMISSIONS)
+            // a server does not have to tell all of these
+            NSMutableString * flags = [NSMutableString string];
+            [self outputPermissions:attrs resultString:flags];
+            NSMutableString * dateTime = [NSMutableString string];
+            if (attrs.flags & LIBSSH2_SFTP_ATTR_ACMODTIME)
             {
-                /* this should check what permissions it
-                   is and print the output accordingly */
-                //printf("--fix----- ");
-                
-                [self outputPermissions:attrs resultString:resultString];
+                [self outputDateTime:attrs resultString:dateTime];
             }
-            else
-            {
-                //printf("---------- ");
-                [resultString appendString:@"---------- "];
-            }
-
-            if(attrs.flags & LIBSSH2_SFTP_ATTR_UIDGID)
-            {
-                //printf("%4ld %4ld ", attrs.uid, attrs.gid);
-                [resultString appendFormat:@"0 %lu %lu ", attrs.uid, attrs.gid];
-            }
-            else
-            {
-                //printf("   -    - ");
-                [resultString appendString:@"0 0 0 "];
-            }
-
-            if(attrs.flags & LIBSSH2_SFTP_ATTR_SIZE)
-            {
-                //printf("%8" PRIu64 " ", attrs.filesize);
-                [resultString appendFormat:@"%llu ", attrs.filesize];
-            }
-            else
-            {
-                [resultString appendString:@"0 "];
-            }
-
-            if(attrs.flags & LIBSSH2_SFTP_ATTR_ACMODTIME)
-            {
-                //printf("%8" PRIu64 " ", attrs.filesize);
-                [self outputDateTime:attrs resultString:resultString];
-            }
-            else
-            {
-                [resultString appendString:@"0 0 0 "];
-            }
-
-            //printf("%s\n", mem);
+            BOOL hasOwner = (attrs.flags & LIBSSH2_SFTP_ATTR_UIDGID) != 0;
+            BOOL hasSize = (attrs.flags & LIBSSH2_SFTP_ATTR_SIZE) != 0;
             NSString * name = [[NSString alloc] initWithBytes:mem length:rc encoding:NSUTF8StringEncoding] ?:
                     [[NSString alloc] initWithBytes:mem length:rc encoding:NSISOLatin1StringEncoding];
-            [resultString appendFormat:@"%@\n", name];
+
+            [files addObject:@{@"flags": (attrs.flags & LIBSSH2_SFTP_ATTR_PERMISSIONS) ? flags : @"----------",
+                    @"owner": hasOwner ? [NSString stringWithFormat:@"%lu", attrs.uid] : @"",
+                    @"group": hasOwner ? [NSString stringWithFormat:@"%lu", attrs.gid] : @"",
+                    @"size": hasSize ? [NSString stringWithFormat:@"%llu", attrs.filesize] : @"",
+                    @"dateTime": dateTime,
+                    @"name": name}];
         }
         else if (rc == LIBSSH2_ERROR_EAGAIN)
         {
@@ -494,7 +472,7 @@
 finalExit:
     libssh2_exit();
 
-    return resultString;
+    return files;
 }
 
 @end

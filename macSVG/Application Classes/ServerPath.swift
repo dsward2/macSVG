@@ -15,6 +15,12 @@ final class ServerPath: NSObject {
         path.hasPrefix("~/") && path.count > 2 ? String(path.dropFirst(2)) : path
     }
 
+    /// The same for a folder, which can be the home directory itself
+    @objc(transferPathForFolder:)
+    static func transferPath(forFolder path: String) -> String {
+        ["", "~", "~/"].contains(path) ? "." : transferPath(for: path)
+    }
+
     /// The path as one word for the shell of the server, so that spaces, quotes and characters such as `;` and `$`
     /// in it are only a part of the name. A home directory at the start, `~` or `~name`, still works.
     @objc(wordForPath:)
