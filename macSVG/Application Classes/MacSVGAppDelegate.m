@@ -211,6 +211,39 @@ static NSString * const kEmbedStarterLibraryKey = @"EmbedStarterLibrary";
 }
 
 //==================================================================================
+//	applicationShouldTerminate:
+//==================================================================================
+
+// Documents with other changes were asked about already, when they were asked to close
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
+{
+    NSDocumentController * documentController = [NSDocumentController sharedDocumentController];
+    BOOL appliedChanges = NO;
+    for (NSDocument * document in [documentController.documents copy])
+    {
+        if ([document isKindOfClass:[MacSVGDocument class]])
+        {
+            if ([(MacSVGDocument *)document mayCloseWithUnappliedText:&appliedChanges] == NO)
+            {
+                return NSTerminateCancel;
+            }
+        }
+    }
+    if (appliedChanges)
+    {
+        [documentController reviewUnsavedDocumentsWithAlertTitle:nil cancellable:YES delegate:self
+                didReviewAllSelector:@selector(documentController:didReviewAll:contextInfo:) contextInfo:NULL];
+        return NSTerminateLater;
+    }
+    return NSTerminateNow;
+}
+
+- (void)documentController:(NSDocumentController *)documentController didReviewAll:(BOOL)didReviewAll contextInfo:(void *)contextInfo
+{
+    [NSApp replyToApplicationShouldTerminate:didReviewAll];
+}
+
+//==================================================================================
 //	applicationShouldOpenUntitledFile
 //==================================================================================
 

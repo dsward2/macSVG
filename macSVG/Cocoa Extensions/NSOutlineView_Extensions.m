@@ -687,7 +687,6 @@
             
                 [domMouseEventsController endPathDrawing];
 
-                [domMouseEventsController.svgPolylineEditor deleteLastLineInPolyline];
                 [domMouseEventsController endPolylineDrawing];
                 
                 domMouseEventsController.mouseMode = MOUSE_DISENGAGED;

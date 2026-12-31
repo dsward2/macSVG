@@ -70,6 +70,7 @@
         handleDOMElement:(DOMElement *)handleDOMElement;
 
 -(void) deleteLastLineInPolyline;
+- (void)deletePointOfDoubleClick;
 
 @end
 

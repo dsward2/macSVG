@@ -753,37 +753,46 @@
 //	deleteLastLineInPolyline
 //==================================================================================
 
+// Takes away the point that follows the mouse
 -(void) deleteLastLineInPolyline
 {
-    NSUInteger polylinePointsCount = (self.polylinePointsArray).count;
-    
-    /*
-    if (polylinePointsCount > 1)
-    {
-        if (self.polylinePointIndex > 1)
-        {
-            [self.polylinePointsArray removeLastObject];
-            self.polylinePointIndex--;
-            [self updateActivePolylineInDOM];
-        }
-    }
-    */
+    [self deleteLastPoints:1];
+}
 
-    if (polylinePointsCount > 1)
+// The second click of a double click also added a point
+- (void)deletePointOfDoubleClick
+{
+    [self deleteLastPoints:1];
+    
+    // the first click can have been where the last point already was; the last one follows the mouse
+    while (self.polylinePointsArray.count > 2)
     {
-        [self.polylinePointsArray removeLastObject];
-        
-        if (self.polylinePointIndex >= 0)
+        NSUInteger index = self.polylinePointsArray.count - 2;
+        NSDictionary * point = self.polylinePointsArray[index];
+        NSDictionary * pointBefore = self.polylinePointsArray[index - 1];
+        if (([point[@"x"] isEqual:pointBefore[@"x"]] && [point[@"y"] isEqual:pointBefore[@"y"]]) == NO)
         {
-            if (self.polylinePointIndex >= polylinePointsCount)
-            {
-                self.polylinePointIndex = polylinePointsCount - 1;
-            }
+            break;
         }
-        
+        [self deleteLastPoints:1];
+    }
+}
+
+- (void)deleteLastPoints:(NSUInteger)count
+{
+    // A click adds a point to the element only
+    NSString * pointsString = [[svgXMLDOMSelectionManager activeDOMElement] getAttribute:@"points"];
+    if (pointsString.length > 0)
+    {
+        self.polylinePointsArray = [self buildPolylinePointsArrayWithPointsString:pointsString];
+    }
+    
+    if (self.polylinePointsArray.count > count)
+    {
+        [self.polylinePointsArray removeObjectsInRange:NSMakeRange(self.polylinePointsArray.count - count, count)];
+        self.polylinePointIndex = MIN(self.polylinePointIndex, (NSInteger)self.polylinePointsArray.count - 1);
         [self updateActivePolylineInDOM];
     }
-
 }
 
 

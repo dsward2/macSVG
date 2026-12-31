@@ -82,6 +82,12 @@
 // another one now. If the result is YES, someone else made that change: leave the control alone. macSVG shows a notice.
 - (BOOL)keepsTypedValue;
 
+// What the user typed in this editor that is not in the document yet, or nil. macSVG asks about it before closing the document.
+- (NSString *)unappliedText;
+
+// Puts it into the document. Returns NO if that is not possible.
+- (BOOL)applyUnappliedText;
+
 // Override and return a label if this editor is for Plug-Ins menu
 //@property (readonly, copy) NSString *pluginMenuTitle;
 - (NSString *)pluginMenuTitle;

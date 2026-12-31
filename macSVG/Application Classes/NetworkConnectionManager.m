@@ -1638,6 +1638,24 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     NSString * temporaryWord = [MacSVGServerPath wordForPath:temporaryPath];
     NSString * oldWord = [MacSVGServerPath wordForPath:oldPath];
 
+    if (usesSftp)
+    {
+        NSError * sftpError = [[[SFTPUpload alloc] init] execSFTPUploadData:data hostaddr:hostNameString port:portNumberString
+                user:userNameString password:passwordString sftppath:[MacSVGServerPath transferPathForPath:temporaryPath]
+                finalPath:[MacSVGServerPath transferPathForPath:urlFilePath]];
+        if (sftpError.code == MacSVGFileIsMissingErrorCode)
+        {
+            [[[SFTPUpload alloc] init] execSFTPUploadData:nil hostaddr:hostNameString port:portNumberString
+                    user:userNameString password:passwordString sftppath:[MacSVGServerPath transferPathForPath:temporaryPath]
+                    finalPath:[MacSVGServerPath transferPathForPath:urlFilePath]];
+        }
+        if (sftpError != NULL)
+        {
+            *error = sftpError;
+        }
+        return (sftpError == NULL);
+    }
+
     // fails if the folder does not exist or cannot be written
     NSString * makeCommand = [NSString stringWithFormat:@"touch %@", temporaryWord];
     if ([self runServerCommand:makeCommand networkConnectionDictionary:networkConnectionDictionary error:error] == NULL)
@@ -1646,17 +1664,8 @@ NSComparisonResult directoryListingSort(id listing1, id listing2, void *context)
     }
 
     NSString * transferPath = [MacSVGServerPath transferPathForPath:temporaryPath];
-    NSError * uploadError = NULL;
-    if (usesSftp)
-    {
-        uploadError = [[[SFTPUpload alloc] init] execSFTPUploadData:data hostaddr:hostNameString port:portNumberString
-                user:userNameString password:passwordString sftppath:transferPath];
-    }
-    else
-    {
-        uploadError = [[[SCPUpload alloc] init] execSCPUploadData:data hostaddr:hostNameString port:portNumberString
-                user:userNameString password:passwordString scppath:transferPath];
-    }
+    NSError * uploadError = [[[SCPUpload alloc] init] execSCPUploadData:data hostaddr:hostNameString port:portNumberString
+            user:userNameString password:passwordString scppath:transferPath];
 
     if (uploadError == NULL)
     {

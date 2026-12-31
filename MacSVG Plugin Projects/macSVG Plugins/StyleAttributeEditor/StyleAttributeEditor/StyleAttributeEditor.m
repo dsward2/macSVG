@@ -195,6 +195,41 @@
 }
 
 //==================================================================================
+//	declarationsInStyle:
+//==================================================================================
+
+// A semicolon in quotes, in brackets such as url(data:image/png;base64,...) or in a comment does not end a property
+- (NSArray<NSString *> *)declarationsInStyle:(NSString *)style
+{
+    NSRegularExpression * expression = [NSRegularExpression regularExpressionWithPattern:
+            @"\\\\.|/\\*.*?(?:\\*/|$)|\"(?:\\\\.|[^\"\\\\])*(?:\"|$)|'(?:\\\\.|[^'\\\\])*(?:'|$)|[();]| {2,}"
+            options:NSRegularExpressionDotMatchesLineSeparators error:NULL];
+    NSMutableArray<NSString *> * declarations = [NSMutableArray array];
+    NSMutableString * declaration = [NSMutableString string];
+    __block NSUInteger start = 0;
+    __block NSInteger depth = 0;
+    [expression enumerateMatchesInString:style options:0 range:NSMakeRange(0, style.length)
+            usingBlock:^(NSTextCheckingResult * match, NSMatchingFlags flags, BOOL * stop)
+    {
+        [declaration appendString:[style substringWithRange:NSMakeRange(start, match.range.location - start)]];
+        start = NSMaxRange(match.range);
+        NSString * token = [style substringWithRange:match.range];
+        if ([token isEqualToString:@";"] && (depth == 0))
+        {
+            [declarations addObject:[declaration copy]];
+            [declaration setString:@""];
+            return;
+        }
+        if ([token isEqualToString:@"("]) depth++;
+        if ([token isEqualToString:@")"] && (depth > 0)) depth--;
+        [declaration appendString:[token hasPrefix:@"  "] ? @" " : token];
+    }];
+    [declaration appendString:[style substringFromIndex:start]];
+    [declarations addObject:declaration];
+    return declarations;
+}
+
+//==================================================================================
 //	configureStylePropertiesTableView
 //==================================================================================
 
@@ -214,12 +249,7 @@
             NSCharacterSet * whitespaceCharacterSet = [NSCharacterSet whitespaceAndNewlineCharacterSet];
             styleAttributeString = [styleAttributeString stringByTrimmingCharactersInSet:whitespaceCharacterSet];
 
-            while ([styleAttributeString rangeOfString:@"  "].location != NSNotFound)
-            {
-                styleAttributeString = [styleAttributeString stringByReplacingOccurrencesOfString:@"  " withString:@" "];
-            }
-            
-            NSArray * newStylePropertiesArray = [styleAttributeString componentsSeparatedByString:@";"];
+            NSArray * newStylePropertiesArray = [self declarationsInStyle:styleAttributeString];
 
             NSInteger newStylePropertiesArrayCount = newStylePropertiesArray.count;
             

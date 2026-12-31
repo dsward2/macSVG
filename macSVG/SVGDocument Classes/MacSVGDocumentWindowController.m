@@ -2826,14 +2826,12 @@
         case toolModePolyline:
             if (newToolMode != toolModePolyline)
             {
-                [self.svgWebKitController.domMouseEventsController.svgPolylineEditor deleteLastLineInPolyline];
                 [self endPolylineDrawing];
             }
             break;
         case toolModePolygon:
             if (newToolMode != toolModePolygon)
             {
-                [self.svgWebKitController.domMouseEventsController.svgPolylineEditor deleteLastLineInPolyline];
                 [self endPolylineDrawing];
             }
             break;

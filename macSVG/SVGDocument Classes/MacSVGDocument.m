@@ -27,8 +27,10 @@
 #import "AnimationHelperWindowController.h"
 #import "FilterGeneratorWindowController.h"
 #import "macSVG-Swift.h"
+#import "MacSVGPlugin/MacSVGPlugin.h"
 
 @interface MacSVGDocument () <MacSVGSharableDocument>
+@property (copy) NSString * declinedUnappliedText;     // the user chose to close without it
 
 @property(assign) BOOL isJoinedCopy;
 @property(readwrite, strong) MacSVGDocumentSize * documentSize;
@@ -1768,6 +1770,84 @@ height=\"744px\" viewBox=\"0 0 640 744\" preserveAspectRatio=\"xMidYMid meet\">"
     self.lastUndoStep = step;
     self.countOfUndoSteps += 1;
     self.gestureOfLastUndoStep = nil;
+}
+
+//==================================================================================
+//	canCloseDocumentWithDelegate:shouldCloseSelector:contextInfo:
+//==================================================================================
+
+- (void)canCloseDocumentWithDelegate:(id)delegate shouldCloseSelector:(SEL)shouldCloseSelector contextInfo:(void *)contextInfo
+{
+    self.declinedUnappliedText = nil;
+    if ([self mayCloseWithUnappliedText:NULL])
+    {
+        [super canCloseDocumentWithDelegate:delegate shouldCloseSelector:shouldCloseSelector contextInfo:contextInfo];
+    }
+    else if (shouldCloseSelector != NULL)
+    {
+        void (*answer)(id, SEL, NSDocument *, BOOL, void *) = (void *)[delegate methodForSelector:shouldCloseSelector];
+        answer(delegate, shouldCloseSelector, self, NO, contextInfo);
+    }
+}
+
+// Asks about code in the script editor that was not applied. Returns NO if the document should stay open.
+- (BOOL)mayCloseWithUnappliedText:(BOOL *)didApply
+{
+    for (MacSVGPlugin * plugin in [self.macSVGDocumentWindowController.pluginsArray copy])
+    {
+        NSString * text = [plugin unappliedText];
+        if ((text == nil) || [text isEqualToString:self.declinedUnappliedText])
+        {
+            continue;
+        }
+        
+        [self showWindows];
+        NSAlert * alert = [[NSAlert alloc] init];
+        alert.messageText = [NSString stringWithFormat:@"Do you want to apply the script you edited in \u201c%@\u201d?", self.displayName];
+        alert.informativeText = @"Your changes in the script editor are not in the document yet. They are lost if you don\u2019t apply them.";
+        [alert addButtonWithTitle:@"Apply"];
+        [alert addButtonWithTitle:@"Cancel"];
+        [alert addButtonWithTitle:@"Don\u2019t Apply"];
+        NSModalResponse response = [alert runModal];
+        
+        if (response == NSAlertThirdButtonReturn)
+        {
+            self.declinedUnappliedText = text;
+        }
+        else if ((response != NSAlertFirstButtonReturn) || ([self applyUnappliedTextOfPlugin:plugin] == NO))
+        {
+            return NO;
+        }
+        else if (didApply != NULL)
+        {
+            *didApply = YES;
+        }
+    }
+    return YES;
+}
+
+// The document counts as changed when the Undo group ends, and the question about saving comes next. So this cannot
+// wait for the end of the event.
+- (BOOL)applyUnappliedTextOfPlugin:(MacSVGPlugin *)plugin
+{
+    NSUndoManager * undoManager = self.undoManager;
+    BOOL makesGroup = undoManager.groupsByEvent && (undoManager.groupingLevel == 0);
+    if (makesGroup)
+    {
+        undoManager.groupsByEvent = NO;
+        [undoManager beginUndoGrouping];
+    }
+    BOOL applied = [plugin applyUnappliedText];
+    if (makesGroup)
+    {
+        [undoManager endUndoGrouping];
+        undoManager.groupsByEvent = YES;
+        if (applied == NO)
+        {
+            [undoManager undo];     // the group is empty
+        }
+    }
+    return applied;
 }
 
 //==================================================================================
