@@ -98,20 +98,6 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "0E12A5EE1E7E828D005BA053"
-               BuildableName = "ConvertPathsDialog.plugin"
-               BlueprintName = "ConvertPathsDialog"
-               ReferencedContainer = "container:MacSVG Plugin Projects/macSVG Plugins/ConvertPathsDialog/ConvertPathsDialog.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
                BlueprintIdentifier = "0E31630617A871230030D657"
                BuildableName = "CoordinatesAttributeEditor.plugin"
                BlueprintName = "CoordinatesAttributeEditor"
