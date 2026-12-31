@@ -2797,7 +2797,10 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
 
     NSArray * sourceNodes = nil;
     
-    if ((destinationIsDescendent == NO) && (destinationIsBetweenItems == YES))
+    // Nothing can be added to a locked element, or to anything in it
+    BOOL destinationIsLocked = [MacSVGElementLock isLocked:targetNode];
+    
+    if ((destinationIsDescendent == NO) && (destinationIsLocked == NO) && (destinationIsBetweenItems == YES))
     {
         NSString * xmlString = NULL;
         NSString * pasteboardType = NULL;
