@@ -7575,7 +7575,7 @@
 					/usr/lib,
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = "2.0 beta 4";
+				MARKETING_VERSION = "2.0 beta 5";
 				OTHER_CODE_SIGN_FLAGS = "-o library";
 				OTHER_LDFLAGS = "$(inherited)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.arkphone.macsvg;
@@ -7627,7 +7627,7 @@
 					/usr/lib,
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = "2.0 beta 4";
+				MARKETING_VERSION = "2.0 beta 5";
 				OTHER_CODE_SIGN_FLAGS = "-o library";
 				OTHER_LDFLAGS = "$(inherited)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.arkphone.macsvg;
