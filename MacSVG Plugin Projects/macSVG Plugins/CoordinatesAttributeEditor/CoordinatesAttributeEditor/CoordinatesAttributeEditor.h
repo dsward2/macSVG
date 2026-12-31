@@ -8,8 +8,6 @@
 
 #import <MacSVGPlugin/MacSVGPlugin.h>
 
-@class ProportionalLinkView;
-
 @interface CoordinatesAttributeEditor : MacSVGPlugin
 {
     IBOutlet NSTextField * label1;

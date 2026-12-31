@@ -72,7 +72,7 @@
                                         </textFieldCell>
                                     </textField>
                                     <textField hidden="YES" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="27">
-                                        <rect key="frame" x="80" y="143" width="106" height="19"/>
+                                        <rect key="frame" x="80" y="143" width="101" height="19"/>
                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
                                         <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="28">
                                             <font key="font" metaFont="smallSystem"/>
@@ -94,7 +94,7 @@
                                         </textFieldCell>
                                     </textField>
                                     <textField hidden="YES" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="34">
-                                        <rect key="frame" x="80" y="97" width="106" height="19"/>
+                                        <rect key="frame" x="80" y="97" width="101" height="19"/>
                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
                                         <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="35">
                                             <font key="font" metaFont="smallSystem"/>
@@ -116,7 +116,7 @@
                                         </textFieldCell>
                                     </textField>
                                     <textField hidden="YES" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="efh-Jo-hbq">
-                                        <rect key="frame" x="80" y="74" width="106" height="19"/>
+                                        <rect key="frame" x="80" y="74" width="101" height="19"/>
                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
                                         <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="eQT-Ri-58P">
                                             <font key="font" metaFont="smallSystem"/>
@@ -138,7 +138,7 @@
                                         </textFieldCell>
                                     </textField>
                                     <textField hidden="YES" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="tJH-ny-8i7">
-                                        <rect key="frame" x="80" y="51" width="106" height="19"/>
+                                        <rect key="frame" x="80" y="51" width="101" height="19"/>
                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
                                         <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="dYG-8S-ZOe">
                                             <font key="font" metaFont="smallSystem"/>
@@ -160,7 +160,7 @@
                                         </textFieldCell>
                                     </textField>
                                     <textField hidden="YES" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="dB7-63-qgR">
-                                        <rect key="frame" x="80" y="28" width="106" height="19"/>
+                                        <rect key="frame" x="80" y="28" width="101" height="19"/>
                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
                                         <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="DbQ-nu-Di7">
                                             <font key="font" metaFont="smallSystem"/>
@@ -184,7 +184,7 @@
                                         </connections>
                                     </button>
                                     <textField hidden="YES" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="29">
-                                        <rect key="frame" x="80" y="120" width="106" height="19"/>
+                                        <rect key="frame" x="80" y="120" width="101" height="19"/>
                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
                                         <textFieldCell key="cell" controlSize="small" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="30">
                                             <font key="font" metaFont="smallSystem"/>
@@ -197,7 +197,7 @@
                                         </connections>
                                     </textField>
                                     <stepper hidden="YES" horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="nWM-N2-Ibm">
-                                        <rect key="frame" x="192" y="141" width="15" height="22"/>
+                                        <rect key="frame" x="187" y="141" width="15" height="22"/>
                                         <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES"/>
                                         <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="4XV-yI-zcT"/>
                                         <connections>
@@ -206,7 +206,7 @@
                                         </connections>
                                     </stepper>
                                     <stepper hidden="YES" horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="NqD-QI-G2P">
-                                        <rect key="frame" x="192" y="119" width="15" height="22"/>
+                                        <rect key="frame" x="187" y="119" width="15" height="22"/>
                                         <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES"/>
                                         <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="RD6-Bn-QTb"/>
                                         <connections>
@@ -215,7 +215,7 @@
                                         </connections>
                                     </stepper>
                                     <stepper hidden="YES" horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="QPk-eO-QUM">
-                                        <rect key="frame" x="192" y="97" width="15" height="22"/>
+                                        <rect key="frame" x="187" y="97" width="15" height="22"/>
                                         <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES"/>
                                         <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="2xY-x2-DKn"/>
                                         <connections>
@@ -224,7 +224,7 @@
                                         </connections>
                                     </stepper>
                                     <stepper hidden="YES" horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="rzN-p7-NVU">
-                                        <rect key="frame" x="192" y="73" width="15" height="22"/>
+                                        <rect key="frame" x="187" y="73" width="15" height="22"/>
                                         <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES"/>
                                         <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="W9H-5Z-IZo"/>
                                         <connections>
@@ -233,7 +233,7 @@
                                         </connections>
                                     </stepper>
                                     <stepper hidden="YES" horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="BNC-J4-ArA">
-                                        <rect key="frame" x="192" y="49" width="15" height="22"/>
+                                        <rect key="frame" x="187" y="49" width="15" height="22"/>
                                         <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES"/>
                                         <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="T35-GI-WyP"/>
                                         <connections>
@@ -242,7 +242,7 @@
                                         </connections>
                                     </stepper>
                                     <stepper hidden="YES" horizontalHuggingPriority="750" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Whm-0V-MCk">
-                                        <rect key="frame" x="192" y="26" width="15" height="22"/>
+                                        <rect key="frame" x="187" y="26" width="15" height="22"/>
                                         <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES"/>
                                         <stepperCell key="cell" controlSize="small" continuous="YES" alignment="left" maxValue="100" id="P5P-cV-Sgh"/>
                                         <connections>

@@ -35,7 +35,61 @@
 
 - (void)awakeFromNib
 {
+    [self makeProportionalCheckbox];
     [self configureTextFields];
+}
+
+//==================================================================================
+//	makeProportionalCheckbox
+//==================================================================================
+
+- (void)makeProportionalCheckbox
+{
+    if (proportionalCheckbox != NULL)
+    {
+        return;
+    }
+
+    // Scale does not use the third field
+    proportionalCheckbox = [NSButton checkboxWithTitle:@"Proportional x/y" target:self
+            action:@selector(updateProportionalLinkView)];
+    proportionalCheckbox.state = NSControlStateValueOn;
+    [proportionalCheckbox sizeToFit];
+    [proportionalCheckbox setFrameOrigin:NSMakePoint(NSMinX(textValue3.frame), NSMinY(textValue3.frame) + 1)];
+    proportionalCheckbox.autoresizingMask = textValue3.autoresizingMask;
+    [textValue3.superview addSubview:proportionalCheckbox];
+
+    proportionalLinkView = [[ProportionalLinkView alloc] initBesideUpperControl:textValue1 lowerControl:textValue2];
+    [proportionalLinkView setUpperName:@"Scale x" lowerName:@"Scale y"];
+    textValue1.delegate = self;
+    textValue2.delegate = self;
+}
+
+- (void)updateProportionalLinkView
+{
+    BOOL isScale = [transformPopUpButton.titleOfSelectedItem isEqualToString:@"Scale"];
+    proportionalCheckbox.hidden = (isScale == NO);
+    proportionalLinkView.hidden = (isScale == NO) || (proportionalCheckbox.state == NSControlStateValueOff);
+    scaleProportion = NSMakePoint(textValue1.doubleValue, textValue2.doubleValue);
+}
+
+//==================================================================================
+//	controlTextDidChange:
+//==================================================================================
+
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+    NSTextField * field = notification.object;
+    if (proportionalLinkView.hidden || (field.stringValue.length == 0))
+    {
+        return;
+    }
+    BOOL xChanged = (field == textValue1);
+    NSTextField * linkedField = xChanged ? textValue2 : textValue1;
+    double value = [ProportionalLinkView valueLinkedToValue:field.doubleValue
+            startValue:(xChanged ? scaleProportion.x : scaleProportion.y)
+            linkedStartValue:(xChanged ? scaleProportion.y : scaleProportion.x) linkedValue:linkedField.doubleValue];
+    linkedField.stringValue = [NSString stringWithFormat:@"%.6g", value];
 }
 
 //==================================================================================
@@ -117,6 +171,8 @@
 
     textLabel3.hidden = hideValue3;
     textValue3.hidden = hideValue3;
+
+    [self updateProportionalLinkView];
 }
 
 //==================================================================================
