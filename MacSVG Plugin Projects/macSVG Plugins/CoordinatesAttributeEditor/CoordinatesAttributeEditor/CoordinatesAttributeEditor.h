@@ -8,6 +8,8 @@
 
 #import <MacSVGPlugin/MacSVGPlugin.h>
 
+@class ProportionalLinkView;
+
 @interface CoordinatesAttributeEditor : MacSVGPlugin
 {
     IBOutlet NSTextField * label1;
@@ -40,6 +42,7 @@
 
     IBOutlet NSButton * proportionalWidthHeightCheckboxButton;
     IBOutlet NSTextField * unitIncrement;
+    ProportionalLinkView * proportionalLinkView;    // beside fields 3 and 4
 
     float viewBoxMinX;
     float viewBoxMinY;
