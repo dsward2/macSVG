@@ -93,7 +93,7 @@
 	id aTableView = aNotification.object;
     if (aTableView == networkFileBrowserTableView)
     {
-        //
+        [self showNetworkFilePreviewMessage:@""];       // the preview was for the row selected before
     }
     else if (aTableView == saveNetworkDirectoryBrowserTableView)
     {
@@ -604,6 +604,98 @@
 
 - (IBAction)networkFileBrowserPreviewFileButtonAction:(id)sender
 {
+    NSInteger rowIndex = networkFileBrowserTableView.selectedRow;
+    NSDictionary * listing = ((rowIndex >= 0) && (rowIndex < (NSInteger)self.networkFileDirectoryArray.count)) ?
+            self.networkFileDirectoryArray[rowIndex] : NULL;
+    NSString * name = listing[@"name"];
+    
+    if ([listing[@"flags"] hasPrefix:@"d"] || ([@[@"svg", @"svgz"] containsObject:name.pathExtension.lowercaseString] == NO))
+    {
+        [self showNetworkFilePreviewMessage:@"Select an SVG file in the list, then click Preview File."];
+        return;
+    }
+    
+    [self showNetworkFilePreviewMessage:@""];
+    networkFileBrowserLabelTextField.stringValue = @"Loading preview\u2026";
+    [networkFileBrowserLabelTextField display];
+    
+    NSError * error = NULL;
+    NSData * data = [self dataOfNetworkFileNamed:name error:&error];
+    networkFileBrowserLabelTextField.stringValue = @"SVG file preview";
+    
+    if ((data == NULL) || (error != NULL))      // a failed download can also return empty data
+    {
+        [self showNetworkError:error message:[NSString stringWithFormat:
+                @"macSVG could not load a preview of \u201c%@\u201d.", name]];
+        return;
+    }
+    
+    const unsigned char * bytes = data.bytes;
+    if ((data.length > 2) && (bytes[0] == 0x1f) && (bytes[1] == 0x8b))
+    {
+        data = [self gzipInflate:data];
+    }
+    
+    NSXMLDocument * document = (data.length > 0) ? [MacSVGLongValueReader documentWithData:data
+            options:NSXMLNodeLoadExternalEntitiesNever forOutline:NO error:NULL] : NULL;
+    NSXMLElement * rootElement = document.rootElement;
+    if (([rootElement.localName isEqualToString:@"svg"] == NO)
+            || ([rootElement.URI isEqualToString:@"http://www.w3.org/2000/svg"] == NO))
+    {
+        [self showNetworkFilePreviewMessage:@"This file cannot be shown, because it is not a complete SVG document."];
+        return;
+    }
+    
+    // As an <img>, a file from a server runs no scripts and loads nothing else
+    [self showNetworkFilePreviewHTML:[NSString stringWithFormat:
+            @"<img style='position:absolute;left:0;top:0;width:100%%;height:100%%;object-fit:contain' "
+            "src='data:image/svg+xml;base64,%@'>", [data base64EncodedStringWithOptions:0]]];
+}
+
+//==================================================================================
+//	dataOfNetworkFileNamed:error:
+//==================================================================================
+
+- (NSData *)dataOfNetworkFileNamed:(NSString *)name error:(NSError **)error
+{
+    NSDictionary * connection = self.workingConnectionDictionary;
+    NSString * path = [MacSVGServerPath transferPathForPath:
+            [connection[@"urlFilePath"] stringByAppendingPathComponent:name]];
+    
+    if ([connection[@"connectionType"] isEqualToString:@"SSH Connection"])
+    {
+        return [[[SCPDownload alloc] init] execSCPDownloadHostaddr:connection[@"hostName"] port:connection[@"portNumber"]
+                user:connection[@"userName"] password:connection[@"password"] scppath:path sshError:error];
+    }
+    
+    return [[[SFTPDownload alloc] init] execSFTPDownloadHostaddr:connection[@"hostName"] port:connection[@"portNumber"]
+            user:connection[@"userName"] password:connection[@"password"] sftppath:path sftpError:error];
+}
+
+//==================================================================================
+//	showNetworkFilePreviewMessage:
+//==================================================================================
+
+- (void)showNetworkFilePreviewMessage:(NSString *)message
+{
+    [self showNetworkFilePreviewHTML:[NSString stringWithFormat:
+            @"<p style='font:12px -apple-system;color:#555;text-align:center;padding:40px 10px'>%@</p>", message]];
+}
+
+- (void)showNetworkFilePreviewHTML:(NSString *)html
+{
+    [networkFileBrowserPreviewWebView.mainFrame loadHTMLString:[NSString stringWithFormat:
+            @"<!DOCTYPE html><body style='margin:0;background:white;overflow:hidden'>%@</body>", html] baseURL:nil];
+}
+
+//==================================================================================
+//	setNetworkFileDirectoryArray:
+//==================================================================================
+
+- (void)setNetworkFileDirectoryArray:(NSArray *)networkFileDirectoryArray
+{
+    _networkFileDirectoryArray = networkFileDirectoryArray;
+    [self showNetworkFilePreviewMessage:@""];       // another folder, or the window closes
 }
 
 //==================================================================================
