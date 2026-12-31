@@ -405,14 +405,14 @@ Gw
         <window title="Window" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" restorable="NO" releasedWhenClosed="NO" visibleAtLaunch="NO" frameAutosaveName="" animationBehavior="default" id="VLS-7i-fiK">
             <windowStyleMask key="styleMask" titled="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
-            <rect key="contentRect" x="196" y="240" width="482" height="251"/>
+            <rect key="contentRect" x="196" y="240" width="482" height="277"/>
             <rect key="screenRect" x="0.0" y="0.0" width="1920" height="1055"/>
             <view key="contentView" id="MvP-o3-3fe">
-                <rect key="frame" x="0.0" y="0.0" width="482" height="251"/>
+                <rect key="frame" x="0.0" y="0.0" width="482" height="277"/>
                 <autoresizingMask key="autoresizingMask"/>
                 <subviews>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Amr-F9-7oS">
-                        <rect key="frame" x="104" y="189" width="44" height="17"/>
+                        <rect key="frame" x="104" y="215" width="44" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Width:" id="nqf-pb-X1l">
                             <font key="font" metaFont="system"/>
@@ -421,7 +421,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Wfa-qv-SdS">
-                        <rect key="frame" x="100" y="157" width="48" height="17"/>
+                        <rect key="frame" x="100" y="183" width="48" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Height:" id="fcq-G8-QLt">
                             <font key="font" metaFont="system"/>
@@ -457,7 +457,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="wLL-AE-7g5">
-                        <rect key="frame" x="154" y="186" width="96" height="22"/>
+                        <rect key="frame" x="154" y="212" width="96" height="22"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="BXd-uf-QMU">
                             <font key="font" metaFont="system"/>
@@ -466,7 +466,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <textField verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="fTC-Bg-yS1">
-                        <rect key="frame" x="154" y="154" width="96" height="22"/>
+                        <rect key="frame" x="154" y="180" width="96" height="22"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" selectable="YES" editable="YES" sendsActionOnEndEditing="YES" state="on" borderStyle="bezel" drawsBackground="YES" id="cnt-6I-XLG">
                             <font key="font" metaFont="system"/>
@@ -527,7 +527,7 @@ Gw
                         </connections>
                     </button>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="puc-J2-IV7">
-                        <rect key="frame" x="256" y="157" width="208" height="17"/>
+                        <rect key="frame" x="270" y="183" width="206" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Height should be an even number" id="fqF-VR-aRw">
                             <font key="font" metaFont="system"/>
@@ -536,7 +536,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="d3Y-7i-cMv">
-                        <rect key="frame" x="256" y="188" width="199" height="17"/>
+                        <rect key="frame" x="270" y="214" width="203" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Width should be a multiple of 16" id="3H2-PE-6zg">
                             <font key="font" metaFont="system"/>
@@ -545,7 +545,7 @@ Gw
                         </textFieldCell>
                     </textField>
                     <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="IgQ-M8-Z0S">
-                        <rect key="frame" x="136" y="224" width="211" height="17"/>
+                        <rect key="frame" x="136" y="250" width="211" height="17"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Generate HTML5 MPEG-4 Video" id="AuY-W8-eVR">
                             <font key="font" metaFont="systemBold"/>

@@ -63,7 +63,7 @@
 - (void)selectTransformToolMode:(NSInteger)mode;
 @end
 
-@interface MacSVGDocumentWindowController ()
+@interface MacSVGDocumentWindowController () <NSTextFieldDelegate>
 {
     NSButton * mcpIndicatorButton;
     id modifierKeyMonitor;      // local NSEvent monitor, switches the magnifier cursor when Option changes
@@ -71,6 +71,9 @@
 
 @property (strong) MacSVGToolSettingsPopover * toolSettingsPopover;    // made when first shown
 @property (strong) MacSVGExportImagesSheet * exportImagesSheet;    // while images are exported
+@property (strong) NSButton * videoProportionalCheckbox;            // width and height change together
+@property (strong) ProportionalLinkView * videoProportionalLinkView;
+@property (assign) NSSize videoProportion;                          // the size that gives the proportion
 
 @end
 
@@ -5003,6 +5006,9 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     self.videoWidthTextField.stringValue = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"width"]];
     self.videoHeightTextField.stringValue = [self exportSizeStringForSVGLength:[documentElement getAttribute:@"height"]];
     
+    [self makeVideoProportionalCheckbox];
+    [self updateVideoProportionalLinkView:nil];
+
     self.videoStartTimeTextField.stringValue = @"0.0";
     [self applyDefaultExportLengthToField:self.videoEndTimeTextField];
     
@@ -5016,6 +5022,67 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
                     toType:(animatedGIF ? @"com.compuserve.gif" : @"public.mpeg-4")];
         }
     }];
+}
+
+//==================================================================================
+//	makeVideoProportionalCheckbox
+//==================================================================================
+
+- (void)makeVideoProportionalCheckbox
+{
+    if (self.videoProportionalCheckbox != nil)
+    {
+        return;
+    }
+
+    NSView * container = self.videoHeightTextField.superview;
+    NSButton * checkbox = [NSButton checkboxWithTitle:@"Proportional Width/Height" target:self
+            action:@selector(updateVideoProportionalLinkView:)];
+    checkbox.state = NSControlStateValueOn;
+    [checkbox sizeToFit];
+    [checkbox setFrameOrigin:NSMakePoint(NSMinX(self.videoHeightTextField.frame), NSMinY(self.videoHeightTextField.frame) - 26)];
+    checkbox.autoresizingMask = self.videoHeightTextField.autoresizingMask;
+    [container addSubview:checkbox];
+    self.videoProportionalCheckbox = checkbox;
+
+    // The app does not link to the plug-in framework, which comes with the plug-ins
+    self.videoProportionalLinkView = [[NSClassFromString(@"ProportionalLinkView") alloc] initBesideUpperControl:self.videoWidthTextField
+            lowerControl:self.videoHeightTextField];
+    [self.videoProportionalLinkView setUpperName:@"Width" lowerName:@"Height"];
+    self.videoWidthTextField.delegate = self;
+    self.videoHeightTextField.delegate = self;
+}
+
+- (IBAction)updateVideoProportionalLinkView:(id)sender
+{
+    self.videoProportionalLinkView.hidden = (self.videoProportionalCheckbox.state == NSControlStateValueOff);
+    self.videoProportion = NSMakeSize(self.videoWidthTextField.integerValue, self.videoHeightTextField.integerValue);
+}
+
+//==================================================================================
+//	controlTextDidChange:
+//==================================================================================
+
+- (void)controlTextDidChange:(NSNotification *)notification
+{
+    NSTextField * field = notification.object;
+    BOOL widthChanged = (field == self.videoWidthTextField);
+    if ((widthChanged == NO) && (field != self.videoHeightTextField))
+    {
+        return;
+    }
+
+    NSSize proportion = self.videoProportion;
+    NSInteger pixels = field.integerValue;
+    if (self.videoProportionalLinkView.hidden || (pixels <= 0) || (proportion.width <= 0) || (proportion.height <= 0))
+    {
+        return;
+    }
+    double value = pixels * (widthChanged ? proportion.height / proportion.width : proportion.width / proportion.height);
+    NSInteger step = _exportingAnimatedGIF ? 1 : 2;     // MPEG-4 video needs even numbers
+    NSInteger linkedPixels = MAX(lround(value / step) * step, step);
+    (widthChanged ? self.videoHeightTextField : self.videoWidthTextField).stringValue =
+            [NSString stringWithFormat:@"%ld", (long)linkedPixels];
 }
 
 //==================================================================================
