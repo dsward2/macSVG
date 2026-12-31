@@ -2936,7 +2936,7 @@
     
     NSOutlineView * svgXmlOutlineView = self.xmlOutlineController.xmlOutlineView;
     
-    if (self.editorUIFrameController.isShowingChangesOfOthers == NO)     // someone may be typing
+    if ((self.editorUIFrameController.isShowingChangesOfOthers == NO) && (outlinePane.isSearching == NO))     // someone may be typing
     {
         [svgXmlOutlineView.window makeFirstResponder:svgXmlOutlineView];
     }
@@ -4342,7 +4342,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)findElement:(id)sender
 {
-    [outlinePane.searchField.window makeFirstResponder:outlinePane.searchField];
+    [outlinePane showSearchField];
 }
 
 //==================================================================================
@@ -4351,7 +4351,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 
 - (IBAction)findNextElement:(id)sender
 {
-    [outlinePane.searchField.window makeFirstResponder:outlinePane.searchField];
+    [outlinePane showSearchField];
 
     NSString * svgSearchText = outlinePane.searchField.stringValue;
     
@@ -4376,8 +4376,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         }
     }
 
-    foundElement = [self searchElementsInParent:rootElement forString:svgSearchText
-            findAfterElement:findAfterElement];
+    foundElement = [self elementContainingString:svgSearchText afterElement:findAfterElement ?: rootElement];
     
     if (foundElement != NULL)
     {
@@ -4386,7 +4385,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     }
     else
     {
-        [self.xmlOutlineController.xmlOutlineView deselectAll:self];
+        [self.xmlOutlineController.xmlOutlineView selectRowIndexes:[NSIndexSet indexSet] byExtendingSelection:NO];
     }
 }
 
@@ -4411,7 +4410,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     }
     else
     {
-        foundElement = [self searchElementsInParent:rootElement forString:svgSearchText findAfterElement:NULL];
+        foundElement = [self elementContainingString:svgSearchText afterElement:rootElement];
     }
     
     if (foundElement != NULL)
@@ -4421,7 +4420,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     }
     else
     {
-        [self.xmlOutlineController.xmlOutlineView deselectAll:self];
+        // deselectAll: would also change the tool, and take the focus out of the search field
+        [self.xmlOutlineController.xmlOutlineView selectRowIndexes:[NSIndexSet indexSet] byExtendingSelection:NO];
     }
 }
 
@@ -4469,78 +4469,20 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
 }
 
 //==================================================================================
-// searchElementsInParent:forString:
+// elementContainingString:afterElement:
 //==================================================================================
 
-- (NSXMLElement *)searchElementsInParent:(NSXMLElement *)parentElement
-        forString:(NSString *)searchString findAfterElement:(NSXMLElement *)findAfterElement
+// The next one in the order of the drawing, also after the end of a group
+- (NSXMLElement *)elementContainingString:(NSString *)searchString afterElement:(NSXMLElement *)element
 {
-    NSXMLElement * foundElement = NULL;
-    BOOL previousElementWasFound = NO;
-    
-    if (findAfterElement == NULL)
+    for (NSXMLNode * node = element.nextNode; node != NULL; node = node.nextNode)
     {
-        previousElementWasFound = YES;
-    }
-    
-    if (parentElement == findAfterElement)
-    {
-        previousElementWasFound = YES;
-    }
-    
-    NSArray * childNodes = parentElement.children;
-    for (NSXMLNode * aChildNode in childNodes)
-    {
-        if (aChildNode.kind == NSXMLElementKind)
+        if ((node.kind == NSXMLElementKind) && [self searchInElement:(NSXMLElement *)node forString:searchString])
         {
-            NSXMLElement * childElement = (NSXMLElement *)aChildNode;
-            
-            if (previousElementWasFound == YES)
-            {
-                BOOL result = [self searchInElement:childElement forString:searchString];
-                
-                if (result == YES)
-                {
-                    foundElement = childElement;
-                    break;
-                }
-                else
-                {
-                    foundElement = [self searchElementsInParent:childElement forString:searchString
-                            findAfterElement:NULL];   // recursive search
-                    if (foundElement != NULL)
-                    {
-                        break;
-                    }
-                }
-            }
-            else
-            {
-                if (childElement == findAfterElement)
-                {
-                    previousElementWasFound = YES;
-                    
-                    foundElement = [self searchElementsInParent:childElement forString:searchString
-                            findAfterElement:NULL];   // recursive search
-                    if (foundElement != NULL)
-                    {
-                        break;
-                    }
-                }
-                else
-                {
-                    foundElement = [self searchElementsInParent:childElement forString:searchString
-                            findAfterElement:findAfterElement];   // recursive search
-                    if (foundElement != NULL)
-                    {
-                        break;
-                    }
-                }
-            }
+            return (NSXMLElement *)node;
         }
     }
-    
-    return foundElement;
+    return NULL;
 }
 
 //==================================================================================
