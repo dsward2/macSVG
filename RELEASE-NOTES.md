@@ -1,5 +1,28 @@
 # macSVG Release Notes
 
+## macSVG v2.0 beta 5 - December 2026
+
+This is a test version. It repairs Find and the server file preview, and fixes faults in 2.0 beta 4. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of 2.0 beta 4, 2.0 beta 3 and 2.0 beta 1 below.
+
+Sharing works as in 2.0 beta 3 and beta 4, and these versions can share a drawing with each other.
+
+### New
+
+* **Size of the drawing.** The title of a document window shows how large the SVG file is, such as "drawing.svg (24 KB)". The size follows your changes after a moment.
+* **Find in the outline.** Edit > Find > Find… now shows its search field, above the outline. Before, the field was hidden behind other controls. Press Escape to close it; the element it found stays selected.
+* **Preview File.** When you open a drawing with File > Open With Network Connection…, the Preview File button in the file browser now shows the selected SVG or SVGZ file. Before, it did nothing.
+
+### Fixed
+
+* Find: on macOS 14, macSVG could freeze when you typed something that was not found and then pressed Command-Z.
+* Find Next stopped after the last match inside a group. It now goes on with the rest of the drawing.
+* Drawings with embedded pictures of more than about 5 MB took very long to open.
+* Image editor: an embedded picture showed the picture of the element selected before, and Set could put that one into the drawing.
+* Remove did nothing for path shape animations and for animations of text on a path.
+* The editor panel closed after Undo and Redo, and after a color stop was added or deleted.
+* Crosshair tool: the tool and its point handles went away after Undo and Redo.
+* The rulers could be drawn wrong after the window changed its size, for example with the green button.
+
 ## macSVG v2.0 beta 4 - December 2026
 
 This is a test version. It fixes drawing and path editing faults in 2.0 beta 3. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of 2.0 beta 3 and 2.0 beta 1 below.
