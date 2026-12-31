@@ -153,4 +153,7 @@
 - (void)saveDocumentAs:(id)sender;
 
 
+// Asks, if the script editor has code that was not applied. didApply can be NULL.
+- (BOOL)mayCloseWithUnappliedText:(BOOL *)didApply;
+
 @end

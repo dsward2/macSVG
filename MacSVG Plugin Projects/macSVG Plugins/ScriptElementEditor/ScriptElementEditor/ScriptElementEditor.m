@@ -2585,6 +2585,37 @@ static NSString * const kEmbedMarkerPrefix = @"/* macSVG embedded library: ";
 }
 
 //==================================================================================
+//	unappliedText
+//==================================================================================
+
+- (NSString *)unappliedText
+{
+    NSXMLElement * scriptElement = [self targetElement];
+    if ((self.codeIsEdited == NO) || (scriptElement == NULL))
+    {
+        return nil;
+    }
+    if ([self isLibraryMode])
+    {
+        NSString * url = self.urlTextField.stringValue;
+        BOOL isLinked = (self.embedCheckBox.state == NSControlStateValueOff)
+                && [url isEqualToString:[self hrefAttributeNodeForElement:scriptElement].stringValue];
+        return isLinked ? nil : url;
+    }
+    // typed and taken back
+    NSString * code = self.codeTextView.string;
+    BOOL isInDocument = ([self hrefAttributeNodeForElement:scriptElement] == NULL)
+            && [code isEqualToString:[self scriptCodeForElement:scriptElement]];
+    return isInDocument ? nil : [code copy];
+}
+
+- (BOOL)applyUnappliedText
+{
+    [self applyAction:nil];
+    return (self.codeIsEdited == NO);      // embedding a library first downloads it
+}
+
+//==================================================================================
 //	revertAction:
 //==================================================================================
 

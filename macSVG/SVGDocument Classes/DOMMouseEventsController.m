@@ -649,6 +649,8 @@
         if ((macSVGDocumentWindowController.currentToolMode == toolModePolyline) ||
                 (macSVGDocumentWindowController.currentToolMode == toolModePolygon))
         {
+            // Only here, because ending a drawing selects it and changes the tool, which end it again
+            [self.svgPolylineEditor deleteLastLineInPolyline];
             self.mouseMode = MOUSE_DISENGAGED;
 
             DOMElement * polylineElement = [self.svgXMLDOMSelectionManager activeDOMElement];
@@ -3626,7 +3628,10 @@
 
     if ((currentToolMode == toolModePolyline) || (currentToolMode == toolModePolygon) || (currentToolMode == toolModePath))
     {
-        [self.svgPolylineEditor deleteLastLineInPolyline];
+        if ((currentToolMode != toolModePath) && (self.mouseMode == MOUSE_HOVERING))
+        {
+            [self.svgPolylineEditor deletePointOfDoubleClick];
+        }
         [self.svgPathEditor deleteLastSegmentInPath];
 
         [self endPathDrawing];

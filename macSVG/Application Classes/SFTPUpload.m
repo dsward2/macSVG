@@ -84,9 +84,28 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
 }
 
 
+static NSError * uploadError(NSString * message, LIBSSH2_SESSION * session, LIBSSH2_SFTP * sftp_session)
+{
+    if (libssh2_session_last_errno(session) != LIBSSH2_ERROR_SFTP_PROTOCOL)
+    {
+        message = @"The connection to the server was lost.";
+    }
+    else
+    {
+        NSDictionary * reasons = @{@(LIBSSH2_FX_NO_SUCH_FILE): @"No such file or folder.", @(LIBSSH2_FX_NO_SUCH_PATH): @"No such file or folder.",
+                @(LIBSSH2_FX_PERMISSION_DENIED): @"Permission denied.", @(LIBSSH2_FX_WRITE_PROTECT): @"Permission denied.",
+                @(LIBSSH2_FX_NO_SPACE_ON_FILESYSTEM): @"The server is full.", @(LIBSSH2_FX_QUOTA_EXCEEDED): @"The server is full."};
+        NSString * reason = reasons[@(libssh2_sftp_last_error(sftp_session))];
+        message = (reason != nil) ? [NSString stringWithFormat:@"%@ %@", message, reason] : message;
+    }
+    return [NSError errorWithDomain:@"MacSVGNetworkError" code:12 userInfo:@{NSLocalizedDescriptionKey: message}];
+}
+
+const NSInteger MacSVGFileIsMissingErrorCode = 13;
+
 - (NSError *)execSFTPUploadData:(NSData *)fileData hostaddr:(NSString *)hostaddrString port:(NSString *)portString
         user:(NSString *)usernameString password:(NSString *)passwordString
-        sftppath:(NSString *)sftppathString
+        sftppath:(NSString *)sftppathString finalPath:(NSString *)finalPathString
 {
     //int sock, i, auth_pw = 1;
     int sock, auth_pw = 1;
@@ -240,6 +259,15 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
         }
     } while (!sftp_session);
 
+    if (fileData == nil)
+    {
+        const char * oldFile = [finalPathString stringByAppendingString:@"~"].UTF8String;
+        while (libssh2_sftp_rename(sftp_session, oldFile, finalPathString.UTF8String) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+        while (libssh2_sftp_unlink(sftp_session, sftppath) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+        libssh2_sftp_shutdown(sftp_session);
+        goto shutdown;
+    }
+
     fprintf(stderr, "libssh2_sftp_open()!\n");
     /* Request a file via SFTP */
     do {
@@ -255,19 +283,7 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
         {
             //fprintf(stderr, "Unable to open file with SFTP\n");
             //goto shutdown;
-            char * errorMsg = NULL;
-            int errorMsgLength = 0;
-            int want_buf = 0;
-            int errorInt = libssh2_session_last_error(session, &errorMsg,
-                    &errorMsgLength, want_buf);
-            NSString * sshErrorString = @(errorMsg);
-            
-            NSLog(@"Unable to open SFTP output file: %@, %d",
-                    sshErrorString, errorInt);
-            
-            NSString * errorString = [NSString stringWithFormat:@"Unable to open SFTP output file: %@, %d",
-                    sshErrorString, libssh2_session_last_errno(session)];
-            resultError = [NSError errorWithDomain:errorString code:9 userInfo:NULL];
+            resultError = uploadError(@"The file could not be made on the server.", session, sftp_session);
             goto shutdown;
         }
     } while (!sftp_handle);
@@ -365,6 +381,16 @@ static int waitsocket(int socket_fd, LIBSSH2_SESSION *session)
         NSString * errorString = [NSString stringWithFormat:@"SFTP close error (%d)", rc];
         resultError = [NSError errorWithDomain:errorString code:11 userInfo:NULL];
     }
+    
+    if (resultError == NULL)
+    {
+        resultError = [self giveFileAtPath:sftppathString finalPath:finalPathString size:fileData.length
+                session:session sftp:sftp_session socket:sock];
+    }
+    else
+    {
+        while (libssh2_sftp_unlink(sftp_session, sftppath) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+    }
     libssh2_sftp_shutdown(sftp_session);
 
 shutdown:
@@ -387,5 +413,59 @@ finalExit:
     return resultError;
 }
 
+// Leaves the server as it was if it fails
+- (NSError *)giveFileAtPath:(NSString *)path finalPath:(NSString *)finalPath size:(NSUInteger)size
+        session:(LIBSSH2_SESSION *)session sftp:(LIBSSH2_SFTP *)sftp_session socket:(int)sock
+{
+    const char * newFile = path.UTF8String;
+    const char * file = finalPath.UTF8String;
+    const char * oldFile = [finalPath stringByAppendingString:@"~"].UTF8String;
+    NSError * error = NULL;
+    BOOL keptOldFile = NO;
+    int rc;
+
+    // Ask for the size, because not every server tells when it could not write all of the file
+    LIBSSH2_SFTP_ATTRIBUTES attributes = {0};
+    while ((rc = libssh2_sftp_stat(sftp_session, newFile, &attributes)) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+    if (rc != 0)
+    {
+        error = uploadError(@"The file did not arrive on the server.", session, sftp_session);
+    }
+    else if ((attributes.flags & LIBSSH2_SFTP_ATTR_SIZE) && (attributes.filesize != size))
+    {
+        error = [NSError errorWithDomain:@"MacSVGNetworkError" code:5
+                userInfo:@{NSLocalizedDescriptionKey: @"The file did not arrive complete on the server. Check that the server is not full."}];
+    }
+
+    if (error == NULL)
+    {
+        // There is no present file if the name is new. Renaming does not replace a file.
+        while ((rc = libssh2_sftp_stat(sftp_session, file, &attributes)) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+        if (rc == 0)
+        {
+            while (libssh2_sftp_unlink(sftp_session, oldFile) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+            while ((rc = libssh2_sftp_rename(sftp_session, file, oldFile)) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+            keptOldFile = (rc == 0);
+        }
+
+        while ((rc = libssh2_sftp_rename(sftp_session, newFile, file)) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+        if (rc == 0)
+        {
+            return NULL;
+        }
+        error = uploadError(@"The server could not give the file its name.", session, sftp_session);
+    }
+
+    if (keptOldFile)
+    {
+        while ((rc = libssh2_sftp_rename(sftp_session, oldFile, file)) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+        if (rc != 0)
+        {
+            return [NSError errorWithDomain:@"MacSVGNetworkError" code:MacSVGFileIsMissingErrorCode userInfo:error.userInfo];
+        }
+    }
+    while (libssh2_sftp_unlink(sftp_session, newFile) == LIBSSH2_ERROR_EAGAIN) waitsocket(sock, session);
+    return error;
+}
 
 @end

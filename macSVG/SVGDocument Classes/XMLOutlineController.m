@@ -3461,10 +3461,12 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
 {
     if (self.macSVGDocumentWindowController.creatingNewElement == NO)
     {
+        BOOL isDrawing = (self.macSVGDocumentWindowController.svgWebKitController.domMouseEventsController.mouseMode == MOUSE_HOVERING);
+        NSArray * nodesToSelect = [self selectedNodes];
+        
         if ((self.macSVGDocumentWindowController.currentToolMode == toolModePolyline) ||
                 (self.macSVGDocumentWindowController.currentToolMode == toolModePolygon))
         {
-            [self.macSVGDocumentWindowController.svgWebKitController.domMouseEventsController.svgPolylineEditor deleteLastLineInPolyline];
             [self.macSVGDocumentWindowController endPolylineDrawing];
             [self.macSVGDocumentWindowController setCurrentToolMode:toolModeArrowCursor];   // note - calls setCurrentToolMode, not setToolMode
         }
@@ -3472,6 +3474,18 @@ static NSString * GenerateUniqueFileNameAtPath(NSString *path, NSString *basenam
         {
             [self.macSVGDocumentWindowController endPathDrawing];
             [self.macSVGDocumentWindowController setCurrentToolMode:toolModeArrowCursor];   // note - calls setCurrentToolMode, not setToolMode
+        }
+        
+        if (isDrawing && ([nodesToSelect isEqualToArray:[self selectedNodes]] == NO))
+        {
+            // Ending the drawing selected the new shape
+            NSMutableIndexSet * rows = [NSMutableIndexSet indexSet];
+            for (NSXMLNode * node in nodesToSelect)
+            {
+                NSInteger row = [self.xmlOutlineView rowForItem:node];
+                if (row >= 0) [rows addIndex:row];
+            }
+            [self.xmlOutlineView selectRowIndexes:rows byExtendingSelection:NO];
         }
     }
     

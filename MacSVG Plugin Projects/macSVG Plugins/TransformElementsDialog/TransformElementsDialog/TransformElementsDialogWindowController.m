@@ -9,11 +9,14 @@
 #import "TransformElementsDialogWindowController.h"
 #import "TransformElementsDialog.h"
 #import "MacSVGPlugin/MacSVGPluginCallbacks.h"
+#import <JavaScriptCore/JavaScriptCore.h>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 @interface TransformElementsDialogWindowController ()
+
+@property (strong) DOMElement * domElement;     // of the element that is being changed
 
 @end
 
@@ -147,6 +150,7 @@
     for (NSDictionary * selectedElement in (transformElementsDialog.macSVGPluginCallbacks).selectedElementsArray)
     {
         NSXMLElement * element = [selectedElement[@"xmlElement"] copy];
+        self.domElement = selectedElement[@"domElement"];
 
         if ([transformName isEqualToString:@"Translate"] && (value1 != 0 || value2 != 0))
         {
@@ -166,6 +170,7 @@
         }
         [changedCopies addObject:element];
     }
+    self.domElement = nil;
     [transformElementsDialog.macSVGPluginCallbacks changeElementsToCopies:changedCopies
             actionName:[transformName stringByAppendingString:@" Elements"]];
 }
@@ -174,9 +179,52 @@
 //	attributes
 //==================================================================================
 
+// In user units, also for a value such as 50% or 2em
 - (float)floatOfAttribute:(NSString *)attributeName element:(NSXMLElement *)element
 {
-    return [element attributeForName:attributeName].stringValue.floatValue;
+    NSString * string = [element attributeForName:attributeName].stringValue;
+    NSTextCheckingResult * length = [self lengthsInString:string].firstObject;
+    double value = (length != nil) ? [self userUnitsOfLength:length inString:string attribute:attributeName index:0] : 0;
+    return isfinite(value) ? value : string.floatValue;
+}
+
+// Numbers with their units. An attribute of a text can have several.
+- (NSArray<NSTextCheckingResult *> *)lengthsInString:(NSString *)string
+{
+    NSRegularExpression * expression = [NSRegularExpression regularExpressionWithPattern:
+            @"([-+]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?)(%|[A-Za-z]+)?" options:0 error:NULL];
+    return (string != nil) ? [expression matchesInString:string options:0 range:NSMakeRange(0, string.length)] : @[];
+}
+
+- (NSString *)unitOfLength:(NSTextCheckingResult *)length inString:(NSString *)string
+{
+    NSRange range = [length rangeAtIndex:2];
+    return (range.location != NSNotFound) ? [string substringWithRange:range] : @"";
+}
+
+// The page knows what a percentage or em is. Not a number if it does not know the attribute.
+- (double)userUnitsOfLength:(NSTextCheckingResult *)length inString:(NSString *)string
+        attribute:(NSString *)attributeName index:(NSUInteger)index
+{
+    NSString * unit = [self unitOfLength:length inString:string];
+    if ((unit.length == 0) || [unit isEqualToString:@"px"])
+    {
+        return [string substringWithRange:[length rangeAtIndex:1]].doubleValue;
+    }
+
+    JSContextRef context = transformElementsDialog.svgWebView.mainFrame.globalContext;
+    JSObjectRef element = (context != NULL) ? [self.domElement JSObject] : NULL;
+    if (element == NULL)
+    {
+        return NAN;
+    }
+    JSValue * value = [JSValue valueWithJSValueRef:element inContext:[JSContext contextWithJSGlobalContextRef:(JSGlobalContextRef)context]][attributeName];
+    value = value.isObject ? value[@"baseVal"] : nil;
+    if (value.isObject && [value hasProperty:@"numberOfItems"])
+    {
+        value = (index < value[@"numberOfItems"].toUInt32) ? [value invokeMethod:@"getItem" withArguments:@[@(index)]] : nil;
+    }
+    return value.isObject ? value[@"value"].toDouble : NAN;
 }
 
 - (void)setAttribute:(NSString *)attributeName string:(NSString *)value element:(NSXMLElement *)element
@@ -201,16 +249,60 @@
     }
 }
 
+// Each length keeps its unit
+- (void)changeLengthsOfAttribute:(NSString *)attributeName element:(NSXMLElement *)element
+        withBlock:(double (^)(double number, double userUnits))block
+{
+    NSString * string = [element attributeForName:attributeName].stringValue;
+    NSArray<NSTextCheckingResult *> * lengths = [self lengthsInString:string];
+    NSMutableString * result = [string mutableCopy];
+    for (NSInteger i = (NSInteger)lengths.count - 1; i >= 0; i--)
+    {
+        NSTextCheckingResult * length = lengths[i];
+        double number = [string substringWithRange:[length rangeAtIndex:1]].doubleValue;
+        double userUnits = [self userUnitsOfLength:length inString:string attribute:attributeName index:i];
+        double newNumber = block(number, userUnits);
+        if (isfinite(newNumber) && ((float)newNumber != (float)number))
+        {
+            // the unit px was always added to a single number
+            NSString * unit = [self unitOfLength:length inString:string];
+            BOOL losesUnit = (number == 0) && (userUnits == 0);     // 0% does not tell how much one percent is
+            BOOL addsPx = (losesUnit || (unit.length == 0)) && (lengths.count == 1);
+            [result replaceCharactersInRange:losesUnit ? length.range : [length rangeAtIndex:1] withString:addsPx ?
+                    [transformElementsDialog allocPxString:newNumber] : [transformElementsDialog allocFloatString:newNumber]];
+        }
+    }
+    if ((result != nil) && ([result isEqualToString:string] == NO))
+    {
+        [self setAttribute:attributeName string:result element:element];
+    }
+}
+
 - (void)addToAttribute:(NSString *)attributeName distance:(float)distance element:(NSXMLElement *)element
 {
-    [self setAttribute:attributeName value:[self floatOfAttribute:attributeName element:element] + distance element:element];
+    if ([element attributeForName:attributeName] == NULL)
+    {
+        [self setAttribute:attributeName value:distance element:element];
+        return;
+    }
+    [self changeLengthsOfAttribute:attributeName element:element withBlock:^double(double number, double userUnits)
+    {
+        if (number == userUnits)
+        {
+            return number + distance;
+        }
+        return number * (userUnits + distance) / userUnits;     // not finite, and left alone, if the page does not know it
+    }];
 }
 
 - (void)multiplyAttributes:(NSArray<NSString *> *)attributeNames by:(float)factor element:(NSXMLElement *)element
 {
     for (NSString * attributeName in attributeNames)
     {
-        [self setAttribute:attributeName value:[self floatOfAttribute:attributeName element:element] * factor element:element];
+        [self changeLengthsOfAttribute:attributeName element:element withBlock:^double(double number, double userUnits)
+        {
+            return number * factor;
+        }];
     }
 }
 
@@ -309,9 +401,22 @@
 
     if ([self isElement:element oneOf:@[@"path"]])
     {
+        // A path begins with a moveto, which is absolute in any case
+        NSString * pathString = [element attributeForName:@"d"].stringValue;
+        NSArray<NSTextCheckingResult *> * numbers = [self lengthsInString:pathString];
+        if (numbers.count < 2)
+        {
+            return;
+        }
+        CGPoint pathStart = CGPointMake([pathString substringWithRange:[numbers[0] rangeAtIndex:1]].doubleValue,
+                [pathString substringWithRange:[numbers[1] rangeAtIndex:1]].doubleValue);
+
         [self changePathOfElement:element withBlock:^(MacSVGPluginCallbacks * callbacks, NSMutableArray * pathSegmentsArray)
         {
-            return [callbacks scalePathCoordinatesWithPathSegmentsArray:pathSegmentsArray scaleX:xScale scaleY:yScale];
+            // This keeps the start of the path in place. All other elements are scaled from 0,0.
+            NSMutableArray * scaledArray = [callbacks scalePathCoordinatesWithPathSegmentsArray:pathSegmentsArray scaleX:xScale scaleY:yScale];
+            return [callbacks translatePathCoordinatesWithPathSegmentsArray:scaledArray
+                    x:pathStart.x * (xScale - 1) y:pathStart.y * (yScale - 1)];
         }];
     }
     else if ([self isElement:element oneOf:@[@"polyline", @"polygon"]])
