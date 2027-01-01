@@ -13,8 +13,14 @@ macsvgUtility({
         {name: 'kind', label: 'Kind', type: 'choice', default: 'Kaleidoscope', options: ['Kaleidoscope', 'Mandala']},
         {name: 'mirrors', label: 'Pairs of wedges', type: 'number', default: 6, min: 2, max: 60, slider: [2, 24, 1],
             showIf: {kind: 'Kaleidoscope'}},
-        {name: 'angle', label: 'Wedge direction (degrees)', type: 'number', default: 0, slider: [0, 360, 1],
+        {name: 'aim', label: 'Place of the drawing', type: 'choice', default: 'In the wedge', options: ['In the wedge', 'Where it is now'],
             showIf: {kind: 'Kaleidoscope'}},
+        {name: 'depth', label: 'Distance (percent)', type: 'number', default: 28, min: 0, slider: [0, 60, 1],
+            showIf: {kind: 'Kaleidoscope', aim: 'In the wedge'}},
+        {name: 'tilt', label: 'Turn the drawing (degrees)', type: 'number', default: 0, slider: [0, 360, 1],
+            showIf: {kind: 'Kaleidoscope', aim: 'In the wedge'}},
+        {name: 'angle', label: 'Wedge direction (degrees)', type: 'number', default: 0, slider: [0, 360, 1],
+            showIf: {kind: 'Kaleidoscope', aim: 'Where it is now'}},
         {name: 'edge', label: 'Edge', type: 'choice', default: 'Circle', options: ['Circle', 'Whole page'], showIf: {kind: 'Kaleidoscope'}},
         {name: 'radius', label: 'Radius (percent)', type: 'number', default: 50, min: 1, slider: [5, 100, 1],
             showIf: {kind: 'Kaleidoscope', edge: 'Circle'}},
@@ -45,7 +51,7 @@ macsvgUtility({
         // name, label, smallest and largest value, and whether it must be a whole number
         var wrong = (isMandala ? [['copies', 'Copies in a ring', 2, 120, true], ['rings', 'Rings', 1, 20, true],
             ['nextRing', 'Size of the next ring', 1, 1000]].concat(p.place === 'Above the center' ? [['distance', 'Ring distance', 0, 10000]] : []) :
-            [['mirrors', 'Pairs of wedges', 2, 60, true]].concat(p.edge === 'Circle' ? [['radius', 'Radius', 1, 10000]] : []))
+            [['mirrors', 'Pairs of wedges', 2, 60, true]].concat(p.aim === 'In the wedge' ? [['depth', 'Distance', 0, 10000]] : []).concat(p.edge === 'Circle' ? [['radius', 'Radius', 1, 10000]] : []))
             .concat(p.animated ? [['seconds', 'Seconds for one turn', 0.1, 36000]] : []).filter(function (limit) {
                 var value = Number(p[limit[0]]);
                 return !(value >= limit[2] && value <= limit[3]) || (limit[4] && value !== Math.round(value));
@@ -97,22 +103,20 @@ macsvgUtility({
         var serializer = new XMLSerializer(), parent = targets[0].parentNode;
         var together = targets.every(function (element) { return element.parentNode === parent; });
         var toRoot = together ? macsvg.parentToRoot(targets[0]) : null;
-        var content = targets.map(function (element) {
+        var texts = targets.map(function (element) {
             var text = serializer.serializeToString(element).replace(/\s+macsvgid="[^"]*"/g, '')
                 .replace(/\s+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
-            var matrix = together ? null : macsvg.parentToRoot(element);
+            var matrix = macsvg.parentToRoot(element);
             return isIdentity(matrix) ? text : '<g transform="' + matrixText(matrix) + '">' + text + '</g>';
-        }).join('');
-        if (!isIdentity(toRoot)) {
-            content = '<g transform="' + matrixText(toRoot) + '">' + content + '</g>';
-        }
+        });
+        var content = texts.join('');
 
         // ---- the first part, and the transforms of the others
 
         var name = isMandala ? 'mandala' : 'kaleidoscope', id = macsvg.freeId(name), tile = macsvg.freeId(name + 'Tile');
         var turning = p.animated ? '<animateTransform attributeName="transform" type="rotate" from="0 ' + center + '" to="360 ' + center +
             '" dur="' + n(Number(p.seconds), 3) + 's" repeatCount="indefinite"/>' : '';
-        var first, others = [], i, parts;
+        var first, others = [], i, parts, hint = '';
         if (isMandala) {
             if (p.place === 'Above the center') {
                 content = '<g transform="translate(' + n(cx - middleX) + ' ' + n(cy - side * p.distance / 100 - middleY) + ')">' + content + '</g>';
@@ -138,7 +142,7 @@ macsvgUtility({
             }
             others.shift();         // that is the first part
         } else {
-            var wedge = 180 / p.mirrors, direction = Number(p.angle) || 0;
+            var isMoved = (p.aim === 'In the wedge'), wedge = 180 / p.mirrors, direction = isMoved ? 0 : Number(p.angle) || 0;
             // the farthest corner of the page, for a wedge that reaches over it
             var far = Math.hypot(Math.max(cx - page[0], page[0] + page[2] - cx), Math.max(cy - page[1], page[1] + page[3] - cy));
             var radius = (p.edge === 'Circle') ? side * p.radius / 100 : far * 1.01;
@@ -149,10 +153,18 @@ macsvgUtility({
                 return {start: n(cx + dx) + ' ' + n(cy + dy), end: n(cx + dx + radius * Math.sin(a)) + ' ' + n(cy + dy - radius * Math.cos(a))};
             });
             var clip = macsvg.freeId('kaleidoscopeWedge');
+            if (isMoved) {
+                moveIntoWedge();
+            } else if (turning) {
+                content = '<g>' + content + turning + '</g>';
+            }
+            if (!isMoved && !p.animated && !isInWedge(boxesOf(targets), 0, 0)) {
+                hint = ' The wedge does not reach your drawing: change its direction or the radius, or choose In the wedge.';
+            }
             first = '<defs><clipPath id="' + clip + '"><path d="M' + sides[0].start + ' L' + sides[0].end + ' A' + n(radius) + ' ' + n(radius) + ' 0 0 1 ' +
                 sides[1].end + ' L' + sides[1].start + ' Z"/></clipPath></defs><g id="' + tile + '" clip-path="url(#' + clip + ')">' +
                 '<g style="isolation:isolate">' +
-                content + turning + '</g></g>';     // as one layer, or the shapes at the back shine through along the edges
+                content + '</g></g>';     // as one layer, or the shapes at the back shine through along the edges
             parts = 2 * p.mirrors;
             for (i = 1; i < parts; i++) {
                 others.push(joined([turned(i * wedge), (i % 2) ? mirrored(direction) : '']));
@@ -167,12 +179,82 @@ macsvgUtility({
             inside = '<g transform="' + matrixText(toRoot.inverse()) + '">' + (isMandala && turning ? '<g>' + inside + '</g>' : inside) + '</g>';
         }
         var last = targets[targets.length - 1];
-        return {
+        return result();
+
+        // The drawing goes to the middle of the wedge, except what covers the page, such as a background, which stays.
+        function moveIntoWedge() {
+            var edge = side * 0.01, stays = targets.map(function (element) {
+                var own = macsvg.contentBounds(context.svg, {onlyIds: [element.getAttribute('macsvgid')]});
+                return !own || (own.x <= page[0] + edge && own.y <= page[1] + edge && own.x + own.width >= page[0] + page[2] - edge &&
+                    own.y + own.height >= page[1] + page[3] - edge);
+            });
+            var moved = targets.filter(function (element, k) { return !stays[k]; });
+            // with Whole page what stays must reach from the center to the corners of the page, also where the wedge looks
+            var above = cy - page[1], grow = (p.edge !== 'Circle' && above > side * 0.05) ? Math.max(1, radius / above * 1.03) : 1;
+            function grown(text) {
+                return (grow === 1) ? text : '<g transform="' + matrixText({a: grow, b: 0, c: 0, d: grow, e: cx - grow * cx, f: cy - grow * cy}) + '">' + text + '</g>';
+            }
+            var bounds = moved.length ? macsvg.contentBounds(context.svg, {onlyIds: moved.map(macsvg.targetOf)}) : null;
+            if (!bounds) {          // a full page: another part of it shows when it is turned
+                content = (Number(p.tilt) ? '<g transform="rotate(' + n(Number(p.tilt), 4) + ' ' + center + ')">' : '<g>') +
+                    (turning ? '<g>' + grown(content) + turning + '</g>' : grown(content)) + '</g>';
+                return;
+            }
+            var x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+            var boxes = boxesOf(moved), target = cy - side * p.depth / 100;
+            if (!isInWedge(boxes, cx - x, target - y)) {        // a gap is in the middle: take the closest element
+                var nearest = boxes.map(function (b) { return [b.x + b.width / 2, b.y + b.height / 2]; }).sort(function (a, b) {
+                    return Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y);
+                })[0];
+                x = nearest[0];
+                y = nearest[1];
+            }
+            var own = n(x) + ' ' + n(y);
+            var place = 'translate(' + n(cx - x) + ' ' + n(target - y) + ')' +
+                (Number(p.tilt) ? ' rotate(' + n(Number(p.tilt), 4) + ' ' + own + ')' : '');
+            // it turns around its own middle, so that it stays in the wedge
+            var turnsHere = turning.split('0 ' + center).join('0 ' + own);
+            content = '';
+            for (var k = 0; k < targets.length; k++) {
+                if (stays[k]) {
+                    content += grown(texts[k]);
+                    continue;
+                }
+                var run = '';
+                for (; k < targets.length && !stays[k]; k++) {
+                    run += texts[k];
+                }
+                k--;
+                content += '<g transform="' + place + '">' + (turning ? '<g>' + run + turnsHere + '</g>' : run) + '</g>';
+            }
+        }
+
+        // whether a part of the drawing may show: a point of the wedge is inside the box around an element
+        function isInWedge(boxes, dx, dy) {
+            for (var ring = 0; ring <= 40; ring++) {
+                for (var ray = -6; ray <= 6; ray++) {
+                    var a = (direction + wedge / 2 * ray / 6) * Math.PI / 180;
+                    var x = cx + radius * ring / 40 * Math.sin(a) - dx, y = cy - radius * ring / 40 * Math.cos(a) - dy;
+                    if (boxes.some(function (b) { return x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height; })) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function boxesOf(elements) {
+            return elements.map(function (element) {
+                return macsvg.contentBounds(context.svg, {onlyIds: [element.getAttribute('macsvgid')]});
+            }).filter(Boolean);
+        }
+
+        function result() { return {
             add: [{parent: together ? macsvg.targetOf(parent) : 'root', before: together ? macsvg.targetOf(last) : undefined,
                 svg: '<g id="' + id + '">' + inside + '</g>'}],
             delete: targets.map(macsvg.targetOf),
             message: 'Made ' + id + ' with ' + parts + ' parts. Your elements are in ' + tile + '; what you change there shows in all parts.' +
-                (p.animated ? ' Turn on Animate in the timeline to see it turn.' : '')
-        };
+                hint + (p.animated ? ' Turn on Animate in the timeline to see it turn.' : '')
+        }; }
     }
 });
