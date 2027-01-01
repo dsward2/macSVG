@@ -30,8 +30,8 @@ macsvgUtility({
         {name: 'font', label: 'Font', type: 'string', default: 'Helvetica, Arial, sans-serif', showIf: {kind: ['Code 128', 'Code 39', 'EAN-13', 'EAN-8', 'UPC-A'], written: true}},
 
         {name: 'size', label: 'Size (percent)', type: 'number', default: 60, min: 1, max: 100, slider: [5, 100, 1]},
-        {name: 'color', label: 'Color', type: 'string', default: '#000000'},
-        {name: 'background', label: 'Background (or none)', type: 'string', default: '#ffffff'},
+        {name: 'color', label: 'Color', type: 'color', alpha: false, default: '#000000'},
+        {name: 'background', label: 'Background (or none)', type: 'color', none: true, default: '#ffffff'},
         {name: 'quiet', label: 'Empty border around it', type: 'boolean', default: true}
     ],
 

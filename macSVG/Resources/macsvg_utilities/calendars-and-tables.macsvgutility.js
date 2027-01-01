@@ -32,12 +32,12 @@ macsvgUtility({
         {name: 'size', label: 'Text size (percent)', type: 'number', default: 5, min: 0.5, max: 20, slider: [1, 12, 0.25], showIf: {kind: 'Table'}},
 
         {name: 'margin', label: 'Margin (percent)', type: 'number', default: 5, min: 0, max: 45, slider: [0, 30, 1]},
-        {name: 'accent', label: 'Color of the heading', type: 'string', default: '#1d4ed8'},
-        {name: 'ink', label: 'Text color', type: 'string', default: '#1f2937'},
-        {name: 'weekend', label: 'Color of weekends', type: 'string', default: '#dc2626', showIf: {kind: ['Month', 'Year']}},
-        {name: 'mark', label: 'Color of marked days', type: 'string', default: '#fde68a', showIf: {kind: ['Month', 'Year']}},
-        {name: 'line', label: 'Line color', type: 'string', default: '#cbd5e1', showIf: {kind: ['Month', 'Table']}},
-        {name: 'background', label: 'Background (or none)', type: 'string', default: 'none'},
+        {name: 'accent', label: 'Color of the heading', type: 'color', default: '#1d4ed8'},
+        {name: 'ink', label: 'Text color', type: 'color', default: '#1f2937'},
+        {name: 'weekend', label: 'Color of weekends', type: 'color', default: '#dc2626', showIf: {kind: ['Month', 'Year']}},
+        {name: 'mark', label: 'Color of marked days', type: 'color', default: '#fde68a', showIf: {kind: ['Month', 'Year']}},
+        {name: 'line', label: 'Line color', type: 'color', default: '#cbd5e1', showIf: {kind: ['Month', 'Table']}},
+        {name: 'background', label: 'Background (or none)', type: 'color', none: true, default: 'none'},
         {name: 'font', label: 'Font', type: 'string', default: 'Helvetica, Arial, sans-serif'}
     ],
 

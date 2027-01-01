@@ -28,9 +28,9 @@ macsvgUtility({
             showIf: {kind: ['Spokes', 'Circle of dots']}},
         {name: 'round', label: 'Round ends', type: 'boolean', default: true,
             showIf: {kind: ['Ring', 'Stretching ring', 'Spokes', 'Bars']}},
-        {name: 'color', label: 'Color', type: 'string', default: '#3478f6'},
+        {name: 'color', label: 'Color', type: 'color', default: '#3478f6'},
         {name: 'track', label: 'Show the track', type: 'boolean', default: true, showIf: {kind: ['Ring', 'Stretching ring']}},
-        {name: 'trackColor', label: 'Color of the track', type: 'string', default: '#e3e6ea',
+        {name: 'trackColor', label: 'Color of the track', type: 'color', default: '#e3e6ea',
             showIf: {kind: ['Ring', 'Stretching ring'], track: true}}
     ],
 

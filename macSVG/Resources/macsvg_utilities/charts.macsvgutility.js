@@ -27,9 +27,9 @@ macsvgUtility({
         {name: 'margin', label: 'Margin (percent)', type: 'number', default: 6, min: 0, max: 40, slider: [0, 30, 1]},
         {name: 'size', label: 'Text size (percent)', type: 'number', default: 4, min: 0.5, max: 15, slider: [1, 10, 0.25]},
         {name: 'font', label: 'Font', type: 'string', default: 'Helvetica, Arial, sans-serif'},
-        {name: 'textColor', label: 'Text color', type: 'string', default: '#4b5563'},
-        {name: 'colors', label: 'Colors of the series', type: 'string', default: '#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #ec4647'},
-        {name: 'background', label: 'Background (or none)', type: 'string', default: 'none'}
+        {name: 'textColor', label: 'Text color', type: 'color', default: '#4b5563'},
+        {name: 'colors', label: 'Colors of the series', type: 'colors', default: '#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #ec4647'},
+        {name: 'background', label: 'Background (or none)', type: 'color', none: true, default: 'none'}
     ],
 
     examples: [

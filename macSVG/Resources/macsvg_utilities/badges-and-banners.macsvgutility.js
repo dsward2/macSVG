@@ -36,8 +36,8 @@ macsvgUtility({
             showIf: {kind: 'Starburst'}},
         {name: 'curve', label: 'Bend (percent)', type: 'number', default: 0, min: -100, max: 100, slider: [-100, 100, 5],
             showIf: {kind: 'Ribbon'}},
-        {name: 'color', label: 'Color', type: 'string', default: '#1f5fa8'},
-        {name: 'accent', label: 'Second color', type: 'string', default: '#f2b233',
+        {name: 'color', label: 'Color', type: 'color', default: '#1f5fa8'},
+        {name: 'accent', label: 'Second color', type: 'color', default: '#f2b233',
             showIf: {kind: ['Starburst', 'Seal', 'Shield', 'Rosette', 'Speech bubble', 'Open Badge']}},
         {name: 'squarePage', label: 'Make an empty page 600 x 600', type: 'boolean', default: true, showIf: {kind: 'Open Badge'}}
     ],
@@ -109,23 +109,12 @@ macsvgUtility({
 
         // ---- colors
 
-        function parts(text) {      // red, green and blue, or null, as for none
-            var probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            probe.style.setProperty('fill', text);
-            svg.appendChild(probe);
-            var match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(window.getComputedStyle(probe).fill);
-            svg.removeChild(probe);
-            return match ? match.slice(1).map(Number) : null;
-        }
         function darker(text, amount) {
-            var rgb = parts(text);
-            return rgb ? '#' + rgb.map(function (value) {
-                var mixed = Math.round(value * (1 - amount));
-                return (mixed < 16 ? '0' : '') + mixed.toString(16);
-            }).join('') : text;
+            var rgb = macsvg.colorParts(text);
+            return rgb ? macsvg.colorFromParts(rgb.map(function (value, i) { return (i < 3) ? value * (1 - amount) : value; })) : text;
         }
         function readableOn(text) {     // black or white
-            var rgb = parts(text);
+            var rgb = macsvg.colorParts(text);
             return (rgb && 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 150) ? '#ffffff' : '#1b1b1b';
         }
 

@@ -13,9 +13,9 @@ macsvgUtility({
         {name: 'centerY', label: 'Center Y', type: 'number', default: 100, slider: [0, 1000, 1]},
         {name: 'radius', label: 'Radius', type: 'number', default: 50, min: 0, slider: [1, 500, 1]},
         {name: 'segments', label: 'Segments', type: 'number', default: 4, min: 2, max: 360, slider: [2, 24, 1]},
-        {name: 'stroke', label: 'Stroke color', type: 'string', default: 'black'},
+        {name: 'stroke', label: 'Stroke color', type: 'color', none: true, default: 'black'},
         {name: 'strokeWidth', label: 'Stroke width', type: 'number', default: 3, min: 0, slider: [0, 20, 0.5]},
-        {name: 'fill', label: 'Fill color', type: 'string', default: 'none'}
+        {name: 'fill', label: 'Fill color', type: 'color', none: true, default: 'none'}
     ],
 
     examples: [

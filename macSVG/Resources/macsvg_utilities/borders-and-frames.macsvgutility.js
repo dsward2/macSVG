@@ -24,14 +24,14 @@ macsvgUtility({
             showIf: {design: ['Waves', 'Zigzag', 'Battlement', 'Greek key']}},
         {name: 'lineWidth', label: 'Line width (percent)', type: 'number', default: 15, min: 0.1, slider: [1, 60, 1],
             showIf: {design: ['Waves', 'Zigzag', 'Scallops', 'Battlement', 'Greek key', 'Lines']}},
-        {name: 'color', label: 'Color', type: 'string', default: '#1f5fa8',
+        {name: 'color', label: 'Color', type: 'color', default: '#1f5fa8',
             showIf: {design: ['Dots', 'Diamonds', 'Stars', 'Hearts', 'Leaves', 'Flowers', 'Waves', 'Zigzag', 'Scallops', 'Battlement', 'Greek key', 'Lines']}},
-        {name: 'second', label: 'Color of every other one', type: 'string', default: '#f2b233',
+        {name: 'second', label: 'Color of every other one', type: 'color', default: '#f2b233',
             showIf: {design: ['Dots', 'Diamonds', 'Stars', 'Hearts', 'Leaves', 'Flowers']}},
         {name: 'edges', label: 'Thin lines on both sides', type: 'boolean', default: false,
             showIf: {design: ['Selected elements', 'Dots', 'Diamonds', 'Stars', 'Hearts', 'Leaves', 'Flowers', 'Waves', 'Zigzag', 'Scallops',
                 'Battlement', 'Greek key']}},
-        {name: 'edgeColor', label: 'Color of the thin lines', type: 'string', default: '#1f5fa8', showIf: {edges: true}}
+        {name: 'edgeColor', label: 'Color of the thin lines', type: 'color', default: '#1f5fa8', showIf: {edges: true}}
     ],
 
     examples: [

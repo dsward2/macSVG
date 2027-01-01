@@ -19,7 +19,7 @@ macsvgUtility({
             slider: [0, 200, 1]},
         {name: 'fit', label: 'Fit to document (percent)', type: 'number', default: 90, min: 1, max: 100,
             slider: [10, 100, 1]},
-        {name: 'stroke', label: 'Stroke color', type: 'string', default: '#8a2be2'},
+        {name: 'stroke', label: 'Stroke color', type: 'color', default: '#8a2be2'},
         {name: 'strokeWidth', label: 'Stroke width', type: 'number', default: 1, min: 0,
             slider: [0, 10, 0.25]}
     ],

@@ -188,7 +188,7 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
         @"    description: 'Sets the fill of the selected shapes, or of all shapes.',\n"
         @"    usesSelection: true,\n"
         @"    parameters: [\n"
-        @"        {name: 'color', label: 'Fill color', type: 'string', default: '#3366cc'}\n"
+        @"        {name: 'color', label: 'Fill color', type: 'color', default: '#3366cc'}\n"
         @"    ],\n"
         @"    // shown under Examples in the JavaScript Utilities window\n"
         @"    examples: [\n"

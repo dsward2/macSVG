@@ -103,6 +103,7 @@
 		0E1D0C0129000001000E0002 /* align-and-distribute.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0001 /* align-and-distribute.macsvgutility.js */; };
 		0E1D0C0129000001000C0102 /* JSCodeEditorView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0101 /* JSCodeEditorView.m */; };
 		0E1D0C0129000001000C0152 /* JSUtilityExamplesView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0151 /* JSUtilityExamplesView.m */; };
+		0E1D0C0129000001000C0155 /* JSUtilityColorSwatches.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0154 /* JSUtilityColorSwatches.m */; };
 		0E1D0C0129000001000C0105 /* JSUtilityManagerController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */; };
 		0E1D0C0129000001000B0003 /* JSUtilityLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */; };
 		0E1D0C0129000001000B0006 /* JSUtilityRunner.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0005 /* JSUtilityRunner.m */; };
@@ -1889,8 +1890,10 @@
 		0E1D0C0129000001000E0001 /* align-and-distribute.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "align-and-distribute.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0100 /* JSCodeEditorView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCodeEditorView.h; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0150 /* JSUtilityExamplesView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityExamplesView.h; sourceTree = "<group>"; };
+		0E1D0C0129000001000C0153 /* JSUtilityColorSwatches.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityColorSwatches.h; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0101 /* JSCodeEditorView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSCodeEditorView.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0151 /* JSUtilityExamplesView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityExamplesView.m; sourceTree = "<group>"; };
+		0E1D0C0129000001000C0154 /* JSUtilityColorSwatches.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityColorSwatches.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0103 /* JSUtilityManagerController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityManagerController.h; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityManagerController.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000B0001 /* JSUtilityLibrary.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityLibrary.h; sourceTree = "<group>"; };
@@ -4896,8 +4899,10 @@
 				0E1D0C012900000100110005 /* AnimationHelperWindowController.m */,
 				0E1D0C0129000001000C0100 /* JSCodeEditorView.h */,
 				0E1D0C0129000001000C0150 /* JSUtilityExamplesView.h */,
+				0E1D0C0129000001000C0153 /* JSUtilityColorSwatches.h */,
 				0E1D0C0129000001000C0101 /* JSCodeEditorView.m */,
 				0E1D0C0129000001000C0151 /* JSUtilityExamplesView.m */,
+				0E1D0C0129000001000C0154 /* JSUtilityColorSwatches.m */,
 				0E1D0C0129000001000C0103 /* JSUtilityManagerController.h */,
 				0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */,
 								0E1D0C01270000010001A011 /* AnimationLoopEstimator.h */,
@@ -6954,6 +6959,7 @@
 				0E1D0C012900000100110006 /* AnimationHelperWindowController.m in Sources */,
 				0E1D0C0129000001000C0102 /* JSCodeEditorView.m in Sources */,
 				0E1D0C0129000001000C0152 /* JSUtilityExamplesView.m in Sources */,
+				0E1D0C0129000001000C0155 /* JSUtilityColorSwatches.m in Sources */,
 				0E1D0C0129000001000C0105 /* JSUtilityManagerController.m in Sources */,
 						0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */,
 				0EE22BC617FC3FE100B58D6D /* SFTPMkdir.m in Sources */,

@@ -7,6 +7,7 @@
 #import <JavaScriptCore/JavaScriptCore.h>
 #import <WebKit/WebKit.h>
 #import "JSUtilityLibrary.h"
+#import "JSUtilityColorSwatches.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
 #import "SVGWebKitController.h"
@@ -42,6 +43,7 @@
 @property (strong) NSMapTable<NSSlider *, NSTextField *> * sliderFields;
 @property (strong) NSMapTable<NSSlider *, NSNumber *> * sliderSteps;
 @property (strong) NSMapTable<NSStepper *, NSTextField *> * stepperFields;
+@property (strong) NSMapTable<NSTextField *, JSUtilityColorSwatches *> * colorSwatches;
 @property (copy) void (^layOutRows)(void);              // shows the rows that fit the choices made in the sheet
 @property (assign) BOOL previewIsReady;
 @property (assign) BOOL previewIsScheduled;
@@ -76,6 +78,19 @@
 
 // runners in progress, so that each lives until it has finished
 static NSMutableSet * activeRunners = nil;
+
+// A setting is a color if it says so, or if its default is one written in hex, as in utilities from before there was
+// a type for it.
+static BOOL isColorParameter(NSDictionary * parameter)
+{
+    if ([parameter[@"type"] isEqual:@"color"])
+    {
+        return YES;
+    }
+    NSString * text = [parameter[@"default"] isKindOfClass:[NSString class]] ? parameter[@"default"] : @"";
+    return (parameter[@"type"] == nil || [parameter[@"type"] isEqual:@"string"]) &&
+            [text rangeOfString:@"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" options:NSRegularExpressionSearch].location != NSNotFound;
+}
 
 #pragma mark - entry point
 
@@ -258,6 +273,7 @@ static NSUInteger mostRowsShown(NSArray<NSDictionary *> * parameters)
     self.sliderFields = [NSMapTable strongToStrongObjectsMapTable];
     self.sliderSteps = [NSMapTable strongToStrongObjectsMapTable];
     self.stepperFields = [NSMapTable strongToStrongObjectsMapTable];
+    self.colorSwatches = [NSMapTable strongToStrongObjectsMapTable];
     NSMutableArray<void (^)(NSMutableDictionary *)> * readers = [NSMutableArray array];
 
     NSMutableArray<NSNumber *> * firstViews = [NSMutableArray array];   // where the views of each row start
@@ -321,6 +337,37 @@ static NSUInteger mostRowsShown(NSArray<NSDictionary *> * parameters)
                 field.frame = NSMakeRect(198, y, 182, 22);
                 field.usesSingleLineMode = YES;
                 field.cell.scrollable = YES;
+            }
+            BOOL isColorList = [type isEqualToString:@"colors"];
+            if (isColorList || isColorParameter(parameter))
+            {
+                BOOL canBeNone = (isColorList == NO) && [parameter[@"none"] isEqual:@YES];
+                CGFloat swatchWidth = isColorList ? 88 : 44;
+                CGFloat end = canBeNone ? 356 : 380;
+                field.frame = NSMakeRect(198, y, end - 4 - swatchWidth - 198, 22);
+                JSUtilityColorSwatches * swatches = [[JSUtilityColorSwatches alloc] initWithFrame:
+                        NSMakeRect(end - swatchWidth, y, swatchWidth, 22) field:field isList:isColorList];
+                swatches.label = label;
+                swatches.allowsAlpha = ([parameter[@"alpha"] isEqual:@NO] == NO);
+                [swatches readField];
+                __weak JSUtilityRunner * weakRunner = self;
+                swatches.changeHandler = ^{
+                    [weakRunner schedulePreview];
+                };
+                [accessory addSubview:swatches];
+                [self.colorSwatches setObject:swatches forKey:field];
+                if (canBeNone)
+                {
+                    NSButton * noneButton = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"circle.slash"
+                            accessibilityDescription:@"No color"] target:self action:@selector(noColorClicked:)];
+                    noneButton.bordered = NO;
+                    noneButton.title = @"";
+                    noneButton.imagePosition = NSImageOnly;
+                    noneButton.frame = NSMakeRect(358, y, 22, 22);
+                    noneButton.toolTip = @"No color";
+                    noneButton.accessibilityLabel = [label stringByAppendingString:@", no color"];
+                    [accessory addSubview:noneButton];
+                }
             }
             NSArray<NSNumber *> * range = isNumber ? sliderRange(parameter[@"slider"]) : nil;
             if (range != nil)
@@ -443,6 +490,10 @@ static NSUInteger mostRowsShown(NSArray<NSDictionary *> * parameters)
 
     [alert beginSheetModalForWindow:self.windowController.window completionHandler:^(NSModalResponse response) {
         [self stopPreview];
+        for (JSUtilityColorSwatches * swatches in self.colorSwatches.objectEnumerator)
+        {
+            [swatches stop];
+        }
         if (response != NSAlertFirstButtonReturn)
         {
             [self finish];
@@ -756,6 +807,11 @@ static NSArray * combinePaths(NSString * operation, NSArray<NSDictionary *> * sh
         @"    if (time > 0 && svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(time); }\n"
         @"    var result = __definition.run({svg: svg, document: document, selectedIds: %@,\n"
         @"        parameters: %@, time: time, hasScripts: %@});\n"
+        @"    [result && result.add, result && result.replace].forEach(function(list) {\n"
+        @"      if (Array.isArray(list)) {\n"
+        @"        list.forEach(function(one) { if (one && typeof one.svg === 'string') { one.svg = macsvg.splitAlpha(one.svg); } });\n"
+        @"      }\n"
+        @"    });\n"
         @"    return JSON.stringify(result || {});\n"
         @"  } catch (error) {\n"
         @"    return JSON.stringify({error: String((error && error.message) || error)});\n"
@@ -1231,8 +1287,25 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     [self schedulePreview];
 }
 
+// the button at the end of a color that may be left out
+- (void)noColorClicked:(NSButton *)button
+{
+    for (NSTextField * field in self.colorSwatches)
+    {
+        if (fabs(NSMinY(field.frame) - NSMinY(button.frame)) < 2 && field.hidden == NO)
+        {
+            [field abortEditing];
+            field.stringValue = @"none";
+            [[self.colorSwatches objectForKey:field] stop];
+            [[self.colorSwatches objectForKey:field] readField];
+            [self schedulePreview];
+        }
+    }
+}
+
 - (void)controlTextDidChange:(NSNotification *)notification
 {
+    [[self.colorSwatches objectForKey:notification.object] readField];
     [self updateControlsOfField:notification.object];
     [self schedulePreview];
 }

@@ -28,17 +28,17 @@ macsvgUtility({
         {name: 'style', label: 'Ways', type: 'choice', default: 'Long and winding', options: ['Long and winding', 'Many short dead ends'],
             showIf: {kind: 'Maze'}},
         {name: 'wall', label: 'Wall thickness (percent)', type: 'number', default: 15, min: 0.1, max: 95, slider: [2, 60, 1], showIf: {kind: 'Maze'}},
-        {name: 'wallColor', label: 'Wall color', type: 'string', default: '#1f2937', showIf: {kind: 'Maze'}},
+        {name: 'wallColor', label: 'Wall color', type: 'color', default: '#1f2937', showIf: {kind: 'Maze'}},
         {name: 'solved', label: 'Show the way through', type: 'boolean', default: false, showIf: {kind: 'Maze'}},
-        {name: 'wayColor', label: 'Color of the way', type: 'string', default: '#e4572e', showIf: {solved: true, kind: 'Maze'}},
+        {name: 'wayColor', label: 'Color of the way', type: 'color', default: '#e4572e', showIf: {solved: true, kind: 'Maze'}},
 
         {name: 'seed', label: 'Seed', type: 'number', default: 1, slider: [1, 100, 1], showIf: {kind: ['Cells', 'Triangles', 'Maze']}},
         {name: 'margin', label: 'Margin (percent)', type: 'number', default: 0, min: 0, max: 49, slider: [0, 40, 1], showIf: {kind: ['Cells', 'Triangles']}},
         {name: 'space', label: 'Margin (percent)', type: 'number', default: 5, min: 0, max: 49, slider: [0, 40, 1], showIf: {kind: ['Sunflower', 'Maze']}},
 
-        {name: 'first', label: 'First color', type: 'string', default: '#fde68a', showIf: {kind: ['Sunflower', 'Cells', 'Triangles']}},
-        {name: 'middle', label: 'Middle color (or none)', type: 'string', default: '#f97316', showIf: {kind: ['Sunflower', 'Cells', 'Triangles']}},
-        {name: 'last', label: 'Last color', type: 'string', default: '#6b2d8f', showIf: {kind: ['Sunflower', 'Cells', 'Triangles']}},
+        {name: 'first', label: 'First color', type: 'color', default: '#fde68a', showIf: {kind: ['Sunflower', 'Cells', 'Triangles']}},
+        {name: 'middle', label: 'Middle color (or none)', type: 'color', none: true, default: '#f97316', showIf: {kind: ['Sunflower', 'Cells', 'Triangles']}},
+        {name: 'last', label: 'Last color', type: 'color', default: '#6b2d8f', showIf: {kind: ['Sunflower', 'Cells', 'Triangles']}},
         {name: 'flow', label: 'Colors go', type: 'choice', default: 'From the center',
             options: ['From the center', 'Left to right', 'Top to bottom', 'Diagonally', 'At random'], showIf: {kind: ['Sunflower', 'Cells', 'Triangles']}},
         {name: 'vary', label: 'Vary the colors (percent)', type: 'number', default: 25, min: 0, max: 100, slider: [0, 100, 5],
@@ -148,13 +148,8 @@ macsvgUtility({
 
         // ---- colors
 
-        function parts(text) {      // the red, green and blue of any color
-            var probe = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            probe.setAttribute('style', 'color:' + text);
-            context.svg.appendChild(probe);
-            var match = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)/.exec(window.getComputedStyle(probe).color);
-            context.svg.removeChild(probe);
-            return match ? match.slice(1).map(Number) : [128, 128, 128];
+        function parts(text) {      // the red, green, blue and alpha of any color
+            return macsvg.colorParts(text) || [128, 128, 128, 255];
         }
         // the color at a place: how far along the colors it is, and a little lighter or darker
         function colorAt(q) {
@@ -173,11 +168,10 @@ macsvgUtility({
             }
             share = Math.max(0, Math.min(1, share + (random() - 0.5) * 0.3 * p.vary / 100));
             var place = share * (ramp.length - 1), k = Math.min(ramp.length - 2, Math.floor(place)), light = (random() - 0.5) * 0.6 * p.vary / 100;
-            return '#' + [0, 1, 2].map(function (j) {
+            return macsvg.colorFromParts([0, 1, 2, 3].map(function (j) {
                 var value = ramp[k][j] + (ramp[k + 1][j] - ramp[k][j]) * (place - k);
-                value = Math.round(light > 0 ? value + (255 - value) * light : value * (1 + light));
-                return (value < 16 ? '0' : '') + value.toString(16);
-            }).join('');
+                return (j === 3) ? value : light > 0 ? value + (255 - value) * light : value * (1 + light);
+            }));
         }
 
         // ---- sunflower

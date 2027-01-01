@@ -48,11 +48,11 @@ macsvgUtility({
 
         {name: 'lineWidth', label: 'Line width', type: 'number', default: 1, min: 0.1, slider: [0.5, 20, 0.5],
             showIf: {kind: ['Grid', 'Hexagons', 'Waves', 'Crosshatch']}},
-        {name: 'brickColor', label: 'Brick color', type: 'string', default: '#b5533c', showIf: {kind: 'Bricks'}},
-        {name: 'mortarColor', label: 'Mortar color', type: 'string', default: '#d9d2c5', showIf: {kind: 'Bricks'}},
-        {name: 'color', label: 'Color', type: 'string', default: '#4e79a7',
+        {name: 'brickColor', label: 'Brick color', type: 'color', default: '#b5533c', showIf: {kind: 'Bricks'}},
+        {name: 'mortarColor', label: 'Mortar color', type: 'color', default: '#d9d2c5', showIf: {kind: 'Bricks'}},
+        {name: 'color', label: 'Color', type: 'color', default: '#4e79a7',
             showIf: {kind: ['Dots', 'Stripes', 'Grid', 'Checkerboard', 'Hexagons', 'Waves', 'Crosshatch']}},
-        {name: 'background', label: 'Background', type: 'string', default: 'white',
+        {name: 'background', label: 'Background', type: 'color', none: true, default: 'white',
             showIf: {kind: ['Dots', 'Stripes', 'Grid', 'Checkerboard', 'Hexagons', 'Waves', 'Crosshatch']}},
         {name: 'rotation', label: 'Rotation (degrees)', type: 'number', default: 0, slider: [-90, 90, 5]}
     ],

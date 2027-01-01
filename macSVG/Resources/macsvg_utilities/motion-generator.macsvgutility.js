@@ -17,7 +17,7 @@ macsvgUtility({
         {name: 'size', label: 'Size (percent)', type: 'number', default: 3, min: 0.05, max: 50, slider: [0.2, 15, 0.1], showIf: {kind: 'Particles'}},
         {name: 'sway', label: 'Sway (percent)', type: 'number', default: 4, min: 0, max: 50, slider: [0, 20, 0.5], showIf: {kind: 'Particles', what: ['Rising bubbles', 'Falling snow', 'Drifting dust']}},
         {name: 'seed', label: 'Seed', type: 'number', default: 1, slider: [1, 100, 1], showIf: {kind: 'Particles'}},
-        {name: 'paints', label: 'Colors', type: 'string', default: '#60a5fa, #93c5fd, #22d3ee', showIf: {kind: 'Particles'}},
+        {name: 'paints', label: 'Colors', type: 'colors', default: '#60a5fa, #93c5fd, #22d3ee', showIf: {kind: 'Particles'}},
 
         {name: 'order', label: 'The shapes draw', type: 'choice', default: 'One after another', options: ['One after another', 'All together'], showIf: {kind: 'Self-drawing lines'}},
         {name: 'draw', label: 'Drawing takes (seconds)', type: 'number', default: 4, min: 0.1, max: 600, slider: [0.5, 20, 0.5], showIf: {kind: 'Self-drawing lines'}},
@@ -30,13 +30,13 @@ macsvgUtility({
         {name: 'level', label: 'Water level (percent)', type: 'number', default: 45, min: 0, max: 100, slider: [5, 95, 1], showIf: {kind: 'Waves'}},
         {name: 'high', label: 'Height of waves (percent)', type: 'number', default: 8, min: 0, max: 50, slider: [0, 30, 1], showIf: {kind: 'Waves'}},
         {name: 'both', label: 'In both directions', type: 'boolean', default: true, showIf: {kind: 'Waves'}},
-        {name: 'far', label: 'Color at the back', type: 'string', default: '#7dd3fc', showIf: {kind: 'Waves'}},
-        {name: 'near', label: 'Color in front', type: 'string', default: '#0369a1', showIf: {kind: 'Waves'}},
+        {name: 'far', label: 'Color at the back', type: 'color', default: '#7dd3fc', showIf: {kind: 'Waves'}},
+        {name: 'near', label: 'Color in front', type: 'color', default: '#0369a1', showIf: {kind: 'Waves'}},
 
         {name: 'teeth', label: 'Teeth of each gear', type: 'string', default: '24, 12, 16, 36', showIf: {kind: 'Gears'}},
         {name: 'turn', label: 'First gear turns in (seconds)', type: 'number', default: 12, min: 0.5, max: 3600, slider: [1, 60, 1], showIf: {kind: 'Gears'}},
         {name: 'holes', label: 'Holes', type: 'boolean', default: true, showIf: {kind: 'Gears'}},
-        {name: 'metals', label: 'Colors', type: 'string', default: '#64748b, #d97706, #0f766e, #b91c1c', showIf: {kind: 'Gears'}},
+        {name: 'metals', label: 'Colors', type: 'colors', default: '#64748b, #d97706, #0f766e, #b91c1c', showIf: {kind: 'Gears'}},
         {name: 'margin', label: 'Margin (percent)', type: 'number', default: 5, min: 0, max: 45, slider: [0, 30, 1], showIf: {kind: 'Gears'}},
 
         {name: 'loop', label: 'Repeats after (seconds)', type: 'number', default: 12, min: 0.5, max: 600, slider: [2, 60, 1], showIf: {kind: ['Particles', 'Waves']}}
@@ -198,23 +198,15 @@ macsvgUtility({
                     var x = start + i * q, now = [0, -1, 0, 1][i % 4], next = [-1, 0, 1, 0][i % 4], slopeNow = [-1, 0, 1, 0][i % 4], slopeNext = [0, 1, 0, -1][i % 4];
                     d += ' C' + at(x + q / 3, y + now * lift + slopeNow * c) + ' ' + at(x + q * 2 / 3, y + next * lift - slopeNext * c) + ' ' + at(x + q, y + next * lift);
                 }
-                var steps = 1 + k % 3, color = '#' + [0, 1, 2].map(function (j) {
-                    var value = Math.round(ramp[0][j] + (ramp[1][j] - ramp[0][j]) * share);
-                    return (value < 16 ? '0' : '') + value.toString(16);
-                }).join('');
+                var steps = 1 + k % 3, color = macsvg.mixColors(ramp[0], ramp[1], share);
                 out += '<path id="' + macsvg.freeId('wave', used) + '" d="' + d + ' V' + n(Math.max(y0 + height, y + lift)) + ' H' + n(start) + ' Z" fill="' + color + '" fill-opacity="' + (k === layers - 1 ? 0.9 : 0.7) + '">' +
                     '<animateTransform attributeName="transform" type="translate" from="' + '0 0" to="' + n(back ? -long : long) + ' 0" dur="' + s(loop / steps) + 's" repeatCount="indefinite"/></path>';
             }
             note = layers + ' layer' + (layers === 1 ? '' : 's') + '. The animation repeats every ' + s(loop) + ' seconds.';
             return out;
         }
-        function parts(text) {      // the red, green and blue of any color
-            var probe = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            probe.setAttribute('style', 'color:' + text);
-            context.svg.appendChild(probe);
-            var match = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)/.exec(window.getComputedStyle(probe).color);
-            context.svg.removeChild(probe);
-            return match ? match.slice(1).map(Number) : [128, 128, 128];
+        function parts(text) {      // the red, green, blue and alpha of any color
+            return macsvg.colorParts(text) || [128, 128, 128, 255];
         }
 
         // ---- gears with involute teeth, all of the same size, so that any two of them fit

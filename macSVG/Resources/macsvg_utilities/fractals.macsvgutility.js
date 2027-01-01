@@ -37,15 +37,15 @@ macsvgUtility({
         {name: 'centerX', label: 'Center x (percent)', type: 'number', default: 50, slider: [0, 100, 1]},
         {name: 'centerY', label: 'Center y (percent)', type: 'number', default: 50, slider: [0, 100, 1]},
 
-        {name: 'fill', label: 'Fill color (or none)', type: 'string', default: '#cfe6f7',
+        {name: 'fill', label: 'Fill color (or none)', type: 'color', none: true, default: '#cfe6f7',
             showIf: {kind: ['Koch snowflake', 'Sierpinski triangle', 'Sierpinski carpet']}},
-        {name: 'line', label: 'Line color (or none)', type: 'string', default: '#1f5fa8',
+        {name: 'line', label: 'Line color (or none)', type: 'color', none: true, default: '#1f5fa8',
             showIf: {kind: ['Koch snowflake', 'Dragon curve', 'Hilbert curve', 'Sierpinski triangle', 'Sierpinski carpet']}},
         {name: 'lineWidth', label: 'Line width (percent)', type: 'number', default: 0.3, min: 0, slider: [0, 5, 0.1],
             showIf: {kind: ['Koch snowflake', 'Dragon curve', 'Hilbert curve', 'Sierpinski triangle', 'Sierpinski carpet']}},
-        {name: 'trunkColor', label: 'Trunk color', type: 'string', default: '#5b3a21', showIf: {kind: 'Tree'}},
-        {name: 'twigColor', label: 'Twig color', type: 'string', default: '#7a8f3a', showIf: {kind: 'Tree'}},
-        {name: 'leafColor', label: 'Leaf color', type: 'string', default: '#4f9a3c', showIf: {kind: 'Tree'}}
+        {name: 'trunkColor', label: 'Trunk color', type: 'color', default: '#5b3a21', showIf: {kind: 'Tree'}},
+        {name: 'twigColor', label: 'Twig color', type: 'color', default: '#7a8f3a', showIf: {kind: 'Tree'}},
+        {name: 'leafColor', label: 'Leaf color', type: 'color', default: '#4f9a3c', showIf: {kind: 'Tree'}}
     ],
 
     examples: [
@@ -264,7 +264,7 @@ macsvgUtility({
         var id = macsvg.freeId({'Koch snowflake': 'snowflake', 'Dragon curve': 'dragonCurve', 'Hilbert curve': 'hilbertCurve',
             'Sierpinski triangle': 'sierpinskiTriangle', 'Sierpinski carpet': 'sierpinskiCarpet', 'Tree': 'tree'}[kind]), element;
         if (isTree) {
-            var trunk = parts(colors[0]), twig = parts(colors[1]), steps = Number(p.treeSteps);
+            var trunk = macsvg.colorParts(colors[0]), twig = macsvg.colorParts(colors[1]), steps = Number(p.treeSteps);
             // the size of a leaf follows the twigs, but leaves of a tree with many steps do not get too small to see
             var leafLength = scale * Math.max(Math.pow(p.shrink / 100, steps), 0.12) * 0.5 * p.leaf / 100;
             element = '<g id="' + id + '" fill="none" stroke-linecap="round">' + branches.map(function (list, level) {
@@ -298,25 +298,11 @@ macsvgUtility({
             message: 'Added ' + id + ' with ' + note + ' (' + Math.ceil(element.length / 1024) + ' KB).'
         };
 
-        function parts(text) {      // the red, green and blue of any color
-            if (text === 'none') {
-                return null;
-            }
-            var probe = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            probe.setAttribute('style', 'color:' + text);
-            context.svg.appendChild(probe);
-            var match = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)\)/.exec(window.getComputedStyle(probe).color);
-            context.svg.removeChild(probe);
-            return match ? match.slice(1).map(Number) : null;
-        }
         function mixed(share) {
             if (share === 0 || share === 1 || !trunk || !twig) {
                 return (share === 0) ? colors[0] : colors[1];
             }
-            return '#' + trunk.map(function (value, j) {
-                var one = Math.round(value + (twig[j] - value) * share);
-                return (one < 16 ? '0' : '') + one.toString(16);
-            }).join('');
+            return macsvg.mixColors(trunk, twig, share);
         }
     }
 });

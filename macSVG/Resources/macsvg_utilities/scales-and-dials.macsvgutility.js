@@ -41,16 +41,16 @@ macsvgUtility({
         {name: 'label', label: 'Text below the value', type: 'string', default: 'km/h', showIf: {kind: 'Gauge'}},
         {name: 'look', label: 'Shows the value by', type: 'choice', default: 'Needle', options: ['Needle', 'Filled arc'], showIf: {kind: 'Gauge'}},
         {name: 'sweep', label: 'Opening (degrees)', type: 'number', default: 250, min: 30, max: 350, slider: [90, 330, 5], showIf: {kind: 'Gauge'}},
-        {name: 'zones', label: 'Zones (up to: color)', type: 'string', default: '60: #0aac23, 80: #fbb315, 100: #dc3c3d', showIf: {kind: 'Gauge', look: 'Needle'}},
+        {name: 'zones', label: 'Zones (up to: color)', type: 'colors', default: '60: #0aac23, 80: #fbb315, 100: #dc3c3d', showIf: {kind: 'Gauge', look: 'Needle'}},
         {name: 'marks', label: 'Numbers and marks', type: 'boolean', default: true, showIf: {kind: 'Gauge'}},
         {name: 'written', label: 'Write the value', type: 'boolean', default: true, showIf: {kind: 'Gauge'}},
 
         {name: 'margin', label: 'Margin (percent)', type: 'number', default: 5, min: 0, max: 45, slider: [0, 40, 1]},
-        {name: 'line', label: 'Line color', type: 'string', default: '#5b9bd5', showIf: {kind: 'Graph paper'}},
+        {name: 'line', label: 'Line color', type: 'color', default: '#5b9bd5', showIf: {kind: 'Graph paper'}},
         {name: 'thickness', label: 'Line thickness (percent)', type: 'number', default: 0.15, min: 0.01, max: 5, slider: [0.05, 1, 0.05], showIf: {kind: 'Graph paper'}},
-        {name: 'ink', label: 'Color of marks and text', type: 'string', default: '#1f2937', showIf: {kind: ['Ruler', 'Clock', 'Gauge']}},
-        {name: 'accent', label: 'Color of the pointer', type: 'string', default: '#dc3c3d', showIf: {kind: ['Clock', 'Gauge']}},
-        {name: 'face', label: 'Background (or none)', type: 'string', default: '#ffffff'},
+        {name: 'ink', label: 'Color of marks and text', type: 'color', default: '#1f2937', showIf: {kind: ['Ruler', 'Clock', 'Gauge']}},
+        {name: 'accent', label: 'Color of the pointer', type: 'color', default: '#dc3c3d', showIf: {kind: ['Clock', 'Gauge']}},
+        {name: 'face', label: 'Background (or none)', type: 'color', none: true, default: '#ffffff'},
         {name: 'font', label: 'Font', type: 'string', default: 'Helvetica, Arial, sans-serif', showIf: {kind: ['Ruler', 'Clock', 'Gauge']}}
     ],
 

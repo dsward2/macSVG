@@ -41,10 +41,10 @@ macsvgUtility({
         {name: 'lastSize', label: 'Last copy size (percent)', type: 'number', default: 20, min: 0.1, slider: [1, 200, 1]},
         {name: 'twist', label: 'Last copy turned (degrees)', type: 'number', default: 45, slider: [-360, 360, 1]},
 
-        {name: 'color', label: 'Line color', type: 'string', default: '#1f5fa8'},
-        {name: 'lastColor', label: 'Last copy line color', type: 'string', default: '#e4572e'},
+        {name: 'color', label: 'Line color', type: 'color', default: '#1f5fa8'},
+        {name: 'lastColor', label: 'Last copy line color', type: 'color', default: '#e4572e'},
         {name: 'lineWidth', label: 'Line width (percent)', type: 'number', default: 0.5, min: 0, slider: [0, 5, 0.1]},
-        {name: 'fill', label: 'Fill color (or none)', type: 'string', default: 'none'}
+        {name: 'fill', label: 'Fill color (or none)', type: 'color', none: true, default: 'none'}
     ],
 
     examples: [
@@ -198,26 +198,12 @@ macsvgUtility({
         var middle = isMiddled ? [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] : [0, 0];
         // Lissajous curves fill a square, and the others a circle
         var unit = (kind === 'Lissajous') ? 1 : isMiddled ? Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) / 2 : farthest;
-        var red = parts(color), last = parts(lastColor);
-        function parts(text) {      // the red, green and blue of any color
-            if (text === 'none') {
-                return null;
-            }
-            var probe = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            probe.setAttribute('style', 'color:' + text);
-            context.svg.appendChild(probe);
-            var match = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)\)/.exec(window.getComputedStyle(probe).color);
-            context.svg.removeChild(probe);
-            return match ? match.slice(1).map(Number) : null;
-        }
+        var red = macsvg.colorParts(color), last = macsvg.colorParts(lastColor);
         function colorOf(copy) {
             if (copy === 0 || !red || !last) {
                 return (copy === 0) ? color : lastColor;
             }
-            return (copy === p.copies - 1) ? lastColor : '#' + red.map(function (value, j) {
-                var mixed = Math.round(value + (last[j] - value) * copy / (p.copies - 1));
-                return (mixed < 16 ? '0' : '') + mixed.toString(16);
-            }).join('');
+            return (copy === p.copies - 1) ? lastColor : macsvg.mixColors(red, last, copy / (p.copies - 1));
         }
         var paths = [];
         for (var copy = 0; copy < p.copies; copy++) {
