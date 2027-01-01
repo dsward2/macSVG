@@ -42,6 +42,7 @@
 @property (strong) NSMapTable<NSSlider *, NSTextField *> * sliderFields;
 @property (strong) NSMapTable<NSSlider *, NSNumber *> * sliderSteps;
 @property (strong) NSMapTable<NSStepper *, NSTextField *> * stepperFields;
+@property (copy) void (^layOutRows)(void);              // shows the rows that fit the choices made in the sheet
 @property (assign) BOOL previewIsReady;
 @property (assign) BOOL previewIsScheduled;
 @property (assign) NSTimeInterval previewDuration;
@@ -140,6 +141,77 @@ static NSArray<NSNumber *> * sliderRange(id slider)
     return (to > from && step > 0) ? @[@(from), @(to), @(step)] : nil;
 }
 
+// showIf: {other parameter: a value, or a list of values} keeps a parameter out of the sheet unless each of the other
+// parameters has one of its values. What cannot be understood, such as an unknown name, hides nothing.
+static BOOL parameterIsShown(NSDictionary * parameter, NSDictionary * values)
+{
+    NSDictionary * conditions = parameter[@"showIf"];
+    if ([conditions isKindOfClass:[NSDictionary class]] == NO)
+    {
+        return YES;
+    }
+    for (NSString * name in conditions)
+    {
+        id wanted = [conditions[name] isKindOfClass:[NSArray class]] ? conditions[name] : @[conditions[name]];
+        if (values[name] != nil && [wanted containsObject:values[name]] == NO)
+        {
+            return NO;
+        }
+    }
+    return YES;
+}
+
+// The most rows that the sheet can have at once, so that it can keep its size. Tries the values of the choices and
+// checkboxes that others depend on.
+static NSUInteger mostRowsShown(NSArray<NSDictionary *> * parameters)
+{
+    NSMutableSet * names = [NSMutableSet set];
+    for (NSDictionary * parameter in parameters)
+    {
+        if ([parameter[@"showIf"] isKindOfClass:[NSDictionary class]])
+        {
+            [names addObjectsFromArray:[parameter[@"showIf"] allKeys]];
+        }
+    }
+    NSArray<NSDictionary *> * combinations = @[@{}];
+    for (NSDictionary * parameter in parameters)
+    {
+        if ([names containsObject:parameter[@"name"] ?: @""] == NO)
+        {
+            continue;
+        }
+        NSArray * options = [parameter[@"type"] isEqual:@"boolean"] ? @[@YES, @NO] :
+                ([parameter[@"type"] isEqual:@"choice"] && [parameter[@"options"] isKindOfClass:[NSArray class]]) ?
+                [parameter[@"options"] valueForKey:@"description"] : @[];
+        if (options.count == 0 || combinations.count * options.count > 1000)
+        {
+            return parameters.count;
+        }
+        NSMutableArray * next = [NSMutableArray array];
+        for (NSDictionary * combination in combinations)
+        {
+            for (id option in options)
+            {
+                NSMutableDictionary * values = [combination mutableCopy];
+                values[parameter[@"name"]] = option;
+                [next addObject:values];
+            }
+        }
+        combinations = next;
+    }
+    NSUInteger most = 0;
+    for (NSDictionary * values in combinations)
+    {
+        NSUInteger count = 0;
+        for (NSDictionary * parameter in parameters)
+        {
+            count += parameterIsShown(parameter, values) ? 1 : 0;
+        }
+        most = MAX(most, count);
+    }
+    return most;
+}
+
 - (NSArray<NSString *> *)selectedMacsvgids
 {
     NSMutableArray * ids = [NSMutableArray array];
@@ -171,7 +243,7 @@ static NSArray<NSNumber *> * sliderRange(id slider)
     BOOL showsPreview = [self.utility[@"preview"] boolValue];
     CGFloat rowHeight = 28;
     NSUInteger rowCount = parameters.count + (usesSelection ? 1 : 0);
-    CGFloat height = MAX(1, rowCount) * rowHeight;
+    CGFloat height = MAX(1, mostRowsShown(parameters) + (usesSelection ? 1 : 0)) * rowHeight;
     if (showsPreview)
     {
         height = MAX(height, kPreviewHeight + kPreviewSwitchHeight + kPreviewLabelHeight);
@@ -183,10 +255,12 @@ static NSArray<NSNumber *> * sliderRange(id slider)
     self.stepperFields = [NSMapTable strongToStrongObjectsMapTable];
     NSMutableArray<void (^)(NSMutableDictionary *)> * readers = [NSMutableArray array];
 
+    NSMutableArray<NSNumber *> * firstViews = [NSMutableArray array];   // where the views of each row start
     CGFloat y = NSHeight(accessory.frame);
     for (NSDictionary * parameter in parameters)
     {
         y -= rowHeight;
+        [firstViews addObject:@(accessory.subviews.count)];
         NSString * name = parameter[@"name"];
         NSString * type = parameter[@"type"] ?: @"string";
         NSString * label = parameter[@"label"] ?: name;
@@ -287,6 +361,8 @@ static NSArray<NSNumber *> * sliderRange(id slider)
         }
     }
 
+    [firstViews addObject:@(accessory.subviews.count)];
+
     NSButton * selectionCheckbox = nil;
     if (usesSelection)
     {
@@ -307,7 +383,43 @@ static NSArray<NSNumber *> * sliderRange(id slider)
         alert.accessoryView = accessory;
     }
 
+    NSMutableArray<NSArray<NSView *> *> * rows = [NSMutableArray array];
+    for (NSUInteger i = 0; i < parameters.count; i++)
+    {
+        NSUInteger first = firstViews[i].unsignedIntegerValue;
+        [rows addObject:[accessory.subviews subarrayWithRange:NSMakeRange(first, firstViews[i + 1].unsignedIntegerValue - first)]];
+    }
+    NSMutableArray<NSNumber *> * places = [NSMutableArray array];       // how many rows are above each row now
+    for (NSUInteger i = 0; i <= parameters.count; i++)
+    {
+        [places addObject:@(i)];
+    }
+
     __weak JSUtilityRunner * weakSelf = self;
+    self.layOutRows = ^{
+        weakSelf.readControls();
+        NSUInteger place = 0;
+        for (NSUInteger i = 0; i <= parameters.count; i++)
+        {
+            BOOL isSelectionRow = (i == parameters.count);      // the last one, which is always shown
+            BOOL shown = isSelectionRow || parameterIsShown(parameters[i], weakSelf.parameterValues);
+            NSArray * views = (isSelectionRow == NO) ? rows[i] : (selectionCheckbox != nil) ? @[selectionCheckbox] : @[];
+            for (NSView * view in views)
+            {
+                view.hidden = !shown;
+                if (shown)
+                {
+                    [view setFrameOrigin:NSMakePoint(NSMinX(view.frame),
+                            NSMinY(view.frame) + (places[i].doubleValue - place) * rowHeight)];
+                }
+            }
+            if (shown)
+            {
+                places[i] = @(place);
+                place++;
+            }
+        }
+    };
     self.readControls = ^{
         NSMutableDictionary * values = [NSMutableDictionary dictionary];
         for (void (^reader)(NSMutableDictionary *) in readers)
@@ -318,6 +430,7 @@ static NSArray<NSNumber *> * sliderRange(id slider)
         BOOL selectedOnly = (selectionCheckbox != nil) && (selectionCheckbox.state == NSControlStateValueOn);
         weakSelf.selectedIds = selectedOnly ? selectedIds : @[];
     };
+    self.layOutRows();
     if (showsPreview)
     {
         [self startPreviewInView:accessory];
@@ -762,7 +875,8 @@ static NSDictionary<NSString *, NSArray *> * stepsFromResult(NSDictionary * resu
             @"remove": [change[@"remove"] isKindOfClass:[NSArray class]] ? change[@"remove"] : @[]}];
     }
 
-    // new elements: [{parent: 'root' or a macsvgid, svg: '<path .../>'}]
+    // new elements: [{parent: 'root' or a macsvgid, svg: '<path .../>', before: a macsvgid}]; they go in front of
+    // the child of parent that before names, or else at the end
     NSMutableArray * additions = [NSMutableArray array];
     for (NSDictionary * add in ([result[@"add"] isKindOfClass:[NSArray class]] ? result[@"add"] : @[]))
     {
@@ -778,7 +892,10 @@ static NSDictionary<NSString *, NSArray *> * stepsFromResult(NSDictionary * resu
         }
         if (parent != nil)
         {
-            [additions addObject:@{@"parent": parent, @"svg": add[@"svg"]}];
+            NSXMLElement * before = [add[@"before"] isKindOfClass:[NSString class]] ?
+                    [document xmlElementForMacsvgid:add[@"before"]] : nil;
+            [additions addObject:(before != nil) ? @{@"parent": parent, @"svg": add[@"svg"], @"before": before} :
+                    @{@"parent": parent, @"svg": add[@"svg"]}];
         }
     }
 
@@ -876,7 +993,19 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
             additionProblem = additionProblem ?: @"Some new elements were left out, because the element they belong in was deleted.";
             continue;
         }
-        NSString * problem = [MCPDocumentEditor insertSVG:add[@"svg"] intoParent:add[@"parent"] document:document];
+        NSXMLElement * parent = add[@"parent"];
+        NSUInteger count = parent.childCount;
+        NSString * problem = [MCPDocumentEditor insertSVG:add[@"svg"] intoParent:parent document:document];
+        NSXMLElement * before = add[@"before"];
+        if (before != nil && before.parent == parent)
+        {
+            for (NSUInteger i = count; i < parent.childCount; i++)
+            {
+                NSXMLNode * child = [parent childAtIndex:i];
+                [child detach];
+                [parent insertChild:child atIndex:before.index];
+            }
+        }
         if ((problem != nil) && (additionProblem == nil))
         {
             additionProblem = problem;
@@ -1056,6 +1185,7 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
 
 - (void)controlChanged:(id)sender
 {
+    self.layOutRows();
     [self schedulePreview];
 }
 
