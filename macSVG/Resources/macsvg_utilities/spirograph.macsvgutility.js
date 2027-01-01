@@ -19,9 +19,15 @@ macsvgUtility({
             slider: [0, 200, 1]},
         {name: 'fit', label: 'Fit to document (percent)', type: 'number', default: 90, min: 1, max: 100,
             slider: [10, 100, 1]},
-        {name: 'stroke', label: 'Stroke color', type: 'string', default: '#8a2be2'},
+        {name: 'stroke', label: 'Stroke color', type: 'color', default: '#8a2be2'},
         {name: 'strokeWidth', label: 'Stroke width', type: 'number', default: 1, min: 0,
             slider: [0, 10, 0.25]}
+    ],
+
+    examples: [
+        {title: 'Inside the ring', parameters: {strokeWidth: 0.6}},
+        {title: 'Outside the ring', parameters: {kind: 'outside the ring', ringRadius: 96, gearRadius: 36, penOffset: 50, stroke: '#e4572e', strokeWidth: 0.6}},
+        {title: 'A simple flower', parameters: {ringRadius: 100, gearRadius: 40, penOffset: 70, stroke: '#0f766e', strokeWidth: 1.5}}
     ],
 
     run: function (context) {

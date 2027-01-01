@@ -15,10 +15,16 @@ macsvgUtility({
         {name: 'radius', label: 'Radius', type: 'number', default: 50, min: 0, slider: [1, 500, 1]},
         {name: 'hole', label: 'Hole (percent)', type: 'number', default: 0, min: 0, max: 99, slider: [0, 95, 1]},
         {name: 'start', label: 'Start at (degrees)', type: 'number', default: 0, slider: [-180, 180, 5]},
-        {name: 'colors', label: 'Colors', type: 'string',
+        {name: 'colors', label: 'Colors', type: 'colors',
             default: '#4e79a7, #f28e2b, #59a14f, #e15759, #76b7b2, #edc948, #b07aa1, #9c755f'},
-        {name: 'stroke', label: 'Outline color', type: 'string', default: 'black'},
+        {name: 'stroke', label: 'Outline color', type: 'color', none: true, default: 'black'},
         {name: 'strokeWidth', label: 'Outline width', type: 'number', default: 1, min: 0, slider: [0, 10, 0.25]}
+    ],
+
+    examples: [
+        {title: 'Four values', parameters: {centerY: 75, radius: 60}},
+        {title: 'Doughnut', parameters: {values: '30, 25, 20, 15, 10', centerY: 75, radius: 60, hole: 55, stroke: 'white', strokeWidth: 2}},
+        {title: 'Two colors, turned', parameters: {values: '72, 28', centerY: 75, radius: 60, start: 90, colors: '#1d4ed8, #cbd5e1', stroke: 'none'}}
     ],
 
     run: function (context) {

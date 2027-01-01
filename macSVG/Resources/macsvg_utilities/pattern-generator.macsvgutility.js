@@ -48,13 +48,28 @@ macsvgUtility({
 
         {name: 'lineWidth', label: 'Line width', type: 'number', default: 1, min: 0.1, slider: [0.5, 20, 0.5],
             showIf: {kind: ['Grid', 'Hexagons', 'Waves', 'Crosshatch']}},
-        {name: 'brickColor', label: 'Brick color', type: 'string', default: '#b5533c', showIf: {kind: 'Bricks'}},
-        {name: 'mortarColor', label: 'Mortar color', type: 'string', default: '#d9d2c5', showIf: {kind: 'Bricks'}},
-        {name: 'color', label: 'Color', type: 'string', default: '#4e79a7',
+        {name: 'brickColor', label: 'Brick color', type: 'color', default: '#b5533c', showIf: {kind: 'Bricks'}},
+        {name: 'mortarColor', label: 'Mortar color', type: 'color', default: '#d9d2c5', showIf: {kind: 'Bricks'}},
+        {name: 'color', label: 'Color', type: 'color', default: '#4e79a7',
             showIf: {kind: ['Dots', 'Stripes', 'Grid', 'Checkerboard', 'Hexagons', 'Waves', 'Crosshatch']}},
-        {name: 'background', label: 'Background', type: 'string', default: 'white',
+        {name: 'background', label: 'Background', type: 'color', none: true, default: 'white',
             showIf: {kind: ['Dots', 'Stripes', 'Grid', 'Checkerboard', 'Hexagons', 'Waves', 'Crosshatch']}},
         {name: 'rotation', label: 'Rotation (degrees)', type: 'number', default: 0, slider: [-90, 90, 5]}
+    ],
+
+    examples: [
+        {title: 'Dots', before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Stripes, turned', parameters: {kind: 'Stripes', rotation: 45, color: '#e4572e'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Checkerboard', parameters: {kind: 'Checkerboard', color: '#111827'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Bricks', parameters: {kind: 'Bricks'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Hexagons', parameters: {kind: 'Hexagons', color: '#b45309', background: '#fef3c7'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Waves', parameters: {kind: 'Waves', color: '#0369a1', background: '#e0f2fe'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'}
     ],
 
     run: function (context) {

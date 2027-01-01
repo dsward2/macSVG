@@ -11,6 +11,13 @@ macsvgUtility({
         {name: 'decimals', label: 'Decimals', type: 'number', default: 2, min: 0, max: 6, slider: [0, 6, 1]}
     ],
 
+    examples: [
+        {title: 'Two decimals', show: 'code',
+         drawing: '<path d="M20.123456 30.98765 L80.55555 31.00001 C90.424242 60.77777 50.1 90.98989 20.123456 70.5"/><circle cx="140.33333" cy="60.66667" r="29.999999"/>'},
+        {title: 'Whole numbers', parameters: {decimals: 0}, show: 'code',
+         drawing: '<path d="M20.123456 30.98765 L80.55555 31.00001 L50.1 90.98989 Z"/>'}
+    ],
+
     run: function (context) {
         var decimals = Math.max(0, Math.min(6, Math.round(Number(context.parameters.decimals))));
         if (isNaN(decimals)) {

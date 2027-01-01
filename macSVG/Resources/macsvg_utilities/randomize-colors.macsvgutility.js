@@ -16,6 +16,13 @@ macsvgUtility({
         {name: 'seed', label: 'Seed', type: 'number', default: 1, slider: [1, 100, 1]}
     ],
 
+    examples: [
+        {title: 'Fills',
+         drawing: '<circle cx="28" cy="30" r="17" fill="#bbbbbb"/><circle cx="76" cy="30" r="17" fill="#bbbbbb"/><circle cx="124" cy="30" r="17" fill="#bbbbbb"/><circle cx="172" cy="30" r="17" fill="#bbbbbb"/><circle cx="28" cy="75" r="17" fill="#bbbbbb"/><circle cx="76" cy="75" r="17" fill="#bbbbbb"/><circle cx="124" cy="75" r="17" fill="#bbbbbb"/><circle cx="172" cy="75" r="17" fill="#bbbbbb"/><circle cx="28" cy="120" r="17" fill="#bbbbbb"/><circle cx="76" cy="120" r="17" fill="#bbbbbb"/><circle cx="124" cy="120" r="17" fill="#bbbbbb"/><circle cx="172" cy="120" r="17" fill="#bbbbbb"/>'},
+        {title: 'Soft outlines', parameters: {apply: 'stroke', saturation: 45, lightness: 65, seed: 3},
+         drawing: '<rect x="15" y="20" width="32" height="40" fill="none" stroke="#999999" stroke-width="6"/><rect x="61" y="20" width="32" height="40" fill="none" stroke="#999999" stroke-width="6"/><rect x="107" y="20" width="32" height="40" fill="none" stroke="#999999" stroke-width="6"/><rect x="153" y="20" width="32" height="40" fill="none" stroke="#999999" stroke-width="6"/><rect x="15" y="85" width="32" height="40" fill="none" stroke="#999999" stroke-width="6"/><rect x="61" y="85" width="32" height="40" fill="none" stroke="#999999" stroke-width="6"/><rect x="107" y="85" width="32" height="40" fill="none" stroke="#999999" stroke-width="6"/><rect x="153" y="85" width="32" height="40" fill="none" stroke="#999999" stroke-width="6"/>'}
+    ],
+
     run: function (context) {
         var p = context.parameters;
         var saturation = Math.max(0, Math.min(100, Number(p.saturation)));

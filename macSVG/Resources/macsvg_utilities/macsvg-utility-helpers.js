@@ -31,6 +31,72 @@ var macsvg = (function () {
         return style.getPropertyValue('fill') !== '';
     }
 
+    // The red, green, blue and alpha of any color, each from 0 to 255; null for none or a gradient
+    function colorParts(text) {
+        var probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        probe.style.setProperty('fill', String(text).trim());
+        if (probe.style.getPropertyValue('fill') === '') {
+            return null;
+        }
+        document.documentElement.appendChild(probe);
+        var match = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(window.getComputedStyle(probe).fill);
+        document.documentElement.removeChild(probe);
+        return match ? [Number(match[1]), Number(match[2]), Number(match[3]),
+            (match[4] === undefined) ? 255 : Math.round(Number(match[4]) * 255)] : null;
+    }
+
+    // '#rrggbb' from such a list, or '#rrggbbaa' if the alpha is less than 255
+    function colorFromParts(parts) {
+        var count = (parts.length > 3 && Math.round(parts[3]) < 255) ? 4 : 3;
+        return '#' + parts.slice(0, count).map(function (value) {
+            var whole = Math.max(0, Math.min(255, Math.round(value)));
+            return (whole < 16 ? '0' : '') + whole.toString(16);
+        }).join('');
+    }
+
+    // The color between two lists: share 0 is the first, 1 the second
+    function mixColors(first, second, share) {
+        return colorFromParts(first.map(function (value, i) {
+            return value + (second[i] - value) * share;
+        }));
+    }
+
+    // Writes see-through colors as older programs know them: fill="#ff000080" becomes fill="#ff0000" fill-opacity="0.502".
+    // For use on the text of new elements. Where the opacity would reach other elements inside, the color stays as it is.
+    function splitAlpha(text) {
+        if (/="#[0-9a-f]{8}"/i.test(text) === false) {
+            return text;
+        }
+        var parsed = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" ' +
+            'xmlns:xlink="http://www.w3.org/1999/xlink">' + text + '</svg>', 'image/svg+xml');
+        var elements = Array.prototype.slice.call(parsed.documentElement.getElementsByTagName('*')), index = -1;
+        var tag = /<(?:!--[\s\S]*?--|!\[CDATA\[[\s\S]*?\]\]|[A-Za-z_][\w:.-]*(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*\/?)>/g;
+        if (parsed.getElementsByTagName('parsererror').length > 0 ||
+                (text.match(tag) || []).filter(function (one) { return one[1] !== '!'; }).length !== elements.length) {
+            return text;
+        }
+        return text.replace(tag, function (one) {
+            if (one[1] === '!') {
+                return one;
+            }
+            index += 1;
+            var element = elements[index];
+            return one.replace(/(\s)(fill|stroke|stop-color|flood-color)="(#[0-9a-f]{6})([0-9a-f]{2})"/gi, function (all, space, name, color, alpha) {
+                var opacity = name.replace('-color', '') + '-opacity', isInherited = (name === 'fill' || name === 'stroke');
+                if (element.hasAttribute(opacity) || element.hasAttribute('style') || element.querySelector('[style], [attributeName="' + name + '"], [attributeName="' + opacity + '"]') ||
+                        (isInherited && element.querySelector('[' + name + '], [' + opacity + ']'))) {
+                    return all;
+                }
+                for (var up = element.parentNode; isInherited && up && up.getAttribute; up = up.parentNode) {
+                    if (up.hasAttribute(opacity) || up.hasAttribute('style')) {
+                        return all;
+                    }
+                }
+                return space + name + '="' + color + '" ' + opacity + '="' + formatNumber(parseInt(alpha, 16) / 255) + '"';
+            });
+        });
+    }
+
     // text for use inside the double quotes of an attribute
     function escapeAttribute(text) {
         return String(text).trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -576,6 +642,10 @@ var macsvg = (function () {
         prependTransform: prependTransform,
         formatNumber: formatNumber,
         isColor: isColor,
+        colorParts: colorParts,
+        colorFromParts: colorFromParts,
+        mixColors: mixColors,
+        splitAlpha: splitAlpha,
         escapeAttribute: escapeAttribute,
         freeId: freeId,
         groupOf: groupOf,

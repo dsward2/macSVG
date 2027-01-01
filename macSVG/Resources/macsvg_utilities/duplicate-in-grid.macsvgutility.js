@@ -16,6 +16,13 @@ macsvgUtility({
         {name: 'gapY', label: 'Vertical gap', type: 'number', default: 10, slider: [0, 100, 1]}
     ],
 
+    examples: [
+        {title: 'Three by three',
+         drawing: '<rect x="20" y="15" width="40" height="30" rx="5" fill="#4e79a7"/>'},
+        {title: 'Five columns, close together', parameters: {columns: 5, rows: 2, gapX: 2, gapY: 8},
+         drawing: '<circle cx="35" cy="45" r="15" fill="#f28e2b"/>'}
+    ],
+
     run: function (context) {
         var columns = Math.max(1, Math.min(50, Math.round(Number(context.parameters.columns))));
         var rows = Math.max(1, Math.min(50, Math.round(Number(context.parameters.rows))));

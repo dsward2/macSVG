@@ -39,13 +39,22 @@ macsvgUtility({
 
         {name: 'layers', label: 'Layers', type: 'number', default: 3, min: 1, max: 20, slider: [1, 10, 1],
             showIf: {kind: ['Blob', 'Wave']}},
-        {name: 'color', label: 'Color', type: 'string', default: '#4e79a7'},
-        {name: 'backColor', label: 'Color of the back layer', type: 'string', default: '#c6dbef', showIf: {kind: ['Blob', 'Wave']}},
+        {name: 'color', label: 'Color', type: 'color', default: '#4e79a7'},
+        {name: 'backColor', label: 'Color of the back layer', type: 'color', default: '#c6dbef', showIf: {kind: ['Blob', 'Wave']}},
         {name: 'opacity', label: 'Opacity (percent)', type: 'number', default: 100, min: 0, max: 100, slider: [0, 100, 5]},
         {name: 'outline', label: 'Outline', type: 'boolean', default: false},
-        {name: 'lineColor', label: 'Outline color', type: 'string', default: '#1f3b57', showIf: {outline: true}},
+        {name: 'lineColor', label: 'Outline color', type: 'color', default: '#1f3b57', showIf: {outline: true}},
         {name: 'lineWidth', label: 'Outline width', type: 'number', default: 2, min: 0, slider: [0, 20, 0.5], showIf: {outline: true}},
         {name: 'behind', label: 'Place behind the drawing', type: 'boolean', default: false}
+    ],
+
+    examples: [
+        {title: 'Blob'},
+        {title: 'Blob, more irregular', parameters: {irregularity: 90, points: 10, seed: 4, color: '#e4572e', backColor: '#fde68a'}},
+        {title: 'Wave', parameters: {kind: 'Wave'}},
+        {title: 'Zigzag at the top', parameters: {kind: 'Wave', waveShape: 'Zigzag', edge: 'Top', waveCount: 5}},
+        {title: 'Cloud', parameters: {kind: 'Cloud'}},
+        {title: 'One outline', parameters: {layers: 1, outline: true, color: '#dbeafe'}}
     ],
 
     run: function (context) {
@@ -276,16 +285,7 @@ macsvgUtility({
 
         // ---- colors
 
-        function parts(text) {      // red, green and blue, or null, as for none or a gradient
-            var probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            probe.setAttribute('fill', 'black');
-            probe.style.setProperty('fill', text);
-            svg.appendChild(probe);
-            var match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(window.getComputedStyle(probe).fill);
-            svg.removeChild(probe);
-            return match ? match.slice(1).map(Number) : null;
-        }
-        var layers = isCloud ? 1 : p.layers, front = parts(color), back = parts(backColor);
+        var layers = isCloud ? 1 : p.layers, front = macsvg.colorParts(color), back = macsvg.colorParts(backColor);
         function colorOf(layer) {       // 0 is the front layer
             if (layer === 0) {
                 return color;
@@ -293,10 +293,7 @@ macsvgUtility({
             if (layer === layers - 1 || !front || !back) {
                 return backColor;
             }
-            return '#' + front.map(function (value, i) {
-                var mixed = Math.round(value + (back[i] - value) * layer / (layers - 1));
-                return (mixed < 16 ? '0' : '') + mixed.toString(16);
-            }).join('');
+            return macsvg.mixColors(front, back, layer / (layers - 1));
         }
 
         // ---- the elements, from the back layer to the front

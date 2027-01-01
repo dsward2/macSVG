@@ -7,6 +7,7 @@
 #import "JSUtilityLibrary.h"
 #import "JSUtilityRunner.h"
 #import "JSCodeEditorView.h"
+#import "JSUtilityExamplesView.h"
 #import "MacSVGDocumentWindowController.h"
 
 @interface JSUtilityManagerController () <NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate,
@@ -24,6 +25,8 @@
 @property (strong) NSTextField * nameLabel;
 @property (strong) NSTextField * summaryLabel;
 @property (strong) NSTextField * pathLabel;
+@property (strong) NSSegmentedControl * viewSwitch;      // Examples or Source
+@property (strong) JSUtilityExamplesView * examplesView;
 @property (strong) JSCodeEditorView * editorView;
 @property (strong) NSTextField * statusLabel;
 @property (strong) NSButton * duplicateButton;
@@ -34,6 +37,9 @@
 @property (strong) NSButton * runButton;
 
 @end
+
+// whether the right side shows the source of the utility instead of its examples; kept for the next time
+static NSString * const kShowsSourceKey = @"JSUtilityManagerShowsSource";
 
 @implementation JSUtilityManagerController
 
@@ -160,7 +166,18 @@
     CGFloat top = NSHeight(right.frame);
     self.nameLabel = [NSTextField labelWithString:@""];
     self.nameLabel.font = [NSFont boldSystemFontOfSize:15];
-    self.nameLabel.frame = NSMakeRect(12, top - 30, 656, 20);
+    self.viewSwitch = [NSSegmentedControl segmentedControlWithLabels:@[@"Examples", @"Source"]
+            trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(viewSwitchChanged:)];
+    self.viewSwitch.accessibilityLabel = @"Show";
+    [self.viewSwitch setToolTip:@"What the utility makes, with a few settings" forSegment:0];
+    [self.viewSwitch setToolTip:@"The JavaScript of the utility" forSegment:1];
+    [self.viewSwitch sizeToFit];
+    CGFloat switchWidth = NSWidth(self.viewSwitch.frame);
+    [self.viewSwitch setFrameOrigin:NSMakePoint(668 - switchWidth, top - 8 - NSHeight(self.viewSwitch.frame))];
+    self.viewSwitch.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
+    [right addSubview:self.viewSwitch];
+
+    self.nameLabel.frame = NSMakeRect(12, top - 30, 656 - switchWidth - 12, 20);
     self.nameLabel.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
     self.nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     [right addSubview:self.nameLabel];
@@ -187,6 +204,10 @@
         [weakSelf editorChanged];
     };
     [right addSubview:self.editorView];
+
+    self.examplesView = [[JSUtilityExamplesView alloc] initWithFrame:self.editorView.frame];
+    self.examplesView.autoresizingMask = self.editorView.autoresizingMask;
+    [right addSubview:self.examplesView];
 
     self.statusLabel = [NSTextField wrappingLabelWithString:@""];
     self.statusLabel.frame = NSMakeRect(12, 8, 656, 38);
@@ -225,11 +246,56 @@
     self.summaryLabel.toolTip = (needed > height) ? self.summaryLabel.stringValue : nil;
     self.pathLabel.frame = NSMakeRect(12, top - height - 18, width, 14);
     self.editorView.frame = NSMakeRect(12, 52, width, MAX(0, top - height - 26 - 52));
+    self.examplesView.frame = self.editorView.frame;
 }
 
 - (void)splitViewDidResizeSubviews:(NSNotification *)notification
 {
     [self layoutDetails];
+}
+
+#pragma mark - examples or source
+
+- (BOOL)showsSource
+{
+    return [[NSUserDefaults standardUserDefaults] boolForKey:kShowsSourceKey];
+}
+
+- (void)viewSwitchChanged:(id)sender
+{
+    [[NSUserDefaults standardUserDefaults] setBool:(self.viewSwitch.selectedSegment == 1) forKey:kShowsSourceKey];
+    [self updateShownView];
+    if ([self showsSource])
+    {
+        [self.window makeFirstResponder:self.editorView.textView];
+    }
+}
+
+// The examples are those of the text in the editor, saved or not. They run only while they are shown.
+- (void)updateShownView
+{
+    BOOL source = [self showsSource];
+    self.viewSwitch.selectedSegment = source ? 1 : 0;
+    self.editorView.hidden = (source == NO);
+    self.examplesView.hidden = source;
+    if (source || self.window.visible == NO)
+    {
+        [self.examplesView clear];
+    }
+    else if (self.validUtility != nil)
+    {
+        [self.examplesView showExamplesOfUtility:self.validUtility];
+    }
+    else
+    {
+        [self.examplesView showText:(self.currentUtility == nil) ? @"" :
+                @"There are no examples while the source has an error. Click Source to correct it."];
+    }
+}
+
+- (void)windowWillClose:(NSNotification *)notification
+{
+    [self.examplesView clear];
 }
 
 #pragma mark - list
@@ -243,6 +309,7 @@
     [self reloadList];
     [self.window makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
+    [self updateShownView];
 }
 
 - (void)windowDidBecomeKey:(NSNotification *)notification
@@ -416,6 +483,7 @@
         self.validUtility = nil;
         self.statusLabel.stringValue = @"";
         [self updateButtons];
+        [self updateShownView];
         return;
     }
 
@@ -438,6 +506,7 @@
         self.statusLabel.stringValue = problem ?: @"Not a valid utility.";
     }
     [self updateButtons];
+    [self updateShownView];
 }
 
 - (void)updateButtons
@@ -557,6 +626,7 @@
         [[NSAlert alertWithError:error] runModal];
         return;
     }
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:kShowsSourceKey];     // it is there to be edited
     [self selectPath:url.path];
     [self.window makeFirstResponder:self.editorView.textView];
 }

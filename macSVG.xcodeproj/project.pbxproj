@@ -83,6 +83,18 @@
 		0E1D0C0C2C000002005C0002 /* edit-multiple-elements.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002005C0001 /* edit-multiple-elements.macsvgutility.js */; };
 		0E1D0C0C2C000002005D0002 /* blob-and-wave-generator.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002005D0001 /* blob-and-wave-generator.macsvgutility.js */; };
 		0E1D0C0C2C000002005E0002 /* sky-background.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002005E0001 /* sky-background.macsvgutility.js */; };
+		0E1D0C0C2C000002005F0002 /* loading-spinner.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002005F0001 /* loading-spinner.macsvgutility.js */; };
+		0E1D0C0C2C00000200600002 /* badges-and-banners.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200600001 /* badges-and-banners.macsvgutility.js */; };
+		0E1D0C0C2C00000200610002 /* kaleidoscope-and-mandala.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200610001 /* kaleidoscope-and-mandala.macsvgutility.js */; };
+		0E1D0C0C2C00000200620002 /* borders-and-frames.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200620001 /* borders-and-frames.macsvgutility.js */; };
+		0E1D0C0C2C00000200630002 /* math-curves.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200630001 /* math-curves.macsvgutility.js */; };
+		0E1D0C0C2C00000200640002 /* fractals.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200640001 /* fractals.macsvgutility.js */; };
+		0E1D0C0C2C00000200650002 /* mosaics-and-mazes.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200650001 /* mosaics-and-mazes.macsvgutility.js */; };
+		0E1D0C0C2C00000200660002 /* charts.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200660001 /* charts.macsvgutility.js */; };
+		0E1D0C0C2C00000200670002 /* scales-and-dials.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200670001 /* scales-and-dials.macsvgutility.js */; };
+		0E1D0C0C2C00000200680002 /* qr-codes-and-barcodes.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200680001 /* qr-codes-and-barcodes.macsvgutility.js */; };
+		0E1D0C0C2C00000200690002 /* calendars-and-tables.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200690001 /* calendars-and-tables.macsvgutility.js */; };
+		0E1D0C0C2C00000200700002 /* motion-generator.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C00000200700001 /* motion-generator.macsvgutility.js */; };
 		0E1D0C0C2C000002004A0002 /* bezier-circle.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002004A0001 /* bezier-circle.macsvgutility.js */; };
 		0E1D0C0C2C000003001A0002 /* scale-document.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000003001A0001 /* scale-document.macsvgutility.js */; };
 		0E1D0C0129000001000E0008 /* duplicate-in-grid.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */; };
@@ -90,6 +102,8 @@
 		0E1D0C0129000001000E0004 /* transform-around-center.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0003 /* transform-around-center.macsvgutility.js */; };
 		0E1D0C0129000001000E0002 /* align-and-distribute.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0001 /* align-and-distribute.macsvgutility.js */; };
 		0E1D0C0129000001000C0102 /* JSCodeEditorView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0101 /* JSCodeEditorView.m */; };
+		0E1D0C0129000001000C0152 /* JSUtilityExamplesView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0151 /* JSUtilityExamplesView.m */; };
+		0E1D0C0129000001000C0155 /* JSUtilityColorSwatches.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0154 /* JSUtilityColorSwatches.m */; };
 		0E1D0C0129000001000C0105 /* JSUtilityManagerController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */; };
 		0E1D0C0129000001000B0003 /* JSUtilityLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0002 /* JSUtilityLibrary.m */; };
 		0E1D0C0129000001000B0006 /* JSUtilityRunner.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000B0005 /* JSUtilityRunner.m */; };
@@ -1856,6 +1870,18 @@
 		0E1D0C0C2C000002005C0001 /* edit-multiple-elements.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "edit-multiple-elements.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000002005D0001 /* blob-and-wave-generator.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "blob-and-wave-generator.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000002005E0001 /* sky-background.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sky-background.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C000002005F0001 /* loading-spinner.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "loading-spinner.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200600001 /* badges-and-banners.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "badges-and-banners.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200610001 /* kaleidoscope-and-mandala.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "kaleidoscope-and-mandala.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200620001 /* borders-and-frames.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "borders-and-frames.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200630001 /* math-curves.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "math-curves.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200640001 /* fractals.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "fractals.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200650001 /* mosaics-and-mazes.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "mosaics-and-mazes.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200660001 /* charts.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "charts.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200670001 /* scales-and-dials.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "scales-and-dials.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200680001 /* qr-codes-and-barcodes.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "qr-codes-and-barcodes.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200690001 /* calendars-and-tables.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "calendars-and-tables.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C00000200700001 /* motion-generator.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "motion-generator.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000002004A0001 /* bezier-circle.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "bezier-circle.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000003001A0001 /* scale-document.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "scale-document.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "duplicate-in-grid.macsvgutility.js"; sourceTree = "<group>"; };
@@ -1863,7 +1889,11 @@
 		0E1D0C0129000001000E0003 /* transform-around-center.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "transform-around-center.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000E0001 /* align-and-distribute.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "align-and-distribute.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0100 /* JSCodeEditorView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCodeEditorView.h; sourceTree = "<group>"; };
+		0E1D0C0129000001000C0150 /* JSUtilityExamplesView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityExamplesView.h; sourceTree = "<group>"; };
+		0E1D0C0129000001000C0153 /* JSUtilityColorSwatches.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityColorSwatches.h; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0101 /* JSCodeEditorView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSCodeEditorView.m; sourceTree = "<group>"; };
+		0E1D0C0129000001000C0151 /* JSUtilityExamplesView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityExamplesView.m; sourceTree = "<group>"; };
+		0E1D0C0129000001000C0154 /* JSUtilityColorSwatches.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityColorSwatches.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0103 /* JSUtilityManagerController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityManagerController.h; sourceTree = "<group>"; };
 		0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = JSUtilityManagerController.m; sourceTree = "<group>"; };
 		0E1D0C0129000001000B0001 /* JSUtilityLibrary.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSUtilityLibrary.h; sourceTree = "<group>"; };
@@ -3770,6 +3800,18 @@
 				0E1D0C0C2C000002005C0001 /* edit-multiple-elements.macsvgutility.js */,
 				0E1D0C0C2C000002005D0001 /* blob-and-wave-generator.macsvgutility.js */,
 				0E1D0C0C2C000002005E0001 /* sky-background.macsvgutility.js */,
+				0E1D0C0C2C000002005F0001 /* loading-spinner.macsvgutility.js */,
+				0E1D0C0C2C00000200600001 /* badges-and-banners.macsvgutility.js */,
+				0E1D0C0C2C00000200610001 /* kaleidoscope-and-mandala.macsvgutility.js */,
+				0E1D0C0C2C00000200620001 /* borders-and-frames.macsvgutility.js */,
+				0E1D0C0C2C00000200630001 /* math-curves.macsvgutility.js */,
+				0E1D0C0C2C00000200640001 /* fractals.macsvgutility.js */,
+				0E1D0C0C2C00000200650001 /* mosaics-and-mazes.macsvgutility.js */,
+				0E1D0C0C2C00000200660001 /* charts.macsvgutility.js */,
+				0E1D0C0C2C00000200670001 /* scales-and-dials.macsvgutility.js */,
+				0E1D0C0C2C00000200680001 /* qr-codes-and-barcodes.macsvgutility.js */,
+				0E1D0C0C2C00000200690001 /* calendars-and-tables.macsvgutility.js */,
+				0E1D0C0C2C00000200700001 /* motion-generator.macsvgutility.js */,
 				0E1D0C0C2C000002004A0001 /* bezier-circle.macsvgutility.js */,
 				0E1D0C0C2C000003001A0001 /* scale-document.macsvgutility.js */,
 				0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */,
@@ -4856,7 +4898,11 @@
 				0E1D0C012900000100120005 /* FilterMarkup.m */,
 				0E1D0C012900000100110005 /* AnimationHelperWindowController.m */,
 				0E1D0C0129000001000C0100 /* JSCodeEditorView.h */,
+				0E1D0C0129000001000C0150 /* JSUtilityExamplesView.h */,
+				0E1D0C0129000001000C0153 /* JSUtilityColorSwatches.h */,
 				0E1D0C0129000001000C0101 /* JSCodeEditorView.m */,
+				0E1D0C0129000001000C0151 /* JSUtilityExamplesView.m */,
+				0E1D0C0129000001000C0154 /* JSUtilityColorSwatches.m */,
 				0E1D0C0129000001000C0103 /* JSUtilityManagerController.h */,
 				0E1D0C0129000001000C0104 /* JSUtilityManagerController.m */,
 								0E1D0C01270000010001A011 /* AnimationLoopEstimator.h */,
@@ -6746,6 +6792,18 @@
 				0E1D0C0C2C000002005C0002 /* edit-multiple-elements.macsvgutility.js in Resources */,
 				0E1D0C0C2C000002005D0002 /* blob-and-wave-generator.macsvgutility.js in Resources */,
 				0E1D0C0C2C000002005E0002 /* sky-background.macsvgutility.js in Resources */,
+				0E1D0C0C2C000002005F0002 /* loading-spinner.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200600002 /* badges-and-banners.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200610002 /* kaleidoscope-and-mandala.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200620002 /* borders-and-frames.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200630002 /* math-curves.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200640002 /* fractals.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200650002 /* mosaics-and-mazes.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200660002 /* charts.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200670002 /* scales-and-dials.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200680002 /* qr-codes-and-barcodes.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200690002 /* calendars-and-tables.macsvgutility.js in Resources */,
+				0E1D0C0C2C00000200700002 /* motion-generator.macsvgutility.js in Resources */,
 				0E1D0C0C2C000002004A0002 /* bezier-circle.macsvgutility.js in Resources */,
 				0E1D0C0C2C000003001A0002 /* scale-document.macsvgutility.js in Resources */,
 				0E1D0C0129000001000E0008 /* duplicate-in-grid.macsvgutility.js in Resources */,
@@ -6900,6 +6958,8 @@
 				0E1D0C012A00000100120006 /* AnimationLibraryStore.m in Sources */,
 				0E1D0C012900000100110006 /* AnimationHelperWindowController.m in Sources */,
 				0E1D0C0129000001000C0102 /* JSCodeEditorView.m in Sources */,
+				0E1D0C0129000001000C0152 /* JSUtilityExamplesView.m in Sources */,
+				0E1D0C0129000001000C0155 /* JSUtilityColorSwatches.m in Sources */,
 				0E1D0C0129000001000C0105 /* JSUtilityManagerController.m in Sources */,
 						0E1D0C01270000010001A013 /* AnimationLoopEstimator.m in Sources */,
 				0EE22BC617FC3FE100B58D6D /* SFTPMkdir.m in Sources */,

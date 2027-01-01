@@ -40,6 +40,19 @@ macsvgUtility({
             showIf: {operation: ['Curves to cubic Bezier', 'Path to cubic Bezier']}}
     ],
 
+    examples: [
+        {title: 'Rotate each element', parameters: {operation: 'Rotate', angle: 30},
+         drawing: '<rect id="a" x="20" y="20" width="40" height="30" fill="#4e79a7"/><circle id="b" cx="110" cy="62" r="24" fill="#f28e2b"/><rect id="c" x="145" y="98" width="38" height="34" fill="#59a14f"/>'},
+        {title: 'Rotate all together', parameters: {operation: 'Rotate', angle: 30, center: 'Of all together'},
+         drawing: '<rect x="60" y="30" width="40" height="30" fill="#4e79a7"/><circle cx="120" cy="62" r="20" fill="#f28e2b"/><rect x="75" y="80" width="38" height="34" fill="#59a14f"/>'},
+        {title: 'Scale each element', parameters: {operation: 'Scale', scaleX: 60},
+         drawing: '<rect id="a" x="20" y="20" width="40" height="30" fill="#4e79a7"/><circle id="b" cx="110" cy="62" r="24" fill="#f28e2b"/><rect id="c" x="145" y="98" width="38" height="34" fill="#59a14f"/>'},
+        {title: 'Flip left to right', parameters: {operation: 'Flip left to right', center: 'Of all together'},
+         drawing: '<path d="M40 110 L40 40 L90 110 Z" fill="#4e79a7"/><path d="M110 110 L110 65 L160 110 Z" fill="#f28e2b"/>'},
+        {title: 'Path to relative', parameters: {operation: 'Path to relative'}, show: 'code',
+         drawing: '<path d="M20 20 L80 20 L80 60 Z"/><path d="M100 20 C120 20 140 40 140 60"/>'}
+    ],
+
     run: function (context) {
         var p = context.parameters, operation = p.operation, svg = context.svg;
         var changes = [];

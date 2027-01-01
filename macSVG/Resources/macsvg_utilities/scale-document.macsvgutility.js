@@ -14,6 +14,13 @@ macsvgUtility({
             options: ['the size it is shown at', 'the coordinates too']}
     ],
 
+    examples: [
+        {title: 'Twice the size',
+         drawing: '<rect id="a" x="20" y="20" width="40" height="30" fill="#4e79a7"/><circle id="b" cx="110" cy="62" r="24" fill="#f28e2b"/><rect id="c" x="145" y="98" width="38" height="34" fill="#59a14f"/>'},
+        {title: 'Half the size, with the coordinates', parameters: {percent: 50, what: 'the coordinates too'},
+         drawing: '<rect id="a" x="20" y="20" width="40" height="30" fill="#4e79a7"/><circle id="b" cx="110" cy="62" r="24" fill="#f28e2b"/><rect id="c" x="145" y="98" width="38" height="34" fill="#59a14f"/>'}
+    ],
+
     run: function (context) {
         var svg = context.svg;
         var p = context.parameters;

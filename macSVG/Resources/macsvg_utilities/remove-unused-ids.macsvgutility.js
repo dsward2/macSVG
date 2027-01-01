@@ -11,6 +11,11 @@ macsvgUtility({
         {name: 'allowScripts', label: 'Allow documents that have scripts', type: 'boolean', default: false}
     ],
 
+    examples: [
+        {title: 'Ids that nothing uses', show: 'code',
+         drawing: '<defs><linearGradient id="glow"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><rect id="rect1234" width="90" height="60" fill="url(#glow)"/><circle id="circle77" cx="140" cy="60" r="30"/>'}
+    ],
+
     run: function (context) {
         if (context.hasScripts && !context.parameters.allowScripts) {
             return {message: 'This document has scripts, which may use ids. Tick "Allow documents that have ' +

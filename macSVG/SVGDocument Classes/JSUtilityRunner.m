@@ -7,6 +7,7 @@
 #import <JavaScriptCore/JavaScriptCore.h>
 #import <WebKit/WebKit.h>
 #import "JSUtilityLibrary.h"
+#import "JSUtilityColorSwatches.h"
 #import "MacSVGDocument.h"
 #import "MacSVGDocumentWindowController.h"
 #import "SVGWebKitController.h"
@@ -42,10 +43,16 @@
 @property (strong) NSMapTable<NSSlider *, NSTextField *> * sliderFields;
 @property (strong) NSMapTable<NSSlider *, NSNumber *> * sliderSteps;
 @property (strong) NSMapTable<NSStepper *, NSTextField *> * stepperFields;
+@property (strong) NSMapTable<NSTextField *, JSUtilityColorSwatches *> * colorSwatches;
 @property (copy) void (^layOutRows)(void);              // shows the rows that fit the choices made in the sheet
 @property (assign) BOOL previewIsReady;
 @property (assign) BOOL previewIsScheduled;
 @property (assign) NSTimeInterval previewDuration;
+
+// for examples
+@property (copy) void (^examplesCompletion)(NSArray<NSDictionary *> * examples);
+@property (strong) NSMutableArray<NSDictionary *> * waitingExamples;
+@property (strong) NSMutableArray<NSDictionary *> * finishedExamples;
 
 @end
 
@@ -71,6 +78,19 @@
 
 // runners in progress, so that each lives until it has finished
 static NSMutableSet * activeRunners = nil;
+
+// A setting is a color if it says so, or if its default is one written in hex, as in utilities from before there was
+// a type for it.
+static BOOL isColorParameter(NSDictionary * parameter)
+{
+    if ([parameter[@"type"] isEqual:@"color"])
+    {
+        return YES;
+    }
+    NSString * text = [parameter[@"default"] isKindOfClass:[NSString class]] ? parameter[@"default"] : @"";
+    return (parameter[@"type"] == nil || [parameter[@"type"] isEqual:@"string"]) &&
+            [text rangeOfString:@"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" options:NSRegularExpressionSearch].location != NSNotFound;
+}
 
 #pragma mark - entry point
 
@@ -253,6 +273,7 @@ static NSUInteger mostRowsShown(NSArray<NSDictionary *> * parameters)
     self.sliderFields = [NSMapTable strongToStrongObjectsMapTable];
     self.sliderSteps = [NSMapTable strongToStrongObjectsMapTable];
     self.stepperFields = [NSMapTable strongToStrongObjectsMapTable];
+    self.colorSwatches = [NSMapTable strongToStrongObjectsMapTable];
     NSMutableArray<void (^)(NSMutableDictionary *)> * readers = [NSMutableArray array];
 
     NSMutableArray<NSNumber *> * firstViews = [NSMutableArray array];   // where the views of each row start
@@ -316,6 +337,37 @@ static NSUInteger mostRowsShown(NSArray<NSDictionary *> * parameters)
                 field.frame = NSMakeRect(198, y, 182, 22);
                 field.usesSingleLineMode = YES;
                 field.cell.scrollable = YES;
+            }
+            BOOL isColorList = [type isEqualToString:@"colors"];
+            if (isColorList || isColorParameter(parameter))
+            {
+                BOOL canBeNone = (isColorList == NO) && [parameter[@"none"] isEqual:@YES];
+                CGFloat swatchWidth = isColorList ? 88 : 44;
+                CGFloat end = canBeNone ? 356 : 380;
+                field.frame = NSMakeRect(198, y, end - 4 - swatchWidth - 198, 22);
+                JSUtilityColorSwatches * swatches = [[JSUtilityColorSwatches alloc] initWithFrame:
+                        NSMakeRect(end - swatchWidth, y, swatchWidth, 22) field:field isList:isColorList];
+                swatches.label = label;
+                swatches.allowsAlpha = ([parameter[@"alpha"] isEqual:@NO] == NO);
+                [swatches readField];
+                __weak JSUtilityRunner * weakRunner = self;
+                swatches.changeHandler = ^{
+                    [weakRunner schedulePreview];
+                };
+                [accessory addSubview:swatches];
+                [self.colorSwatches setObject:swatches forKey:field];
+                if (canBeNone)
+                {
+                    NSButton * noneButton = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"circle.slash"
+                            accessibilityDescription:@"No color"] target:self action:@selector(noColorClicked:)];
+                    noneButton.bordered = NO;
+                    noneButton.title = @"";
+                    noneButton.imagePosition = NSImageOnly;
+                    noneButton.frame = NSMakeRect(358, y, 22, 22);
+                    noneButton.toolTip = @"No color";
+                    noneButton.accessibilityLabel = [label stringByAppendingString:@", no color"];
+                    [accessory addSubview:noneButton];
+                }
             }
             NSArray<NSNumber *> * range = isNumber ? sliderRange(parameter[@"slider"]) : nil;
             if (range != nil)
@@ -438,6 +490,10 @@ static NSUInteger mostRowsShown(NSArray<NSDictionary *> * parameters)
 
     [alert beginSheetModalForWindow:self.windowController.window completionHandler:^(NSModalResponse response) {
         [self stopPreview];
+        for (JSUtilityColorSwatches * swatches in self.colorSwatches.objectEnumerator)
+        {
+            [swatches stop];
+        }
         if (response != NSAlertFirstButtonReturn)
         {
             [self finish];
@@ -481,22 +537,7 @@ static BOOL removeScripts(NSXMLDocument * copy)
     self.hasScripts = removeScripts(copy);
 
     NSSize size = liveWebView.bounds.size;
-    NSRect frame = NSMakeRect(0, 0, MAX(size.width, 400), MAX(size.height, 300));
-
-    self.hiddenWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(-3000, -3000, frame.size.width, frame.size.height)
-            styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
-    self.hiddenWindow.releasedWhenClosed = NO;
-
-    self.hiddenWebView = [[WebView alloc] initWithFrame:frame];
-    self.hiddenWebView.drawsBackground = NO;
-    self.hiddenWebView.frameLoadDelegate = self;
-
-    // its own preferences: the standard ones are shared with the document windows, where JavaScript may be off
-    WebPreferences * preferences = [[WebPreferences alloc] initWithIdentifier:@"JSUtilityRunner"];
-    preferences.javaScriptEnabled = YES;
-    preferences.javaScriptCanOpenWindowsAutomatically = NO;
-    self.hiddenWebView.preferences = preferences;
-    self.hiddenWindow.contentView = self.hiddenWebView;
+    [self makeHiddenWebViewWithSize:NSMakeSize(MAX(size.width, 400), MAX(size.height, 300))];
 
     if (self.completion != nil)
     {
@@ -518,6 +559,25 @@ static BOOL removeScripts(NSXMLDocument * copy)
     return copy;
 }
 
+- (void)makeHiddenWebViewWithSize:(NSSize)size
+{
+    NSRect frame = NSMakeRect(0, 0, size.width, size.height);
+    self.hiddenWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(-3000, -3000, frame.size.width, frame.size.height)
+            styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    self.hiddenWindow.releasedWhenClosed = NO;
+
+    self.hiddenWebView = [[WebView alloc] initWithFrame:frame];
+    self.hiddenWebView.drawsBackground = NO;
+    self.hiddenWebView.frameLoadDelegate = self;
+
+    // its own preferences: the standard ones are shared with the document windows, where JavaScript may be off
+    WebPreferences * preferences = [[WebPreferences alloc] initWithIdentifier:@"JSUtilityRunner"];
+    preferences.javaScriptEnabled = YES;
+    preferences.javaScriptCanOpenWindowsAutomatically = NO;
+    self.hiddenWebView.preferences = preferences;
+    self.hiddenWindow.contentView = self.hiddenWebView;
+}
+
 - (void)timedOut
 {
     [self showError:@"The utility did not finish in 20 seconds and was stopped."];
@@ -532,6 +592,14 @@ static BOOL removeScripts(NSXMLDocument * copy)
 {
     if (sender == self.previewView)
     {
+        return;
+    }
+    if (self.examplesCompletion != nil)
+    {
+        if (frame == sender.mainFrame)
+        {
+            [self scheduleNextExample];
+        }
         return;
     }
     if (frame == sender.mainFrame && self.previewView != nil)
@@ -739,6 +807,11 @@ static NSArray * combinePaths(NSString * operation, NSArray<NSDictionary *> * sh
         @"    if (time > 0 && svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(time); }\n"
         @"    var result = __definition.run({svg: svg, document: document, selectedIds: %@,\n"
         @"        parameters: %@, time: time, hasScripts: %@});\n"
+        @"    [result && result.add, result && result.replace].forEach(function(list) {\n"
+        @"      if (Array.isArray(list)) {\n"
+        @"        list.forEach(function(one) { if (one && typeof one.svg === 'string') { one.svg = macsvg.splitAlpha(one.svg); } });\n"
+        @"      }\n"
+        @"    });\n"
         @"    return JSON.stringify(result || {});\n"
         @"  } catch (error) {\n"
         @"    return JSON.stringify({error: String((error && error.message) || error)});\n"
@@ -1214,8 +1287,25 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     [self schedulePreview];
 }
 
+// the button at the end of a color that may be left out
+- (void)noColorClicked:(NSButton *)button
+{
+    for (NSTextField * field in self.colorSwatches)
+    {
+        if (fabs(NSMinY(field.frame) - NSMinY(button.frame)) < 2 && field.hidden == NO)
+        {
+            [field abortEditing];
+            field.stringValue = @"none";
+            [[self.colorSwatches objectForKey:field] stop];
+            [[self.colorSwatches objectForKey:field] readField];
+            [self schedulePreview];
+        }
+    }
+}
+
 - (void)controlTextDidChange:(NSNotification *)notification
 {
+    [[self.colorSwatches objectForKey:notification.object] readField];
     [self updateControlsOfField:notification.object];
     [self schedulePreview];
 }
@@ -1317,7 +1407,8 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
 }
 
 // Puts the changed copy into the preview, scaled to fit. With Changes Only the elements that are not in the set are
-// hidden, except what is never drawn itself, such as gradients and clip paths, which the others may need.
+// hidden, except what is never drawn itself, such as gradients and clip paths, which the others may need. The preview
+// stands still at the time of the document, or plays if the utility has previewPlays, and then goes on from where it is.
 - (void)showPreviewOfElements:(NSSet<NSString *> *)shownIds
 {
     BOOL changesOnly = [[NSUserDefaults standardUserDefaults] boolForKey:kPreviewChangesOnlyKey];
@@ -1325,7 +1416,7 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     removeScripts(copy);        // a utility may have added some
 
     NSString * script = [NSString stringWithFormat:
-        @"(function(text, time, onlyIds) {\n"
+        @"(function(text, time, onlyIds, plays) {\n"
         @"  var parsed = new DOMParser().parseFromString(text, 'image/svg+xml');\n"
         @"  var svg = document.importNode(parsed.documentElement, true);\n"
         @"  var width = parseFloat(svg.getAttribute('width')), height = parseFloat(svg.getAttribute('height'));\n"
@@ -1353,11 +1444,21 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
         @"    hide(svg);\n"
         @"    svg.style.background = '#dcdcdc';\n"
         @"  }\n"
-        @"  document.replaceChild(svg, document.documentElement);\n"
+        @"  var old = document.documentElement;\n"
+        @"  if (plays && old.hasAttribute('data-plays')) { time = old.getCurrentTime(); }\n"
+        @"  document.replaceChild(svg, old);\n"
         @"  svg.style.zoom = '1';\n"
-        @"  if (svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(time); }\n"
-        @"})(%@[0], %f, %@)", jsonString(@[copy.XMLString ?: @""]), self.animationTime,
-        changesOnly ? jsonString(shownIds.allObjects) : @"null"];
+        @"  if (svg.pauseAnimations) {\n"
+        @"    if (plays) {\n"
+        @"      svg.setAttribute('data-plays', '');\n"
+        @"      svg.unpauseAnimations();\n"           // WebKit pauses a new page in a window behind others
+        @"    } else {\n"
+        @"      svg.pauseAnimations();\n"
+        @"    }\n"
+        @"    svg.setCurrentTime(time);\n"
+        @"  }\n"
+        @"})(%@[0], %f, %@, %@)", jsonString(@[copy.XMLString ?: @""]), self.animationTime,
+        changesOnly ? jsonString(shownIds.allObjects) : @"null", [self.utility[@"previewPlays"] boolValue] ? @"true" : @"false"];
     [self.previewView stringByEvaluatingJavaScriptFromString:script];
 }
 
@@ -1376,6 +1477,241 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     self.previewView = nil;
     self.previewDocument = nil;
     self.previewSource = nil;
+}
+
+#pragma mark - examples
+
+// for a utility that works on elements and has no examples of its own
+static NSString * const kSampleDrawing =
+    @"<rect id=\"square\" x=\"15\" y=\"20\" width=\"50\" height=\"50\" fill=\"#4e79a7\"/>"
+    @"<circle id=\"circle\" cx=\"105\" cy=\"60\" r=\"28\" fill=\"#f28e2b\"/>"
+    @"<path id=\"triangle\" d=\"M150 110 L185 110 L167.5 75 Z\" fill=\"#59a14f\"/>";
+
++ (id)makeExamplesOfUtility:(NSDictionary *)utility completion:(void (^)(NSArray<NSDictionary *> * examples))completion
+{
+    JSUtilityRunner * runner = [[JSUtilityRunner alloc] init];
+    runner.utility = utility;
+    runner.examplesCompletion = completion;
+    runner.finishedExamples = [NSMutableArray array];
+    runner.waitingExamples = [NSMutableArray array];
+
+    // a utility that the user wrote may have anything in its list
+    for (id example in [utility[@"examples"] isKindOfClass:[NSArray class]] ? utility[@"examples"] : @[])
+    {
+        if ([example isKindOfClass:[NSDictionary class]])
+        {
+            [runner.waitingExamples addObject:example];
+        }
+    }
+    if (runner.waitingExamples.count == 0)
+    {
+        [runner.waitingExamples addObject:[utility[@"usesSelection"] boolValue] ?
+                @{@"title": @"Default settings", @"drawing": kSampleDrawing} : @{@"title": @"Default settings"}];
+    }
+
+    if (activeRunners == nil)
+    {
+        activeRunners = [NSMutableSet set];
+    }
+    [activeRunners addObject:runner];
+
+    runner.previewDocument = [[MacSVGDocument alloc] init];
+    runner.previewDocument.macSVGPluginCallbacks = nil;       // it keeps the document alive
+
+    NSString * emptyText = @"<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
+    NSXMLDocument * emptyPage = [[NSXMLDocument alloc] initWithXMLString:emptyText options:0 error:NULL];
+    [runner makeHiddenWebViewWithSize:NSMakeSize(800, 600)];
+    runner.networkPolicy = [ScriptNetworkPolicy previewPolicyForXMLDocument:emptyPage];
+    runner.hiddenWebView.resourceLoadDelegate = runner.networkPolicy;
+    [runner.hiddenWebView.mainFrame loadData:emptyPage.XMLData MIMEType:@"image/svg+xml" textEncodingName:@"UTF-8" baseURL:nil];
+    return runner;
+}
+
++ (void)stopExamples:(id)running
+{
+    JSUtilityRunner * runner = running;
+    runner.examplesCompletion = nil;
+    [runner finish];
+}
+
+// one at a time, so that the window stays usable
+- (void)scheduleNextExample
+{
+    [self performSelector:@selector(makeNextExample) withObject:nil afterDelay:0 inModes:@[NSRunLoopCommonModes]];
+}
+
+- (void)makeNextExample
+{
+    if (self.finished)
+    {
+        return;
+    }
+    NSDictionary * example = self.waitingExamples.firstObject;
+    if (example != nil)
+    {
+        [self.waitingExamples removeObjectAtIndex:0];
+        [self.finishedExamples addObject:[self resultOfExample:example]];
+        [self scheduleNextExample];
+        return;
+    }
+    void (^completion)(NSArray<NSDictionary *> *) = self.examplesCompletion;
+    NSArray * finishedExamples = self.finishedExamples;
+    [self finish];
+    self.examplesCompletion = nil;
+    completion(finishedExamples);
+}
+
+// The drawing of an example is a whole svg element, or what belongs in one of 200 by 150, or of the size it names;
+// without one it is an empty page
+static NSXMLDocument * drawingOfExample(NSDictionary * example)
+{
+    NSString * drawing = [example[@"drawing"] isKindOfClass:[NSString class]] ? example[@"drawing"] : @"";
+    if ([[drawing stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] hasPrefix:@"<svg"] == NO)
+    {
+        double width = 200, height = 150;
+        NSArray * size = example[@"size"];
+        if ([size isKindOfClass:[NSArray class]] && size.count == 2 && [size[0] isKindOfClass:[NSNumber class]] &&
+                [size[1] isKindOfClass:[NSNumber class]] && [size[0] doubleValue] > 0 && [size[1] doubleValue] > 0)
+        {
+            width = [size[0] doubleValue];
+            height = [size[1] doubleValue];
+        }
+        drawing = [NSString stringWithFormat:@"<svg xmlns=\"http://www.w3.org/2000/svg\" "
+                @"xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"%.10g\" height=\"%.10g\" viewBox=\"0 0 %.10g %.10g\">%@</svg>",
+                width, height, width, height, drawing];
+    }
+    NSXMLDocument * document = [[NSXMLDocument alloc] initWithXMLString:drawing options:0 error:NULL];
+    removeScripts(document);
+    return document;
+}
+
+// the macsvgids of the elements that an example selects by their id; all of them if it names none
+static NSArray<NSString *> * idsSelectedByExample(NSDictionary * example, NSXMLDocument * drawing)
+{
+    NSMutableArray * ids = [NSMutableArray array];
+    NSArray * selected = [example[@"selected"] isKindOfClass:[NSArray class]] ? example[@"selected"] : nil;
+    for (NSXMLElement * element in [drawing nodesForXPath:(selected != nil) ? @"//*[@id]" : @"/*/*" error:NULL])
+    {
+        NSString * name = [element attributeForName:@"id"].stringValue ?: @"";
+        if (selected == nil || [selected containsObject:name])
+        {
+            [ids addObject:idOfElement(element)];
+        }
+    }
+    return ids;
+}
+
+// what the page of examples needs to show a drawing
+static NSDictionary * pictureOfDrawing(NSXMLDocument * document)
+{
+    NSXMLDocument * copy = [document copy];
+    removeScripts(copy);        // a utility may have added some
+    for (NSXMLNode * attribute in [copy nodesForXPath:@"//@macsvgid" error:NULL])
+    {
+        [attribute detach];
+    }
+    NSXMLElement * root = copy.rootElement;
+    NSArray * box = [[root attributeForName:@"viewBox"].stringValue componentsSeparatedByCharactersInSet:
+            [NSCharacterSet characterSetWithCharactersInString:@" ,"]];
+    double width = [root attributeForName:@"width"].stringValue.doubleValue;
+    double height = [root attributeForName:@"height"].stringValue.doubleValue;
+    if (width <= 0 || height <= 0)
+    {
+        width = (box.count == 4) ? [box[2] doubleValue] : 200;
+        height = (box.count == 4) ? [box[3] doubleValue] : 150;
+    }
+
+    NSMutableArray * lines = [NSMutableArray array];
+    for (NSXMLNode * child in root.children)
+    {
+        [lines addObject:[child XMLStringWithOptions:NSXMLNodeCompactEmptyElement]];
+    }
+    return @{@"svg": root.XMLString ?: @"", @"code": [lines componentsJoinedByString:@"\n"],
+            @"width": @(MAX(width, 0.001)), @"height": @(MAX(height, 0.001))};
+}
+
+// The settings of an example in words, with the names that they have in the utility's sheet
+- (NSString *)settingsOfExample:(NSDictionary *)given
+{
+    NSMutableArray * settings = [NSMutableArray array];
+    for (NSDictionary * parameter in [self.utility[@"parameters"] isKindOfClass:[NSArray class]] ? self.utility[@"parameters"] : @[])
+    {
+        NSString * name = [parameter isKindOfClass:[NSDictionary class]] ? parameter[@"name"] : nil;
+        id value = [name isKindOfClass:[NSString class]] ? given[name] : nil;
+        if (value == nil)
+        {
+            continue;
+        }
+        NSString * text = [NSString stringWithFormat:@"%@", value];
+        if ([parameter[@"type"] isEqual:@"boolean"])
+        {
+            text = ([value respondsToSelector:@selector(boolValue)] && [value boolValue]) ? @"on" : @"off";
+        }
+        else if (text.length == 0)
+        {
+            text = @"empty";
+        }
+        else if (text.length > 90)
+        {
+            text = [[text substringToIndex:[text rangeOfComposedCharacterSequenceAtIndex:88].location] stringByAppendingString:@"…"];
+        }
+        NSString * label = [parameter[@"label"] isKindOfClass:[NSString class]] ? parameter[@"label"] : name;
+        label = [label stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@": "]];
+        [settings addObject:[NSString stringWithFormat:@"%@: %@", label, text]];
+    }
+    return (settings.count > 0) ? [settings componentsJoinedByString:@" · "] : @"Default settings";
+}
+
+- (NSDictionary *)resultOfExample:(NSDictionary *)example
+{
+    NSDictionary * given = [example[@"parameters"] isKindOfClass:[NSDictionary class]] ? example[@"parameters"] : @{};
+    NSMutableDictionary * picture = [NSMutableDictionary dictionary];
+    picture[@"title"] = [example[@"title"] isKindOfClass:[NSString class]] ? example[@"title"] : @"Example";
+    picture[@"settings"] = [self settingsOfExample:given];
+    picture[@"showsCode"] = @([example[@"show"] isEqual:@"code"]);
+
+    BOOL usesSelection = [self.utility[@"usesSelection"] boolValue];
+    NSXMLDocument * drawing = drawingOfExample(example);
+    if (drawing.rootElement == nil)
+    {
+        picture[@"problem"] = @"The drawing of this example is not valid SVG.";
+        return picture;
+    }
+    self.previewDocument.svgXmlDocument = drawing;
+    [self.previewDocument assignMacsvgidsForNode:drawing.rootElement];
+    if (drawing.rootElement.childCount > 0 && [example[@"before"] isEqual:@NO] == NO)
+    {
+        picture[@"before"] = pictureOfDrawing(drawing);
+    }
+
+    NSMutableDictionary * values = [NSMutableDictionary dictionary];
+    for (NSDictionary * parameter in [self.utility[@"parameters"] isKindOfClass:[NSArray class]] ? self.utility[@"parameters"] : @[])
+    {
+        if ([parameter isKindOfClass:[NSDictionary class]] && [parameter[@"name"] isKindOfClass:[NSString class]])
+        {
+            values[parameter[@"name"]] = given[parameter[@"name"]] ?: parameter[@"default"];
+        }
+    }
+    self.parameterValues = values;
+    self.selectedIds = usesSelection || example[@"selected"] != nil ? idsSelectedByExample(example, drawing) : @[];
+
+    [self.hiddenWebView stringByEvaluatingJavaScriptFromString:[NSString stringWithFormat:
+        @"(function(text) {\n"
+        @"  var parsed = new DOMParser().parseFromString(text, 'image/svg+xml');\n"
+        @"  document.replaceChild(document.importNode(parsed.documentElement, true), document.documentElement);\n"
+        @"})(%@[0])", jsonString(@[drawing.rootElement.XMLString ?: @""])]];
+
+    NSString * problem = nil;
+    NSDictionary * result = [self evaluateUtility:&problem];
+    if (result == nil)
+    {
+        picture[@"problem"] = problem;
+        return picture;
+    }
+    picture[@"problem"] = performSteps(stepsFromResult(result, self.previewDocument), self.previewDocument);
+    picture[@"message"] = messageOfResult(result);
+    picture[@"after"] = pictureOfDrawing(self.previewDocument.svgXmlDocument);
+    return picture;
 }
 
 #pragma mark - finishing
