@@ -77,13 +77,7 @@ macsvgUtility({
 
         // ---- the page
 
-        var page = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
-        if (page.length !== 4 || !(page[2] > 0) || !(page[3] > 0)) {
-            page = [0, 0, svg.width.baseVal.value, svg.height.baseVal.value];
-        }
-        if (!(page[2] > 0) || !(page[3] > 0)) {
-            page = [0, 0, 400, 400];
-        }
+        var page = macsvg.pageBox();
         var smallerSide = Math.min(page[2], page[3]);
         var digits = (smallerSide >= 200) ? 2 : (smallerSide >= 20) ? 3 : 5;       // a small page needs more of them
         function n(value) {
