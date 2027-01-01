@@ -342,7 +342,7 @@ var macsvg = (function () {
         return out;
     }
 
-    // an elliptical arc as cubic curves, for transforms that an arc cannot follow (SVG 1.1, appendix F.6)
+    // an elliptical arc from x1, y1, a segment as from parsePath, as cubic curves (SVG 1.1, appendix F.6)
     function arcToCurves(x1, y1, arc) {
         var rx = arc[1], ry = arc[2], phi = arc[3] * Math.PI / 180, x2 = arc[6], y2 = arc[7];
         var cos = Math.cos(phi), sin = Math.sin(phi);
@@ -514,6 +514,7 @@ var macsvg = (function () {
     return {
         parsePath: parsePath,
         transformPath: transformPath,
+        arcToCurves: arcToCurves,
         shapePathData: shapePathData,
         combinePaths: combinePaths,
         referencedIds: referencedIds,
