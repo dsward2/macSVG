@@ -41,6 +41,7 @@
 @property (copy) void (^readControls)(void);            // sets parameterValues and selectedIds from the sheet
 @property (strong) NSMapTable<NSSlider *, NSTextField *> * sliderFields;
 @property (strong) NSMapTable<NSSlider *, NSNumber *> * sliderSteps;
+@property (strong) NSMapTable<NSStepper *, NSTextField *> * stepperFields;
 @property (assign) BOOL previewIsReady;
 @property (assign) BOOL previewIsScheduled;
 @property (assign) NSTimeInterval previewDuration;
@@ -179,6 +180,7 @@ static NSArray<NSNumber *> * sliderRange(id slider)
             showsPreview ? kPreviewX + kPreviewWidth : 380, height)];
     self.sliderFields = [NSMapTable strongToStrongObjectsMapTable];
     self.sliderSteps = [NSMapTable strongToStrongObjectsMapTable];
+    self.stepperFields = [NSMapTable strongToStrongObjectsMapTable];
     NSMutableArray<void (^)(NSMutableDictionary *)> * readers = [NSMutableArray array];
 
     CGFloat y = NSHeight(accessory.frame);
@@ -246,12 +248,31 @@ static NSArray<NSNumber *> * sliderRange(id slider)
             {
                 NSSlider * slider = [NSSlider sliderWithValue:field.doubleValue minValue:range[0].doubleValue
                         maxValue:range[1].doubleValue target:self action:@selector(sliderChanged:)];
-                slider.frame = NSMakeRect(196, y, 126, 22);
+                slider.frame = NSMakeRect(196, y, 108, 22);
                 slider.accessibilityLabel = label;
-                field.frame = NSMakeRect(326, y, 54, 22);
+                field.frame = NSMakeRect(307, y, 52, 22);
                 [accessory addSubview:slider];
                 [self.sliderFields setObject:field forKey:slider];
                 [self.sliderSteps setObject:range[2] forKey:slider];
+            }
+            if (isNumber)
+            {
+                // like the field, the stepper can go beyond the slider, up to the limits of the parameter
+                NSStepper * stepper = [[NSStepper alloc] initWithFrame:NSZeroRect];
+                id min = parameter[@"min"];
+                id max = parameter[@"max"];
+                stepper.minValue = [min isKindOfClass:[NSNumber class]] ? [min doubleValue] : -1000000;
+                stepper.maxValue = [max isKindOfClass:[NSNumber class]] ? [max doubleValue] : 1000000;
+                stepper.increment = range ? range[2].doubleValue : 1;
+                stepper.valueWraps = NO;
+                stepper.doubleValue = field.doubleValue;
+                stepper.accessibilityLabel = label;
+                stepper.target = self;
+                stepper.action = @selector(stepperChanged:);
+                [stepper sizeToFit];
+                [stepper setFrameOrigin:NSMakePoint(NSMaxX(field.frame) + 2, NSMidY(field.frame) - NSHeight(stepper.frame) / 2.0)];
+                [accessory addSubview:stepper];
+                [self.stepperFields setObject:field forKey:stepper];
             }
             [readers addObject:^(NSMutableDictionary * values) {
                 if (isNumber)
@@ -1049,20 +1070,48 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     {
         [field abortEditing];
         field.stringValue = text;
+        [self updateStepperOfField:field];      // not the slider, which the user is dragging
         [self schedulePreview];
     }
 }
 
+- (void)stepperChanged:(NSStepper *)stepper
+{
+    NSTextField * field = [self.stepperFields objectForKey:stepper];
+    [field abortEditing];
+    field.stringValue = [NSString stringWithFormat:@"%.10g", stepper.doubleValue];
+    [self updateControlsOfField:field];
+    [self schedulePreview];
+}
+
 - (void)controlTextDidChange:(NSNotification *)notification
+{
+    [self updateControlsOfField:notification.object];
+    [self schedulePreview];
+}
+
+// puts the slider and the stepper of a number at the value in its field
+- (void)updateControlsOfField:(NSTextField *)field
 {
     for (NSSlider * slider in self.sliderFields)
     {
-        if ([self.sliderFields objectForKey:slider] == notification.object)
+        if ([self.sliderFields objectForKey:slider] == field)
         {
-            slider.doubleValue = [notification.object doubleValue];     // stops at the ends of the slider
+            slider.doubleValue = field.doubleValue;     // stops at the ends of the slider
         }
     }
-    [self schedulePreview];
+    [self updateStepperOfField:field];
+}
+
+- (void)updateStepperOfField:(NSTextField *)field
+{
+    for (NSStepper * stepper in self.stepperFields)
+    {
+        if ([self.stepperFields objectForKey:stepper] == field)
+        {
+            stepper.doubleValue = field.doubleValue;
+        }
+    }
 }
 
 // The preview follows a slider while it moves. A slow utility gets longer pauses, so that the sheet stays usable.
