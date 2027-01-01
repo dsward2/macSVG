@@ -1317,7 +1317,8 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
 }
 
 // Puts the changed copy into the preview, scaled to fit. With Changes Only the elements that are not in the set are
-// hidden, except what is never drawn itself, such as gradients and clip paths, which the others may need.
+// hidden, except what is never drawn itself, such as gradients and clip paths, which the others may need. The preview
+// stands still at the time of the document, or plays if the utility has previewPlays, and then goes on from where it is.
 - (void)showPreviewOfElements:(NSSet<NSString *> *)shownIds
 {
     BOOL changesOnly = [[NSUserDefaults standardUserDefaults] boolForKey:kPreviewChangesOnlyKey];
@@ -1325,7 +1326,7 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     removeScripts(copy);        // a utility may have added some
 
     NSString * script = [NSString stringWithFormat:
-        @"(function(text, time, onlyIds) {\n"
+        @"(function(text, time, onlyIds, plays) {\n"
         @"  var parsed = new DOMParser().parseFromString(text, 'image/svg+xml');\n"
         @"  var svg = document.importNode(parsed.documentElement, true);\n"
         @"  var width = parseFloat(svg.getAttribute('width')), height = parseFloat(svg.getAttribute('height'));\n"
@@ -1353,11 +1354,21 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
         @"    hide(svg);\n"
         @"    svg.style.background = '#dcdcdc';\n"
         @"  }\n"
-        @"  document.replaceChild(svg, document.documentElement);\n"
+        @"  var old = document.documentElement;\n"
+        @"  if (plays && old.hasAttribute('data-plays')) { time = old.getCurrentTime(); }\n"
+        @"  document.replaceChild(svg, old);\n"
         @"  svg.style.zoom = '1';\n"
-        @"  if (svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(time); }\n"
-        @"})(%@[0], %f, %@)", jsonString(@[copy.XMLString ?: @""]), self.animationTime,
-        changesOnly ? jsonString(shownIds.allObjects) : @"null"];
+        @"  if (svg.pauseAnimations) {\n"
+        @"    if (plays) {\n"
+        @"      svg.setAttribute('data-plays', '');\n"
+        @"      svg.unpauseAnimations();\n"           // WebKit pauses a new page in a window behind others
+        @"    } else {\n"
+        @"      svg.pauseAnimations();\n"
+        @"    }\n"
+        @"    svg.setCurrentTime(time);\n"
+        @"  }\n"
+        @"})(%@[0], %f, %@, %@)", jsonString(@[copy.XMLString ?: @""]), self.animationTime,
+        changesOnly ? jsonString(shownIds.allObjects) : @"null", [self.utility[@"previewPlays"] boolValue] ? @"true" : @"false"];
     [self.previewView stringByEvaluatingJavaScriptFromString:script];
 }
 

@@ -70,7 +70,7 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
         @"function macsvgUtility(definition) {"
         @"  __info = JSON.stringify({name: definition.name, description: definition.description,"
         @"      usesSelection: !!definition.usesSelection,"
-        @"      selectionLabel: String(definition.selectionLabel || ''), preview: !!definition.preview, parameters: definition.parameters || [],"
+        @"      selectionLabel: String(definition.selectionLabel || ''), preview: !!definition.preview, previewPlays: !!definition.previewPlays, parameters: definition.parameters || [],"
         @"      hasRun: typeof definition.run === 'function'});"
         @"}"];
     [context evaluateScript:source];
@@ -112,6 +112,7 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
         @"usesSelection": parsed[@"usesSelection"] ?: @NO,
         @"selectionLabel": parsed[@"selectionLabel"] ?: @"",
         @"preview": parsed[@"preview"] ?: @NO,
+        @"previewPlays": parsed[@"previewPlays"] ?: @NO,
         @"source": source,
         @"path": path ?: @"",
         @"builtIn": @(builtIn)};
