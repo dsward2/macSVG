@@ -138,8 +138,8 @@ static NSArray * EffectDefinitions(void)
             @{@"type": @"transfer", @"title": @"Levels / Alpha Curve", @"inputs": @[@"Input"], @"params": @[
                 SliderParam(@"slope", @"Color slope", 0, 3, 1, 0.05),
                 SliderParam(@"intercept", @"Color offset", -1, 1, 0, 0.02),
-                SliderParam(@"alphaSlope", @"Alpha slope", 0, 30, 1, 0.5),
-                SliderParam(@"alphaIntercept", @"Alpha offset", -15, 15, 0, 0.5)]},
+                SliderParam(@"alphaSlope", @"Alpha slope", 0, 30, 1, 0.1),
+                SliderParam(@"alphaIntercept", @"Alpha offset", -15, 15, 0, 0.1)]},
             @{@"type": @"blend", @"title": @"Blend", @"inputs": @[@"Top layer", @"Bottom layer"], @"params": @[
                 PopupParam(@"mode", @"Mode", @[@"normal", @"multiply", @"screen", @"darken", @"lighten", @"overlay", @"color-dodge", @"color-burn", @"hard-light", @"soft-light", @"difference", @"exclusion"], @"multiply")]},
             @{@"type": @"composite", @"title": @"Composite", @"inputs": @[@"First", @"Second"], @"params": @[
@@ -192,7 +192,7 @@ static NSDictionary * DefinitionForType(NSString * type)
     return nil;
 }
 
-// Presets. "in" and "in2" are src (the graphic), alpha, prev (the effect before) or #n (effect n of the preset, from 0).
+// Presets, and the sections of their menu. "in" and "in2" are src (the graphic), alpha, prev (the effect before) or #n (effect n of the preset, from 0).
 static NSArray * PresetDefinitions(void)
 {
     static NSArray * presets = nil;
@@ -223,10 +223,6 @@ static NSArray * PresetDefinitions(void)
                 @{@"type": @"specular", @"in": @"#0", @"p": @{@"surfaceScale": @5, @"constant": @1, @"exponent": @20, @"azimuth": @235, @"elevation": @30}},
                 @{@"type": @"composite", @"in": @"#1", @"in2": @"alpha", @"p": @{@"operator": @"in"}},
                 @{@"type": @"composite", @"in": @"src", @"in2": @"#2", @"p": @{@"operator": @"arithmetic", @"k1": @0, @"k2": @1, @"k3": @1, @"k4": @0}}]},
-            @{@"name": @"Paper Texture", @"effects": @[
-                @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.04, @"freqY": @0.04, @"octaves": @5, @"seed": @2}},
-                @{@"type": @"diffuse", @"in": @"#0", @"p": @{@"surfaceScale": @2, @"constant": @1.2, @"azimuth": @45, @"elevation": @60}},
-                @{@"type": @"composite", @"in": @"src", @"in2": @"#1", @"p": @{@"operator": @"arithmetic", @"k1": @1, @"k2": @0, @"k3": @0, @"k4": @0}}]},
             @{@"name": @"Gooey", @"effects": @[
                 @{@"type": @"blur", @"in": @"src", @"p": @{@"stdX": @8, @"stdY": @8}},
                 @{@"type": @"transfer", @"p": @{@"alphaSlope": @18, @"alphaIntercept": @-7}}]},
@@ -235,6 +231,55 @@ static NSArray * PresetDefinitions(void)
                 @{@"type": @"flood", @"p": @{@"color": @"#000000", @"opacity": @1}},
                 @{@"type": @"composite", @"in": @"#1", @"in2": @"#0", @"p": @{@"operator": @"in"}},
                 @{@"type": @"merge", @"in": @"#2", @"in2": @"src"}]},
+            // Textures. Paper, fabric and leather keep the colors of the graphic; the others have colors of their own, and take
+            // only its shape. Two floods are mixed where the noise is, after its alpha got more contrast.
+            @{@"section": @"Textures"},
+            @{@"name": @"Paper Texture", @"effects": @[
+                @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.04, @"freqY": @0.04, @"octaves": @5, @"seed": @2}},
+                @{@"type": @"diffuse", @"in": @"#0", @"p": @{@"surfaceScale": @7, @"constant": @1.1, @"azimuth": @45, @"elevation": @60}},
+                @{@"type": @"composite", @"in": @"src", @"in2": @"#1", @"p": @{@"operator": @"arithmetic", @"k1": @1, @"k2": @0, @"k3": @0, @"k4": @0}}]},
+            @{@"name": @"Fabric", @"effects": @[
+                @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.2, @"freqY": @0.01, @"octaves": @2, @"seed": @1}},
+                @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.01, @"freqY": @0.2, @"octaves": @2, @"seed": @2}},
+                @{@"type": @"composite", @"in": @"#0", @"in2": @"#1", @"p": @{@"operator": @"arithmetic", @"k1": @0, @"k2": @0.5, @"k3": @0.5, @"k4": @0}},
+                @{@"type": @"diffuse", @"in": @"#2", @"p": @{@"surfaceScale": @5, @"constant": @1.25, @"azimuth": @45, @"elevation": @55}},
+                @{@"type": @"composite", @"in": @"src", @"in2": @"#3", @"p": @{@"operator": @"arithmetic", @"k1": @1, @"k2": @0, @"k3": @0, @"k4": @0}}]},
+            @{@"name": @"Leather", @"effects": @[
+                @{@"type": @"turbulence", @"p": @{@"type": @"turbulence", @"freqX": @0.08, @"freqY": @0.08, @"octaves": @2, @"seed": @5}},
+                @{@"type": @"diffuse", @"in": @"#0", @"p": @{@"surfaceScale": @5, @"constant": @1.2, @"azimuth": @45, @"elevation": @58}},
+                @{@"type": @"composite", @"in": @"src", @"in2": @"#1", @"p": @{@"operator": @"arithmetic", @"k1": @1, @"k2": @0, @"k3": @0, @"k4": @0}}]},
+            @{@"name": @"Wood", @"effects": @[
+                @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.004, @"freqY": @0.09, @"octaves": @4, @"seed": @3}},
+                @{@"type": @"transfer", @"in": @"#0", @"p": @{@"alphaSlope": @5, @"alphaIntercept": @-2}},
+                @{@"type": @"flood", @"p": @{@"color": @"#c68b4f"}},
+                @{@"type": @"flood", @"p": @{@"color": @"#7d4a21"}},
+                @{@"type": @"composite", @"in": @"#3", @"in2": @"#1", @"p": @{@"operator": @"in"}},
+                @{@"type": @"merge", @"in": @"#2", @"in2": @"#4"},
+                @{@"type": @"composite", @"in": @"#5", @"in2": @"alpha", @"p": @{@"operator": @"in"}}]},
+            @{@"name": @"Marble", @"effects": @[
+                @{@"type": @"turbulence", @"p": @{@"type": @"turbulence", @"freqX": @0.008, @"freqY": @0.014, @"octaves": @5, @"seed": @8}},
+                @{@"type": @"transfer", @"in": @"#0", @"p": @{@"alphaSlope": @4.5, @"alphaIntercept": @-0.1}},
+                @{@"type": @"flood", @"p": @{@"color": @"#8d929b"}},
+                @{@"type": @"flood", @"p": @{@"color": @"#f5f4f0"}},
+                @{@"type": @"composite", @"in": @"#3", @"in2": @"#1", @"p": @{@"operator": @"in"}},
+                @{@"type": @"merge", @"in": @"#2", @"in2": @"#4"},
+                @{@"type": @"composite", @"in": @"#5", @"in2": @"alpha", @"p": @{@"operator": @"in"}}]},
+            @{@"name": @"Stone", @"effects": @[
+                @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.05, @"freqY": @0.05, @"octaves": @6, @"seed": @9}},
+                @{@"type": @"diffuse", @"in": @"#0", @"p": @{@"surfaceScale": @7, @"constant": @1.1, @"azimuth": @45, @"elevation": @50, @"color": @"#b9b4aa"}},
+                @{@"type": @"composite", @"in": @"#1", @"in2": @"alpha", @"p": @{@"operator": @"in"}}]},
+            @{@"name": @"Brushed Metal", @"effects": @[
+                @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.003, @"freqY": @0.2, @"octaves": @3, @"seed": @6}},
+                @{@"type": @"diffuse", @"in": @"#0", @"p": @{@"surfaceScale": @3, @"constant": @1.15, @"azimuth": @90, @"elevation": @60, @"color": @"#d5dae0"}},
+                @{@"type": @"composite", @"in": @"#1", @"in2": @"alpha", @"p": @{@"operator": @"in"}}]},
+            @{@"name": @"Clouds", @"effects": @[
+                @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.009, @"freqY": @0.018, @"octaves": @5, @"seed": @4}},
+                @{@"type": @"transfer", @"in": @"#0", @"p": @{@"alphaSlope": @3.5, @"alphaIntercept": @-1.4}},
+                @{@"type": @"flood", @"p": @{@"color": @"#4f93d8"}},
+                @{@"type": @"flood", @"p": @{@"color": @"#ffffff"}},
+                @{@"type": @"composite", @"in": @"#3", @"in2": @"#1", @"p": @{@"operator": @"in"}},
+                @{@"type": @"merge", @"in": @"#2", @"in2": @"#4"},
+                @{@"type": @"composite", @"in": @"#5", @"in2": @"alpha", @"p": @{@"operator": @"in"}}]},
         ];
     });
     return presets;
@@ -466,6 +511,11 @@ static NSPasteboardType const kEffectRowPasteboardType = @"com.arkphone.macsvg.f
     self.presetPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     for (NSDictionary * preset in PresetDefinitions())
     {
+        if (preset[@"section"] != nil)
+        {
+            [self.presetPopup.menu addItem:[NSMenuItem sectionHeaderWithTitle:preset[@"section"]]];
+            continue;
+        }
         [self.presetPopup addItemWithTitle:preset[@"name"]];
     }
     [self.presetPopup insertItemWithTitle:@"Choose a preset…" atIndex:0];
