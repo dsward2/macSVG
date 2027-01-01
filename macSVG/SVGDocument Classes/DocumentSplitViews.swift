@@ -152,9 +152,10 @@ final class DocumentSplitViews: NSObject {
     }
 
     /// Moves the dividers to where they were last, and remembers from now on where they are.
+    /// "Timeline" was the name while the playback buttons needed a wide list.
     @objc func rememberPositions() {
         for (controller, name) in [(window, "Window"), (columns, "Columns"), (left, "Left"),
-                                   (attributes, "Attributes"), (timeline, "Timeline")] {
+                                   (attributes, "Attributes"), (timeline, "Timeline List")] {
             controller.splitView.autosaveName = "Document \(name)"
             controller.view.window?.contentView?.layoutSubtreeIfNeeded()
         }

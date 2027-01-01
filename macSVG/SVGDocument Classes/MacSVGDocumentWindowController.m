@@ -3229,7 +3229,7 @@
 
 static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond";
 
-// Adds the start, previous frame and next frame buttons and the frames per second field to the timeline header
+// Adds the start, previous frame and next frame buttons to the bottom row of the timeline, and makes the frames per second field
 - (void)setUpFrameSteppingControls
 {
     NSInteger savedRate = [[NSUserDefaults standardUserDefaults] integerForKey:AnimationFramesPerSecondKey];
@@ -3276,13 +3276,12 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     }
     NSButton * playPauseButton = self.pausePlayAnimationButton;
 
-    // the Animate checkbox and the time move to the left edge to make room
-    CGFloat rowY = timeField.frame.origin.y - 6;
+    // the box of the Animate checkbox is above the left edge of the first button in the bottom row
     for (NSView * subview in header.subviews)
     {
         if ([subview isKindOfClass:[NSButton class]] && ((NSButton *)subview).action == @selector(enableAnimationCheckboxAction:))
         {
-            subview.frame = NSMakeRect(2, subview.frame.origin.y, subview.frame.size.width, subview.frame.size.height);
+            subview.frame = NSMakeRect(11, subview.frame.origin.y, subview.frame.size.width, subview.frame.size.height);
             timeField.frame = NSMakeRect(NSMaxX(subview.frame) + 2, timeField.frame.origin.y, 76, timeField.frame.size.height);
         }
     }
@@ -3291,7 +3290,10 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     NSArray * tips = @[@"Restart: reload the SVG view, running scripts again from the beginning",
             @"Go to the start of the animation", @"Previous frame", @"Pause or resume the animation", @"Next frame"];
     NSArray * descriptions = @[@"Restart", @"Go to start", @"Previous frame", @"Pause or play", @"Next frame"];
-    CGFloat x = NSMaxX(timeField.frame) + 4;
+    // below the list, and not in the round corner of the window
+    CGFloat x = 12;
+    CGFloat rowY = 1;
+    CGFloat buttonHeight = MacSVGTimelinePaneController.bottomRowHeight - 2;
     for (NSInteger i = 0; i < 5; i++)
     {
         NSButton * button = (i == 0) ? restartButton : (i == 3) ? playPauseButton : NULL;
@@ -3308,8 +3310,8 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
         button.imagePosition = NSImageOnly;
         button.controlSize = NSControlSizeSmall;
         button.imageScaling = NSImageScaleProportionallyDown;
-        button.frame = NSMakeRect(x, rowY, 22, 26);     // after the style, which can change the frame
-        button.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+        button.frame = NSMakeRect(x, rowY, 22, buttonHeight);     // after the style, which can change the frame
+        button.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
         button.toolTip = tips[i];
         if (i == 3)
         {
@@ -3324,7 +3326,7 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     }
 
     // frame rate, export length and zoom are in a popover, which keeps this pane narrow
-    NSButton * optionsButton = [[NSButton alloc] initWithFrame:NSMakeRect(x + 4, rowY, 22, 26)];
+    NSButton * optionsButton = [[NSButton alloc] initWithFrame:NSMakeRect(x + 4, rowY, 22, buttonHeight)];
     optionsButton.bezelStyle = NSBezelStyleShadowlessSquare;
     optionsButton.imagePosition = NSImageOnly;
     optionsButton.controlSize = NSControlSizeSmall;
@@ -3334,11 +3336,11 @@ static NSString * const AnimationFramesPerSecondKey = @"AnimationFramesPerSecond
     optionsButton.accessibilityLabel = @"Timeline options";
     optionsButton.target = self;
     optionsButton.action = @selector(showTimelinePopover:);
-    optionsButton.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
+    optionsButton.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
     [header addSubview:optionsButton];
 
     // make sure the left pane of the timeline is wide enough to show them
-    CGFloat neededWidth = NSMaxX(optionsButton.frame) + 6;
+    CGFloat neededWidth = MAX(NSMaxX(optionsButton.frame), NSMaxX(timeField.frame)) + 6;
     [splitViews setTimelineLabelsMinimumWidth:neededWidth];
 
     // the time field lost its place in the Tab key order when its style changed

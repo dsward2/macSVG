@@ -28,6 +28,7 @@ They are in the Utilities menu, and all show a live preview. The [guide](https:/
 
 ### Changed
 
+* The playback buttons of the animation timeline are at the bottom of the window, beside the horizontal scroller. The list on the left can be narrow again, which leaves more room for the timeline.
 * The Pie Chart and Bezier Circle utilities replace the plug-ins Pie Chart Generator and Bezier Circle Path Generator.
 * The plug-in Convert Selected Paths is gone. Use Edit Multiple Elements, or the path editor for a single path.
 
@@ -36,6 +37,7 @@ They are in the Utilities menu, and all show a live preview. The [guide](https:/
 * Gradient editor: short colors such as `#abc` were shown with the wrong blue.
 * The JavaScript Utilities window did not fill its width when it opened again at another size.
 * Dragging a group moves everything in it. Parts inside a group that was folded in the outline stayed behind, and so did text lines with their own position. Groups with animations and copies also stay together.
+* The buttons of the tool palette fill the width of their panel again.
 * Printing has the right size. A drawing came out a third too large, and the zoom of the window changed the size on paper too. At 100 percent in Page Setup, 96 pixels are now one inch.
 
 ## macSVG v2.0 beta 6 - December 2026
