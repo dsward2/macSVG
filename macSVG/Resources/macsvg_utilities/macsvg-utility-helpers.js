@@ -49,6 +49,55 @@ var macsvg = (function () {
         return prefix + number;
     }
 
+    // The page in user units, as [x, y, width, height]: the viewBox, or the size of the document
+    function pageBox() {
+        var svg = document.documentElement;
+        var box = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+        if (box.length !== 4 || !(box[2] > 0) || !(box[3] > 0)) {
+            box = [0, 0, svg.width.baseVal.value, svg.height.baseVal.value];
+        }
+        return (box[2] > 0 && box[3] > 0) ? box : [0, 0, 400, 400];
+    }
+
+    // Fills shapes, or the page if ids is empty, with a new pattern or gradient: its id, its SVG, and a prefix for the id of
+    // the rectangle behind the drawing. Returns {changes, add} for the result of a utility, or null if the selection has
+    // nothing to fill.
+    function fillWith(ids, paintId, paint, backgroundPrefix) {
+        var svg = document.documentElement, changes = [], add = [], fill = 'url(#' + paintId + ')';
+        var canBeFilled = {path: 1, rect: 1, circle: 1, ellipse: 1, polyline: 1, polygon: 1, text: 1};
+        elementsInScope(ids).forEach(function (element) {
+            if (ids.length === 0 || !canBeFilled[element.localName] ||
+                    element.closest('defs, pattern, clipPath, mask, marker, symbol')) {
+                return;
+            }
+            // in a selected group, lines without a fill stay as they are
+            if (ids.indexOf(element.getAttribute('macsvgid')) < 0 && window.getComputedStyle(element).fill === 'none') {
+                return;
+            }
+            var set = {};
+            element.setAttribute('fill', fill);
+            if (window.getComputedStyle(element).fill.indexOf(paintId) >= 0) {
+                set.fill = fill;
+            } else {        // a style is stronger than the attribute
+                element.style.setProperty('fill', fill);
+                set.style = element.getAttribute('style');
+            }
+            changes.push({target: targetOf(element), set: set});
+        });
+        if (ids.length > 0 && changes.length === 0) {
+            return null;
+        }
+        var firstDrawn = topLevelTargets([])[0], before = firstDrawn ? targetOf(firstDrawn) : undefined;
+        var defs = Array.prototype.filter.call(svg.children, function (element) { return element.localName === 'defs'; })[0];
+        add.push(defs ? {parent: targetOf(defs), svg: paint} : {parent: 'root', svg: '<defs>' + paint + '</defs>', before: before});
+        if (ids.length === 0) {
+            var box = pageBox().map(function (value) { return String(Number(value.toFixed(4)) || 0); });
+            add.push({parent: 'root', before: before, svg: '<rect id="' + freeId(backgroundPrefix) + '" x="' + box[0] + '" y="' + box[1] +
+                '" width="' + box[2] + '" height="' + box[3] + '" fill="' + fill + '"/>'});
+        }
+        return {changes: changes, add: add};
+    }
+
     // Where to add a new element: the selected group, or the closest group around the first selected element, as the
     // parent of an entry of add; 'root' if there is none.
     function groupOf(ids) {
@@ -342,7 +391,7 @@ var macsvg = (function () {
         return out;
     }
 
-    // an elliptical arc as cubic curves, for transforms that an arc cannot follow (SVG 1.1, appendix F.6)
+    // an elliptical arc from x1, y1, a segment as from parsePath, as cubic curves (SVG 1.1, appendix F.6)
     function arcToCurves(x1, y1, arc) {
         var rx = arc[1], ry = arc[2], phi = arc[3] * Math.PI / 180, x2 = arc[6], y2 = arc[7];
         var cos = Math.cos(phi), sin = Math.sin(phi);
@@ -513,7 +562,10 @@ var macsvg = (function () {
 
     return {
         parsePath: parsePath,
+        pageBox: pageBox,
+        fillWith: fillWith,
         transformPath: transformPath,
+        arcToCurves: arcToCurves,
         shapePathData: shapePathData,
         combinePaths: combinePaths,
         referencedIds: referencedIds,

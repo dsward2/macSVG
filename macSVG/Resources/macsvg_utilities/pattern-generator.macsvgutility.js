@@ -242,60 +242,19 @@ macsvgUtility({
                 macsvg.escapeAttribute(background) + '"/>') +
             '<g ' + paint + '>' + shapes + '</g></pattern>';
 
-        // the shapes to fill, or the page
-        var svg = context.svg, changes = [], add = [], what;
-        var firstDrawn = macsvg.topLevelTargets([])[0];
-        var before = firstDrawn ? macsvg.targetOf(firstDrawn) : undefined;
-        if (context.selectedIds.length > 0) {
-            var canBeFilled = {path: 1, rect: 1, circle: 1, ellipse: 1, polyline: 1, polygon: 1, text: 1};
-            macsvg.elementsInScope(context.selectedIds).forEach(function (element) {
-                if (!canBeFilled[element.localName] || element.closest('defs, pattern, clipPath, mask, marker, symbol')) {
-                    return;
-                }
-                // in a selected group, lines without a fill stay as they are
-                if (context.selectedIds.indexOf(element.getAttribute('macsvgid')) < 0 &&
-                        window.getComputedStyle(element).fill === 'none') {
-                    return;
-                }
-                var fill = 'url(#' + id + ')', set = {};
-                element.setAttribute('fill', fill);
-                if (window.getComputedStyle(element).fill.indexOf(id) >= 0) {
-                    set.fill = fill;
-                } else {        // a style is stronger than the attribute
-                    element.style.setProperty('fill', fill);
-                    set.style = element.getAttribute('style');
-                }
-                changes.push({target: macsvg.targetOf(element), set: set});
-            });
-            if (changes.length === 0) {
-                return problem('The selection has no shape or text to fill.');
-            }
-            what = 'Filled ' + changes.length + ' element' + (changes.length === 1 ? '' : 's');
-        } else {
-            what = 'Filled the page';
+        var filled = macsvg.fillWith(context.selectedIds, id, pattern, 'patternBackground');
+        if (!filled) {
+            return problem('The selection has no shape or text to fill.');
         }
-
-        var defs = Array.prototype.filter.call(svg.children, function (element) { return element.localName === 'defs'; })[0];
-        if (defs) {
-            add.push({parent: macsvg.targetOf(defs), svg: pattern});
-        } else {
-            add.push({parent: 'root', svg: '<defs>' + pattern + '</defs>', before: before});
-        }
-        if (context.selectedIds.length === 0) {
-            var box = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
-            if (box.length !== 4 || !(box[2] > 0) || !(box[3] > 0)) {
-                box = [0, 0, svg.width.baseVal.value, svg.height.baseVal.value];
-            }
-            add.push({parent: 'root', before: before, svg: '<rect id="' + macsvg.freeId('patternBackground') + '" x="' + n(box[0]) +
-                '" y="' + n(box[1]) + '" width="' + n(box[2]) + '" height="' + n(box[3]) + '" fill="url(#' + id + ')"/>'});
-        }
+        var what = (context.selectedIds.length === 0) ? 'Filled the page' :
+            'Filled ' + filled.changes.length + ' element' + (filled.changes.length === 1 ? '' : 's');
 
         var parts = Object.keys(counts).map(function (name) {
             return counts[name] + ' ' + name + (counts[name] === 1 ? '' : 's');
         });
         return {
-            changes: changes,
-            add: add,
+            changes: filled.changes,
+            add: filled.add,
             message: what + ' with the pattern ' + id + '.\nTile: ' + macsvg.formatNumber(width) + ' \u00d7 ' +
                 macsvg.formatNumber(height) + ', ' + parts.join(', ') + (background === 'none' ? '.' : ' and the background.')
         };
