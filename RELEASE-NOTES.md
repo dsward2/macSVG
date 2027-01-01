@@ -1,5 +1,41 @@
 # macSVG Release Notes
 
+## macSVG v2.0 beta 7 - January 2027
+
+This is a test version. It adds 18 JavaScript utilities, most of them generators for ready-made artwork, with examples of what each utility makes. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of [2.0 beta 6](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.6), [beta 5](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.5), [beta 4](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.4), [beta 3](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.3) and [beta 1](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.1).
+
+Sharing works as in 2.0 beta 3 to 6.
+
+### New utilities
+
+They are in the Utilities menu, and all show a live preview. The [guide](https://macsvg.org/user-guide/javascript-utilities/) describes them.
+
+* **Backgrounds and patterns:** Pattern Generator, Blob and Wave Generator, Sky Background, and Mosaics and Mazes.
+* **Decoration:** Badges and Banners (also pictures for Open Badges), Borders and Frames, and Kaleidoscope and Mandala, which repeats your own drawing around a center.
+* **Mathematical shapes:** Math Curves and Fractals.
+* **Information:** Charts, Pie Chart, Scales and Dials (rulers, graph paper, clocks and gauges), QR Codes and Barcodes, and Calendars and Tables.
+* **Animation:** Loading Spinner, and Motion Generator with bubbles, snow, waves, gears and lines that draw themselves. They need no script.
+* **Editing:** Edit Multiple Elements moves, scales, rotates or flips all selected elements, and converts or reverses several paths at once. Bezier Circle makes a circle from as many curves as you like.
+
+### Also new
+
+* **Examples.** The JavaScript Utilities window shows typical results of each utility, with the settings that made them. Click Source to see the code.
+* **Color swatches.** Click the swatch beside a color setting to choose the color, and for most settings its opacity, in the color panel.
+* **Steppers and counts.** Numbers in the utilities have stepper buttons. Spirograph and the Polygon Generator show how many path commands or points the shape has.
+* **Filter Generator.** New textures: Fabric, Leather, Wood, Marble, Stone, Brushed Metal and Clouds. The Fade Out effect makes an element fade away toward one side.
+* **Gradients.** The gradient editor has ready-made color sets, such as Sunset, Rainbow and Gold, and sets made from the color of the selected stop. Space Evenly and Reverse rearrange the stops.
+* **For your own utilities:** settings that appear only when they are needed, color settings, examples, previews that play animations, and more helper functions.
+
+### Changed
+
+* The Pie Chart and Bezier Circle utilities replace the plug-ins Pie Chart Generator and Bezier Circle Path Generator.
+* The plug-in Convert Selected Paths is gone. Use Edit Multiple Elements, or the path editor for a single path.
+
+### Fixed
+
+* Gradient editor: short colors such as `#abc` were shown with the wrong blue.
+* The JavaScript Utilities window did not fill its width when it opened again at another size.
+
 ## macSVG v2.0 beta 6 - December 2026
 
 This is a test version. It adds previews to six more utilities and links width and height in more places, and it fixes faults in 2.0 beta 5. Please keep a copy of important drawings, and [report problems](https://github.com/dsward2/macSVG/issues). It requires macOS 14.6 or later. The latest finished version is still [1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0). What else is new since 1.9 is in the notes of [2.0 beta 5](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.5), [beta 4](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.4), [beta 3](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.3) and [beta 1](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.1).
