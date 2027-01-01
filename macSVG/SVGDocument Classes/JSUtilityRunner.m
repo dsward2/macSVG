@@ -114,7 +114,7 @@ static const CGFloat kPreviewX = 400;
 static const CGFloat kPreviewWidth = 360;
 static const CGFloat kPreviewHeight = 270;
 static const CGFloat kPreviewSwitchHeight = 32;
-static const CGFloat kPreviewLabelHeight = 34;
+static const CGFloat kPreviewLabelHeight = 48;
 
 // the user's choice of what the preview shows is kept for the next time
 static NSString * const kPreviewChangesOnlyKey = @"JSUtilityPreviewChangesOnly";
@@ -1011,7 +1011,7 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     self.previewLabel.selectable = NO;
     self.previewLabel.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
     self.previewLabel.textColor = [NSColor secondaryLabelColor];
-    self.previewLabel.maximumNumberOfLines = 2;
+    self.previewLabel.maximumNumberOfLines = 3;
     self.previewLabel.frame = NSMakeRect(kPreviewX, top - kPreviewHeight - kPreviewSwitchHeight - kPreviewLabelHeight, kPreviewWidth,
             kPreviewLabelHeight - 4);
     [accessory addSubview:self.previewLabel];
