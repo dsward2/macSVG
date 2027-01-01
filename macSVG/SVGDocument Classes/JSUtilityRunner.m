@@ -1151,7 +1151,7 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     viewSwitch.selectedSegment = [[NSUserDefaults standardUserDefaults] boolForKey:kPreviewChangesOnlyKey] ? 1 : 0;
     viewSwitch.accessibilityLabel = @"Preview shows";
     [viewSwitch setToolTip:@"The drawing with the changes" forSegment:0];
-    [viewSwitch setToolTip:@"Only the elements that the utility adds or changes, on gray" forSegment:1];
+    [viewSwitch setToolTip:@"Only the selected elements and those that the utility adds or changes, on gray" forSegment:1];
     [viewSwitch sizeToFit];
     [viewSwitch setFrameOrigin:NSMakePoint(NSMidX(frame) - NSWidth(viewSwitch.frame) / 2.0,
             NSMinY(frame) - 4 - NSHeight(viewSwitch.frame))];
@@ -1301,13 +1301,24 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
     }
     self.previewLabel.stringValue = message ?: @"";
     self.previewLabel.toolTip = message;
+
+    // The selected elements stay in sight, also while nothing changes yet or the utility leaves some of them alone
+    [changedIds addObjectsFromArray:self.selectedIds];
+    if (changedIds.count == 0)
+    {
+        NSString * rootId = idOfElement(self.previewDocument.svgXmlDocument.rootElement);
+        if (rootId.length > 0)
+        {
+            [changedIds addObject:rootId];      // the whole drawing, rather than an empty page
+        }
+    }
     [self showPreviewOfElements:changedIds];
     self.previewDuration = -start.timeIntervalSinceNow;
 }
 
 // Puts the changed copy into the preview, scaled to fit. With Changes Only the elements that are not in the set are
 // hidden, except what is never drawn itself, such as gradients and clip paths, which the others may need.
-- (void)showPreviewOfElements:(NSSet<NSString *> *)changedIds
+- (void)showPreviewOfElements:(NSSet<NSString *> *)shownIds
 {
     BOOL changesOnly = [[NSUserDefaults standardUserDefaults] boolForKey:kPreviewChangesOnlyKey];
     NSXMLDocument * copy = self.previewDocument.svgXmlDocument;
@@ -1346,7 +1357,7 @@ static NSString * performSteps(NSDictionary<NSString *, NSArray *> * steps, MacS
         @"  svg.style.zoom = '1';\n"
         @"  if (svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(time); }\n"
         @"})(%@[0], %f, %@)", jsonString(@[copy.XMLString ?: @""]), self.animationTime,
-        changesOnly ? jsonString(changedIds.allObjects) : @"null"];
+        changesOnly ? jsonString(shownIds.allObjects) : @"null"];
     [self.previewView stringByEvaluatingJavaScriptFromString:script];
 }
 
