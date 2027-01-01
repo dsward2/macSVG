@@ -232,7 +232,7 @@
                     {
                         unichar redChar = [colorTextString characterAtIndex:1];
                         unichar greenChar = [colorTextString characterAtIndex:2];
-                        unichar blueChar = [colorTextString characterAtIndex:1];
+                        unichar blueChar = [colorTextString characterAtIndex:3];
                         
                         redString = [NSString stringWithFormat:@"%C%C", redChar, redChar];
                         greenString = [NSString stringWithFormat:@"%C%C", greenChar, greenChar];

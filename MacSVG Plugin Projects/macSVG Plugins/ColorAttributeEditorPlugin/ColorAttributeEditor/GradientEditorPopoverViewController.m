@@ -10,7 +10,11 @@
 #import "ColorAttributeEditor.h"
 #import "WebColorsTableViewController.h"
 
-@interface GradientEditorPopoverViewController ()
+@interface GradientEditorPopoverViewController () <NSMenuDelegate>
+
+@property(strong) NSPopUpButton * colorSetsPopUpButton;
+@property(strong) NSButton * spaceEvenlyButton;
+@property(strong) NSButton * reverseColorStopsButton;
 
 @end
 
@@ -67,6 +71,8 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
     
     [gradientPreviewWebView.mainFrame.frameView setAllowsScrolling:NO];
     [gradientPreviewWebView setEditable:NO];
+    
+    [self addColorSetControls];
 }
 
 //==================================================================================
@@ -428,7 +434,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
                     {
                         unichar redChar = [colorString characterAtIndex:1];
                         unichar greenChar = [colorString characterAtIndex:2];
-                        unichar blueChar = [colorString characterAtIndex:1];
+                        unichar blueChar = [colorString characterAtIndex:3];
                         
                         redString = [NSString stringWithFormat:@"%C%C", redChar, redChar];
                         greenString = [NSString stringWithFormat:@"%C%C", greenChar, greenChar];
@@ -1082,6 +1088,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context);
 
 - (void)updateGradientPreview
 {
+    [self updateColorSetControls];
     NSString * gradientXML = [self makeGradientPreviewSVG];
     
     [self loadXML:gradientXML];
@@ -1887,7 +1894,7 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
                     {
                         unichar redChar = [colorTextString characterAtIndex:1];
                         unichar greenChar = [colorTextString characterAtIndex:2];
-                        unichar blueChar = [colorTextString characterAtIndex:1];
+                        unichar blueChar = [colorTextString characterAtIndex:3];
                         
                         redString = [NSString stringWithFormat:@"%C%C", redChar, redChar];
                         greenString = [NSString stringWithFormat:@"%C%C", greenChar, greenChar];
@@ -2023,6 +2030,381 @@ NSComparisonResult colorStopsSort(id element1, id element2, void *context)
 - (IBAction)doneButtonAction:(id)sender
 {
     [gradientEditorPopover performClose:self];
+}
+
+//==================================================================================
+//	color sets
+//==================================================================================
+
+// Ready-made colors for all stops of a gradient: @[offset in percent, color] pairs. A set for a background also makes a
+// linear gradient go from top to bottom. A hard horizon has two stops at the same place.
+static NSArray<NSDictionary *> * ColorSets(void)
+{
+    static NSArray * sets = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        sets = @[
+            @{@"section": @"Sky to Ground"},
+            @{@"name": @"Clear Sky", @"down": @YES, @"stops": @[@[@0, @"#1e62b5"], @[@60, @"#7db9ea"], @[@100, @"#dff1fb"]]},
+            @{@"name": @"Sunrise", @"down": @YES, @"stops": @[@[@0, @"#4a6fa8"], @[@45, @"#e6a7a0"], @[@75, @"#fbc878"], @[@100, @"#fff0c2"]]},
+            @{@"name": @"Sunset", @"down": @YES, @"stops": @[@[@0, @"#2b2f6b"], @[@40, @"#9a3f7c"], @[@70, @"#f0703f"], @[@100, @"#ffd16b"]]},
+            @{@"name": @"Night Sky", @"down": @YES, @"stops": @[@[@0, @"#03061a"], @[@60, @"#101d4a"], @[@100, @"#2d4478"]]},
+            @{@"name": @"Sky and Grass", @"down": @YES, @"stops": @[@[@0, @"#1e62b5"], @[@40, @"#7db9ea"], @[@65, @"#dff1fb"],
+                @[@65, @"#8cbf5a"], @[@100, @"#2f6b2a"]]},
+            @{@"name": @"Sky and Sand", @"down": @YES, @"stops": @[@[@0, @"#2b78c5"], @[@40, @"#8cc6ec"], @[@65, @"#f3efdc"],
+                @[@65, @"#ecd29a"], @[@100, @"#b98a4a"]]},
+            @{@"name": @"Sky and Sea", @"down": @YES, @"stops": @[@[@0, @"#1e62b5"], @[@35, @"#7db9ea"], @[@55, @"#dff1fb"],
+                @[@55, @"#3f8fb5"], @[@100, @"#0b3558"]]},
+            @{@"section": @"Rainbow"},
+            @{@"name": @"Rainbow", @"stops": @[@[@0, @"#e81416"], @[@16.67, @"#ff8c00"], @[@33.33, @"#ffe600"], @[@50, @"#3fae2a"],
+                @[@66.67, @"#1c7fe0"], @[@83.33, @"#4b369d"], @[@100, @"#8b2fa8"]]},
+            @{@"name": @"Pastel Rainbow", @"stops": @[@[@0, @"#ffadad"], @[@20, @"#ffd6a5"], @[@40, @"#fdffb6"], @[@60, @"#b9fbc0"],
+                @[@80, @"#a0c4ff"], @[@100, @"#d7b9ff"]]},
+            @{@"section": @"Metallic"},
+            @{@"name": @"Gold", @"stops": @[@[@0, @"#8a6114"], @[@25, @"#f6df8d"], @[@45, @"#d4a72c"], @[@60, @"#fff6cf"], @[@80, @"#c9971f"],
+                @[@100, @"#7a5310"]]},
+            @{@"name": @"Silver", @"stops": @[@[@0, @"#7d8288"], @[@25, @"#f2f4f6"], @[@45, @"#b4b9bf"], @[@60, @"#ffffff"], @[@80, @"#a3a8ae"],
+                @[@100, @"#6c7177"]]},
+            @{@"name": @"Copper", @"stops": @[@[@0, @"#6e3416"], @[@25, @"#f0b48c"], @[@45, @"#b8683a"], @[@60, @"#ffdcc4"], @[@80, @"#a95a2e"],
+                @[@100, @"#5f2b11"]]},
+            @{@"name": @"Chrome", @"stops": @[@[@0, @"#f7fbff"], @[@30, @"#8fb0cc"], @[@49, @"#dbe9f4"], @[@50, @"#2c3a47"], @[@75, @"#8795a1"],
+                @[@100, @"#eef3f7"]]},
+            @{@"section": @"From the Selected Stop"},
+            @{@"name": @"Light to Dark", @"tones": @YES},
+            @{@"name": @"Neighboring Colors", @"hues": @[@-40, @-20, @0, @20, @40]},
+            @{@"name": @"Opposite Color", @"hues": @[@0, @180]},
+            @{@"name": @"Three Colors Apart", @"hues": @[@0, @120, @240]},
+            @{@"name": @"Full Color Circle", @"hues": @[@0, @60, @120, @180, @240, @300, @360]},
+        ];
+    });
+    return sets;
+}
+
+// The controls are in the free space beside the preview
+- (void)addColorSetControls
+{
+    NSView * superview = gradientPreviewWebView.superview;
+    if ((superview == nil) || (self.colorSetsPopUpButton != nil))
+    {
+        return;
+    }
+    
+    NSPopUpButton * popUpButton = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(20, 110, 190, 22) pullsDown:YES];
+    popUpButton.controlSize = NSControlSizeSmall;
+    popUpButton.font = [NSFont messageFontOfSize:11];
+    [popUpButton addItemWithTitle:@"Color Sets"];
+    popUpButton.autoenablesItems = NO;
+    popUpButton.menu.delegate = self;
+    popUpButton.toolTip = @"Replaces the color stops of the selected gradient";
+    for (NSDictionary * set in ColorSets())
+    {
+        if (set[@"section"] != nil)
+        {
+            [popUpButton.menu addItem:[NSMenuItem sectionHeaderWithTitle:set[@"section"]]];
+            continue;
+        }
+        NSMenuItem * item = [[NSMenuItem alloc] initWithTitle:set[@"name"] action:@selector(colorSetChosen:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = set;
+        item.image = [self swatchOfColorStops:set[@"stops"]];
+        [popUpButton.menu addItem:item];
+    }
+    [superview addSubview:popUpButton];
+    self.colorSetsPopUpButton = popUpButton;
+
+    self.spaceEvenlyButton = [NSButton buttonWithTitle:@"Space Evenly" target:self action:@selector(spaceEvenlyAction:)];
+    self.spaceEvenlyButton.toolTip = @"Puts the color stops at equal distances, from 0% to 100%";
+    self.reverseColorStopsButton = [NSButton buttonWithTitle:@"Reverse" target:self action:@selector(reverseColorStopsAction:)];
+    self.reverseColorStopsButton.toolTip = @"Turns the order of the colors around";
+    CGFloat x = 20;
+    for (NSButton * button in @[self.spaceEvenlyButton, self.reverseColorStopsButton])
+    {
+        button.controlSize = NSControlSizeSmall;
+        button.font = [NSFont messageFontOfSize:11];
+        [button sizeToFit];
+        [button setFrameOrigin:NSMakePoint(x, 78)];
+        [superview addSubview:button];
+        x = NSMaxX(button.frame) + 8;
+    }
+    [self updateColorSetControls];
+}
+
+- (void)updateColorSetControls
+{
+    self.colorSetsPopUpButton.enabled = ([self selectedGradientElement] != nil);
+    BOOL hasStops = ([[self selectedGradientElement] elementsForName:@"stop"].count > 1);
+    self.spaceEvenlyButton.enabled = hasStops;
+    self.reverseColorStopsButton.enabled = hasStops;
+}
+
+// shows what the sets that start from a color would give now
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+    NSColor * color = [self colorForColorSets];
+    for (NSMenuItem * item in menu.itemArray)
+    {
+        NSDictionary * set = item.representedObject;
+        if ((set == nil) || (set[@"stops"] != nil))
+        {
+            continue;
+        }
+        NSArray * stops = [self stopsOfColorSet:set fromColor:color];
+        item.enabled = (stops != nil);
+        item.image = [self swatchOfColorStops:stops];
+        item.toolTip = (stops != nil) ? nil : (color != nil) ? @"Select a stop with a color other than gray first" :
+                @"Select a stop with a plain color first";
+    }
+}
+
+- (NSImage *)swatchOfColorStops:(NSArray *)stops
+{
+    if (stops == nil)
+    {
+        return nil;
+    }
+    return [NSImage imageWithSize:NSMakeSize(48, 12) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        NSMutableArray * colors = [NSMutableArray array];
+        CGFloat * locations = calloc(stops.count, sizeof(CGFloat));
+        for (NSUInteger i = 0; i < stops.count; i++)
+        {
+            locations[i] = [stops[i][0] doubleValue] / 100.0;
+            [colors addObject:[self plainColorForString:stops[i][1]] ?: NSColor.blackColor];
+        }
+        NSGradient * gradient = [[NSGradient alloc] initWithColors:colors atLocations:locations colorSpace:NSColorSpace.sRGBColorSpace];
+        free(locations);
+        [gradient drawInRect:rect angle:0];
+        return YES;
+    }];
+}
+
+// for #rgb, #rrggbb, rgb(r, g, b) and the names of the web colors; nil for others, such as currentColor
+- (NSColor *)plainColorForString:(NSString *)string
+{
+    NSString * text = [string stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].lowercaseString;
+    NSString * channels = nil;
+    if ([text hasPrefix:@"#"])
+    {
+        NSString * hex = [text substringFromIndex:1];
+        if (hex.length == 3)
+        {
+            unichar r = [hex characterAtIndex:0], g = [hex characterAtIndex:1], b = [hex characterAtIndex:2];
+            hex = [NSString stringWithFormat:@"%C%C%C%C%C%C", r, r, g, g, b, b];
+        }
+        NSCharacterSet * others = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdef"].invertedSet;
+        unsigned int value = 0;
+        if ((hex.length != 6) || ([hex rangeOfCharacterFromSet:others].location != NSNotFound) ||
+                ([[NSScanner scannerWithString:hex] scanHexInt:&value] == NO))
+        {
+            return nil;
+        }
+        return [NSColor colorWithSRGBRed:((value >> 16) & 255) / 255.0 green:((value >> 8) & 255) / 255.0 blue:(value & 255) / 255.0 alpha:1];
+    }
+    if ([text hasPrefix:@"rgb("] && [text hasSuffix:@")"])
+    {
+        channels = [text substringWithRange:NSMakeRange(4, text.length - 5)];
+    }
+    else
+    {
+        for (NSDictionary * webColor in colorAttributeEditor.webColorsTableViewController.webColorsArray)
+        {
+            if ([[webColor[@"name"] lowercaseString] isEqualToString:text])
+            {
+                channels = webColor[@"rgb"];
+            }
+        }
+    }
+    NSArray<NSString *> * parts = [channels componentsSeparatedByString:@","];
+    if (parts.count != 3)
+    {
+        return nil;
+    }
+    CGFloat values[3];
+    for (NSUInteger i = 0; i < 3; i++)
+    {
+        values[i] = MIN(1, MAX(0, parts[i].doubleValue / ([parts[i] containsString:@"%"] ? 100.0 : 255.0)));
+    }
+    return [NSColor colorWithSRGBRed:values[0] green:values[1] blue:values[2] alpha:1];
+}
+
+// of the selected stop, or else of the first one
+- (NSColor *)colorForColorSets
+{
+    NSXMLElement * stop = [self selectedColorStopElement] ?: [[self selectedGradientElement] elementsForName:@"stop"].firstObject;
+    NSString * color = [stop attributeForName:@"stop-color"].stringValue;
+    for (NSString * declaration in [[stop attributeForName:@"style"].stringValue componentsSeparatedByString:@";"])
+    {
+        NSArray<NSString *> * parts = [declaration componentsSeparatedByString:@":"];
+        if ((parts.count == 2) && [[parts[0] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]
+                isEqualToString:@"stop-color"])
+        {
+            color = parts[1];       // stronger than the attribute
+        }
+    }
+    return [self plainColorForString:color];
+}
+
+// nil if the set needs another color to start from
+- (NSArray *)stopsOfColorSet:(NSDictionary *)set fromColor:(NSColor *)color
+{
+    if (set[@"stops"] != nil)
+    {
+        return set[@"stops"];
+    }
+    if (color == nil)
+    {
+        return nil;
+    }
+    CGFloat hue, saturation, brightness, alpha;
+    [color getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha];
+    
+    NSMutableArray<NSColor *> * colors = [NSMutableArray array];
+    if ([set[@"tones"] boolValue])
+    {
+        // mixed here, because blendedColorWithFraction:ofColor: would go through another color space
+        for (NSArray<NSNumber *> * mix in @[@[@1, @0.8], @[@1, @0.4], @[@1, @0], @[@0, @0.4], @[@0, @0.75]])
+        {
+            double white = mix[0].doubleValue, amount = mix[1].doubleValue;
+            [colors addObject:[NSColor colorWithSRGBRed:color.redComponent + (white - color.redComponent) * amount
+                    green:color.greenComponent + (white - color.greenComponent) * amount
+                    blue:color.blueComponent + (white - color.blueComponent) * amount alpha:1]];
+        }
+    }
+    else
+    {
+        if ((saturation < 0.05) || (brightness < 0.05))
+        {
+            return nil;     // gray has no hue to turn
+        }
+        for (NSNumber * turn in set[@"hues"])
+        {
+            double turned = hue + turn.doubleValue / 360.0;
+            [colors addObject:[NSColor colorWithColorSpace:NSColorSpace.sRGBColorSpace hue:turned - floor(turned) saturation:saturation
+                    brightness:brightness alpha:1]];
+        }
+    }
+    
+    NSMutableArray * stops = [NSMutableArray array];
+    for (NSColor * aColor in colors)
+    {
+        NSColor * rgb = [aColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        [stops addObject:@[@(stops.count * 100.0 / (colors.count - 1)), [NSString stringWithFormat:@"#%02x%02x%02x",
+                (int)lround(rgb.redComponent * 255), (int)lround(rgb.greenComponent * 255), (int)lround(rgb.blueComponent * 255)]]];
+    }
+    return stops;
+}
+
+- (NSString *)percentStringForOffset:(double)percent
+{
+    return [NSString stringWithFormat:@"%g%%", round(percent * 100) / 100];       // at most 2 decimals
+}
+
+- (void)colorSetChosen:(NSMenuItem *)sender
+{
+    NSDictionary * set = sender.representedObject;
+    NSArray * stops = [self stopsOfColorSet:set fromColor:[self colorForColorSets]];
+    NSXMLElement * gradientElement = [[self selectedGradientElement] copy];
+    if ((gradientElement == nil) || (stops == nil))
+    {
+        return;
+    }
+    
+    // the stops that are there stay, with their ids
+    NSArray<NSXMLElement *> * oldStops = [gradientElement elementsForName:@"stop"];
+    NSMutableArray * pendingIDs = [NSMutableArray array];
+    for (NSUInteger i = 0; i < MAX(stops.count, oldStops.count); i++)
+    {
+        if (i >= stops.count)
+        {
+            [oldStops[i] detach];
+            continue;
+        }
+        NSXMLElement * stop = nil;
+        if (i < oldStops.count)
+        {
+            stop = oldStops[i];
+            [self removeStopPropertiesFromStyleOf:stop];
+            [self setAttribute:@"stop-opacity" value:@"" ofElement:stop];
+        }
+        else
+        {
+            stop = [self newElementWithTagName:@"stop" attributeNames:@[] values:@[] pendingIDs:pendingIDs];
+            [colorAttributeEditor assignMacsvgidsForNode:stop];
+            [gradientElement addChild:stop];
+        }
+        [self setAttribute:@"offset" value:[self percentStringForOffset:[stops[i][0] doubleValue]] ofElement:stop];
+        [self setAttribute:@"stop-color" value:stops[i][1] ofElement:stop];
+    }
+    
+    if ([set[@"down"] boolValue] && [gradientElement.name isEqualToString:@"linearGradient"] &&
+            ([[gradientElement attributeForName:@"gradientUnits"].stringValue isEqualToString:@"userSpaceOnUse"] == NO))
+    {
+        [self setAttribute:@"x1" value:@"0%" ofElement:gradientElement];
+        [self setAttribute:@"y1" value:@"0%" ofElement:gradientElement];
+        [self setAttribute:@"x2" value:@"0%" ofElement:gradientElement];
+        [self setAttribute:@"y2" value:@"100%" ofElement:gradientElement];
+    }
+    [self changeGradientElementToCopy:gradientElement actionName:@"Use Color Set" gesture:NULL];
+}
+
+// a style would be stronger than the new attributes
+- (void)removeStopPropertiesFromStyleOf:(NSXMLElement *)stop
+{
+    NSString * style = [stop attributeForName:@"style"].stringValue;
+    if (style.length == 0)
+    {
+        return;
+    }
+    NSMutableArray * kept = [NSMutableArray array];
+    for (NSString * declaration in [style componentsSeparatedByString:@";"])
+    {
+        NSString * text = [declaration stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if ((text.length > 0) && ([text hasPrefix:@"stop-color"] == NO) && ([text hasPrefix:@"stop-opacity"] == NO))
+        {
+            [kept addObject:text];
+        }
+    }
+    [self setAttribute:@"style" value:[kept componentsJoinedByString:@"; "] ofElement:stop];
+}
+
+- (void)spaceEvenlyAction:(id)sender
+{
+    NSXMLElement * gradientElement = [[self selectedGradientElement] copy];
+    [self sortColorStopsOfElement:gradientElement];
+    NSArray<NSXMLElement *> * stops = [gradientElement elementsForName:@"stop"];
+    if (stops.count < 2)
+    {
+        return;
+    }
+    for (NSUInteger i = 0; i < stops.count; i++)
+    {
+        [self setAttribute:@"offset" value:[self percentStringForOffset:i * 100.0 / (stops.count - 1)] ofElement:stops[i]];
+    }
+    [self changeGradientElementToCopy:gradientElement actionName:@"Space Color Stops Evenly" gesture:NULL];
+}
+
+- (void)reverseColorStopsAction:(id)sender
+{
+    NSXMLElement * gradientElement = [[self selectedGradientElement] copy];
+    [self sortColorStopsOfElement:gradientElement];
+    NSArray<NSXMLElement *> * stops = [gradientElement elementsForName:@"stop"];
+    if (stops.count < 2)
+    {
+        return;
+    }
+    NSMutableArray<NSXMLElement *> * reversed = [NSMutableArray array];
+    for (NSXMLElement * stop in stops.reverseObjectEnumerator)
+    {
+        NSXMLElement * copy = [stop copy];
+        NSString * offset = [stop attributeForName:@"offset"].stringValue ?: @"0";
+        double percent = offset.doubleValue * ([offset containsString:@"%"] ? 1 : 100);
+        [self setAttribute:@"offset" value:[self percentStringForOffset:100 - MIN(100, MAX(0, percent))] ofElement:copy];
+        [reversed addObject:copy];
+    }
+    for (NSUInteger i = 0; i < stops.count; i++)
+    {
+        [gradientElement replaceChildAtIndex:stops[i].index withNode:reversed[i]];
+    }
+    [self changeGradientElementToCopy:gradientElement actionName:@"Reverse Color Stops" gesture:NULL];
 }
 
 //==================================================================================
