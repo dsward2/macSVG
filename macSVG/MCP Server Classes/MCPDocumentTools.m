@@ -164,7 +164,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
           @"description": @"List macSVG's utilities with their parameters: ready-made operations such as merging paths, "
                   @"converting shapes to paths, aligning, copying in a grid, cropping the canvas and rounding numbers. The list "
                   @"includes any the user has written. Prefer one of them to working out the same change by hand. Run them "
-                  @"with run_utility.",
+                  @"with run_utility. A parameter with showIf is only used when the other parameters it names have those values.",
           @"inputSchema": @{@"type": @"object", @"properties": @{}},
           @"annotations": readOnly},
         @{@"name": @"run_utility",
@@ -1360,7 +1360,7 @@ static NSString * const kResourcePrefix = @"macsvg://document/";
         for (NSDictionary * parameter in [self parametersOfUtility:utility])
         {
             NSMutableDictionary * entry = [NSMutableDictionary dictionary];
-            for (NSString * key in @[@"name", @"label", @"type", @"options", @"default", @"min", @"max"])
+            for (NSString * key in @[@"name", @"label", @"type", @"options", @"default", @"min", @"max", @"showIf"])
             {
                 entry[key] = parameter[key];
             }
