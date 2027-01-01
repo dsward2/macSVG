@@ -132,6 +132,14 @@ static NSString * const previewPageHTML =
         }
     }
 
+    countsLabel = [NSTextField wrappingLabelWithString:@""];
+    countsLabel.selectable = NO;
+    countsLabel.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+    countsLabel.textColor = [NSColor secondaryLabelColor];
+    countsLabel.maximumNumberOfLines = 3;
+    countsLabel.frame = NSMakeRect(size.width + 6, 14, previewWidth - 20, 46);
+    [contentView addSubview:countsLabel];
+
     [previewWebView loadHTMLString:previewPageHTML baseURL:NULL];
 
     for (NSTextField * field in @[sidesTextField, radiusTextField, innerRadiusTextField, extraTextField,
@@ -330,6 +338,40 @@ static NSString * attributeEscaped(NSString * text)
     [previewWebView evaluateJavaScript:script completionHandler:NULL];
 }
 
+// What the shape is made of: the commands of a path, or the points of polygons
+- (NSString *)countsForSpec:(NSDictionary *)spec
+{
+    if ([spec[@"kind"] isEqualToString:@"path"])
+    {
+        // each command has its own letter in the path data
+        NSArray * commands = @[@[@"M", @"Moveto"], @[@"L", @"Lineto"], @[@"C", @"Cubic Curveto"],
+                @[@"A", @"Elliptical Arc"], @[@"Z", @"Close Path"]];
+        NSMutableArray * counts = [NSMutableArray array];
+        for (NSArray * command in commands)
+        {
+            NSUInteger count = [spec[@"path"] componentsSeparatedByString:command[0]].count - 1;
+            if (count > 0)
+            {
+                [counts addObject:[NSString stringWithFormat:@"%lu %@", (unsigned long)count, command[1]]];
+            }
+        }
+        return [NSString stringWithFormat:@"Path commands: %@.", [counts componentsJoinedByString:@", "]];
+    }
+
+    NSArray * polygons = [spec[@"kind"] isEqualToString:@"group"] ? spec[@"cells"] : @[spec[@"points"]];
+    NSUInteger points = 0;
+    for (NSString * polygon in polygons)
+    {
+        points += [polygon componentsSeparatedByString:@" "].count;
+    }
+    if ([spec[@"kind"] isEqualToString:@"group"])
+    {
+        return [NSString stringWithFormat:@"Group: %lu polygon%@ with %lu points in all.", (unsigned long)polygons.count,
+                (polygons.count == 1) ? @"" : @"s", (unsigned long)points];
+    }
+    return [NSString stringWithFormat:@"Polygon: %lu points.", (unsigned long)points];
+}
+
 // Draws the current shape over the drawing area, or says what is wrong with the values
 - (void)updatePreview
 {
@@ -339,6 +381,7 @@ static NSString * attributeEscaped(NSString * text)
     }
     NSDictionary * spec = NULL;
     NSString * error = [self readSpec:&spec];
+    countsLabel.stringValue = (error == NULL) ? [self countsForSpec:spec] : @"";
     if (error != NULL)
     {
         [self runPreviewScript:@"setMessage" argument:error];
