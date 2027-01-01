@@ -29,6 +29,29 @@
 #import "macSVG-Swift.h"
 #import "MacSVGPlugin/MacSVGPlugin.h"
 
+// Draws the web view in the size it has on paper: SVG has 96 pixels to an inch and paper 72 points, and the zoom of the
+// window is only for the screen. Page Setup keeps its own scale, so 100 percent there is the real size.
+@interface MacSVGPrintView : NSView
+@property (strong) SVGWebView * svgWebView;
+@property (assign) CGFloat printScale;
+@end
+
+@implementation MacSVGPrintView
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+    NSGraphicsContext * context = NSGraphicsContext.currentContext;
+    [context saveGraphicsState];
+    NSAffineTransform * transform = [NSAffineTransform transform];
+    [transform scaleBy:self.printScale];
+    [transform concat];
+    [self.svgWebView displayRectIgnoringOpacity:self.svgWebView.bounds inContext:context];
+    [context restoreGraphicsState];
+}
+
+@end
+
+
 @interface MacSVGDocument () <MacSVGSharableDocument>
 @property (copy) NSString * declinedUnappliedText;     // the user chose to close without it
 
@@ -3834,7 +3857,16 @@ static const char encodingTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 
     SVGWebView * svgWebView = self.macSVGDocumentWindowController.svgWebKitController.svgWebView;
     
-    return [NSPrintOperation printOperationWithView:(NSView *)svgWebView printInfo:pi];
+    CGFloat zoomFactor = svgWebView.zoomFactor;
+    CGFloat printScale = (72.0 / 96.0) / ((zoomFactor > 0) ? zoomFactor : 1);
+    NSSize viewSize = svgWebView.bounds.size;
+
+    MacSVGPrintView * printView = [[MacSVGPrintView alloc] initWithFrame:
+            NSMakeRect(0, 0, viewSize.width * printScale, viewSize.height * printScale)];
+    printView.svgWebView = svgWebView;
+    printView.printScale = printScale;
+
+    return [NSPrintOperation printOperationWithView:printView printInfo:pi];
 }
 
 @end
