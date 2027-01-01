@@ -81,6 +81,7 @@
 		0E1D0C0C2C000002005A0002 /* pie-chart.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002005A0001 /* pie-chart.macsvgutility.js */; };
 		0E1D0C0C2C000002005B0002 /* pattern-generator.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002005B0001 /* pattern-generator.macsvgutility.js */; };
 		0E1D0C0C2C000002005C0002 /* edit-multiple-elements.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002005C0001 /* edit-multiple-elements.macsvgutility.js */; };
+		0E1D0C0C2C000002005D0002 /* blob-and-wave-generator.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002005D0001 /* blob-and-wave-generator.macsvgutility.js */; };
 		0E1D0C0C2C000002004A0002 /* bezier-circle.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002004A0001 /* bezier-circle.macsvgutility.js */; };
 		0E1D0C0C2C000003001A0002 /* scale-document.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000003001A0001 /* scale-document.macsvgutility.js */; };
 		0E1D0C0129000001000E0008 /* duplicate-in-grid.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */; };
@@ -1852,6 +1853,7 @@
 		0E1D0C0C2C000002005A0001 /* pie-chart.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pie-chart.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000002005B0001 /* pattern-generator.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pattern-generator.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000002005C0001 /* edit-multiple-elements.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "edit-multiple-elements.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C000002005D0001 /* blob-and-wave-generator.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "blob-and-wave-generator.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000002004A0001 /* bezier-circle.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "bezier-circle.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000003001A0001 /* scale-document.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "scale-document.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "duplicate-in-grid.macsvgutility.js"; sourceTree = "<group>"; };
@@ -3764,6 +3766,7 @@
 				0E1D0C0C2C000002005A0001 /* pie-chart.macsvgutility.js */,
 				0E1D0C0C2C000002005B0001 /* pattern-generator.macsvgutility.js */,
 				0E1D0C0C2C000002005C0001 /* edit-multiple-elements.macsvgutility.js */,
+				0E1D0C0C2C000002005D0001 /* blob-and-wave-generator.macsvgutility.js */,
 				0E1D0C0C2C000002004A0001 /* bezier-circle.macsvgutility.js */,
 				0E1D0C0C2C000003001A0001 /* scale-document.macsvgutility.js */,
 				0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */,
@@ -6738,6 +6741,7 @@
 				0E1D0C0C2C000002005A0002 /* pie-chart.macsvgutility.js in Resources */,
 				0E1D0C0C2C000002005B0002 /* pattern-generator.macsvgutility.js in Resources */,
 				0E1D0C0C2C000002005C0002 /* edit-multiple-elements.macsvgutility.js in Resources */,
+				0E1D0C0C2C000002005D0002 /* blob-and-wave-generator.macsvgutility.js in Resources */,
 				0E1D0C0C2C000002004A0002 /* bezier-circle.macsvgutility.js in Resources */,
 				0E1D0C0C2C000003001A0002 /* scale-document.macsvgutility.js in Resources */,
 				0E1D0C0129000001000E0008 /* duplicate-in-grid.macsvgutility.js in Resources */,
