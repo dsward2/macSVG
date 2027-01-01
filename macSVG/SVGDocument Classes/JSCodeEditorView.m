@@ -19,6 +19,7 @@
     {
         self.clientView = textView;
         self.ruleThickness = 36.0;
+        self.clipsToBounds = YES;       // or macOS draws its edge line above and below the editor too
         scrollView.contentView.postsBoundsChangedNotifications = YES;
         NSNotificationCenter * center = [NSNotificationCenter defaultCenter];
         [center addObserver:self selector:@selector(contentChanged:)

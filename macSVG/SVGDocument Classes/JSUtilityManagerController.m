@@ -69,7 +69,6 @@
     window.minSize = NSMakeSize(860, 440);
     window.releasedWhenClosed = NO;
     window.delegate = self;
-    [window setFrameAutosaveName:@"JSUtilityManagerWindow"];
     self.window = window;
 
     NSView * content = window.contentView;
@@ -200,10 +199,13 @@
     [split addSubview:right];
     [split setHoldingPriority:NSLayoutPriorityDefaultHigh + 1 forSubviewAtIndex:0];
     [split adjustSubviews];
-    if ([[NSUserDefaults standardUserDefaults] objectForKey:@"NSWindow Frame JSUtilityManagerWindow"] == nil)
+
+    // last, so that the saved size of the window stretches the views, which are laid out for the first size
+    if ([window setFrameUsingName:@"JSUtilityManagerWindow"] == NO)
     {
         [window center];
     }
+    [window setFrameAutosaveName:@"JSUtilityManagerWindow"];
 }
 
 // gives the description the height it needs, and the editor the rest
