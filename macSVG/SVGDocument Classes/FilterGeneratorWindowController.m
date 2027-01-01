@@ -148,6 +148,10 @@ static NSArray * EffectDefinitions(void)
                 When(SliderParam(@"k2", @"k2 (first)", -2, 2, 1, 0.05), @"operator", @[@"arithmetic"]),
                 When(SliderParam(@"k3", @"k3 (second)", -2, 2, 1, 0.05), @"operator", @[@"arithmetic"]),
                 When(SliderParam(@"k4", @"k4 (constant)", -2, 2, 0, 0.05), @"operator", @[@"arithmetic"])]},
+            @{@"type": @"fade", @"title": @"Fade Out", @"inputs": @[@"Input"], @"params": @[
+                PopupParam(@"toward", @"Fades toward the", @[@"bottom", @"top", @"left", @"right"], @"bottom"),
+                SliderParam(@"start", @"Fade starts at (%)", 0, 100, 30, 1),
+                SliderParam(@"end", @"Gone at (%)", 0, 100, 100, 1)]},
             @{@"type": @"merge", @"title": @"Merge Layers", @"inputs": @[@"Bottom layer", @"Top layer"], @"params": @[]},
             @{@"type": @"morphology", @"title": @"Grow / Shrink", @"inputs": @[@"Input"], @"params": @[
                 PopupParam(@"operator", @"Operation", @[@"dilate", @"erode"], @"dilate"),
@@ -272,14 +276,24 @@ static NSArray * PresetDefinitions(void)
                 @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.003, @"freqY": @0.2, @"octaves": @3, @"seed": @6}},
                 @{@"type": @"diffuse", @"in": @"#0", @"p": @{@"surfaceScale": @3, @"constant": @1.15, @"azimuth": @90, @"elevation": @60, @"color": @"#d5dae0"}},
                 @{@"type": @"composite", @"in": @"#1", @"in2": @"alpha", @"p": @{@"operator": @"in"}}]},
+            // the clouds get fainter toward the bottom, as they do in the distance
             @{@"name": @"Clouds", @"effects": @[
                 @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.009, @"freqY": @0.018, @"octaves": @5, @"seed": @4}},
                 @{@"type": @"transfer", @"in": @"#0", @"p": @{@"alphaSlope": @3.5, @"alphaIntercept": @-1.4}},
                 @{@"type": @"flood", @"p": @{@"color": @"#4f93d8"}},
                 @{@"type": @"flood", @"p": @{@"color": @"#ffffff"}},
                 @{@"type": @"composite", @"in": @"#3", @"in2": @"#1", @"p": @{@"operator": @"in"}},
-                @{@"type": @"merge", @"in": @"#2", @"in2": @"#4"},
-                @{@"type": @"composite", @"in": @"#5", @"in2": @"alpha", @"p": @{@"operator": @"in"}}]},
+                @{@"type": @"fade", @"in": @"#4", @"p": @{@"toward": @"bottom", @"start": @10, @"end": @95}},
+                @{@"type": @"merge", @"in": @"#2", @"in2": @"#5"},
+                @{@"type": @"composite", @"in": @"#6", @"in2": @"alpha", @"p": @{@"operator": @"in"}}]},
+            // no blue of its own: for a shape in front of a sky
+            @{@"name": @"Clouds over a Sky", @"effects": @[
+                @{@"type": @"turbulence", @"p": @{@"type": @"fractalNoise", @"freqX": @0.009, @"freqY": @0.018, @"octaves": @5, @"seed": @4}},
+                @{@"type": @"transfer", @"in": @"#0", @"p": @{@"alphaSlope": @3.5, @"alphaIntercept": @-1.4}},
+                @{@"type": @"flood", @"p": @{@"color": @"#ffffff"}},
+                @{@"type": @"composite", @"in": @"#2", @"in2": @"#1", @"p": @{@"operator": @"in"}},
+                @{@"type": @"fade", @"in": @"#3", @"p": @{@"toward": @"bottom", @"start": @10, @"end": @95}},
+                @{@"type": @"composite", @"in": @"#4", @"in2": @"alpha", @"p": @{@"operator": @"in"}}]},
         ];
     });
     return presets;
@@ -1354,6 +1368,10 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
 // the settings that can be animated: numbers (sliders) and colors
 - (NSDictionary *)animatableDefinitionForEffect:(NSDictionary *)effect key:(NSString *)key
 {
+    if ([effect[@"type"] isEqualToString:@"fade"])
+    {
+        return nil;     // its settings are in a picture
+    }
     for (NSDictionary * param in [self definitionOfEffect:effect][@"params"])
     {
         if ([param[@"key"] isEqualToString:key] && ![param[@"kind"] isEqualToString:@"popup"])
@@ -1445,7 +1463,7 @@ static void AddAnimateElements(NSXMLElement * fromElement, NSXMLElement * toElem
     NSMutableArray * animatableParams = [NSMutableArray array];
     for (NSDictionary * param in definition[@"params"])
     {
-        if ([param[@"kind"] isEqualToString:@"popup"])
+        if ([self animatableDefinitionForEffect:effect key:param[@"key"]] == nil)
         {
             continue;
         }
@@ -1852,6 +1870,15 @@ static NSString * ResultName(NSDictionary * effect)
         }
         return [NSString stringWithFormat:@"<feComposite in=\"%@\" in2=\"%@\" operator=\"%@\"%@ result=\"%@\"/>",
                 in1, in2, p[@"operator"], extra, result];
+    }
+    if ([type isEqualToString:@"fade"])
+    {
+        NSMutableDictionary * settings = [p mutableCopy];
+        // the picture fills the region; one read from the drawing stays as it is until the region is changed here
+        BOOL keepsMargin = editingFilterID != nil && !regionChanged && p[@"margin"] != nil;
+        settings[@"margin"] = keepsMargin ? p[@"margin"] : @(round(self.marginSlider.doubleValue * 10) / 10);
+        return [NSString stringWithFormat:@"<feImage href=\"%@\" preserveAspectRatio=\"none\" result=\"%@-mask\"/>\n"
+                @"    <feComposite in=\"%@\" in2=\"%@-mask\" operator=\"in\" result=\"%@\"/>", FilterFadePicture(settings), result, in1, result, result];
     }
     if ([type isEqualToString:@"merge"])
     {
@@ -2627,11 +2654,28 @@ static NSString * TextWithoutMacsvgids(NSXMLElement * element)
     NSMutableDictionary * results = [NSMutableDictionary dictionary];
     NSMutableArray * keptNodes = [NSMutableArray array];
     NSMutableArray * comments = [NSMutableArray array];
+    NSXMLNode * secondOfFade = nil;
     for (NSXMLNode * child in source.children)
     {
+        if (child == secondOfFade)
+        {
+            continue;
+        }
         if (child.kind == NSXMLElementKind && [child.localName hasPrefix:@"fe"])
         {
-            [self addEffectFromElement:(NSXMLElement *)child results:results];
+            NSXMLNode * next = child.nextSibling;
+            while (next.kind == NSXMLTextKind)
+            {
+                next = next.nextSibling;
+            }
+            if (next.kind == NSXMLElementKind && [self addFadeFromPicture:(NSXMLElement *)child composite:(NSXMLElement *)next results:results])
+            {
+                secondOfFade = next;
+            }
+            else
+            {
+                [self addEffectFromElement:(NSXMLElement *)child results:results];
+            }
             effects.lastObject[@"before"] = [comments copy];
             [comments removeAllObjects];
         }
@@ -2752,6 +2796,59 @@ static void RemoveReferences(NSXMLElement * element)
     {
         FilterRemoveAttributeEverywhere(element, name);
     }
+}
+
+static NSDictionary * AttributesOf(NSXMLElement * element)
+{
+    NSMutableDictionary * attributes = [NSMutableDictionary dictionary];
+    for (NSXMLNode * attribute in element.attributes)
+    {
+        attributes[attribute.name] = attribute.stringValue;
+    }
+    return attributes;
+}
+
+// The two elements of a fade are one effect here, if they are exactly as the generator writes them. Otherwise, as with
+// an attribute added by hand, each of them is an effect, and nothing of them is lost.
+- (BOOL)addFadeFromPicture:(NSXMLElement *)picture composite:(NSXMLElement *)composite results:(NSMutableDictionary *)results
+{
+    NSDictionary * settings = [picture.localName isEqualToString:@"feImage"] && [composite.localName isEqualToString:@"feComposite"] ?
+            FilterReadFadePicture([picture attributeForName:@"href"].stringValue) : nil;
+    NSString * input = [composite attributeForName:@"in"].stringValue, * result = [composite attributeForName:@"result"].stringValue;
+    if (settings == nil || input.length == 0 || result.length == 0 || results[result] != nil)
+    {
+        return NO;
+    }
+    NSString * mask = [result stringByAppendingString:@"-mask"];
+    NSDictionary * ofPicture = @{@"href": [picture attributeForName:@"href"].stringValue, @"preserveAspectRatio": @"none", @"result": mask};
+    NSDictionary * ofComposite = @{@"in": input, @"in2": mask, @"operator": @"in", @"result": result};
+    BOOL standard = [input isEqualToString:@"SourceGraphic"] || [input isEqualToString:@"SourceAlpha"] || IsOtherStandardInput(input);
+    if (![AttributesOf(picture) isEqual:ofPicture] || ![AttributesOf(composite) isEqual:ofComposite] || picture.childCount > 0 ||
+            composite.childCount > 0 || (!standard && results[input] == nil))
+    {
+        return NO;
+    }
+    // another effect may use the picture too
+    for (NSXMLElement * other in FilterChildElements((NSXMLElement *)picture.parent))
+    {
+        NSMutableArray * users = [@[other] mutableCopy];
+        [users addObjectsFromArray:FilterChildElements(other)];
+        for (NSXMLElement * user in users)
+        {
+            if (other != composite && ([[user attributeForName:@"in"].stringValue isEqualToString:mask] || [[user attributeForName:@"in2"].stringValue isEqualToString:mask]))
+            {
+                return NO;
+            }
+        }
+    }
+
+    NSMutableDictionary * effect = [self newEffectOfType:@"fade"];
+    [effect[@"params"] addEntriesFromDictionary:settings];
+    effect[@"in"] = standard ? input : [effects.lastObject[@"uid"] isEqual:results[input]] ? @"prev" : [NSString stringWithFormat:@"uid:%@", results[input]];
+    effect[@"result"] = result;
+    results[result] = effect[@"uid"];
+    [effects addObject:effect];
+    return YES;
 }
 
 - (void)addEffectFromElement:(NSXMLElement *)element results:(NSMutableDictionary *)results

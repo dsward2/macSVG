@@ -737,3 +737,122 @@ NSXMLElement * FilterMergeEffect(NSXMLElement * generated, NSXMLElement * loaded
     MergeInto(result, generated, loaded);
     return result;
 }
+
+#pragma mark - fade
+
+static NSString * const kFadeComment = @"macSVG fade";
+
+static uint32_t BigEndian(uint32_t value)
+{
+    return CFSwapInt32HostToBig(value);
+}
+
+static void AppendPNGChunk(NSMutableData * png, const char * type, NSData * content)
+{
+    NSMutableData * body = [NSMutableData dataWithBytes:type length:4];
+    [body appendData:content];
+    uint32_t crc = 0xffffffff;
+    const uint8_t * bytes = body.bytes;
+    for (NSUInteger i = 0; i < body.length; i++)
+    {
+        crc ^= bytes[i];
+        for (int bit = 0; bit < 8; bit++)
+        {
+            crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+        }
+    }
+    uint32_t length = BigEndian((uint32_t)content.length), check = BigEndian(~crc);
+    [png appendBytes:&length length:4];
+    [png appendData:body];
+    [png appendBytes:&check length:4];
+}
+
+// Written here and without compression, so that the same settings always give the same text.
+NSString * FilterFadePicture(NSDictionary * settings)
+{
+    NSString * toward = settings[@"toward"];
+    BOOL across = [toward isEqualToString:@"left"] || [toward isEqualToString:@"right"];
+    BOOL backward = [toward isEqualToString:@"left"] || [toward isEqualToString:@"top"];
+    double margin = [settings[@"margin"] doubleValue];
+    double start = [settings[@"start"] doubleValue], end = MAX([settings[@"end"] doubleValue], start + 0.5);
+
+    // some programs soften the edges of a picture by half a pixel, which has to stay within the margin
+    enum { kSteps = 128, kBreadth = 6 };
+    uint32_t width = across ? kSteps : kBreadth, height = across ? kBreadth : kSteps;
+    NSMutableData * pixels = [NSMutableData data];
+    for (uint32_t y = 0; y < height; y++)
+    {
+        uint8_t noFilter = 0;
+        [pixels appendBytes:&noFilter length:1];
+        for (uint32_t x = 0; x < width; x++)
+        {
+            double place = ((across ? x : y) + 0.5) / kSteps * (100 + 2 * margin) - margin;
+            double amount = ((backward ? 100 - place : place) - start) / (end - start);
+            amount = MAX(0, MIN(1, amount));
+            amount = amount * amount * (3 - 2 * amount);        // no visible edge where the fade begins and ends
+            uint8_t pixel[2] = {255, (uint8_t)lround(255 * (1 - amount))};
+            [pixels appendBytes:pixel length:2];
+        }
+    }
+
+    uint32_t a = 1, b = 0;
+    const uint8_t * bytes = pixels.bytes;
+    for (NSUInteger i = 0; i < pixels.length; i++)
+    {
+        a = (a + bytes[i]) % 65521;
+        b = (b + a) % 65521;
+    }
+    uint16_t count = CFSwapInt16HostToLittle((uint16_t)pixels.length), others = (uint16_t)~count;
+    uint32_t check = BigEndian((b << 16) | a);
+    NSMutableData * stream = [NSMutableData dataWithBytes:(uint8_t[]){0x78, 0x01, 0x01} length:3];
+    [stream appendBytes:&count length:2];
+    [stream appendBytes:&others length:2];
+    [stream appendData:pixels];
+    [stream appendBytes:&check length:4];
+
+    uint32_t size[2] = {BigEndian(width), BigEndian(height)};
+    NSMutableData * header = [NSMutableData dataWithBytes:size length:8];
+    [header appendBytes:(uint8_t[]){8, 4, 0, 0, 0} length:5];       // 8 bits, gray with alpha
+    NSMutableData * comment = [NSMutableData dataWithBytes:"Comment" length:8];
+    [comment appendData:[[NSString stringWithFormat:@"%@ %@ %g %g %g", kFadeComment, toward, [settings[@"start"] doubleValue],
+            [settings[@"end"] doubleValue], margin] dataUsingEncoding:NSASCIIStringEncoding]];
+
+    NSMutableData * png = [NSMutableData dataWithBytes:(uint8_t[]){0x89, 'P', 'N', 'G', 13, 10, 26, 10} length:8];
+    AppendPNGChunk(png, "IHDR", header);
+    AppendPNGChunk(png, "tEXt", comment);
+    AppendPNGChunk(png, "IDAT", stream);
+    AppendPNGChunk(png, "IEND", [NSData data]);
+    return [@"data:image/png;base64," stringByAppendingString:[png base64EncodedStringWithOptions:0]];
+}
+
+NSDictionary * FilterReadFadePicture(NSString * address)
+{
+    NSString * prefix = @"data:image/png;base64,";
+    if (![address hasPrefix:prefix] || address.length > 4000)
+    {
+        return nil;
+    }
+    NSData * png = [[NSData alloc] initWithBase64EncodedString:[address substringFromIndex:prefix.length] options:0];
+    // the signature and the header come first: 33 bytes, then the length and name of the comment and its keyword
+    if (png.length < 60)
+    {
+        return nil;
+    }
+    uint32_t length = 0;
+    [png getBytes:&length range:NSMakeRange(33, 4)];
+    length = CFSwapInt32BigToHost(length);
+    if (length < 9 || length > 200 || 41 + length > png.length || memcmp((const char *)png.bytes + 37, "tEXtComment", 12) != 0)
+    {
+        return nil;
+    }
+    NSString * text = [[NSString alloc] initWithData:[png subdataWithRange:NSMakeRange(49, length - 8)] encoding:NSASCIIStringEncoding];
+    NSArray<NSString *> * words = [text componentsSeparatedByString:@" "];
+    double start, end, margin;
+    if (words.count != 6 || ![text hasPrefix:kFadeComment] || ![@[@"bottom", @"top", @"left", @"right"] containsObject:words[2]] ||
+            !ReadNumber(words[3], &start) || !ReadNumber(words[4], &end) || !ReadNumber(words[5], &margin))
+    {
+        return nil;
+    }
+    NSDictionary * settings = @{@"toward": words[2], @"start": @(start), @"end": @(end), @"margin": @(margin)};
+    return [FilterFadePicture(settings) isEqualToString:address] ? settings : nil;
+}
