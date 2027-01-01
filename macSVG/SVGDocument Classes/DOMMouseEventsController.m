@@ -1903,15 +1903,24 @@
     {
         changedElements = [changedElements arrayByAddingObject:otherElement];
     }
+    [self changeDocumentByDragWithActionName:actionName elements:changedElements];
+}
 
+- (void)changeDocumentByDragWithActionName:(NSString *)actionName elements:(NSArray<NSDictionary *> *)changedElements
+{
     NSMutableArray<MacSVGEditCommandList *> * commands = [NSMutableArray array];
     for (NSDictionary * elementDictionary in changedElements)
     {
         DOMElement * domElement = elementDictionary[@"domElement"];
         NSXMLElement * xmlElement = elementDictionary[@"xmlElement"];
         
-        for (NSString * name in @[@"x", @"y", @"width", @"height", @"cx", @"cy", @"r", @"rx", @"ry",
-                @"x1", @"y1", @"x2", @"y2", @"points", @"d"])
+        NSArray<NSString *> * names = @[@"x", @"y", @"width", @"height", @"cx", @"cy", @"r", @"rx", @"ry",
+                @"x1", @"y1", @"x2", @"y2", @"points", @"d"];
+        if (elementDictionary[@"movesByTransform"] != nil)
+        {
+            names = @[@"transform"];
+        }
+        for (NSString * name in names)
         {
             if ([domElement hasAttribute:name] == NO)
             {
@@ -2642,21 +2651,222 @@
 }
 
 //==================================================================================
+//	elementsToMove
+//==================================================================================
+
+// The selected elements with all that is in them. The selection has the children of a group only when its rows in the
+// outline are open, but a group always moves as a whole.
+- (NSArray<NSDictionary *> *)elementsToMove
+{
+    NSArray<NSDictionary *> * selectedElements = [self.svgXMLDOMSelectionManager.selectedElementsManager.selectedElementsArray copy];
+    NSHashTable * selectedXMLElements = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+    for (NSDictionary * elementDictionary in selectedElements)
+    {
+        [selectedXMLElements addObject:elementDictionary[@"xmlElement"]];
+    }
+
+    NSMutableArray<NSDictionary *> * elementsToMove = [NSMutableArray array];
+    for (NSDictionary * elementDictionary in selectedElements)
+    {
+        NSXMLElement * xmlElement = elementDictionary[@"xmlElement"];
+        DOMElement * domElement = elementDictionary[@"domElement"];
+
+        BOOL isInSelectedElement = NO;
+        for (NSXMLNode * ancestor = xmlElement.parent; (ancestor != nil) && (isInSelectedElement == NO); ancestor = ancestor.parent)
+        {
+            isInSelectedElement = [selectedXMLElements containsObject:ancestor];
+        }
+        if (isInSelectedElement)
+        {
+            continue;       // comes with the outer element
+        }
+
+        if ([xmlElement.localName isEqualToString:@"g"] && [self hasAnimatedGeometryIn:xmlElement])
+        {
+            [elementsToMove addObject:@{@"xmlElement": xmlElement, @"domElement": domElement, @"movesByTransform": @YES}];
+            continue;
+        }
+
+        [elementsToMove addObject:elementDictionary];
+        if (xmlElement.childCount > 0)
+        {
+            NSMutableDictionary<NSString *, DOMElement *> * domElements = [NSMutableDictionary dictionary];
+            [self addDOMElementsIn:domElement toDictionary:domElements];
+            [self addElementsIn:xmlElement domElements:domElements isInDefs:[xmlElement.localName isEqualToString:@"defs"]
+                    toArray:elementsToMove];
+        }
+    }
+    return elementsToMove;
+}
+
+// An animation has its own positions, such as the center that something turns around. New coordinates for the shapes
+// would not change these, so a group with such an animation inside gets a transform.
+- (BOOL)hasAnimatedGeometryIn:(NSXMLElement *)groupElement
+{
+    NSSet<NSString *> * geometry = [NSSet setWithArray:@[@"x", @"y", @"cx", @"cy", @"x1", @"y1", @"x2", @"y2", @"points", @"d"]];
+    for (NSXMLNode * node in groupElement.children)
+    {
+        if (node.kind != NSXMLElementKind)
+        {
+            continue;
+        }
+        for (NSXMLNode * child in node.children)
+        {
+            if (child.kind != NSXMLElementKind)
+            {
+                continue;
+            }
+            NSString * name = child.localName;
+            if ([name isEqualToString:@"animateTransform"] || [name isEqualToString:@"animateMotion"])
+            {
+                return YES;
+            }
+            NSString * attributeName = [(NSXMLElement *)child attributeForName:@"attributeName"].stringValue;
+            if (([name isEqualToString:@"animate"] || [name isEqualToString:@"set"]) && (attributeName != nil) &&
+                    [geometry containsObject:attributeName])
+            {
+                return YES;
+            }
+        }
+        if ([self hasAnimatedGeometryIn:(NSXMLElement *)node])
+        {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+- (void)addDOMElementsIn:(DOMElement *)parentElement toDictionary:(NSMutableDictionary<NSString *, DOMElement *> *)domElements
+{
+    for (DOMNode * node = parentElement.firstChild; node != nil; node = node.nextSibling)
+    {
+        if ([node isKindOfClass:[DOMElement class]])
+        {
+            NSString * macsvgid = [(DOMElement *)node getAttribute:@"macsvgid"];
+            if (macsvgid.length > 0)
+            {
+                domElements[macsvgid] = (DOMElement *)node;
+            }
+            [self addDOMElementsIn:(DOMElement *)node toDictionary:domElements];
+        }
+    }
+}
+
+// Not what is only drawn by way of another element, which moves itself: a marker, a pattern, or the original of a copy.
+// A clip path or mask has to move with the elements that use it, and so does the path under a text.
+- (void)addElementsIn:(NSXMLElement *)parentElement domElements:(NSDictionary<NSString *, DOMElement *> *)domElements
+        isInDefs:(BOOL)isInDefs toArray:(NSMutableArray<NSDictionary *> *)elements
+{
+    for (NSXMLNode * node in parentElement.children)
+    {
+        if (node.kind != NSXMLElementKind)
+        {
+            continue;
+        }
+        NSXMLElement * xmlElement = (NSXMLElement *)node;
+        NSString * name = xmlElement.localName;
+        NSString * macsvgid = [xmlElement attributeForName:@"macsvgid"].stringValue;
+        DOMElement * domElement = (macsvgid != nil) ? domElements[macsvgid] : nil;
+
+        if ((domElement == nil) || [@[@"marker", @"pattern", @"symbol", @"foreignObject"] containsObject:name])
+        {
+            if ((domElement != nil) && (isInDefs == NO) && [name isEqualToString:@"foreignObject"])
+            {
+                [elements addObject:@{@"xmlElement": xmlElement, @"domElement": domElement}];
+            }
+            continue;
+        }
+
+        BOOL isClip = [name isEqualToString:@"clipPath"];
+        if (isClip || [name isEqualToString:@"mask"])
+        {
+            NSString * units = [xmlElement attributeForName:(isClip ? @"clipPathUnits" : @"maskContentUnits")].stringValue;
+            if ([units isEqualToString:@"objectBoundingBox"] == NO)
+            {
+                [self addElementsIn:xmlElement domElements:domElements isInDefs:NO toArray:elements];
+            }
+            continue;
+        }
+
+        BOOL isDefs = isInDefs || [name isEqualToString:@"defs"];
+        if ((isDefs == NO) || ([name isEqualToString:@"path"] && [self isPathUnderText:domElement]))
+        {
+            [elements addObject:@{@"xmlElement": xmlElement, @"domElement": domElement}];
+        }
+        [self addElementsIn:xmlElement domElements:domElements isInDefs:isDefs toArray:elements];
+    }
+}
+
+- (BOOL)isPathUnderText:(DOMElement *)pathElement
+{
+    NSString * elementID = [pathElement getAttribute:@"id"];
+    if (elementID.length == 0)
+    {
+        return NO;
+    }
+    DOMNodeList * textPaths = [pathElement.ownerDocument getElementsByTagName:@"textPath"];
+    for (unsigned i = 0; i < textPaths.length; i++)
+    {
+        if ([[self referenceOfElement:(DOMElement *)[textPaths item:i]] isEqualToString:elementID])
+        {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+//==================================================================================
+//	referenceOfElement:
+//==================================================================================
+
+// The id in the href of a <use> or <textPath>, or nil
+- (NSString *)referenceOfElement:(DOMElement *)domElement
+{
+    NSString * reference = [domElement getAttribute:@"href"];
+    if (reference.length == 0)
+    {
+        reference = [domElement getAttributeNS:@"http://www.w3.org/1999/xlink" localName:@"href"];
+    }
+    return [reference hasPrefix:@"#"] ? [reference substringFromIndex:1] : nil;
+}
+
+//==================================================================================
 //	moveSelectedElementsByPageDelta:
 //==================================================================================
 
 - (void)moveSelectedElementsByPageDelta:(NSPoint)pageDelta
 {
-    SelectedElementsManager * selectedElementsManager =
-            self.svgXMLDOMSelectionManager.selectedElementsManager;
-
     // update the positions of the selected SVG elements
-    NSUInteger selectedItemsCount = [selectedElementsManager selectedElementsCount];
-    
-    for (int i = 0; i < selectedItemsCount; i++)
+    NSArray<NSDictionary *> * elementsToMove = [self elementsToMove];
+
+    // the elements that have an id, for copies and text on a path that move together with their original
+    NSMutableDictionary<NSString *, DOMElement *> * movingElements = [NSMutableDictionary dictionary];
+    for (NSDictionary * elementDictionary in elementsToMove)
     {
-        // update the selected elements
-        DOMElement * aSvgElement = [selectedElementsManager domElementAtIndex:i];
+        DOMElement * domElement = elementDictionary[@"domElement"];
+        NSString * elementID = [domElement getAttribute:@"id"];
+        if (elementID.length > 0)
+        {
+            movingElements[elementID] = domElement;
+        }
+    }
+    
+    for (NSDictionary * elementDictionary in elementsToMove)
+    {
+        DOMElement * aSvgElement = elementDictionary[@"domElement"];
+
+        if (elementDictionary[@"movesByTransform"] != nil)
+        {
+            [self moveGroupByTransform:aSvgElement byPageDelta:pageDelta];
+            continue;
+        }
+
+        // a part of a text can have its own position
+        if ([aSvgElement.tagName isEqualToString:@"tspan"])
+        {
+            [self moveTextPart:aSvgElement byPageDelta:pageDelta];
+            continue;
+        }
 
         NSString * tagName = aSvgElement.tagName;
         
@@ -2669,6 +2879,32 @@
             NSPoint localDelta = [self localDeltaForPageDelta:pageDelta domElement:aSvgElement];
             float deltaX = localDelta.x;
             float deltaY = localDelta.y;
+
+            if ([tagName isEqualToString:@"use"])
+            {
+                // the original takes its copies along
+                NSString * reference = [self referenceOfElement:aSvgElement];
+                DOMElement * original = (reference != nil) ? movingElements[reference] : nil;
+                if (original != nil)
+                {
+                    NSPoint originalDelta = [self localDeltaForPageDelta:pageDelta domElement:original.parentElement];
+                    deltaX -= originalDelta.x;
+                    deltaY -= originalDelta.y;
+                    if (hypot(deltaX, deltaY) < 1e-4)
+                    {
+                        continue;
+                    }
+                }
+            }
+            else if ([tagName isEqualToString:@"text"])
+            {
+                DOMNodeList * textPaths = [aSvgElement getElementsByTagName:@"textPath"];
+                NSString * reference = (textPaths.length > 0) ? [self referenceOfElement:(DOMElement *)[textPaths item:0]] : nil;
+                if ((reference != nil) && (movingElements[reference] != nil))
+                {
+                    continue;       // moves with its path
+                }
+            }
                         
             NSString * coordinateType = @"xy";
 
@@ -2775,7 +3011,52 @@
         }
     }
 
-    [self changeDocumentByDragWithActionName:@"Move" otherElement:nil];
+    [self changeDocumentByDragWithActionName:@"Move" elements:elementsToMove];
+}
+
+// Changes the translate() that the transform begins with, or adds one
+- (void)moveGroupByTransform:(DOMElement *)groupElement byPageDelta:(NSPoint)pageDelta
+{
+    NSPoint offset = [self localDeltaForPageDelta:pageDelta domElement:groupElement.parentElement];
+    NSString * transform = [groupElement hasAttribute:@"transform"] ? [groupElement getAttribute:@"transform"] : @"";
+
+    NSString * number = @"([-+]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?)";
+    NSRegularExpression * expression = [NSRegularExpression regularExpressionWithPattern:[NSString stringWithFormat:
+            @"^\\s*translate\\s*\\(\\s*%@(?:(?:\\s*,\\s*|\\s+|(?=[-+]))%@)?\\s*\\)\\s*,?\\s*", number, number] options:0 error:NULL];
+    NSTextCheckingResult * match = [expression firstMatchInString:transform options:0 range:NSMakeRange(0, transform.length)];
+    if (match != nil)
+    {
+        NSRange yRange = [match rangeAtIndex:2];
+        offset.x += [transform substringWithRange:[match rangeAtIndex:1]].doubleValue;
+        offset.y += (yRange.location != NSNotFound) ? [transform substringWithRange:yRange].doubleValue : 0;
+        transform = [transform substringFromIndex:NSMaxRange(match.range)];
+    }
+
+    NSString * translate = [NSString stringWithFormat:@"translate(%@,%@)", [self allocFloatString:offset.x], [self allocFloatString:offset.y]];
+    [groupElement setAttribute:@"transform" value:(transform.length > 0) ?
+            [NSString stringWithFormat:@"%@ %@", translate, transform] : translate];
+}
+
+- (void)moveTextPart:(DOMElement *)textPart byPageDelta:(NSPoint)pageDelta
+{
+    DOMElement * textElement = textPart;
+    while ((textElement != nil) && ([textElement.tagName isEqualToString:@"text"] == NO))
+    {
+        textElement = textElement.parentElement;
+    }
+    if (textElement == nil)
+    {
+        return;
+    }
+    NSPoint localDelta = [self localDeltaForPageDelta:pageDelta domElement:textElement];
+    if ([textPart hasAttribute:@"x"])
+    {
+        [textPart setAttribute:@"x" value:[self coordinates:[textPart getAttribute:@"x"] movedBy:localDelta.x]];
+    }
+    if ([textPart hasAttribute:@"y"])
+    {
+        [textPart setAttribute:@"y" value:[self coordinates:[textPart getAttribute:@"y"] movedBy:localDelta.y]];
+    }
 }
 
 //==================================================================================
