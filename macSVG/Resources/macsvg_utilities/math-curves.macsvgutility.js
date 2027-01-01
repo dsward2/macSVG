@@ -47,6 +47,16 @@ macsvgUtility({
         {name: 'fill', label: 'Fill color (or none)', type: 'string', default: 'none'}
     ],
 
+    examples: [
+        {title: 'Lissajous'},
+        {title: 'Rose', parameters: {kind: 'Rose', petals: 7, divisor: 4}},
+        {title: 'Starfish', parameters: {kind: 'Superformula', fill: '#f2b233'}},
+        {title: 'Golden spiral', parameters: {kind: 'Spiral', spiral: 'Golden', turns: 3}},
+        {title: 'Heart', parameters: {kind: 'Heart', fill: '#e4572e', color: '#8a1c0a'}},
+        {title: 'Butterfly', parameters: {kind: 'Butterfly'}},
+        {title: 'Twenty copies of a rose', parameters: {kind: 'Rose', petals: 3, copies: 20, twist: 90}}
+    ],
+
     run: function (context) {
         var p = context.parameters, kind = p.kind;
         // m, n1, n2, n3

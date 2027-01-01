@@ -57,6 +57,21 @@ macsvgUtility({
         {name: 'rotation', label: 'Rotation (degrees)', type: 'number', default: 0, slider: [-90, 90, 5]}
     ],
 
+    examples: [
+        {title: 'Dots', before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Stripes, turned', parameters: {kind: 'Stripes', rotation: 45, color: '#e4572e'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Checkerboard', parameters: {kind: 'Checkerboard', color: '#111827'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Bricks', parameters: {kind: 'Bricks'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Hexagons', parameters: {kind: 'Hexagons', color: '#b45309', background: '#fef3c7'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'},
+        {title: 'Waves', parameters: {kind: 'Waves', color: '#0369a1', background: '#e0f2fe'}, before: false,
+         drawing: '<rect x="10" y="10" width="180" height="130" rx="12" fill="#eeeeee"/>'}
+    ],
+
     run: function (context) {
         var p = context.parameters;
         var kind = p.kind, lineWidth = Number(p.lineWidth);

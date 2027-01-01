@@ -14,6 +14,15 @@ macsvgUtility({
             options: ['none', 'left to right', 'top to bottom']}
     ],
 
+    examples: [
+        {title: 'Turn by 30 degrees', parameters: {rotate: 30},
+         drawing: '<rect x="60" y="30" width="40" height="30" fill="#4e79a7"/><circle cx="120" cy="62" r="20" fill="#f28e2b"/><rect x="75" y="80" width="38" height="34" fill="#59a14f"/>'},
+        {title: 'Half the size', parameters: {scale: 50},
+         drawing: '<rect id="a" x="20" y="20" width="40" height="30" fill="#4e79a7"/><circle id="b" cx="110" cy="62" r="24" fill="#f28e2b"/><rect id="c" x="145" y="98" width="38" height="34" fill="#59a14f"/>'},
+        {title: 'Flip top to bottom', parameters: {flip: 'top to bottom'},
+         drawing: '<path d="M30 110 L70 40 L110 110 Z" fill="#4e79a7"/><path d="M130 100 A25 25 0 0 1 180 100 Z" fill="#f28e2b"/>'}
+    ],
+
     run: function (context) {
         var scale = Number(context.parameters.scale) / 100;
         var angle = Number(context.parameters.rotate) || 0;

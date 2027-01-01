@@ -15,6 +15,17 @@ macsvgUtility({
         {name: 'decimals', label: 'Decimals', type: 'number', default: 3, min: 0, max: 6, slider: [0, 6, 1]}
     ],
 
+    examples: [
+        {title: 'Unite', parameters: {operation: 'Unite'},
+         drawing: '<rect x="25" y="25" width="95" height="75" fill="#4e79a7"/><circle cx="125" cy="90" r="45" fill="#f28e2b"/>'},
+        {title: 'Subtract', parameters: {operation: 'Subtract'},
+         drawing: '<rect x="25" y="25" width="95" height="75" fill="#4e79a7"/><circle cx="125" cy="90" r="45" fill="#f28e2b"/>'},
+        {title: 'Intersect', parameters: {operation: 'Intersect'},
+         drawing: '<rect x="25" y="25" width="95" height="75" fill="#4e79a7"/><circle cx="125" cy="90" r="45" fill="#f28e2b"/>'},
+        {title: 'Exclude', parameters: {operation: 'Exclude'},
+         drawing: '<rect x="25" y="25" width="95" height="75" fill="#4e79a7"/><circle cx="125" cy="90" r="45" fill="#f28e2b"/>'}
+    ],
+
     run: function (context) {
         if (context.selectedIds.length === 0) {
             return {message: 'Select the shapes to combine, or a group that contains them, and tick "Use only the ' +

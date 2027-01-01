@@ -17,6 +17,15 @@ macsvgUtility({
         {name: 'turn', label: 'Turn the copies', type: 'boolean', default: true}
     ],
 
+    examples: [
+        {title: 'Eight petals', parameters: {radius: 32},
+         drawing: '<ellipse cx="100" cy="40" rx="9" ry="20" fill="#e15759" opacity=".8"/>'},
+        {title: 'Half a circle', parameters: {count: 7, radius: 60, sweep: 180, position: 270},
+         drawing: '<rect x="30" y="98" width="24" height="12" fill="#4e79a7"/>'},
+        {title: 'Copies stay upright', parameters: {count: 6, radius: 45, turn: false},
+         drawing: '<path d="M90 42 L110 42 L100 22 Z" fill="#59a14f"/>'}
+    ],
+
     run: function (context) {
         var p = context.parameters;
         var count = Math.max(2, Math.min(360, Math.round(Number(p.count) || 0)));

@@ -21,6 +21,12 @@ macsvgUtility({
         {name: 'strokeWidth', label: 'Outline width', type: 'number', default: 1, min: 0, slider: [0, 10, 0.25]}
     ],
 
+    examples: [
+        {title: 'Four values', parameters: {centerY: 75, radius: 60}},
+        {title: 'Doughnut', parameters: {values: '30, 25, 20, 15, 10', centerY: 75, radius: 60, hole: 55, stroke: 'white', strokeWidth: 2}},
+        {title: 'Two colors, turned', parameters: {values: '72, 28', centerY: 75, radius: 60, start: 90, colors: '#1d4ed8, #cbd5e1', stroke: 'none'}}
+    ],
+
     run: function (context) {
         var p = context.parameters;
         var cx = Number(p.centerX) || 0, cy = Number(p.centerY) || 0, r = Number(p.radius);

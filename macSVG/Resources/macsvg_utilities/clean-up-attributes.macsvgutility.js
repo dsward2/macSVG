@@ -15,6 +15,13 @@ macsvgUtility({
         {name: 'allowScripts', label: 'Allow drawings that have scripts', type: 'boolean', default: false}
     ],
 
+    examples: [
+        {title: 'Empty and default attributes', show: 'code',
+         drawing: '<rect x="20" y="20" width="60" height="40" fill="#4e79a7" stroke="none" opacity="1" class=""/><circle cx="140" cy="60" r="30" fill="#f28e2b" fill-opacity="1" style=""/>'},
+        {title: 'Zeros as well', parameters: {zeros: true}, show: 'code',
+         drawing: '<rect x="0" y="0" width="60" height="40" rx="0" fill="#4e79a7"/><circle cx="0" cy="60" r="30" fill="#f28e2b"/>'}
+    ],
+
     run: function (context) {
         var p = context.parameters;
         if (context.hasScripts && !p.allowScripts) {

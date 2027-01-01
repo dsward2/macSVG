@@ -34,6 +34,16 @@ macsvgUtility({
             showIf: {kind: ['Ring', 'Stretching ring'], track: true}}
     ],
 
+    examples: [
+        {title: 'Ring', parameters: {size: 60}},
+        {title: 'Stretching ring', parameters: {kind: 'Stretching ring', size: 60}},
+        {title: 'Spokes', parameters: {kind: 'Spokes', size: 60}},
+        {title: 'Circle of dots', parameters: {kind: 'Circle of dots', size: 60, thickness: 14, color: '#e4572e'}},
+        {title: 'Row of dots', parameters: {kind: 'Row of dots', size: 60}},
+        {title: 'Bars', parameters: {kind: 'Bars', size: 60, rowCount: 5, color: '#0f766e'}},
+        {title: 'Pulsing rings', parameters: {kind: 'Pulsing rings', size: 60, thickness: 4, color: '#8a2be2'}}
+    ],
+
     run: function (context) {
         var p = context.parameters, kind = p.kind;
         var isRing = (kind === 'Ring' || kind === 'Stretching ring'), isCircle = (kind === 'Spokes' || kind === 'Circle of dots');

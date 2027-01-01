@@ -21,6 +21,15 @@ macsvgUtility({
             showIf: {ground: ['Grass', 'Sand', 'Snow', 'Earth', 'Sea', 'Calm water']}}
     ],
 
+    examples: [
+        {title: 'Clear day'},
+        {title: 'Sunset over the sea', parameters: {sky: 'Sunset', ground: 'Sea'}},
+        {title: 'Dusk and calm water', parameters: {sky: 'Dusk', ground: 'Calm water', horizon: 55}},
+        {title: 'Snow on an overcast day', parameters: {sky: 'Overcast', ground: 'Snow', haze: 40}},
+        {title: 'Night', parameters: {sky: 'Night', ground: 'Earth', horizon: 80}},
+        {title: 'Storm over sand', parameters: {sky: 'Storm', ground: 'Sand'}}
+    ],
+
     run: function (context) {
         var p = context.parameters;
         // place from 0 to 1, and color

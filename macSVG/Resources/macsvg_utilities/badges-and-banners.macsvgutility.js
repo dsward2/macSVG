@@ -42,6 +42,17 @@ macsvgUtility({
         {name: 'squarePage', label: 'Make an empty page 600 x 600', type: 'boolean', default: true, showIf: {kind: 'Open Badge'}}
     ],
 
+    examples: [
+        {title: 'Starburst', parameters: {size: 90}},
+        {title: 'Seal', parameters: {kind: 'Seal', text: 'OFFICIAL|SEAL', size: 90}},
+        {title: 'Shield', parameters: {kind: 'Shield', text: 'SECURE', size: 90}},
+        {title: 'Rosette', parameters: {kind: 'Rosette', text: '1st', size: 90}},
+        {title: 'Ribbon with a bend', parameters: {kind: 'Ribbon', text: 'Grand Opening', curve: 60}},
+        {title: 'Speech bubble', parameters: {kind: 'Speech bubble', text: 'Hello & welcome', height: 40}},
+        {title: 'Thought', parameters: {kind: 'Speech bubble', bubble: 'Thought', text: 'Hmm...', tail: 'Top right', width: 60, height: 50}},
+        {title: 'Open Badge', parameters: {kind: 'Open Badge', outline: 'Hexagon', text: 'SVG Artist'}, size: [150, 150]}
+    ],
+
     run: function (context) {
         var p = context.parameters, svg = context.svg, kind = p.kind;
         var isBadge = (kind === 'Open Badge'), isWide = (kind === 'Ribbon' || kind === 'Speech bubble');

@@ -43,6 +43,19 @@ macsvgUtility({
         {name: 'seconds', label: 'Seconds for one turn', type: 'number', default: 20, min: 0.1, slider: [1, 120, 1], showIf: {animated: true}}
     ],
 
+    examples: [
+        {title: 'Kaleidoscope',
+         drawing: '<rect width="200" height="150" fill="#fff6df"/><circle cx="100" cy="35" r="20" fill="#e4572e"/><rect x="112" y="16" width="34" height="10" rx="3" transform="rotate(25 129 21)" fill="#2e86ab"/><path d="M84 68 L100 50 L116 68 L108 82 L92 82 Z" fill="#59a14f"/>'},
+        {title: 'Ten mirrors, whole page', parameters: {mirrors: 10, edge: 'Whole page'},
+         drawing: '<rect width="200" height="150" fill="#fff6df"/><circle cx="100" cy="35" r="20" fill="#e4572e"/><rect x="112" y="16" width="34" height="10" rx="3" transform="rotate(25 129 21)" fill="#2e86ab"/><path d="M84 68 L100 50 L116 68 L108 82 L92 82 Z" fill="#59a14f"/>'},
+        {title: 'Turning kaleidoscope', parameters: {animated: true, seconds: 12},
+         drawing: '<rect width="200" height="150" fill="#fff6df"/><circle cx="100" cy="35" r="20" fill="#e4572e"/><rect x="112" y="16" width="34" height="10" rx="3" transform="rotate(25 129 21)" fill="#2e86ab"/><path d="M84 68 L100 50 L116 68 L108 82 L92 82 Z" fill="#59a14f"/>'},
+        {title: 'Mandala', parameters: {kind: 'Mandala'},
+         drawing: '<g id="leaf"><path d="M100 20 C78 45 82 70 100 88 C118 70 122 45 100 20Z" fill="#8e44ad"/><circle cx="100" cy="60" r="7" fill="#f39c12"/></g>'},
+        {title: 'Mandala with three rings', parameters: {kind: 'Mandala', rings: 3},
+         drawing: '<g id="leaf"><path d="M100 20 C78 45 82 70 100 88 C118 70 122 45 100 20Z" fill="#8e44ad"/><circle cx="100" cy="60" r="7" fill="#f39c12"/></g>'}
+    ],
+
     run: function (context) {
         var p = context.parameters, isMandala = (p.kind === 'Mandala');
 

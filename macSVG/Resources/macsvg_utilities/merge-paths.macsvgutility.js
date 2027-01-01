@@ -15,6 +15,13 @@ macsvgUtility({
         {name: 'decimals', label: 'Decimals', type: 'number', default: 3, min: 0, max: 6, slider: [0, 6, 1]}
     ],
 
+    examples: [
+        {title: 'Two paths become one', show: 'code',
+         drawing: '<path d="M20 20 L80 20 L50 70 Z" fill="#4e79a7"/><path d="M110 20 L170 20 L140 70 Z" fill="#4e79a7"/>'},
+        {title: 'Inner paths cut holes', parameters: {holes: true},
+         drawing: '<path d="M30 20 L170 20 L170 130 L30 130 Z" fill="#4e79a7"/><path d="M70 50 L130 50 L130 100 L70 100 Z" fill="#f28e2b"/>'}
+    ],
+
     run: function (context) {
         if (context.selectedIds.length === 0) {
             return {message: 'Select the paths to merge, or a group that contains them, and tick "Use only the ' +

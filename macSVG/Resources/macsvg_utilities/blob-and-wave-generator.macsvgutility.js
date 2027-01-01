@@ -48,6 +48,15 @@ macsvgUtility({
         {name: 'behind', label: 'Place behind the drawing', type: 'boolean', default: false}
     ],
 
+    examples: [
+        {title: 'Blob'},
+        {title: 'Blob, more irregular', parameters: {irregularity: 90, points: 10, seed: 4, color: '#e4572e', backColor: '#fde68a'}},
+        {title: 'Wave', parameters: {kind: 'Wave'}},
+        {title: 'Zigzag at the top', parameters: {kind: 'Wave', waveShape: 'Zigzag', edge: 'Top', waveCount: 5}},
+        {title: 'Cloud', parameters: {kind: 'Cloud'}},
+        {title: 'One outline', parameters: {layers: 1, outline: true, color: '#dbeafe'}}
+    ],
+
     run: function (context) {
         var p = context.parameters, svg = context.svg, kind = p.kind;
         var isWave = (kind === 'Wave'), isCloud = (kind === 'Cloud');

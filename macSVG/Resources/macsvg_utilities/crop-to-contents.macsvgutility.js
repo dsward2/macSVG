@@ -12,6 +12,13 @@ macsvgUtility({
             slider: [0, 100, 1]}
     ],
 
+    examples: [
+        {title: 'Close around the drawing',
+         drawing: '<circle cx="85" cy="65" r="25" fill="#e15759"/><rect x="100" y="70" width="45" height="30" fill="#4e79a7"/>'},
+        {title: 'With a margin', parameters: {margin: 12},
+         drawing: '<circle cx="85" cy="65" r="25" fill="#e15759"/><rect x="100" y="70" width="45" height="30" fill="#4e79a7"/>'}
+    ],
+
     run: function (context) {
         var svg = context.svg;
         var bounds = macsvg.contentBounds(svg, {onlyIds: context.selectedIds});

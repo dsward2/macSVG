@@ -25,4 +25,12 @@
         parameters:(NSDictionary *)parameters macsvgids:(NSArray<NSString *> *)macsvgids
         completion:(void (^)(NSDictionary * result, NSString * error))completion;
 
+// Runs the examples in the file of a utility, each on its own small drawing, in a hidden web view that cannot load
+// anything. No document is touched. A utility without examples is run once, with its default settings. The completion
+// gets for each example: title, settings, message and problem (NSString), showsCode (NSNumber), and after, and before
+// if there is something to compare with, both with svg and code (NSString), width and height (NSNumber).
+// Returns what stopExamples needs; after that the completion is not called.
++ (id)makeExamplesOfUtility:(NSDictionary *)utility completion:(void (^)(NSArray<NSDictionary *> * examples))completion;
++ (void)stopExamples:(id)running;
+
 @end

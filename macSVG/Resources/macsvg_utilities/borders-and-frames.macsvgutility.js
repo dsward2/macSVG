@@ -34,6 +34,17 @@ macsvgUtility({
         {name: 'edgeColor', label: 'Color of the thin lines', type: 'string', default: '#1f5fa8', showIf: {edges: true}}
     ],
 
+    examples: [
+        {title: 'Diamonds'},
+        {title: 'Hearts', parameters: {design: 'Hearts', color: '#dc2626', second: '#fda4af'}},
+        {title: 'Leaves', parameters: {design: 'Leaves', color: '#2f855a', second: '#9ae6b4'}},
+        {title: 'Greek key with edges', parameters: {design: 'Greek key', edges: true, size: 9}},
+        {title: 'Scallops, top and bottom', parameters: {design: 'Scallops', where: 'Top and bottom'}},
+        {title: 'Waves', parameters: {design: 'Waves'}},
+        {title: 'Your own design', parameters: {design: 'Selected elements', size: 14},
+         drawing: '<g id="leaf"><path d="M100 20 C78 45 82 70 100 88 C118 70 122 45 100 20Z" fill="#8e44ad"/><circle cx="100" cy="60" r="7" fill="#f39c12"/></g>'}
+    ],
+
     run: function (context) {
         var p = context.parameters, design = p.design, isOwn = (design === 'Selected elements');
         // width of a piece compared with the width of the border, and how long one piece of a continuous border is

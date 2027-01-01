@@ -13,6 +13,15 @@ macsvgUtility({
                 'Center vertically', 'Align bottom edges', 'Distribute horizontally', 'Distribute vertically']}
     ],
 
+    examples: [
+        {title: 'Align left edges',
+         drawing: '<rect id="a" x="20" y="20" width="40" height="30" fill="#4e79a7"/><circle id="b" cx="110" cy="62" r="24" fill="#f28e2b"/><rect id="c" x="145" y="98" width="38" height="34" fill="#59a14f"/>'},
+        {title: 'Center vertically', parameters: {action: 'Center vertically'},
+         drawing: '<rect id="a" x="20" y="20" width="40" height="30" fill="#4e79a7"/><circle id="b" cx="110" cy="62" r="24" fill="#f28e2b"/><rect id="c" x="145" y="98" width="38" height="34" fill="#59a14f"/>'},
+        {title: 'Distribute horizontally', parameters: {action: 'Distribute horizontally'},
+         drawing: '<rect x="10" y="55" width="30" height="40" fill="#4e79a7"/><rect x="48" y="55" width="30" height="40" fill="#f28e2b"/><rect x="95" y="55" width="30" height="40" fill="#59a14f"/><rect x="160" y="55" width="30" height="40" fill="#e15759"/>'}
+    ],
+
     run: function (context) {
         var targets = macsvg.topLevelTargets(context.selectedIds);
         if (context.selectedIds.length === 0 || targets.length < 2) {

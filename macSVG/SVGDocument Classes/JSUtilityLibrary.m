@@ -71,6 +71,7 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
         @"  __info = JSON.stringify({name: definition.name, description: definition.description,"
         @"      usesSelection: !!definition.usesSelection,"
         @"      selectionLabel: String(definition.selectionLabel || ''), preview: !!definition.preview, previewPlays: !!definition.previewPlays, parameters: definition.parameters || [],"
+        @"      examples: definition.examples || [],"
         @"      hasRun: typeof definition.run === 'function'});"
         @"}"];
     [context evaluateScript:source];
@@ -109,11 +110,12 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
     return @{@"name": parsed[@"name"],
         @"summary": parsed[@"description"] ?: @"",
         @"parameters": parsed[@"parameters"] ?: @[],
+        @"examples": parsed[@"examples"] ?: @[],
         @"usesSelection": parsed[@"usesSelection"] ?: @NO,
         @"selectionLabel": parsed[@"selectionLabel"] ?: @"",
         @"preview": parsed[@"preview"] ?: @NO,
         @"previewPlays": parsed[@"previewPlays"] ?: @NO,
-        @"source": source,
+        @"source": [source copy],        // the text of an editor goes on changing
         @"path": path ?: @"",
         @"builtIn": @(builtIn)};
 }
@@ -187,6 +189,11 @@ static NSString * const bundledSuffix = @".macsvgutility.js";
         @"    usesSelection: true,\n"
         @"    parameters: [\n"
         @"        {name: 'color', label: 'Fill color', type: 'string', default: '#3366cc'}\n"
+        @"    ],\n"
+        @"    // shown under Examples in the JavaScript Utilities window\n"
+        @"    examples: [\n"
+        @"        {title: 'Two shapes', parameters: {color: '#e15759'},\n"
+        @"         drawing: '<circle cx=\"60\" cy=\"75\" r=\"40\"/><rect x=\"115\" y=\"40\" width=\"70\" height=\"70\"/>'}\n"
         @"    ],\n"
         @"\n"
         @"    run: function (context) {\n"

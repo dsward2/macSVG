@@ -18,6 +18,13 @@ macsvgUtility({
         {name: 'fill', label: 'Fill color', type: 'string', default: 'none'}
     ],
 
+    examples: [
+        {title: 'Four segments, the usual circle', parameters: {centerY: 75}},
+        {title: 'Three segments', parameters: {centerY: 75, segments: 3, fill: '#dbeafe', stroke: '#1d4ed8'}},
+        {title: 'From a selected circle', show: 'code',
+         drawing: '<circle id="c" cx="100" cy="75" r="55" fill="#fde68a" stroke="#b45309" stroke-width="4"/>'}
+    ],
+
     run: function (context) {
         var p = context.parameters;
         var cx = Number(p.centerX) || 0, cy = Number(p.centerY) || 0, r = Number(p.radius);

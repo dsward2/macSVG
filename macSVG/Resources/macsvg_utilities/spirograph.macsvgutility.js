@@ -24,6 +24,12 @@ macsvgUtility({
             slider: [0, 10, 0.25]}
     ],
 
+    examples: [
+        {title: 'Inside the ring', parameters: {strokeWidth: 0.6}},
+        {title: 'Outside the ring', parameters: {kind: 'outside the ring', ringRadius: 96, gearRadius: 36, penOffset: 50, stroke: '#e4572e', strokeWidth: 0.6}},
+        {title: 'A simple flower', parameters: {ringRadius: 100, gearRadius: 40, penOffset: 70, stroke: '#0f766e', strokeWidth: 1.5}}
+    ],
+
     run: function (context) {
         var p = context.parameters;
         var R = Number(p.ringRadius), r = Number(p.gearRadius), d = Number(p.penOffset);

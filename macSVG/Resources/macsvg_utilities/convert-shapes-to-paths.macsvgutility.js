@@ -13,6 +13,13 @@ macsvgUtility({
         {name: 'decimals', label: 'Decimals', type: 'number', default: 3, min: 0, max: 6, slider: [0, 6, 1]}
     ],
 
+    examples: [
+        {title: 'A rectangle and a circle', show: 'code',
+         drawing: '<rect x="20" y="20" width="60" height="40" rx="8" fill="#4e79a7"/><circle cx="140" cy="60" r="30" fill="#f28e2b"/>'},
+        {title: 'A polygon and a line', show: 'code',
+         drawing: '<polygon points="20,120 60,40 100,120" fill="#59a14f"/><line x1="120" y1="40" x2="180" y2="120" stroke="#333"/>'}
+    ],
+
     run: function (context) {
         var decimals = Math.max(0, Math.min(6, Math.round(Number(context.parameters.decimals))));
         if (isNaN(decimals)) {

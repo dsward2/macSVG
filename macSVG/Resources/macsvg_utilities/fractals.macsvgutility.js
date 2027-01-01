@@ -48,6 +48,17 @@ macsvgUtility({
         {name: 'leafColor', label: 'Leaf color', type: 'string', default: '#4f9a3c', showIf: {kind: 'Tree'}}
     ],
 
+    examples: [
+        {title: 'Koch snowflake'},
+        {title: 'Koch, from a square', parameters: {start: 'Square', kochSteps: 3, fill: '#fde68a', line: '#b45309'}},
+        {title: 'Dragon curve', parameters: {kind: 'Dragon curve', lineWidth: 0.6}},
+        {title: 'Hilbert curve', parameters: {kind: 'Hilbert curve', lineWidth: 0.8}},
+        {title: 'Sierpinski triangle', parameters: {kind: 'Sierpinski triangle', line: 'none', fill: '#1f5fa8'}},
+        {title: 'Sierpinski carpet', parameters: {kind: 'Sierpinski carpet', line: 'none', fill: '#8a2be2', turn: 15}},
+        {title: 'Tree', parameters: {kind: 'Tree'}},
+        {title: 'Regular tree without leaves', parameters: {kind: 'Tree', irregular: 0, leaf: 0, treeSteps: 9}}
+    ],
+
     run: function (context) {
         var p = context.parameters, kind = p.kind, isTree = (kind === 'Tree'), isCurve = (kind === 'Dragon curve' || kind === 'Hilbert curve');
         var LIMIT = 20000;
