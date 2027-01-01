@@ -78,6 +78,8 @@
 		0E1D0C0C2C000000001A0002 /* clean-up-attributes.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000000001A0001 /* clean-up-attributes.macsvgutility.js */; };
 		0E1D0C0C2C000001001A0002 /* combine-shapes.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000001001A0001 /* combine-shapes.macsvgutility.js */; };
 		0E1D0C0C2C000002001A0002 /* duplicate-around-circle.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002001A0001 /* duplicate-around-circle.macsvgutility.js */; };
+		0E1D0C0C2C000002005A0002 /* pie-chart.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002005A0001 /* pie-chart.macsvgutility.js */; };
+		0E1D0C0C2C000002004A0002 /* bezier-circle.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000002004A0001 /* bezier-circle.macsvgutility.js */; };
 		0E1D0C0C2C000003001A0002 /* scale-document.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0C2C000003001A0001 /* scale-document.macsvgutility.js */; };
 		0E1D0C0129000001000E0008 /* duplicate-in-grid.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */; };
 		0E1D0C0129000001000E0006 /* randomize-colors.macsvgutility.js in Resources */ = {isa = PBXBuildFile; fileRef = 0E1D0C0129000001000E0005 /* randomize-colors.macsvgutility.js */; };
@@ -133,8 +135,6 @@
 		0E10CC0414B11F550072B18D /* TextEditorController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E10CC0314B11F550072B18D /* TextEditorController.m */; };
 		0E12A57F1E7D1BAC005BA053 /* animate_path_of_elliptical_arc_segments.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E299D151E695EFB00DCC063 /* animate_path_of_elliptical_arc_segments.svg */; };
 		0E12A5831E7D1C0E005BA053 /* path_element_with_subpath.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E12CD5E1E6A67B700736B62 /* path_element_with_subpath.svg */; };
-		0E12A6121E7EB1A1005BA053 /* ConvertPathsDialog.plugin in Resources */ = {isa = PBXBuildFile; fileRef = 0E12A6111E7EB1A1005BA053 /* ConvertPathsDialog.plugin */; };
-		0E12A6131E7EB1BA005BA053 /* ConvertPathsDialog.plugin in Copy Plugins Files */ = {isa = PBXBuildFile; fileRef = 0E12A6111E7EB1A1005BA053 /* ConvertPathsDialog.plugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		0E12A62E1E7FB0B3005BA053 /* foreignObject_with_embedded_html_iframe.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E12A62A1E7FB07A005BA053 /* foreignObject_with_embedded_html_iframe.svg */; };
 		0E1C05681D570331004E7B62 /* macsvg_example.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E1C05661D5702CE004E7B62 /* macsvg_example.svg */; };
 		0E1C056A1D5722AE004E7B62 /* text_on_a_path.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E1C05691D57222B004E7B62 /* text_on_a_path.svg */; };
@@ -209,7 +209,6 @@
 		0E7F9A6D14B032F0005351BE /* AttributeEditorPlugInController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E7F9A6C14B032F0005351BE /* AttributeEditorPlugInController.m */; };
 		0E7F9A7014B034ED005351BE /* ValidAttributesController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E7F9A6F14B034ED005351BE /* ValidAttributesController.m */; };
 		0E81A9561D32283600EA824A /* FlippedClipView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E81A9551D32283600EA824A /* FlippedClipView.m */; };
-		0E81A9761D34F52900EA824A /* BezierCircleGenerator.plugin in Copy Plugins Files */ = {isa = PBXBuildFile; fileRef = 0E81A9741D34F4D300EA824A /* BezierCircleGenerator.plugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		0E82B1381D73266A005D0634 /* animateMotion_on_path_element_with_auto-rotate_and_keySplines.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E82B1361D732564005D0634 /* animateMotion_on_path_element_with_auto-rotate_and_keySplines.svg */; };
 		0E8C6E981D5758B90088CA7B /* text_on_an_animated_path.svg in Copy macSVG Examples Files */ = {isa = PBXBuildFile; fileRef = 0E8C6E971D5758AD0088CA7B /* text_on_an_animated_path.svg */; };
 		0E8DFB711D55C6EB00870B72 /* animate-dom-01-f.svg in Copy SVG Test Suite Files */ = {isa = PBXBuildFile; fileRef = 0E527A761D55C41C002AB772 /* animate-dom-01-f.svg */; };
@@ -823,7 +822,6 @@
 		0EC7C201242A8A9E00C16DFD /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0EC7C200242A8A9E00C16DFD /* SystemConfiguration.framework */; };
 		0ECCB0221DB4B60A001A6085 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 0ECCB0211DB4B60A001A6085 /* LICENSE */; };
 		0ED17E301D461A92001F9D8E /* SVGtoCoreGraphicsConverter.m in Sources */ = {isa = PBXBuildFile; fileRef = 0ED17E2F1D461A92001F9D8E /* SVGtoCoreGraphicsConverter.m */; };
-		0ED841221800FCCA003985CD /* PieChartGenerator.plugin in Copy Plugins Files */ = {isa = PBXBuildFile; fileRef = 0ED841201800FCAB003985CD /* PieChartGenerator.plugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		EC45A8DA057F1E1361789C59 /* PolygonGenerator.plugin in Copy Plugins Files */ = {isa = PBXBuildFile; fileRef = 3FD32AA9A177D16497FB3945 /* PolygonGenerator.plugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		0ED9DEB61FB84C750000F024 /* RulerView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0ED9DEB51FB84C750000F024 /* RulerView.m */; };
 		0EDC2EB91471D8C100747907 /* SVGPathEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 0EDC2EB81471D8C100747907 /* SVGPathEditor.m */; };
@@ -880,20 +878,6 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		0E12A5FC1E7E828E005BA053 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 0E12A5F81E7E828D005BA053 /* ConvertPathsDialog.xcodeproj */;
-			proxyType = 2;
-			remoteGlobalIDString = 0E12A5EF1E7E828D005BA053;
-			remoteInfo = ConvertPathsDialog;
-		};
-		0E12A6141E7EB1CA005BA053 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 0E12A5F81E7E828D005BA053 /* ConvertPathsDialog.xcodeproj */;
-			proxyType = 1;
-			remoteGlobalIDString = 0E12A5EE1E7E828D005BA053;
-			remoteInfo = ConvertPathsDialog;
-		};
 		0E1E84D31FC7E34900384AF5 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0E1E84CC1FC7E34800384AF5 /* ElementInfoEditor.xcodeproj */;
@@ -950,26 +934,12 @@
 			remoteGlobalIDString = 0E25EEC81796873500EFC1EF;
 			remoteInfo = SVGElementEditor;
 		};
-		0E3F0ED61E442C59001FDDD7 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 0EA59C611E442BF30031EE60 /* BezierCircleGenerator.xcodeproj */;
-			proxyType = 2;
-			remoteGlobalIDString = 0E81A9601D34E54F00EA824A;
-			remoteInfo = BezierCircleGenerator;
-		};
 		0E3F0EDF1E442C59001FDDD7 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0EA59C631E442BF30031EE60 /* CoordinatesAttributeEditor.xcodeproj */;
 			proxyType = 2;
 			remoteGlobalIDString = 0E31630717A871230030D657;
 			remoteInfo = CoordinatesAttributeEditor;
-		};
-		0E3F0EE21E442C59001FDDD7 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 0EA59C681E442BF30031EE60 /* PieChartGenerator.xcodeproj */;
-			proxyType = 2;
-			remoteGlobalIDString = 0ED841041800C8C1003985CD;
-			remoteInfo = PieChartGenerator;
 		};
 		7CA237944605A2303BF4C2A0 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -1090,13 +1060,6 @@
 			remoteGlobalIDString = 0EF29D7F1D791ACB00267844;
 			remoteInfo = AnimateTransformElementEditor;
 		};
-		0E3F0F2B1E442C9E001FDDD7 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 0EA59C611E442BF30031EE60 /* BezierCircleGenerator.xcodeproj */;
-			proxyType = 1;
-			remoteGlobalIDString = 0E81A95F1D34E54F00EA824A;
-			remoteInfo = BezierCircleGenerator;
-		};
 		0E3F0F2D1E442C9E001FDDD7 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0EA59C621E442BF30031EE60 /* ColorAttributeEditor.xcodeproj */;
@@ -1131,13 +1094,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = 0EEE3AE717BC03740040846F;
 			remoteInfo = PathElementShapeAnimationEditor;
-		};
-		0E3F0F391E442C9E001FDDD7 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 0EA59C681E442BF30031EE60 /* PieChartGenerator.xcodeproj */;
-			proxyType = 1;
-			remoteGlobalIDString = 0ED841031800C8C1003985CD;
-			remoteInfo = PieChartGenerator;
 		};
 		AF6DBE41D8B248AFAF3337EB /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -1277,9 +1233,7 @@
 				0EADC6B71D7C276300A61333 /* AnimateElementEditor.plugin in Copy Plugins Files */,
 				0E47E11817ECCABE00C029DD /* AnimateMotionElementEditor.plugin in Copy Plugins Files */,
 				0EF29D991D7955BC00267844 /* AnimateTransformElementEditor.plugin in Copy Plugins Files */,
-				0E81A9761D34F52900EA824A /* BezierCircleGenerator.plugin in Copy Plugins Files */,
 				0E47E11917ECCABE00C029DD /* ColorAttributeEditor.plugin in Copy Plugins Files */,
-				0E12A6131E7EB1BA005BA053 /* ConvertPathsDialog.plugin in Copy Plugins Files */,
 				0E47E11A17ECCABE00C029DD /* CoordinatesAttributeEditor.plugin in Copy Plugins Files */,
 				0E1E84E91FC7F97500384AF5 /* ElementInfoEditor.plugin in Copy Plugins Files */,
 				5C1A5C1A5C1A5C1A5C1A0001 /* ScriptElementEditor.plugin in Copy Plugins Files */,
@@ -1287,7 +1241,6 @@
 				0E47E11D17ECCABE00C029DD /* PathElementEditor.plugin in Copy Plugins Files */,
 				0EB8CAE71F78E6CB004B6D05 /* PathTextGenerator.plugin in Copy Plugins Files */,
 				0E47E11E17ECCABE00C029DD /* PathElementShapeAnimationEditor.plugin in Copy Plugins Files */,
-				0ED841221800FCCA003985CD /* PieChartGenerator.plugin in Copy Plugins Files */,
 				EC45A8DA057F1E1361789C59 /* PolygonGenerator.plugin in Copy Plugins Files */,
 				0EA78C3B1D84180900C9D4C8 /* PointsAttributeEditor.plugin in Copy Plugins Files */,
 				0E0A050A1E1B12C4002A8035 /* StyleAttributeEditor.plugin in Copy Plugins Files */,
@@ -1894,6 +1847,8 @@
 		0E1D0C0C2C000000001A0001 /* clean-up-attributes.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "clean-up-attributes.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000001001A0001 /* combine-shapes.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "combine-shapes.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000002001A0001 /* duplicate-around-circle.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "duplicate-around-circle.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C000002005A0001 /* pie-chart.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pie-chart.macsvgutility.js"; sourceTree = "<group>"; };
+		0E1D0C0C2C000002004A0001 /* bezier-circle.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "bezier-circle.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0C2C000003001A0001 /* scale-document.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "scale-document.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "duplicate-in-grid.macsvgutility.js"; sourceTree = "<group>"; };
 		0E1D0C0129000001000E0005 /* randomize-colors.macsvgutility.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "randomize-colors.macsvgutility.js"; sourceTree = "<group>"; };
@@ -1982,8 +1937,6 @@
 		0E10816C14C7691C00908087 /* svg-logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "svg-logo.png"; sourceTree = "<group>"; };
 		0E10CC0214B11F550072B18D /* TextEditorController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TextEditorController.h; sourceTree = "<group>"; };
 		0E10CC0314B11F550072B18D /* TextEditorController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = TextEditorController.m; sourceTree = "<group>"; };
-		0E12A5F81E7E828D005BA053 /* ConvertPathsDialog.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ConvertPathsDialog.xcodeproj; path = ConvertPathsDialog/ConvertPathsDialog.xcodeproj; sourceTree = "<group>"; };
-		0E12A6111E7EB1A1005BA053 /* ConvertPathsDialog.plugin */ = {isa = PBXFileReference; path = ConvertPathsDialog.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
 		0E12A62A1E7FB07A005BA053 /* foreignObject_with_embedded_html_iframe.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = foreignObject_with_embedded_html_iframe.svg; sourceTree = "<group>"; };
 		0E12CD5E1E6A67B700736B62 /* path_element_with_subpath.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = path_element_with_subpath.svg; sourceTree = "<group>"; };
 		0E13D49E20A6A996006A6A59 /* README.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = README.html; sourceTree = "<group>"; };
@@ -2610,7 +2563,6 @@
 		0E7F9A6F14B034ED005351BE /* ValidAttributesController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ValidAttributesController.m; sourceTree = "<group>"; };
 		0E81A9541D32283600EA824A /* FlippedClipView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = FlippedClipView.h; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objcpp; };
 		0E81A9551D32283600EA824A /* FlippedClipView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; path = FlippedClipView.m; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
-		0E81A9741D34F4D300EA824A /* BezierCircleGenerator.plugin */ = {isa = PBXFileReference; path = BezierCircleGenerator.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
 		0E82B1361D732564005D0634 /* animateMotion_on_path_element_with_auto-rotate_and_keySplines.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = "animateMotion_on_path_element_with_auto-rotate_and_keySplines.svg"; sourceTree = "<group>"; };
 		0E87CB052332066100848A06 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = ../Base.lproj/MacSVGDocument.xib; sourceTree = "<group>"; };
 		0E5C7A6C2F0A1B2C003D4E51 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = ../Base.lproj/OutlinePane.xib; sourceTree = "<group>"; };
@@ -2700,13 +2652,11 @@
 		0EA59C5E1E442BF30031EE60 /* AnimateElementEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = AnimateElementEditor.xcodeproj; path = AnimateElementEditor/AnimateElementEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C5F1E442BF30031EE60 /* AnimateMotionElementEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = AnimateMotionElementEditor.xcodeproj; path = AnimateMotionElementEditor/AnimateMotionElementEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C601E442BF30031EE60 /* AnimateTransformElementEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = AnimateTransformElementEditor.xcodeproj; path = AnimateTransformElementEditor/AnimateTransformElementEditor.xcodeproj; sourceTree = "<group>"; };
-		0EA59C611E442BF30031EE60 /* BezierCircleGenerator.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = BezierCircleGenerator.xcodeproj; path = BezierCircleGenerator/BezierCircleGenerator.xcodeproj; sourceTree = "<group>"; };
 		0EA59C621E442BF30031EE60 /* ColorAttributeEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ColorAttributeEditor.xcodeproj; path = ColorAttributeEditorPlugin/ColorAttributeEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C631E442BF30031EE60 /* CoordinatesAttributeEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = CoordinatesAttributeEditor.xcodeproj; path = CoordinatesAttributeEditor/CoordinatesAttributeEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C641E442BF30031EE60 /* ImageElementEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ImageElementEditor.xcodeproj; path = ImageElementEditor/ImageElementEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C661E442BF30031EE60 /* PathElementEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PathElementEditor.xcodeproj; path = PathElementEditorPlugin/PathElementEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C671E442BF30031EE60 /* PathElementShapeAnimationEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PathElementShapeAnimationEditor.xcodeproj; path = PathElementShapeAnimationEditor/PathElementShapeAnimationEditor.xcodeproj; sourceTree = "<group>"; };
-		0EA59C681E442BF30031EE60 /* PieChartGenerator.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PieChartGenerator.xcodeproj; path = PieChartGenerator/PieChartGenerator.xcodeproj; sourceTree = "<group>"; };
 		8C0CF35F7C07B230E82606BD /* PolygonGenerator.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PolygonGenerator.xcodeproj; path = PolygonGenerator/PolygonGenerator.xcodeproj; sourceTree = "<group>"; };
 		0EA59C691E442BF30031EE60 /* PointsAttributeEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = PointsAttributeEditor.xcodeproj; path = PointsAttributeEditor/PointsAttributeEditor.xcodeproj; sourceTree = "<group>"; };
 		0EA59C6A1E442BF30031EE60 /* StyleAttributeEditor.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = StyleAttributeEditor.xcodeproj; path = StyleAttributeEditor/StyleAttributeEditor.xcodeproj; sourceTree = "<group>"; };
@@ -3628,7 +3578,6 @@
 		0ED17E2C1D42F4EB001F9D8E /* Tools icons.svg */ = {isa = PBXFileReference; fileEncoding = 4; name = "Tools icons.svg"; path = "macSVG/Resources/Tools Icons/Tools SVG Design/Tools icons.svg"; sourceTree = "<group>"; };
 		0ED17E2E1D461A92001F9D8E /* SVGtoCoreGraphicsConverter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SVGtoCoreGraphicsConverter.h; path = "SVG Functions/SVGtoCoreGraphicsConverter.h"; sourceTree = "<group>"; };
 		0ED17E2F1D461A92001F9D8E /* SVGtoCoreGraphicsConverter.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; lineEnding = 0; name = SVGtoCoreGraphicsConverter.m; path = "SVG Functions/SVGtoCoreGraphicsConverter.m"; sourceTree = "<group>"; xcLanguageSpecificationIdentifier = xcode.lang.objc; };
-		0ED841201800FCAB003985CD /* PieChartGenerator.plugin */ = {isa = PBXFileReference; path = PieChartGenerator.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
 		3FD32AA9A177D16497FB3945 /* PolygonGenerator.plugin */ = {isa = PBXFileReference; path = PolygonGenerator.plugin; sourceTree = BUILT_PRODUCTS_DIR; };
 		0ED9DEB41FB84C750000F024 /* RulerView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RulerView.h; sourceTree = "<group>"; };
 		0ED9DEB51FB84C750000F024 /* RulerView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = RulerView.m; sourceTree = "<group>"; };
@@ -3808,6 +3757,8 @@
 				0E1D0C0C2C000000001A0001 /* clean-up-attributes.macsvgutility.js */,
 				0E1D0C0C2C000001001A0001 /* combine-shapes.macsvgutility.js */,
 				0E1D0C0C2C000002001A0001 /* duplicate-around-circle.macsvgutility.js */,
+				0E1D0C0C2C000002005A0001 /* pie-chart.macsvgutility.js */,
+				0E1D0C0C2C000002004A0001 /* bezier-circle.macsvgutility.js */,
 				0E1D0C0C2C000003001A0001 /* scale-document.macsvgutility.js */,
 				0E1D0C0129000001000E0007 /* duplicate-in-grid.macsvgutility.js */,
 				0E1D0C0129000001000E0005 /* randomize-colors.macsvgutility.js */,
@@ -3842,23 +3793,13 @@
 			path = "File Icons";
 			sourceTree = "<group>";
 		};
-		0E12A5F91E7E828D005BA053 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				0E12A5FD1E7E828E005BA053 /* ConvertPathsDialog.plugin */,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
 		0E1688E9177C02A700021E1E /* Plugins */ = {
 			isa = PBXGroup;
 			children = (
 				0EADC6B51D7C273A00A61333 /* AnimateElementEditor.plugin */,
 				0EEFBB2417EA2C03006887CA /* AnimateMotionElementEditor.plugin */,
 				0EF29D981D7955B700267844 /* AnimateTransformElementEditor.plugin */,
-				0E81A9741D34F4D300EA824A /* BezierCircleGenerator.plugin */,
 				0EEFBB2517EA2C03006887CA /* ColorAttributeEditor.plugin */,
-				0E12A6111E7EB1A1005BA053 /* ConvertPathsDialog.plugin */,
 				0EEFBB2617EA2C03006887CA /* CoordinatesAttributeEditor.plugin */,
 				0E1E84E31FC7F68700384AF5 /* ElementInfoEditor.plugin */,
 				5C1A5C1A5C1A5C1A5C1A0005 /* ScriptElementEditor.plugin */,
@@ -3866,7 +3807,6 @@
 				0EEFBB2917EA2C03006887CA /* PathElementEditor.plugin */,
 				0EEFBB2A17EA2C03006887CA /* PathElementShapeAnimationEditor.plugin */,
 				0EB8CAE51F78E5E2004B6D05 /* PathTextGenerator.plugin */,
-				0ED841201800FCAB003985CD /* PieChartGenerator.plugin */,
 				3FD32AA9A177D16497FB3945 /* PolygonGenerator.plugin */,
 				0EA78C3A1D8417E600C9D4C8 /* PointsAttributeEditor.plugin */,
 				0E0A05051E1B1273002A8035 /* StyleAttributeEditor.plugin */,
@@ -3968,22 +3908,6 @@
 			isa = PBXGroup;
 			children = (
 				0E3F0ED21E442C58001FDDD7 /* SVGElementEditor.plugin */,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
-		0E3F0ED31E442C59001FDDD7 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				0E3F0ED71E442C59001FDDD7 /* BezierCircleGenerator.plugin */,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
-		0E3F0ED81E442C59001FDDD7 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				0E3F0EE31E442C59001FDDD7 /* PieChartGenerator.plugin */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -5006,9 +4930,7 @@
 				0EA59C5E1E442BF30031EE60 /* AnimateElementEditor.xcodeproj */,
 				0EA59C5F1E442BF30031EE60 /* AnimateMotionElementEditor.xcodeproj */,
 				0EA59C601E442BF30031EE60 /* AnimateTransformElementEditor.xcodeproj */,
-				0EA59C611E442BF30031EE60 /* BezierCircleGenerator.xcodeproj */,
 				0EA59C621E442BF30031EE60 /* ColorAttributeEditor.xcodeproj */,
-				0E12A5F81E7E828D005BA053 /* ConvertPathsDialog.xcodeproj */,
 				0EA59C631E442BF30031EE60 /* CoordinatesAttributeEditor.xcodeproj */,
 				0E1E84CC1FC7E34800384AF5 /* ElementInfoEditor.xcodeproj */,
 				5C1A5C1A5C1A5C1A5C1A0004 /* ScriptElementEditor.xcodeproj */,
@@ -5016,7 +4938,6 @@
 				0EA59C661E442BF30031EE60 /* PathElementEditor.xcodeproj */,
 				0EA59C671E442BF30031EE60 /* PathElementShapeAnimationEditor.xcodeproj */,
 				0EB8CAC81F78D11E004B6D05 /* PathTextGenerator.xcodeproj */,
-				0EA59C681E442BF30031EE60 /* PieChartGenerator.xcodeproj */,
 				8C0CF35F7C07B230E82606BD /* PolygonGenerator.xcodeproj */,
 				0EA59C691E442BF30031EE60 /* PointsAttributeEditor.xcodeproj */,
 				0EA59C6A1E442BF30031EE60 /* StyleAttributeEditor.xcodeproj */,
@@ -6410,9 +6331,7 @@
 				0E3F0F261E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E3F0F281E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E3F0F2A1E442C9E001FDDD7 /* PBXTargetDependency */,
-				0E3F0F2C1E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E3F0F2E1E442C9E001FDDD7 /* PBXTargetDependency */,
-				0E12A6151E7EB1CA005BA053 /* PBXTargetDependency */,
 				0E3F0F301E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E1E84E61FC7F6ED00384AF5 /* PBXTargetDependency */,
 				5C1A5C1A5C1A5C1A5C1A0008 /* PBXTargetDependency */,
@@ -6420,7 +6339,6 @@
 				0E3F0F361E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E3F0F381E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E1E84E81FC7F6F700384AF5 /* PBXTargetDependency */,
-				0E3F0F3A1E442C9E001FDDD7 /* PBXTargetDependency */,
 				112AA3D626871B003F57C18F /* PBXTargetDependency */,
 				0E3F0F3C1E442C9E001FDDD7 /* PBXTargetDependency */,
 				0E3F0F3E1E442C9E001FDDD7 /* PBXTargetDependency */,
@@ -6520,16 +6438,8 @@
 					ProjectRef = 0EA59C601E442BF30031EE60 /* AnimateTransformElementEditor.xcodeproj */;
 				},
 				{
-					ProductGroup = 0E3F0ED31E442C59001FDDD7 /* Products */;
-					ProjectRef = 0EA59C611E442BF30031EE60 /* BezierCircleGenerator.xcodeproj */;
-				},
-				{
 					ProductGroup = 0E3F0F0F1E442C59001FDDD7 /* Products */;
 					ProjectRef = 0EA59C621E442BF30031EE60 /* ColorAttributeEditor.xcodeproj */;
-				},
-				{
-					ProductGroup = 0E12A5F91E7E828D005BA053 /* Products */;
-					ProjectRef = 0E12A5F81E7E828D005BA053 /* ConvertPathsDialog.xcodeproj */;
 				},
 				{
 					ProductGroup = 0E3F0EDC1E442C59001FDDD7 /* Products */;
@@ -6566,10 +6476,6 @@
 				{
 					ProductGroup = 0EB8CAC91F78D11E004B6D05 /* Products */;
 					ProjectRef = 0EB8CAC81F78D11E004B6D05 /* PathTextGenerator.xcodeproj */;
-				},
-				{
-					ProductGroup = 0E3F0ED81E442C59001FDDD7 /* Products */;
-					ProjectRef = 0EA59C681E442BF30031EE60 /* PieChartGenerator.xcodeproj */;
 				},
 				{
 					ProductGroup = 5BCACF387A1353E098723AA3 /* Products */;
@@ -6614,13 +6520,6 @@
 /* End PBXProject section */
 
 /* Begin PBXReferenceProxy section */
-		0E12A5FD1E7E828E005BA053 /* ConvertPathsDialog.plugin */ = {
-			isa = PBXReferenceProxy;
-			fileType = wrapper.cfbundle;
-			path = ConvertPathsDialog.plugin;
-			remoteRef = 0E12A5FC1E7E828E005BA053 /* PBXContainerItemProxy */;
-			sourceTree = BUILT_PRODUCTS_DIR;
-		};
 		0E1E84D41FC7E34900384AF5 /* ElementInfoEditor.plugin */ = {
 			isa = PBXReferenceProxy;
 			fileType = wrapper.cfbundle;
@@ -6656,25 +6555,11 @@
 			remoteRef = 0E3F0ED11E442C58001FDDD7 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
-		0E3F0ED71E442C59001FDDD7 /* BezierCircleGenerator.plugin */ = {
-			isa = PBXReferenceProxy;
-			fileType = wrapper.cfbundle;
-			path = BezierCircleGenerator.plugin;
-			remoteRef = 0E3F0ED61E442C59001FDDD7 /* PBXContainerItemProxy */;
-			sourceTree = BUILT_PRODUCTS_DIR;
-		};
 		0E3F0EE01E442C59001FDDD7 /* CoordinatesAttributeEditor.plugin */ = {
 			isa = PBXReferenceProxy;
 			fileType = wrapper.cfbundle;
 			path = CoordinatesAttributeEditor.plugin;
 			remoteRef = 0E3F0EDF1E442C59001FDDD7 /* PBXContainerItemProxy */;
-			sourceTree = BUILT_PRODUCTS_DIR;
-		};
-		0E3F0EE31E442C59001FDDD7 /* PieChartGenerator.plugin */ = {
-			isa = PBXReferenceProxy;
-			fileType = wrapper.cfbundle;
-			path = PieChartGenerator.plugin;
-			remoteRef = 0E3F0EE21E442C59001FDDD7 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		366E8A9B54ED8EA9DA553E95 /* PolygonGenerator.plugin */ = {
@@ -6844,6 +6729,8 @@
 				0E1D0C0C2C000000001A0002 /* clean-up-attributes.macsvgutility.js in Resources */,
 				0E1D0C0C2C000001001A0002 /* combine-shapes.macsvgutility.js in Resources */,
 				0E1D0C0C2C000002001A0002 /* duplicate-around-circle.macsvgutility.js in Resources */,
+				0E1D0C0C2C000002005A0002 /* pie-chart.macsvgutility.js in Resources */,
+				0E1D0C0C2C000002004A0002 /* bezier-circle.macsvgutility.js in Resources */,
 				0E1D0C0C2C000003001A0002 /* scale-document.macsvgutility.js in Resources */,
 				0E1D0C0129000001000E0008 /* duplicate-in-grid.macsvgutility.js in Resources */,
 				0E1D0C0129000001000E0006 /* randomize-colors.macsvgutility.js in Resources */,
@@ -6851,7 +6738,6 @@
 				0E1D0C0129000001000E0002 /* align-and-distribute.macsvgutility.js in Resources */,
 				0E1D0C0129000001000B000E /* remove-unused-ids.macsvgutility.js in Resources */,
 				0E1F75231D83C132008AFEAB /* line.png in Resources */,
-				0E12A6121E7EB1A1005BA053 /* ConvertPathsDialog.plugin in Resources */,
 				0EA2B4CC1D9C96FC00100631 /* MainMenu.xib in Resources */,
 				0E4EA2E91D40ADAB00C5145C /* svg_presentation_attributes_help.txt in Resources */,
 				0E1F75251D83C132008AFEAB /* path-pdf.pdf in Resources */,
@@ -7156,11 +7042,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		0E12A6151E7EB1CA005BA053 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = ConvertPathsDialog;
-			targetProxy = 0E12A6141E7EB1CA005BA053 /* PBXContainerItemProxy */;
-		};
 		0E1E84E61FC7F6ED00384AF5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = ElementInfoEditor;
@@ -7196,11 +7077,6 @@
 			name = AnimateTransformElementEditor;
 			targetProxy = 0E3F0F291E442C9E001FDDD7 /* PBXContainerItemProxy */;
 		};
-		0E3F0F2C1E442C9E001FDDD7 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = BezierCircleGenerator;
-			targetProxy = 0E3F0F2B1E442C9E001FDDD7 /* PBXContainerItemProxy */;
-		};
 		0E3F0F2E1E442C9E001FDDD7 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = ColorAttributeEditor;
@@ -7225,11 +7101,6 @@
 			isa = PBXTargetDependency;
 			name = PathElementShapeAnimationEditor;
 			targetProxy = 0E3F0F371E442C9E001FDDD7 /* PBXContainerItemProxy */;
-		};
-		0E3F0F3A1E442C9E001FDDD7 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = PieChartGenerator;
-			targetProxy = 0E3F0F391E442C9E001FDDD7 /* PBXContainerItemProxy */;
 		};
 		112AA3D626871B003F57C18F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;

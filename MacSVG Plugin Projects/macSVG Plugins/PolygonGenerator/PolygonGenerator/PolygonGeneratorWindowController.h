@@ -36,6 +36,7 @@
     BOOL previewLoaded;           // the preview page has finished loading
     NSButton * previewHandButton;
     WKWebView * previewWebView;     // created in code, to the right of the fields
+    NSTextField * countsLabel;      // under the preview: how many path commands or points the shape has
     NSInteger currentShape;
     NSMutableDictionary * valuesForShape;    // each shape keeps its own size settings
 }

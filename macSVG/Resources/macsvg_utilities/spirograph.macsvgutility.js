@@ -108,8 +108,14 @@ macsvgUtility({
             '" stroke-width="' + attribute(Number(p.strokeWidth) >= 0 ? p.strokeWidth : 1) +
             '" stroke-linejoin="round"/>';
 
+        // how many there are of each path command; each one has its own letter in the data
+        var counts = [['M', 'Moveto'], ['C', 'Cubic Curveto'], ['S', 'Smooth Cubic Curveto'], ['Z', 'Close Path']]
+            .map(function (command) {
+                return (data.split(command[0]).length - 1) + ' ' + command[1];
+            }).join(', ');
+
         return {add: [{parent: 'root', svg: path}],
             message: 'Added a spirograph path with ' + turns + ' turn' + (turns === 1 ? '' : 's') + ' and ' +
-                points.length + ' points.'};
+                points.length + ' points.\nPath commands: ' + counts + '.'};
     }
 });

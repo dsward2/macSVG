@@ -70,38 +70,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "0E81A95F1D34E54F00EA824A"
-               BuildableName = "BezierCircleGenerator.plugin"
-               BlueprintName = "BezierCircleGenerator"
-               ReferencedContainer = "container:MacSVG Plugin Projects/macSVG Plugins/BezierCircleGenerator/BezierCircleGenerator.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
                BlueprintIdentifier = "0E18CA1314B5B8AE00AB9F78"
                BuildableName = "ColorAttributeEditor.plugin"
                BlueprintName = "ColorAttributeEditor"
                ReferencedContainer = "container:MacSVG Plugin Projects/macSVG Plugins/ColorAttributeEditorPlugin/ColorAttributeEditor.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "0E12A5EE1E7E828D005BA053"
-               BuildableName = "ConvertPathsDialog.plugin"
-               BlueprintName = "ConvertPathsDialog"
-               ReferencedContainer = "container:MacSVG Plugin Projects/macSVG Plugins/ConvertPathsDialog/ConvertPathsDialog.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -158,20 +130,6 @@
                BuildableName = "PathElementShapeAnimationEditor.plugin"
                BlueprintName = "PathElementShapeAnimationEditor"
                ReferencedContainer = "container:MacSVG Plugin Projects/macSVG Plugins/PathElementShapeAnimationEditor/PathElementShapeAnimationEditor.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "0ED841031800C8C1003985CD"
-               BuildableName = "PieChartGenerator.plugin"
-               BlueprintName = "PieChartGenerator"
-               ReferencedContainer = "container:MacSVG Plugin Projects/macSVG Plugins/PieChartGenerator/PieChartGenerator.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry

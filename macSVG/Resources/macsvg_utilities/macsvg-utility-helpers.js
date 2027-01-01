@@ -24,6 +24,46 @@ var macsvg = (function () {
         return (text === '-0') ? '0' : text;
     }
 
+    // whether the text can be used as a fill or stroke, such as red, #36c, none or url(#gradient)
+    function isColor(text) {
+        var style = document.createElementNS('http://www.w3.org/2000/svg', 'path').style;
+        style.setProperty('fill', String(text).trim());
+        return style.getPropertyValue('fill') !== '';
+    }
+
+    // text for use inside the double quotes of an attribute
+    function escapeAttribute(text) {
+        return String(text).trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    }
+
+    // An id that the document does not have: prefix and the first free number. For several new elements, pass the same
+    // object as used each time, so that they get different ids.
+    function freeId(prefix, used) {
+        var number = 1;
+        while (document.getElementById(prefix + number) || (used && used[prefix + number])) {
+            number++;
+        }
+        if (used) {
+            used[prefix + number] = true;
+        }
+        return prefix + number;
+    }
+
+    // Where to add a new element: the selected group, or the closest group around the first selected element, as the
+    // parent of an entry of add; 'root' if there is none.
+    function groupOf(ids) {
+        var node = allElements().filter(function (element) {
+            return ids && ids.indexOf(element.getAttribute('macsvgid')) >= 0;
+        })[0];
+        while (node && node.nodeType === 1 && node !== document.documentElement) {
+            if (node.localName === 'g' || node.localName === 'svg') {
+                return targetOf(node);
+            }
+            node = node.parentNode;
+        }
+        return 'root';
+    }
+
     // splits "120px" into {value: 120, unit: "px"}; null if there is no number
     function parseLength(text) {
         var match = /^\s*(-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*([a-z%]*)\s*$/i.exec(text || '');
@@ -483,6 +523,10 @@ var macsvg = (function () {
         pointInParent: pointInParent,
         prependTransform: prependTransform,
         formatNumber: formatNumber,
+        isColor: isColor,
+        escapeAttribute: escapeAttribute,
+        freeId: freeId,
+        groupOf: groupOf,
         parseLength: parseLength,
         targetOf: targetOf,
         allElements: allElements,
