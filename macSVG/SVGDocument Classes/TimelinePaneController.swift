@@ -7,14 +7,18 @@
 
 import AppKit
 
-/// The pane of a document window with the animation timeline: the buttons, the current time and the
-/// list of animation elements on the left, the ruler and the timeline on the right.
+/// The pane of a document window with the animation timeline: the current time and the list of animation
+/// elements on the left, the ruler and the timeline on the right. The playback buttons are at the bottom,
+/// beside the horizontal scroller, so that the left part can be narrow.
 ///
 /// It only loads the views, from TimelinePane.xib. The window controller connects them to the objects
 /// that use them, in `setUpTimelinePane`.
 @objc(MacSVGTimelinePaneController)
 final class TimelinePaneController: NSViewController {
-    /// The buttons, the current time and the list of animation elements
+    /// The height of the row with the playback buttons and the horizontal scroller. The list in the XIB ends above it.
+    @objc static let bottomRowHeight: CGFloat = 22
+
+    /// The current time, the list of animation elements and the buttons
     @IBOutlet private var labelsPart: NSView!
     /// The ruler and the timeline
     @IBOutlet private var timelinePart: NSView!
@@ -42,5 +46,22 @@ final class TimelinePaneController: NSViewController {
                                labelsTable, timescaleView, timelineView]
         precondition(outlets.allSatisfy { $0 != nil }, "TimelinePane.xib has an outlet that is not connected")
         fill(with: splitViewController)
+
+        placeTimeline()
+        NotificationCenter.default.addObserver(self, selector: #selector(placeTimeline),
+                                               name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+    }
+
+    /// The timeline shows as much as the list beside it, so that both scroll to the same last row.
+    /// A scroller that is always there is below that, in the bottom row.
+    @objc private func placeTimeline() {
+        guard let scrollView = timelineView.enclosingScrollView, let list = labelsTable.enclosingScrollView else { return }
+        let isBelowRows = NSScroller.preferredScrollerStyle == .legacy
+        let scrollerHeight = isBelowRows ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+        var frame = scrollView.frame
+        let height = list.contentSize.height + scrollerHeight
+        frame.origin.y = frame.maxY - height
+        frame.size.height = height
+        scrollView.frame = frame
     }
 }

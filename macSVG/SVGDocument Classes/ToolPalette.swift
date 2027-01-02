@@ -13,7 +13,7 @@ import SwiftUI
 @objc(MacSVGToolPalette)
 final class ToolPalette: NSObject {
     @objc static func makeView(state: MacSVGEditorState, window: any MacSVGToolModeChoosing) -> NSView {
-        ToolPaletteHostingView(rootView: ToolPaletteView(state: state) { [weak window] tool in
+        FillingHostingView(rootView: ToolPaletteView(state: state) { [weak window] tool in
             if let mode = tool.mode {
                 window?.setToolMode(mode)
             } else {
@@ -21,11 +21,6 @@ final class ToolPalette: NSObject {
             }
         })
     }
-}
-
-/// A click chooses a tool also when it brings the window to the front.
-private final class ToolPaletteHostingView: NSHostingView<ToolPaletteView> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 private struct ToolPaletteTool: Identifiable {
@@ -109,15 +104,17 @@ private struct ToolPaletteView: View {
     }
 }
 
-/// A flat cell with a border, darker for the chosen tool
+/// A flat cell with a border, darker for the chosen tool. The cells of a row share the width of the palette.
 private struct ToolPaletteButtonStyle: ButtonStyle {
+    /// The height of a cell, and the area its icon is drawn in
     static let size = CGSize(width: 47, height: 34)
     let isChosen: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         let isDark = isChosen != configuration.isPressed
         configuration.label
-            .frame(width: Self.size.width, height: Self.size.height)
+            .frame(minWidth: 0, maxWidth: .infinity)
+            .frame(height: Self.size.height)
             .background(LinearGradient(colors: [Color(white: isDark ? 0.77 : 0.89), Color(white: isDark ? 0.86 : 0.97)],
                                        startPoint: .top, endPoint: .bottom))
             .border(Color(white: 0.69))
