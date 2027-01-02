@@ -2,7 +2,7 @@
 
 <img src="https://cdn.rawgit.com/dsward2/macSVG/7cf2b09884673e1bb65a0a9ab5df184741bb7c65/README_images/macsvg-logo-animation.svg?sanitize=true" width="660" height="105">
 
-**December 31, 2026 – [macSVG 2.0 beta 6](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.6) is ready to test.** Up to five people can join your drawing and edit it with you, on your local network or over the internet. See the [pre-release page](https://macsvg.org/prerelease/). The latest finished version is [macSVG 1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0).
+**January 1, 2027 – [macSVG 2.0 beta 7](https://github.com/dsward2/macSVG/releases/tag/v2.0.0-beta.7) is ready to test.** It has 18 new [utilities](https://macsvg.org/user-guide/javascript-utilities/#artwork-generators), most of them generators for charts, patterns, badges, animations and other artwork. Up to five people can join your drawing and edit it with you, on your local network or over the internet. See the [pre-release page](https://macsvg.org/prerelease/). The latest finished version is [macSVG 1.9](https://github.com/dsward2/macSVG/releases/tag/v1.9.0).
 
 **Main features**
 
